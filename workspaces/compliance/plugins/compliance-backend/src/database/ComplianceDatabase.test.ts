@@ -9,6 +9,7 @@ let complianceDb: ComplianceDatabase;
 async function createTables(database: Knex): Promise<void> {
   await database.schema.createTable('compliance_scans', table => {
     table.string('id').primary();
+    table.string('organization_id').notNullable().defaultTo('default');
     table.string('profile_id').notNullable();
     table.integer('inventory_id').notNullable();
     table.string('scanner').notNullable().defaultTo('oscap');
@@ -26,6 +27,7 @@ async function createTables(database: Knex): Promise<void> {
 
   await database.schema.createTable('compliance_findings', table => {
     table.string('id').primary();
+    table.string('organization_id').notNullable().defaultTo('default');
     table
       .string('scan_id')
       .notNullable()
@@ -48,6 +50,7 @@ async function createTables(database: Knex): Promise<void> {
     'compliance_remediation_profiles',
     table => {
       table.string('id').primary();
+      table.string('organization_id').notNullable().defaultTo('default');
       table.string('name').notNullable();
       table.text('description').defaultTo('');
       table.string('profile_id').notNullable();
@@ -65,6 +68,7 @@ async function createTables(database: Knex): Promise<void> {
     'compliance_remediation_executions',
     table => {
       table.string('id').primary();
+      table.string('organization_id').notNullable().defaultTo('default');
       table
         .string('remediation_profile_id')
         .notNullable()
@@ -100,6 +104,7 @@ async function createTables(database: Knex): Promise<void> {
 
   await database.schema.createTable('compliance_baseline_targets', table => {
     table.string('id').primary();
+    table.string('organization_id').notNullable().defaultTo('default');
     table
       .string('remediation_profile_id')
       .notNullable()
@@ -115,6 +120,7 @@ async function createTables(database: Knex): Promise<void> {
 
   await database.schema.createTable('compliance_posture_snapshots', table => {
     table.string('id').primary();
+    table.string('organization_id').notNullable().defaultTo('default');
     table.string('profile_id').notNullable();
     table.integer('inventory_id').nullable();
     table.string('scan_id').nullable();
@@ -127,7 +133,9 @@ async function createTables(database: Knex): Promise<void> {
   });
 
   await database.schema.createTable('compliance_rule_metadata', table => {
-    table.string('rule_id').primary();
+    table.string('organization_id').notNullable().defaultTo('default');
+    table.string('rule_id').notNullable();
+    table.primary(['organization_id', 'rule_id']);
     table.string('stig_id').notNullable().defaultTo('');
     table.text('title').notNullable().defaultTo('');
     table.text('description').notNullable().defaultTo('');
@@ -143,12 +151,15 @@ async function createTables(database: Knex): Promise<void> {
 
   await database.schema.createTable('compliance_profile_registry', table => {
     table.string('id').primary();
+    table.string('organization_id').notNullable().defaultTo('default');
     table.string('profile_slug', 128).nullable();
     table.string('display_name').notNullable();
     table.text('description').defaultTo('');
     table.string('framework').notNullable();
     table.string('version').defaultTo('');
     table.string('platform').defaultTo('');
+    table.string('scanner').notNullable().defaultTo('openscap');
+    table.string('scanner_api_endpoint').notNullable().defaultTo('');
     table.text('platform_spec').nullable();
     table.integer('workflow_template_id').nullable();
     table.integer('remediate_jt_id').nullable();
@@ -2444,6 +2455,61 @@ describe('ComplianceDatabase', () => {
         status: 'saved',
       });
       expect(saved.id).not.toBe(draft.id);
+    });
+  });
+
+  describe('organization partition', () => {
+    const scanInput = {
+      profileId: 'rhel9-stig',
+      inventoryId: 1,
+      scanner: 'oscap',
+      scanType: 'assessment' as const,
+      workflowJobId: null,
+      status: 'pending' as const,
+      startedAt: '2026-11-23T10:00:00.000Z',
+      completedAt: null,
+      errorDetails: null,
+    };
+
+    it('hides one organization scan from another organization', async () => {
+      const orgA = complianceDb.forOrganization('org-a');
+      const orgB = complianceDb.forOrganization('org-b');
+      const scan = await orgA.createScan(scanInput);
+
+      expect(await orgA.getScanById(scan.id)).not.toBeNull();
+      expect(await orgB.getScanById(scan.id)).toBeNull();
+      expect(await orgB.getRecentScans()).toHaveLength(0);
+      expect(await orgA.getRecentScans()).toHaveLength(1);
+    });
+
+    it('writes findings onto the scan organization and rejects a mismatched claim', async () => {
+      const orgA = complianceDb.forOrganization('org-a');
+      const scan = await orgA.createScan(scanInput);
+      await orgA.storeIngestToken(scan.id, 'token-a');
+      await orgA.saveFindingsForScan(scan.id, [
+        {
+          ruleId: 'RHEL-09-651010',
+          stigId: 'RHEL-09-651010',
+          host: 'host-1',
+          status: 'fail',
+          severity: 'CAT_II',
+          actualValue: '',
+          expectedValue: '',
+          evidence: null,
+          findingState: null,
+        },
+      ]);
+
+      expect(await orgA.getFindingsByScanId(scan.id)).toHaveLength(1);
+      expect(
+        await complianceDb.forOrganization('org-b').getFindingsByScanId(scan.id),
+      ).toHaveLength(0);
+
+      const claim = await complianceDb.claimIngestScan(scan.id, 'token-a', 60);
+      expect(claim).toEqual({ organizationId: 'org-a' });
+      expect(await complianceDb.claimIngestScan(scan.id, 'token-b', 60)).toBe(
+        'invalid',
+      );
     });
   });
 });

@@ -62,9 +62,10 @@ const useStyles = makeStyles(theme => ({
   },
 }));
 
-import type {
-  ComplianceProfile,
-  PlatformValidationResult,
+import {
+  SCANNER_OPTIONS,
+  type ComplianceProfile,
+  type PlatformValidationResult,
 } from '@ansible/compliance-common/types';
 import { CertificationBadge } from '../shared/CertificationBadge';
 
@@ -74,6 +75,8 @@ interface ProfileOption {
   version: string;
   rules: number;
   workflowTemplateId?: number | null;
+  scanner?: string;
+  scannerApiEndpoint?: string;
 }
 
 interface InventoryOption {
@@ -143,6 +146,8 @@ export const ScanLauncher = () => {
             version: c.version || '',
             rules: c.ruleCount ?? 0,
             workflowTemplateId: c.workflowTemplateId,
+            scanner: c.scanner || 'openscap',
+            scannerApiEndpoint: c.scannerApiEndpoint || '',
           })),
         );
       } else if (displayData.length > 0) {
@@ -166,6 +171,18 @@ export const ScanLauncher = () => {
   );
 
   const [needsFactGather, setNeedsFactGather] = useState(false);
+  const [scanner, setScanner] = useState('openscap');
+  const [scannerApiEndpoint, setScannerApiEndpoint] = useState('');
+
+  useEffect(() => {
+    const selected = profiles.find(p => p.id === selectedProfile);
+    if (!selected) return;
+    setScanner(selected.scanner || 'openscap');
+    setScannerApiEndpoint(selected.scannerApiEndpoint || '');
+  }, [profiles, selectedProfile]);
+
+  const scannerNeedsEndpoint = scanner !== 'openscap';
+  const scannerLabel = SCANNER_OPTIONS.find(option => option.value === scanner)?.label || scanner;
 
   const doLaunch = async (gatherFacts?: boolean) => {
     setLaunchError(null);
@@ -178,6 +195,8 @@ export const ScanLauncher = () => {
         limit: limit || undefined,
         workflowTemplateId: profile?.workflowTemplateId ?? undefined,
         gatherFacts: gatherFacts || needsFactGather,
+        scanner,
+        scannerApiEndpoint: scannerNeedsEndpoint ? scannerApiEndpoint.trim() : '',
       };
       const result = await api.launchScan(scanRequest);
       navigate(`/compliance/results/${result.workflowJobId}`);
@@ -306,6 +325,38 @@ export const ScanLauncher = () => {
               onChange={e => setLimit(e.target.value)}
               helperText="Restrict scan to specific hosts or groups within the inventory"
             />
+            <FormControl variant="outlined" fullWidth>
+              <InputLabel>Scanner</InputLabel>
+              <Select
+                value={scanner}
+                onChange={e => {
+                  const next = String(e.target.value);
+                  setScanner(next);
+                  if (next === 'openscap') setScannerApiEndpoint('');
+                }}
+                label="Scanner"
+              >
+                {SCANNER_OPTIONS.map(option => (
+                  <MenuItem key={option.value} value={option.value}>
+                    {option.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            {scannerNeedsEndpoint && (
+              <TextField
+                label="Scanner API endpoint"
+                placeholder="https://scanner.example.com/api"
+                variant="outlined"
+                fullWidth
+                required
+                value={scannerApiEndpoint}
+                onChange={e => setScannerApiEndpoint(e.target.value)}
+                helperText="Required when the scanner is not OpenSCAP"
+              />
+            )}
+
           </div>
         );
 
@@ -333,6 +384,20 @@ export const ScanLauncher = () => {
                 </Typography>
                 <Typography variant="body1">{profile?.rules} rules</Typography>
               </div>
+              <div className={classes.reviewItem}>
+                <Typography variant="body2" color="textSecondary">
+                  Scanner
+                </Typography>
+                <Typography variant="body1">{scannerLabel}</Typography>
+              </div>
+              {scannerNeedsEndpoint && (
+                <div className={classes.reviewItem}>
+                  <Typography variant="body2" color="textSecondary">
+                    Scanner API endpoint
+                  </Typography>
+                  <Typography variant="body1">{scannerApiEndpoint}</Typography>
+                </div>
+              )}
               <div className={classes.reviewItem}>
                 <Typography variant="body2" color="textSecondary">
                   Target Inventory
@@ -378,7 +443,12 @@ export const ScanLauncher = () => {
                 size="large"
                 className={classes.launchButton}
                 onClick={handleLaunch}
-                disabled={!profile || !inventory || !canLaunchScan}
+                disabled={
+                  !profile ||
+                  !inventory ||
+                  !canLaunchScan ||
+                  (scannerNeedsEndpoint && !scannerApiEndpoint.trim())
+                }
                 title={
                   !canLaunchScan
                     ? 'You do not have permission to launch scans'
@@ -401,7 +471,7 @@ export const ScanLauncher = () => {
       case 0:
         return !!selectedProfile;
       case 1:
-        return !!selectedInventory;
+        return !!selectedInventory && (!scannerNeedsEndpoint || scannerApiEndpoint.trim().length > 0);
       case 2:
         return true;
       default:

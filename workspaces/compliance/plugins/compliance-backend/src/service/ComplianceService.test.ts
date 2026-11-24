@@ -329,6 +329,8 @@ describe('ComplianceService', () => {
         platform: 'RHEL 9',
         platformSpec: null,
         workflowTemplateId: 77,
+        scanner: 'openscap',
+        scannerApiEndpoint: '',
         remediateJtId: null,
         eeId: null,
         remediationPlaybookPath: '',

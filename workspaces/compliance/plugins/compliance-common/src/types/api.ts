@@ -35,6 +35,10 @@ export interface LaunchScanRequest {
   limit?: string;
   workflowTemplateId?: number;
   gatherFacts?: boolean;
+  /** Scanner id from the profile. `openscap` uses the collection playbook. */
+  scanner?: string;
+  /** Required when `scanner` is not `openscap`. */
+  scannerApiEndpoint?: string;
 }
 
 /** Response from launching a scan. */
@@ -462,6 +466,10 @@ export interface ComplianceProfile {
   framework: string;
   version: string;
   platform: string;
+  /** Scanner that runs when this profile is launched. Defaults to OpenSCAP. */
+  scanner: string;
+  /** External scanner API. Empty when `scanner` is `openscap`. */
+  scannerApiEndpoint: string;
   platformSpec: PlatformSpec | null;
   workflowTemplateId: number | null;
   remediateJtId: number | null;
@@ -502,6 +510,8 @@ export interface SaveProfileRequest {
   framework: string;
   version: string;
   platform: string;
+  scanner?: string;
+  scannerApiEndpoint?: string;
   platformSpec?: PlatformSpec | null;
   workflowTemplateId: number | null;
   remediateJtId?: number | null;

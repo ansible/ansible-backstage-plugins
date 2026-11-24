@@ -75,6 +75,8 @@ organization:
   name: Automation Portal
 backend:
   auth:
+    keys:
+      - secret: ${BACKEND_SECRET}
     sessions:
       # Persistent signing key prevents JWT token invalidation on backend restarts
       # This is essential for dynamic RBAC automation and service-to-service authentication
@@ -100,6 +102,12 @@ backend:
   database:
     client: better-sqlite3
     connection: ':memory:'
+    # Compliance keeps its own file. Every other plugin stays on the
+    # in-memory connection above.
+    plugin:
+      compliance:
+        connection:
+          filename: sqlite-data/compliance.sqlite
   # workingDirectory: /tmp # Use this to configure a working directory for the scaffolder, defaults to the OS temp-dir
   reading:
     allow:
@@ -114,9 +122,9 @@ integrations:
   github:
     - host: github.com
       token: ${GITHUB_INTEGRATION_TOKEN}
-  gitlab:
-    - host: gitlab.com
-      token: ${GITLAB_INTEGRATION_TOKEN}
+  # gitlab:
+  #   - host: gitlab.com
+  #     token: ${GITLAB_INTEGRATION_TOKEN}
 proxy: null
 techdocs:
   builder: local
@@ -136,10 +144,10 @@ auth:
       development:
         clientId: ${AUTH_GITHUB_CLIENT_ID}
         clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
-    gitlab:
-      development:
-        clientId: ${AUTH_GITLAB_CLIENT_ID}
-        clientSecret: ${AUTH_GITLAB_CLIENT_SECRET}
+    # gitlab:
+    #   development:
+    #     clientId: ${AUTH_GITLAB_CLIENT_ID}
+    #     clientSecret: ${AUTH_GITLAB_CLIENT_SECRET}
     rhaap:
       development:
         host: ${AAP_HOST}
@@ -181,7 +189,7 @@ catalog:
   providers:
     rhaap:
       development:
-        # orgs: Default
+        orgs: Default
         sync:
           # Syncs AAP organizations, users, and teams
           # Also creates dynamic aap-admins group with current superusers
@@ -239,7 +247,7 @@ catalog:
                   timeout: { minutes: 15 }
 
     # Automation content discovery from OCI-compliant registries
-    # (workspaces/content-management — catalog-backend-module-automation-content).
+    # (workspaces/content — catalog-backend-module-automation-content).
     # Presence of a registries list enables the provider; there is no separate
     # `enabled` flag. Uncomment and fill in to activate.
     # automationContent:
@@ -247,26 +255,15 @@ catalog:
     #   registries:
     #     - name: local-registry
     #       url: https://registry.example.com
-    #       # Registry connections verify TLS by default and refuse plain HTTP.
-    #       # A plain-HTTP registry (a local Quay or registry:2) must opt out
-    #       # explicitly; that also disables certificate verification for this
-    #       # registry and is warned about at startup. A registry behind a
-    #       # private CA keeps verification on via caFile instead:
-    #       #   caFile: /path/to/ca-bundle.pem
     #       # Repositories are listed explicitly rather than enumerated. Many
     #       # registries disable the _catalog endpoint, so this is the path that
     #       # always works — the capability probe reports what the registry
     #       # supports and the provider degrades to this list rather than failing.
     #       repositories:
     #         - demo/network-ee
-    #       # Credentials come from the environment, never from this file:
-    #       # an OpenShift Secret → container env → ${VAR} substitution here.
-    #       # See workspaces/content-management/docs/guides/registry-credentials.md for
-    #       # delivery, rotation and the RBAC boundary. For a registry that
-    #       # needs none — a local zot or registry:2 — use `type: anonymous`
-    #       # and drop the three lines below. A pre-issued registry token is
-    #       # `type: bearer` with a single `token: ${CONTENT_REGISTRY_TOKEN}`
-    #       # line in place of username/password.
+    #       # Credentials come from the environment, never from this file. For a
+    #       # registry that needs none — a local zot or registry:2 — use
+    #       # `type: anonymous` and drop the three lines below.
     #       auth:
     #         type: basic
     #         username: ${CONTENT_REGISTRY_USERNAME}
@@ -297,6 +294,8 @@ ansible:
     enabled: true
     retentionDays: 90
     ingestTokenTtlMinutes: 60
+    # Controller-reachable URL for findings ingest. Leave unset to use backend.baseUrl.
+    publicBaseUrl: https://walter-kelkoo-exec-boc.trycloudflare.com
 kubernetes: null
 
 permission:

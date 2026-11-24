@@ -135,6 +135,11 @@ export function registerProfileRoutes(
       framework: body.framework,
       version: body.version ?? '',
       platform: body.platform ?? '',
+      scanner: body.scanner || 'openscap',
+      scannerApiEndpoint:
+        (body.scanner || 'openscap') === 'openscap'
+          ? ''
+          : body.scannerApiEndpoint ?? '',
       platformSpec: body.platformSpec ?? null,
       workflowTemplateId: body.workflowTemplateId ?? null,
       remediateJtId: body.remediateJtId ?? null,
