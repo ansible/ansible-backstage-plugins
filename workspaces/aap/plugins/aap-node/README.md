@@ -6,7 +6,7 @@ types, constants and permissions remain in `@ansible/aap-common`.
 ## Exports
 
 - `IAAPService` and the plugin-scoped `ansibleServiceRef`.
-- `AAPClient`, implementing the existing 37-method service contract.
+- `AAPClient`, implementing the 35-method Controller service contract.
 - `getAnsibleConfig`, `getCatalogConfig`, `resolveActiveOrganizations` and
   `findMissingConfiguredOrganizations`.
 - Existing client fixtures for compatibility.
@@ -14,7 +14,7 @@ types, constants and permissions remain in `@ansible/aap-common`.
 - `assertAapScaffolderModuleIsUnique`, shared by the old and new scaffolders.
 
 The configuration schema travels with the client reader. Existing keys,
-defaults, Git integration reads, PAH behavior, credentials and logging remain
+defaults, Git integration reads, credentials and logging remain
 unchanged. This package does not depend on `@ansible/aap-backend`.
 
 ## Service installation
@@ -26,6 +26,9 @@ installs `@ansible/aap-backend`, whose default export supplies the factory for
 Ordinary consumers request the reference through backend dependency injection.
 Direct client construction remains available for the existing root-scoped
 organization resolver and deliberately customized host implementations.
+
+PAH collection synchronization belongs to the content-management catalog client.
+The old common package is removed; use node directly for Controller capabilities.
 
 ## Trusted AAP organization membership
 

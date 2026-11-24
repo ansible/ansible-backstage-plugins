@@ -1,5 +1,5 @@
 import { LoggerService } from '@backstage/backend-plugin-api';
-import { Collection } from '@ansible/aap-common';
+import { Collection } from '@ansible/content-model';
 
 export interface PAHHelperContext {
   logger: LoggerService;

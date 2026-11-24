@@ -1,17 +1,17 @@
 import { ConfigReader } from '@backstage/config';
 import { mockServices } from '@backstage/backend-test-utils';
 import { fetch } from 'undici';
-import { AAPClient } from './AAPClient';
+import { PAHClient } from './PAHClient';
 
 jest.mock('undici', () => ({ Agent: jest.fn(), fetch: jest.fn() }));
 
 describe('PAH collections transport', () => {
-  let client: AAPClient;
+  let client: PAHClient;
   const mockLogger = mockServices.logger.mock();
   const mockFetch = fetch as jest.Mock;
   beforeEach(() => {
     jest.clearAllMocks();
-    client = new AAPClient({
+    client = new PAHClient({
       rootConfig: new ConfigReader({
         ansible: {
           rhaap: {

@@ -9,8 +9,8 @@ import {
 import { mockServices } from '@backstage/backend-test-utils';
 import { EntityProviderConnection } from '@backstage/plugin-catalog-node';
 import { PAHCollectionProvider } from './PAHCollectionProvider';
-import { mockAnsibleService } from '@ansible/backstage-rhaap-common/catalogMock';
-import { Collection } from '@ansible/aap-common';
+import { mockAnsibleService } from '../pah/mockPAHService';
+import { Collection } from '@ansible/content-model';
 
 // Mock the catalog barrel for testing parser errors
 jest.mock('@ansible/backstage-rhaap-common/catalog', () => {
