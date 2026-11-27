@@ -52,6 +52,7 @@ for (const directory of ['artifacts', 'logs'])
   mkdirSync(join(output, directory));
 const consumer = join(output, 'consumer');
 const hostIntegration = process.argv.includes('--host-integration');
+const scaffolderConsumer = join(output, 'scaffolder-consumer');
 console.log(`SDK validation output: ${output}`);
 
 async function run(command, args, cwd, label) {
@@ -153,6 +154,54 @@ async function verifyHost() {
     backend:
       'exported alpha loader and required provider registry in a test backend',
   };
+}
+
+async function verifyScaffolderConsumer() {
+  const contributor = '@ansible/plugin-aap-module-automation';
+  const archive = join(output, 'scaffolder-contributor.tgz');
+  await run(
+    'yarn',
+    ['workspace', contributor, 'build'],
+    repo,
+    'build-scaffolder-contributor',
+  );
+  await run(
+    'yarn',
+    ['workspace', contributor, 'pack', '--out', archive],
+    repo,
+    'pack-scaffolder-contributor',
+  );
+
+  // The runtime fixture and contributor are separate from the SDK release set.
+  cpSync(join(here, 'scaffolder-consumer'), scaffolderConsumer, {
+    recursive: true,
+  });
+  const manifestPath = join(scaffolderConsumer, 'package.json');
+  const fixture = readJson(manifestPath);
+  fixture.packageManager = rootManifest.packageManager;
+  Object.assign(fixture.dependencies, {
+    [contributor]: 'file:../scaffolder-contributor.tgz',
+    '@ansible/portal-plugin-sdk': 'file:../artifacts/portal-plugin-sdk.tgz',
+  });
+  fixture.resolutions['@ansible/portal-plugin-sdk'] =
+    fixture.dependencies['@ansible/portal-plugin-sdk'];
+  writeFileSync(manifestPath, `${JSON.stringify(fixture, null, 2)}\n`);
+  writeFileSync(
+    join(scaffolderConsumer, '.yarnrc.yml'),
+    'nodeLinker: node-modules\nenableScripts: false\n',
+  );
+  await run(
+    'yarn',
+    ['install', '--no-immutable'],
+    scaffolderConsumer,
+    'scaffolder-consumer-install',
+  );
+  await run(
+    'yarn',
+    ['node', 'verify.mjs'],
+    scaffolderConsumer,
+    'scaffolder-consumer-runtime',
+  );
 }
 
 async function main() {
@@ -259,6 +308,7 @@ async function main() {
     'consumer-runtime',
   );
   const host = hostIntegration ? await verifyHost() : undefined;
+  await verifyScaffolderConsumer();
   const commit = (
     await run('git', ['rev-parse', 'HEAD'], repo, 'revision')
   ).trim();
@@ -295,6 +345,7 @@ async function main() {
           'isolated install',
           'consumer TypeScript',
           'frontend bundles',
+          'packed Sync Now action in the stock Scaffolder header',
           'backend health smoke',
         ],
         limitations: [

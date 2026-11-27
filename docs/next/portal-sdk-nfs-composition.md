@@ -87,6 +87,47 @@ preservation of field schemas and asynchronous validation.
 The separate scaffolder permission suite checks catalog-import denial without
 reusing the route-parity suite's cached permission decisions.
 
+## AAP Sync Now in native Scaffolder
+
+`@ansible/plugin-aap-module-automation` contributes **Sync Now** to the
+stock Scaffolder header through `PluginHeaderActionBlueprint`. It appears for
+AAP superusers on the Templates list, whose default path is `/create/templates`.
+
+In a source-composed Backstage app, add the default export of
+`@ansible/plugin-aap-module-automation/alpha` alongside the Scaffolder
+frontend plugin in the app's `features` array. The Portal source app loads the
+module in the `scaffolder` and `full` development profiles.
+
+In an NFS RHDH host, export the standalone artifact from the repository root.
+The module's `./alpha` feature is discovered by RHDH. It uses the existing AAP
+catalog sync endpoints in the host.
+
+```bash
+yarn workspace @ansible/plugin-aap-module-automation export-dynamic
+```
+
+For a directory-based install, mount the resulting `dist-dynamic` directory at
+`./local-plugins/aap-module-automation` in the RHDH installer and add
+the entry below to `dynamic-plugins.yaml`. For a packed install, use the archive
+path and its integrity hash in the same plugin list.
+
+```yaml
+plugins:
+  - package: ./local-plugins/aap-module-automation
+    disabled: false
+```
+
+In the `automation-portal-local` Scaffolder profile, select the module with
+`PORTAL_EXTRA_PLUGINS=@ansible/plugin-aap-module-automation`. This
+profile omits the optional Ansible Overview frontend plugin. To turn off the
+action, set `plugin-header-action:scaffolder/aap-sync-now: false` in
+`app.extensions`.
+
+To verify the installation, sign in as an AAP superuser, open the Templates
+list, and select **Sync Now** in the header above the Templates and Tasks tabs.
+Confirm that the AAP synchronization dialog opens and that the action is absent
+on the Tasks tab and in the template wizard.
+
 ## Optional templates hosts
 
 Portal host services and AAP authentication do not require portal-scaffolder.

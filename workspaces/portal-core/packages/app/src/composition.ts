@@ -26,7 +26,10 @@ export const optionalContributorLoader = createFrontendFeatureLoader({
     const profile = resolveDevelopmentProfile(config);
     return [
       ...(profile !== 'core'
-        ? [import('@ansible/portal-scaffolder/alpha')]
+        ? [
+            import('@ansible/portal-scaffolder/alpha'),
+            import('@ansible/plugin-aap-module-automation/alpha'),
+          ]
         : []),
       ...(profile === 'full'
         ? [
