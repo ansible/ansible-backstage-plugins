@@ -1,7 +1,13 @@
 /**
  * @jest-environment node
  */
-import { createPermissionCheckMiddleware } from './authorization';
+import type { Request, Response } from 'express';
+import {
+  checkRequireSuperuser,
+  createPermissionCheckMiddleware,
+  createRequireSuperuserMiddleware,
+  type RequireSuperuserDeps,
+} from './authorization';
 
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 
@@ -196,6 +202,82 @@ describe('catalog permission middleware', () => {
       await middleware(req, res, next);
 
       expect(next).toHaveBeenCalledWith(error);
+    });
+  });
+
+  describe('configured superuser annotation', () => {
+    function setup(annotations: Record<string, string>) {
+      const deps = {
+        superuserAnnotation: 'portal.example/is_superuser',
+        httpAuth: {
+          credentials: jest
+            .fn()
+            .mockResolvedValue({ principal: { type: 'user' } }),
+        },
+        userInfo: {
+          getUserInfo: jest
+            .fn()
+            .mockResolvedValue({ userEntityRef: 'user:default/alice' }),
+        },
+        auth: {
+          isPrincipal: jest.fn().mockReturnValue(false),
+          getPluginRequestToken: jest
+            .fn()
+            .mockResolvedValue({ token: 'test-token' }),
+        },
+        catalogClient: {
+          getEntityByRef: jest.fn().mockResolvedValue({
+            metadata: { annotations },
+          }),
+        },
+        logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+      } as unknown as RequireSuperuserDeps;
+      const req = {} as Request;
+      const res = {
+        status: jest.fn().mockReturnThis(),
+        json: jest.fn().mockReturnThis(),
+      } as unknown as Response;
+      return { deps, req, res };
+    }
+
+    it('accepts the configured superuser annotation when the AAP annotation is false', async () => {
+      const { deps, req, res } = setup({
+        'portal.example/is_superuser': 'true',
+        'aap.platform/is_superuser': 'false',
+      });
+
+      expect(await checkRequireSuperuser(deps)(req, res)).toBe(true);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(res.json).not.toHaveBeenCalled();
+    });
+
+    it('rejects the AAP superuser annotation when the configured annotation is false', async () => {
+      const { deps, req, res } = setup({
+        'portal.example/is_superuser': 'false',
+        'aap.platform/is_superuser': 'true',
+      });
+
+      expect(await checkRequireSuperuser(deps)(req, res)).toBe(false);
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Forbidden: superuser access required',
+      });
+    });
+
+    it('does not continue the request after rejecting a non-superuser', async () => {
+      const { deps, req, res } = setup({
+        'portal.example/is_superuser': 'false',
+        'aap.platform/is_superuser': 'true',
+      });
+      const next = jest.fn();
+
+      await createRequireSuperuserMiddleware(deps)(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Forbidden: superuser access required',
+      });
+      expect(next).not.toHaveBeenCalled();
     });
   });
 });

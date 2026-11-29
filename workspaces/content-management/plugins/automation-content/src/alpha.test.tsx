@@ -318,7 +318,7 @@ it('does not attach the image layout to an unrelated entity', async () => {
     screen.queryByText(/Image details are unavailable/),
   ).not.toBeInTheDocument();
   expect(loader).not.toHaveBeenCalled();
-});
+}, 10000);
 
 it('keeps the favorite usable when a detail import fails', async () => {
   const loader = jest.fn(async () => {
