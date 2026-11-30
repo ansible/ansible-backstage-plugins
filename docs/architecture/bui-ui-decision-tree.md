@@ -695,11 +695,12 @@ and retest on every RHDH release, from configuration only at L0 to a new plugin
 at L6. The order is carrying cost, and later sections say _level_ and mean this
 list.
 
-| Reuse level | Create execution environment                                          |
-| ----------- | --------------------------------------------------------------------- |
-| L0–L1       | the stock templates page and its nav item, unchanged                  |
-| L3 (target) | `templateFilter` on the stock templates sub-page, with no second list |
-| L5 (today)  | the Create tab's own template list, which we carry                    |
+| Reuse level | Create execution environment                                                      |
+| ----------- | --------------------------------------------------------------------------------- |
+| L0–L1       | the stock templates page and its nav item, unchanged                              |
+| L0 (target) | `templateFilter` config on the stock templates sub-page, no second list           |
+| L3          | a filter through the sub-page's `templateFilter` input, if config cannot state it |
+| L5 (today)  | the Create tab's own template list, which we carry                                |
 
 A page can pass the import scan and still stop at L4 or L5, because we own its
 route and shell. The record's `level` and `alternatives` are authoritative over
@@ -897,7 +898,8 @@ Two misclassifications cause most of the damage:
 - **Wiring treated as a primitive.** A component is written for something the
   product already ships, and is then maintained forever. The execution
   environments case sits next to this: a duplicate templates page, when
-  `templateFilter` was a configuration input on the stock scaffolder.
+  `templateFilter` is a configuration key on the stock sub-page, not a component
+  to write.
 - **Slot treated as a primitive.** A whole page is forked to add something the
   owning surface could accept, when the honest request was one extension input
   upstream. Appendix A is this case: the stock templates sub-page has no input
@@ -1248,14 +1250,16 @@ The record for Appendix A, in full:
   - L0 with `groups` — sections the templates, but the page still lists them
     all.
   - L0 with `templateFilter` — the answer we want, unavailable in 1.54.9 and
-    present on Backstage `main`.
+    present on Backstage `main`. It is a configuration key, so landing it costs a
+    value rather than a contribution.
   - L1 — the stock page and its stock nav item, which serves browsing the
     product rather than the person who opened a page about execution
     environments.
   - L2 — one nested component is not the unit; the Create tab is a whole
     section.
-  - L3 — contribute a group into the stock templates sub-page, which is the
-    correction proposed above.
+  - L3 — a filter through the sub-page's `templateFilter` input. Correct in
+    kind, and unnecessary here: a `spec.type` predicate is serialisable, so
+    configuration expresses it and a module would say what a value can say.
   - L4 — a page of ours built from stock parts. The page shell is at L4 already;
     the part in question, the Create tab's list, is not made of stock parts, so
     L4 does not describe it.
@@ -1361,12 +1365,15 @@ looking at their execution environments and pressed a button there.
 **L2.** One nested component is not the unit here: the Create tab is a whole
 section, not a replacement card.
 
-**L3.** Contribute the Create tab's content into the stock templates sub-page
-rather than rebuilding it.
+**L3.** Contribute into the stock templates sub-page rather than rebuilding it.
 
-- `Code:` `groups: [{ title: 'Execution environments', filter }]` on
-  `sub-page:scaffolder/templates`, which files the three templates into their
-  own section of the stock page.
+- `Code:` the contribution is the sub-page's `templateFilter` **input** — a
+  `ScaffolderTemplateFilterBlueprint` supplying `useTemplateFilter`. `groups:
+[...]` on the same sub-page is configuration, not a contribution, so it stays
+  with L0 above.
+- Not adequate: a `spec.type` predicate is serialisable, so `config.templateFilter`
+  expresses it once the release carries the key. A module here would say what a
+  value will say.
 - What exists instead: `create/CreateContent.tsx` renders its own catalog-style
   list — `EntityListProvider`, `CatalogFilterLayout`, `EntityTypeFilter`,
   `TagFilterPicker`, `TemplateGroups` and `WizardCard` — filtered on `spec.type`
