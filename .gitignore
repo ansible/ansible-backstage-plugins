@@ -14,9 +14,6 @@ coverage
 # Dependencies
 node_modules/
 
-# Local backend runtime state
-workspaces/portal-core/packages/backend/.data/
-
 # Yarn files
 .pnp.*
 .yarn/*
