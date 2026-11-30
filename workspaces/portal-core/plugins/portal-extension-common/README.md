@@ -105,3 +105,14 @@ import {
 EXTENSION_POINTS.GIT_REPO_DETAIL_TABS; // 'rhaap.git-repository.detail.tabs'
 CONTENT_TYPES.PLAYBOOK_REPOSITORY; // 'playbook-repository'
 ```
+
+## Shared utilities and feature contracts
+
+The root exports the generic `compareVersions`, `parseScmRepoUrl` and
+`joinUrlFragment` utilities. Content Management owns Collection wire types in
+`@ansible/content-model`, content permissions in
+`@ansible/automation-content-common/permissions`, and the SCM authentication
+error code in `@ansible/automation-content-common/constants`.
+
+Feature-specific Dev Spaces link policy stays in the consuming feature, outside
+this SDK.

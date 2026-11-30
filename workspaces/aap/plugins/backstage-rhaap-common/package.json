@@ -16,11 +16,8 @@
     ".": "./src/index.ts",
     "./constants": "./src/constants.ts",
     "./permissions": "./src/permissions/index.ts",
-    "./permissionRules": "./src/permissions/rules.ts",
     "./gitRepositoriesExtensions": "./src/gitRepositoriesExtensions.ts",
     "./gitRepositoriesCatalog": "./src/gitRepositoriesCatalog.ts",
-    "./devSpaces": "./src/devSpaces.ts",
-    "./catalogEntity": "./src/catalogEntity.ts",
     "./catalog": "./src/catalog/index.ts",
     "./catalogMock": "./src/catalog/mock/mockIAAPService.ts",
     "./package.json": "./package.json"
@@ -33,20 +30,11 @@
       "permissions": [
         "src/permissions/index.ts"
       ],
-      "permissionRules": [
-        "src/permissions/rules.ts"
-      ],
       "gitRepositoriesExtensions": [
         "src/gitRepositoriesExtensions.ts"
       ],
       "gitRepositoriesCatalog": [
         "src/gitRepositoriesCatalog.ts"
-      ],
-      "devSpaces": [
-        "src/devSpaces.ts"
-      ],
-      "catalogEntity": [
-        "src/catalogEntity.ts"
       ],
       "catalog": [
         "src/catalog/index.ts"
@@ -72,7 +60,9 @@
   "dependencies": {
     "@ansible/aap-common": "workspace:^",
     "@ansible/aap-node": "workspace:^",
+    "@ansible/automation-content-common": "workspace:^",
     "@ansible/content-development-common": "workspace:^",
+    "@ansible/portal-extension-common": "workspace:^",
     "@ansible/portal-plugin-node": "workspace:^",
     "@backstage/backend-dynamic-feature-service": "0.8.6",
     "@backstage/backend-plugin-api": "1.10.0",
@@ -98,6 +88,7 @@
   },
   "devDependencies": {
     "@ansible/aap-backend": "workspace:^",
+    "@ansible/plugin-automation-content": "workspace:^",
     "@backstage/backend-test-utils": "1.11.6",
     "@backstage/cli": "0.36.5",
     "@backstage/plugin-catalog-backend": "3.9.1",
@@ -124,6 +115,12 @@
   ],
   "configSchema": "config.d.ts",
   "peerDependencies": {
+    "@ansible/plugin-automation-content": "workspace:^",
     "react": "*"
+  },
+  "peerDependenciesMeta": {
+    "@ansible/plugin-automation-content": {
+      "optional": true
+    }
   }
 }

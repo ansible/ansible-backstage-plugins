@@ -14,80 +14,27 @@
  * limitations under the License.
  */
 
-import { executionEnvironmentsViewPermission as ownedPermission } from '@ansible/automation-content-common/permissions';
-
 import {
-  executionEnvironmentsViewPermission,
-  executionEnvironmentsBuildPermission,
-  gitRepositoriesViewPermission,
-  collectionsViewPermission,
+  ansiblePermissions,
   templatesViewPermission,
   historyViewPermission,
-  ansiblePermissions,
 } from './permissions';
 
-describe('permissions', () => {
-  it('exports executionEnvironmentsViewPermission with correct shape', () => {
-    expect(executionEnvironmentsViewPermission).toBe(ownedPermission);
-    expect(executionEnvironmentsViewPermission).toEqual({
-      type: 'basic',
-      name: 'ansible.execution-environments.view',
-      attributes: {},
-    });
-  });
-
-  it('exports gitRepositoriesViewPermission with correct shape', () => {
-    expect(gitRepositoriesViewPermission).toEqual({
-      type: 'basic',
-      name: 'ansible.git-repositories.view',
-      attributes: {},
-    });
-  });
-
-  it('exports collectionsViewPermission with correct shape', () => {
-    expect(collectionsViewPermission).toEqual({
-      type: 'basic',
-      name: 'ansible.collections.view',
-      attributes: {},
-    });
-  });
-
-  it('exports templatesViewPermission with correct shape', () => {
+describe('AAP permissions', () => {
+  it('preserves the existing Templates and History permission IDs and shapes', () => {
     expect(templatesViewPermission).toEqual({
       type: 'basic',
       name: 'ansible.templates.view',
       attributes: {},
     });
-  });
-
-  it('exports historyViewPermission with correct shape', () => {
     expect(historyViewPermission).toEqual({
       type: 'basic',
       name: 'ansible.history.view',
       attributes: {},
     });
-  });
-
-  it('ansiblePermissions contains all six permissions', () => {
-    expect(ansiblePermissions).toHaveLength(6);
-    expect(ansiblePermissions).toContain(executionEnvironmentsViewPermission);
-    expect(ansiblePermissions).toContain(executionEnvironmentsBuildPermission);
-    expect(ansiblePermissions).toContain(gitRepositoriesViewPermission);
-    expect(ansiblePermissions).toContain(collectionsViewPermission);
-    expect(ansiblePermissions).toContain(templatesViewPermission);
-    expect(ansiblePermissions).toContain(historyViewPermission);
-  });
-
-  it('each permission has type basic and attributes object', () => {
-    ansiblePermissions.forEach(permission => {
-      expect(permission.type).toBe('basic');
-      expect(permission.attributes).toEqual(
-        permission === executionEnvironmentsBuildPermission
-          ? { action: 'update' }
-          : {},
-      );
-      expect(typeof permission.name).toBe('string');
-      expect(permission.name.length).toBeGreaterThan(0);
-    });
+    expect(ansiblePermissions).toEqual([
+      templatesViewPermission,
+      historyViewPermission,
+    ]);
   });
 });

@@ -12,7 +12,7 @@ import {
   collectionsViewPermission,
   gitRepositoriesViewPermission,
   templatesViewPermission,
-} from '@ansible/aap-common/permissions';
+} from '@ansible/backstage-rhaap-common/permissions';
 
 import { HomeComponent } from '../Home';
 import { JobTemplatesProvider } from '../Home/JobTemplatesProvider';

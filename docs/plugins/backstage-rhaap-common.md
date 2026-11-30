@@ -133,14 +133,52 @@ catalog adapters retained in the legacy package. The deprecated factory adapter
 has no production dependency on backend. Retire it with the remaining legacy
 common-package exports during follow-on cleanup.
 
-Compatibility exports remain available for external consumers. Complete the
-catalog and SCM follow-on cleanup before removing the legacy package; no new
-cleanup issue is created by this stack.
+Unmigrated AAP and catalog compatibility exports remain available during the
+transition. The Phase 4 APME migration below retires its old entry points rather
+than introducing a legacy-common dependency on an APME implementation. Complete
+the catalog and SCM follow-on cleanup before removing the legacy package.
 
 The old guard `Symbol.for` key and client log name remain unchanged for
 compatibility. The node import-boundary regression check permits only the
 listed catalog exports and rejects legacy AAP client/contract imports and
 node-to-backend coupling.
+
+## Phase 4: APME import migration
+
+APME no longer imports, depends on or embeds this package. Use these existing
+owner/SDK packages instead:
+
+- Repository identity: `@ansible/backstage-apme-common/catalogEntity` and
+  `@ansible/backstage-apme-common/normalizeRepoUrl`.
+- Dev Spaces behavior: owner-local frontend helpers; generic URL utilities come
+  from `@ansible/portal-extension-common`.
+- Settings permissions: `@ansible/backstage-apme-common/permissions`; their
+  backend resource rules now live in APME's catalog module.
+- Git browsing APIs are defined in Content Management's
+  `@ansible/plugin-automation-content` frontend package. APME contributes its
+  own components through generic Portal contracts and retains an adapter for
+  the existing legacy API IDs; it does not import the content implementation.
+- Git/Collection permission definitions: Content Management's
+  `@ansible/automation-content-common/permissions`. APME's legacy redirect
+  requests the same repository-view permission through Backstage's generic
+  permission API, without registering another policy.
+- SCM clients and token resolution: `@ansible/portal-plugin-node`.
+
+The old `catalogEntity`, `devSpaces` and `permissionRules` entry points and the
+APME settings exports are removed in the same update as their repository
+consumers. Update external imports of those paths before using this revision.
+The unused legacy config-reading Dev Spaces helper is not moved; the content
+scaffolder's separate helper remains unchanged. Permission IDs/resource types,
+repository keys, API IDs and URL/token behavior are preserved.
+
+## Transitional browsing consumers
+
+Existing browsing pages still use the legacy frontend API, permission and SCM
+error subpaths while their separate page relocation is completed. Those paths
+forward to Content Management's canonical definitions; the SDK does not own
+Git-specific APIs, Collection models or feature permissions. Keep the required
+forwards until those consumers have migrated. AAP's reusable common library
+no longer forwards content permissions or depends on a content workspace.
 
 ## Related modules
 
@@ -150,3 +188,16 @@ node-to-backend coupling.
 - [AAP scaffolder module](scaffolder.md): resource creation and job launch actions.
 
 For provider-specific connection configuration, use the related module's guide.
+
+## Dev Spaces helper migration
+
+APME keeps its repository, branch and pull-request link policy in its frontend
+helpers. Content-development keeps its own Dev Spaces adapter and public helper
+exports. Neither feature imports the other's implementation. Only repository
+URL parsing and URL-fragment joining are shared through
+`@ansible/portal-extension-common`; their existing behavior is unchanged.
+
+External callers of the retired legacy `./devSpaces` subpath should use those
+generic SDK utilities with their own feature adapter. No APME Dev Spaces helper
+subpath is published. Opening a link does not register a service or create a
+workspace until the user follows it.
