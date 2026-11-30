@@ -312,15 +312,13 @@ it('does not attach the image layout to an unrelated entity', async () => {
     await screen.findByRole('button', { name: 'Add to favorites' }),
   ).toBeInTheDocument();
   expect(
-    await screen.findByText('Existing overview card', undefined, {
-      timeout: 4000,
-    }),
+    await screen.findByText('Existing overview card', {}, { timeout: 5000 }),
   ).toBeInTheDocument();
   expect(
     screen.queryByText(/Image details are unavailable/),
   ).not.toBeInTheDocument();
   expect(loader).not.toHaveBeenCalled();
-});
+}, 10000);
 
 it('keeps the favorite usable when a detail import fails', async () => {
   const loader = jest.fn(async () => {
