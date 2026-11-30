@@ -1,4 +1,5 @@
 import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ConfigReader } from '@backstage/config';
 import { configApiRef } from '@backstage/core-plugin-api';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
@@ -26,6 +27,7 @@ describe('SignInPage', () => {
   const render = async (
     authApi: jest.Mocked<AapAuthApiType>,
     onSignInSuccess = jest.fn(),
+    routeEntries?: string[],
   ) => {
     await renderInTestApp(
       <TestApiProvider
@@ -36,6 +38,7 @@ describe('SignInPage', () => {
       >
         <SignInPage onSignInSuccess={onSignInSuccess} />
       </TestApiProvider>,
+      { routeEntries },
     );
 
     return { onSignInSuccess };
@@ -81,5 +84,26 @@ describe('SignInPage', () => {
     });
     expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
     expect(screen.queryByText(/Login failed/i)).not.toBeInTheDocument();
+  });
+
+  it('allows retrying after an OAuth redirect error', async () => {
+    const authApi = createAuthApi();
+    authApi.getBackstageIdentity
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(identity);
+
+    const { onSignInSuccess } = await render(authApi, jest.fn(), [
+      '/?error=access_denied&error_description=Login%20denied',
+    ]);
+
+    expect(await screen.findByText('access_denied')).toBeInTheDocument();
+    expect(authApi.getBackstageIdentity).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    await waitFor(() => expect(onSignInSuccess).toHaveBeenCalledTimes(1));
+    expect(authApi.getBackstageIdentity).toHaveBeenNthCalledWith(2, {
+      instantPopup: true,
+    });
   });
 });
