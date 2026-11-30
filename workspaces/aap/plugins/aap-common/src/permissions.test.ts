@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { executionEnvironmentsViewPermission as ownedPermission } from '@ansible/automation-content-common/permissions';
+import { executionEnvironmentsViewPermission as ownedPermission } from '@ansible/portal-extension-common';
 
 import {
   executionEnvironmentsViewPermission,
@@ -93,13 +93,16 @@ describe('permissions', () => {
 });
 
 it('preserves shared permission identities and the registered permission set', () => {
-  const shared = jest.requireActual(
-    '@ansible/automation-content-common/permissions',
-  );
+  const shared = jest.requireActual('@ansible/portal-extension-common');
   expect(gitRepositoriesViewPermission).toBe(
     shared.gitRepositoriesViewPermission,
   );
   expect(collectionsViewPermission).toBe(shared.collectionsViewPermission);
+  expect(templatesViewPermission).toBe(shared.templatesViewPermission);
+  expect(historyViewPermission).toBe(shared.historyViewPermission);
+  expect(executionEnvironmentsBuildPermission).toBe(
+    shared.executionEnvironmentsBuildPermission,
+  );
   expect(ansiblePermissions).toEqual([
     executionEnvironmentsBuildPermission,
     executionEnvironmentsViewPermission,

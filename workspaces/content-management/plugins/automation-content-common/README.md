@@ -1,11 +1,6 @@
 # @ansible/automation-content-common
 
-## Legacy content contract migration
-
-The `./permissions` entry owns the existing Git Repository and collection read
-permissions alongside the existing EE grants. IDs and basic permission shapes
-remain unchanged. `./scm` exposes the existing SCM authentication error code;
-`./versions` exposes the existing content version comparison helper.
-Frontend repository extension and cache-control APIs are shared through the
-content-owned `@ansible/portal-scaffolder-react` library's dedicated subpaths.
-AAP template/history permissions remain with `@ansible/aap-common`.
+Shared Git Repository, collection and EE permissions are forwarded from
+`@ansible/portal-extension-common`, preserving IDs and object identity.
+`contentSyncPermission` remains content-owned. Git frontend connections live in
+`@ansible/portal-extension-api`; repository page ownership is content-management.

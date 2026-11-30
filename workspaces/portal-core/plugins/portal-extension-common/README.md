@@ -105,3 +105,10 @@ import {
 EXTENSION_POINTS.GIT_REPO_DETAIL_TABS; // 'rhaap.git-repository.detail.tabs'
 CONTENT_TYPES.PLAYBOOK_REPOSITORY; // 'playbook-repository'
 ```
+
+## Shared migration contracts
+
+The root exports preserve existing Ansible permission IDs and shapes, the SCM
+authentication error code, the version comparison helper and neutral Collection
+wire types. AAP and content compatibility exports forward to these same values.
+These contracts contain no feature implementation.

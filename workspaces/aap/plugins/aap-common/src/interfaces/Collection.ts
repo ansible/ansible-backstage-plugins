@@ -1,2 +1,5 @@
-/** @deprecated Import the neutral collection contract from @ansible/content-model. */
-export type { Collection, CollectionLinks } from '@ansible/content-model';
+/** @deprecated Import the neutral collection contract from @ansible/portal-extension-common. */
+export type {
+  Collection,
+  CollectionLinks,
+} from '@ansible/portal-extension-common';

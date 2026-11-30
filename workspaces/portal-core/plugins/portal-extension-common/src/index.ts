@@ -44,3 +44,7 @@ export type {
 
 export { CONTENT_TYPES, EXTENSION_POINTS } from './extensionPoints';
 export type { ContentTypeId, ExtensionPointId } from './extensionPoints';
+
+export * from './ansiblePermissions';
+export { compareVersions } from './versions';
+export type { Collection, CollectionLinks } from './collection';

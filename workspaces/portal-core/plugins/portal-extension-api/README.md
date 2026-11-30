@@ -222,3 +222,11 @@ Add to `dynamic-plugins.yaml`:
 ```
 
 See `docs/next/portal-sdk-rhdh-dynamic-plugin.md` for the full configuration guide.
+
+## Shared Git repository compatibility contracts
+
+`./gitRepositoriesCatalog` supplies the canonical repository cache API.
+`./gitRepositoriesExtensions` supplies the existing tab, action and column
+contracts. The root exports use the same objects. Feature owners provide the
+pages and behavior; these SDK contracts keep other workspaces independent.
+Build consumers and SDK from the same revision until these exports are published.
