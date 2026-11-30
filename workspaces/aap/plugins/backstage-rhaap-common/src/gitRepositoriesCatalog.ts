@@ -1,2 +1,4 @@
-/** @deprecated Import the content-owned frontend contract from @ansible/portal-extension-api/gitRepositoriesCatalog. */
-export * from '@ansible/portal-extension-api/gitRepositoriesCatalog';
+/** @deprecated Use the Content Management compatibility API. */
+// This legacy-only forward preserves the canonical feature API during migration.
+// eslint-disable-next-line no-restricted-imports
+export * from '@ansible/plugin-automation-content/gitRepositoriesCatalog';

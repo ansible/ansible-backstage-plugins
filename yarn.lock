@@ -215,6 +215,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ansible/aap-common@workspace:workspaces/aap/plugins/aap-common"
   dependencies:
+    "@ansible/automation-content-common": "workspace:^"
     "@ansible/content-development-common": "workspace:^"
     "@ansible/portal-extension-common": "workspace:^"
     "@backstage/cli": "npm:^0.36.0"
@@ -250,7 +251,6 @@ __metadata:
   resolution: "@ansible/automation-content-common@workspace:workspaces/content-management/plugins/automation-content-common"
   dependencies:
     "@ansible/content-model": "workspace:^"
-    "@ansible/portal-extension-common": "workspace:^"
     "@backstage/cli": "npm:0.36.5"
     "@backstage/plugin-permission-common": "npm:0.9.10"
     "@types/istanbul-lib-coverage": "npm:^2.0.6"
@@ -463,8 +463,9 @@ __metadata:
     "@ansible/aap-backend": "workspace:^"
     "@ansible/aap-common": "workspace:^"
     "@ansible/aap-node": "workspace:^"
+    "@ansible/automation-content-common": "workspace:^"
     "@ansible/content-development-common": "workspace:^"
-    "@ansible/portal-extension-api": "workspace:^"
+    "@ansible/plugin-automation-content": "workspace:^"
     "@ansible/portal-extension-common": "workspace:^"
     "@ansible/portal-plugin-node": "workspace:^"
     "@backstage/backend-dynamic-feature-service": "npm:0.8.6"
@@ -504,10 +505,10 @@ __metadata:
     yaml: "npm:^2.0.0"
     zod: "npm:^3.25.76 || ^4.0.0"
   peerDependencies:
-    "@ansible/portal-extension-api": "workspace:^"
+    "@ansible/plugin-automation-content": "workspace:^"
     react: "*"
   peerDependenciesMeta:
-    "@ansible/portal-extension-api":
+    "@ansible/plugin-automation-content":
       optional: true
   languageName: unknown
   linkType: soft
@@ -540,7 +541,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ansible/content-model@workspace:workspaces/content-management/plugins/content-model"
   dependencies:
-    "@ansible/portal-extension-common": "workspace:^"
     "@backstage/cli": "npm:0.36.5"
   languageName: unknown
   linkType: soft
@@ -629,6 +629,7 @@ __metadata:
     "@ansible/aap-common": "workspace:^"
     "@ansible/backstage-apme-common": "workspace:^"
     "@ansible/backstage-rhaap-common": "workspace:^"
+    "@ansible/plugin-automation-content": "workspace:^"
     "@ansible/portal-extension-host": "workspace:^"
     "@apme/ui-workflow": "https://github.com/ansible/apme/releases/download/v2026.9.3/apme-ui-workflow-2026.9.3.tgz"
     "@backstage/catalog-model": "npm:1.10.2"
@@ -1142,6 +1143,7 @@ __metadata:
     "@ansible/aap-app-auth": "workspace:^"
     "@ansible/aap-common": "workspace:^"
     "@ansible/backstage-rhaap-common": "workspace:^"
+    "@ansible/plugin-automation-content": "workspace:^"
     "@ansible/portal-plugin-sdk": "workspace:^"
     "@ansible/portal-scaffolder-common": "workspace:^"
     "@ansible/portal-scaffolder-react": "workspace:^"

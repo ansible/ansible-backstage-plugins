@@ -26,7 +26,6 @@
   ],
   "dependencies": {
     "@ansible/content-model": "workspace:^",
-    "@ansible/portal-extension-common": "workspace:^",
     "@backstage/plugin-permission-common": "0.9.10",
     "undici": "6.29.1"
   },
@@ -46,7 +45,8 @@
     "./permissions": "./src/permissions.ts",
     "./eeRepository": "./src/eeRepository.ts",
     "./package.json": "./package.json",
-    "./testing-tls": "./src/testing/tlsCertificates.ts"
+    "./testing-tls": "./src/testing/tlsCertificates.ts",
+    "./constants": "./src/constants.ts"
   },
   "typesVersions": {
     "*": {
@@ -58,6 +58,9 @@
       ],
       "testing-tls": [
         "src/testing/tlsCertificates.ts"
+      ],
+      "constants": [
+        "src/constants.ts"
       ]
     }
   }

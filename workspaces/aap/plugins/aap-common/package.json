@@ -41,6 +41,7 @@
     "postpack": "backstage-cli package postpack"
   },
   "dependencies": {
+    "@ansible/automation-content-common": "workspace:^",
     "@ansible/content-development-common": "workspace:^",
     "@ansible/portal-extension-common": "workspace:^",
     "@backstage/integration": "^2.0.0",

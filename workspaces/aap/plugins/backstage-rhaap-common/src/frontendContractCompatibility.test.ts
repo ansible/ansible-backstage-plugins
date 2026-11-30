@@ -1,32 +1,31 @@
 import * as legacyExtensions from './gitRepositoriesExtensions';
-import * as sdkExtensions from '@ansible/portal-extension-api/gitRepositoriesExtensions';
+import * as contentExtensions from '@ansible/plugin-automation-content/gitRepositoriesExtensions';
 import * as legacyCatalog from './gitRepositoriesCatalog';
-import * as sdkCatalog from '@ansible/portal-extension-api/gitRepositoriesCatalog';
+import * as contentCatalog from '@ansible/plugin-automation-content/gitRepositoriesCatalog';
 import { SCM_INTEGRATION_AUTH_FAILED_CODE as legacyScmCode } from './constants';
 import { gitRepositoriesViewPermission as legacyPermission } from './permissions';
-import {
-  SCM_INTEGRATION_AUTH_FAILED_CODE,
-  gitRepositoriesViewPermission,
-} from '@ansible/portal-extension-common';
+import { gitRepositoriesViewPermission } from '@ansible/automation-content-common/permissions';
+
+import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/automation-content-common/constants';
 
 it('forwards frontend API objects without creating another reference or default', () => {
   expect(legacyExtensions.gitRepositoriesExtensionsApiRef).toBe(
-    sdkExtensions.gitRepositoriesExtensionsApiRef,
+    contentExtensions.gitRepositoriesExtensionsApiRef,
   );
   expect(legacyExtensions.DefaultGitRepositoriesExtensionsApi).toBe(
-    sdkExtensions.DefaultGitRepositoriesExtensionsApi,
+    contentExtensions.DefaultGitRepositoriesExtensionsApi,
   );
   expect(legacyExtensions.defaultGitRepositoriesExtensionsApiFactory).toBe(
-    sdkExtensions.defaultGitRepositoriesExtensionsApiFactory,
+    contentExtensions.defaultGitRepositoriesExtensionsApiFactory,
   );
   expect(legacyCatalog.gitRepositoriesCatalogApiRef).toBe(
-    sdkCatalog.gitRepositoriesCatalogApiRef,
+    contentCatalog.gitRepositoriesCatalogApiRef,
   );
   expect(legacyCatalog.DefaultGitRepositoriesCatalogApi).toBe(
-    sdkCatalog.DefaultGitRepositoriesCatalogApi,
+    contentCatalog.DefaultGitRepositoriesCatalogApi,
   );
   expect(legacyCatalog.defaultGitRepositoriesCatalogApiFactory).toBe(
-    sdkCatalog.defaultGitRepositoriesCatalogApiFactory,
+    contentCatalog.defaultGitRepositoriesCatalogApiFactory,
   );
 });
 

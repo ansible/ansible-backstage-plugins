@@ -90,6 +90,3 @@ export type {
   PortalEntitlementsApi,
   EntitlementDecision,
 } from './entitlements';
-
-export * from './gitRepositoriesCatalog';
-export * from './gitRepositoriesExtensions';

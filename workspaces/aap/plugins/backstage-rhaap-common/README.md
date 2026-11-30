@@ -1,18 +1,18 @@
 # @ansible/backstage-rhaap-common
 
-Welcome to the common package for the backstage-rhaap plugin!
+Deprecated compatibility package. New AAP code uses aap-common, aap-node and
+an explicitly installed aap-backend. Remaining content code is migrated by the
+following owner-specific PRs in this stack.
 
-_This plugin was created through the Backstage CLI_
+## Legacy frontend compatibility
 
-## Legacy Git Repository frontend imports
+Git repository API definitions belong to Content Management in
+`@ansible/plugin-automation-content/gitRepositoriesExtensions` and
+`@ansible/plugin-automation-content/gitRepositoriesCatalog`. Legacy subpaths
+forward the exact same API objects, preserving their identifiers and defaults.
+Frontend installations using these forwards require the content frontend package;
+backend-only consumers do not. Build these packages from matching repository
+revisions and deploy them together. Package versions are unchanged.
 
-The `./gitRepositoriesCatalog` and `./gitRepositoriesExtensions` entry points
-forward to the matching `@ansible/portal-extension-api` subpaths. Frontend
-consumers must install that SDK package; backend-only consumers do not need it.
-The optional peer does not make the SDK optional when using these frontend APIs.
-
-These forwards preserve the existing API reference objects and defaults. Build
-the SDK, legacy package and consumers from the same repository revision. The
-published alpha.1 SDK does not yet export these subpaths; matching version
-numbers alone do not establish artifact compatibility. No package version is
-changed here. External consumers need a coordinated SDK publication.
+The browsing UI migration is coordinated with the Content Management frontend
+work. This compatibility surface is temporary, not a generic SDK contract.

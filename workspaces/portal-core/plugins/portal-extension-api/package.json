@@ -13,9 +13,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./alpha": "./src/alpha.ts",
-    "./package.json": "./package.json",
-    "./gitRepositoriesCatalog": "./src/gitRepositoriesCatalog.ts",
-    "./gitRepositoriesExtensions": "./src/gitRepositoriesExtensions.ts"
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public",
@@ -63,15 +61,5 @@
   },
   "files": [
     "dist"
-  ],
-  "typesVersions": {
-    "*": {
-      "gitRepositoriesCatalog": [
-        "src/gitRepositoriesCatalog.ts"
-      ],
-      "gitRepositoriesExtensions": [
-        "src/gitRepositoriesExtensions.ts"
-      ]
-    }
-  }
+  ]
 }
