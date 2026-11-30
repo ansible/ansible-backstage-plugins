@@ -94,6 +94,10 @@ export class EEEntityProvider implements EntityProvider, CatalogEntityProvider {
 
       try {
         assertLockHeld();
+        // Consumers may perform catalog writes before returning control to the
+        // provider, so make the lease non-reclaimable before invoking them.
+        await lock.beginMutation();
+        assertLockHeld();
         return await operation(mutation);
       } finally {
         active = false;

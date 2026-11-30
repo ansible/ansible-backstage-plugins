@@ -4,9 +4,12 @@
 import { EEEntityProvider } from './EEEntityProvider';
 import { EntityProviderConnection } from '@backstage/plugin-catalog-node';
 import type { Entity } from '@backstage/catalog-model';
-import { mockServices } from '@backstage/backend-test-utils';
+import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
 import type { EERegistrationLock } from '../EERegistrationLock';
+import { createEERegistrationLock } from '../EERegistrationLock';
 import type { CatalogEntityMutation } from '@ansible/portal-plugin-node';
+
+const testDatabases = TestDatabases.create({ ids: ['SQLITE_3'] });
 
 describe('EEEntityProvider', () => {
   let provider: EEEntityProvider;
@@ -107,6 +110,95 @@ describe('EEEntityProvider', () => {
       });
       expect(lock.completeRegistration).toHaveBeenCalledTimes(1);
     });
+
+    it.each(['removeEntityByUid', 'removeLocationById'] as const)(
+      'prevents lock reclamation while %s is pending',
+      async deleteOperation => {
+        const knex = await testDatabases.init('SQLITE_3');
+        const database = { getClient: async () => knex } as any;
+        const firstLock = createEERegistrationLock(database);
+        const secondLock = createEERegistrationLock(database);
+        await Promise.all([firstLock.initialize(), secondLock.initialize()]);
+
+        const firstProvider = new EEEntityProvider(logger);
+        firstProvider.initializeRegistrationLock(firstLock);
+        await firstProvider.connect(mockConnection);
+        const secondProvider = new EEEntityProvider(logger);
+        secondProvider.initializeRegistrationLock(secondLock);
+        await secondProvider.connect(mockConnection);
+
+        let signalDeletionStarted!: () => void;
+        let releaseDeletion!: () => void;
+        const deletionStarted = new Promise<void>(resolve => {
+          signalDeletionStarted = resolve;
+        });
+        const deletionGate = new Promise<void>(resolve => {
+          releaseDeletion = resolve;
+        });
+        const catalog = {
+          removeEntityByUid: jest.fn(async () => {
+            signalDeletionStarted();
+            await deletionGate;
+          }),
+          removeLocationById: jest.fn(async () => {
+            signalDeletionStarted();
+            await deletionGate;
+          }),
+        };
+        const removeFromCatalog =
+          deleteOperation === 'removeEntityByUid'
+            ? () => catalog.removeEntityByUid()
+            : () => catalog.removeLocationById();
+        const entityRef = 'component:default/test-ee';
+        const firstOperation = firstProvider.withEntityMutation(
+          { entityRef },
+          async mutation => {
+            await removeFromCatalog();
+            await mutation.clearRegistration();
+          },
+        );
+        let secondOperation: Promise<void> | undefined;
+
+        try {
+          await deletionStarted;
+          const activeLease = await knex('ee_registration_lock_leases')
+            .where({ entity_ref: entityRef })
+            .first('owner', 'mutation_in_progress');
+          expect(Boolean(activeLease?.mutation_in_progress)).toBe(true);
+
+          await knex('ee_registration_lock_leases')
+            .where({ entity_ref: entityRef })
+            .update({ lease_expires_at: 0 });
+
+          let secondOwnerEntered = false;
+          secondOperation = secondProvider.withEntityMutation(
+            { entityRef },
+            async mutation => {
+              secondOwnerEntered = true;
+              await mutation.clearRegistration();
+            },
+          );
+
+          await new Promise(resolve => setTimeout(resolve, 125));
+          expect(secondOwnerEntered).toBe(false);
+          expect(catalog[deleteOperation]).toHaveBeenCalledTimes(1);
+
+          await knex('ee_registration_lock_leases')
+            .where({ entity_ref: entityRef, owner: activeLease.owner })
+            .update({ lease_expires_at: Date.now() + 60_000 });
+          releaseDeletion();
+          await Promise.all([firstOperation, secondOperation]);
+          expect(secondOwnerEntered).toBe(true);
+        } finally {
+          releaseDeletion();
+          await Promise.allSettled([
+            firstOperation,
+            ...(secondOperation ? [secondOperation] : []),
+          ]);
+          await knex.destroy();
+        }
+      },
+    );
 
     it('clears only provider bookkeeping when catalog cleanup was done by the consumer', async () => {
       await provider.connect(mockConnection);
