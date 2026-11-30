@@ -20,7 +20,7 @@
     "lint": "backstage-cli package lint",
     "test": "backstage-cli package test",
     "clean": "backstage-cli package clean",
-    "export-dynamic": "yarn run rhdh-cli plugin export --embed-package @ansible/automation-content-common --embed-package @ansible/content-model --embed-package @ansible/content-type-execution-environment"
+    "export-dynamic": "yarn run -T rhdh-cli plugin export --embed-package @ansible/automation-content-common --embed-package @ansible/content-model --embed-package @ansible/content-type-execution-environment"
   },
   "files": [
     "dist",
@@ -38,7 +38,6 @@
     "@backstage/plugin-catalog-node": "2.2.4"
   },
   "devDependencies": {
-    "@backstage/cli": "0.36.5",
-    "@red-hat-developer-hub/cli": "1.10.8"
+    "@backstage/cli": "0.36.5"
   }
 }
