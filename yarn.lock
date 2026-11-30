@@ -517,7 +517,6 @@ __metadata:
   resolution: "@ansible/content-development-common@workspace:workspaces/content-development/plugins/content-development-common"
   dependencies:
     "@ansible/portal-plugin-node": "workspace:^"
-    "@ansible/portal-scaffolder-common": "workspace:^"
     "@backstage/backend-plugin-api": "npm:1.10.0"
     "@backstage/catalog-model": "npm:1.10.2"
     "@backstage/cli": "npm:0.36.2"

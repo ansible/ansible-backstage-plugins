@@ -79,8 +79,9 @@ singleton. Library packages are not standalone page plugins.
 - `@ansible/content-development-common` owns the Scaffolder-facing EE lifecycle
   service contract and keeps compatibility exports for the SCM clients now
   provided by `@ansible/portal-plugin-node`.
-- `@ansible/portal-scaffolder-common` owns shared scaffolder types, including
-  collection autocomplete types.
+- `@ansible/portal-scaffolder-common` owns shared scaffolder route paths and EE
+  build wire types. Collection discovery autocomplete types live in
+  `@ansible/content-development-common` until #1158.
 - `@ansible/plugin-scaffolder-backend-module-content-development` owns
   creator actions, EE lifecycle coordination and collection autocomplete.
 - `@ansible/backstage-plugin-catalog-backend-module-content` owns PAH, Git, and
