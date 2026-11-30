@@ -434,6 +434,21 @@ catalog:
 
 **Shim:** `catalog-backend-module-rhaap` continues to read only `catalog.providers.rhaap` until removed.
 
+Cut over the config and module bundle together. The shim rejects a configured
+`catalog.providers.content` root (including an empty one), because APME and EE
+consumers prefer that root while the shim would still ingest `rhaap` sources.
+The split AAP module also rejects a configured `aap` root without identity sync
+when legacy identity publishers remain under `rhaap`. Move `sync.orgsUsersTeams`
+to `aap`, or leave the `aap` root unset to retain the legacy fallback.
+Conversely, the shim rejects moving identity publishers exclusively to `aap`
+before replacing the shim with the split AAP module.
+
+Custom hosts using `AAPEntityProvider.fromConfig` with an injected task runner
+can still omit the sync block. Every runner-activated environment must use the
+sign-in identity mode and organizations included in the provisioning/membership
+scope. Conflicting runner environments fail before providers are created; add
+explicit `sync.orgsUsersTeams` blocks for all intended identity environments.
+
 #### _(Research)_ alternate config layout — separate EE catalog module
 
 | Old / monolithic | Keys under _(research)_ `catalog.providers.self-service-ee` | Module _(research)_                       |

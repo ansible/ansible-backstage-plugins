@@ -472,6 +472,79 @@ describe('AAPEntityProvider', () => {
     );
   });
 
+  it.each([
+    { multiOrgEnabled: true, orgs: ['Default'] },
+    { multiOrgEnabled: false, orgs: ['Engineering'] },
+  ])(
+    'rejects runner-only identity outside the sign-in/JIT scope: %j',
+    extra => {
+      const config = new ConfigReader({
+        catalog: {
+          providers: {
+            rhaap: {
+              identity: { orgs: ['Default'], sync: { orgsUsersTeams: {} } },
+              custom: extra,
+            },
+          },
+        },
+        ansible: {
+          rhaap: { baseUrl: 'https://rhaap.test', token: 'testtoken' },
+        },
+      });
+      expect(() =>
+        AAPEntityProvider.fromConfig(config, mockAnsibleService, {
+          logger: mockServices.logger.mock(),
+          schedule: new PersistingTaskRunner(),
+        }),
+      ).toThrow(/Caller-supplied identity runner for "custom"/);
+    },
+  );
+
+  it('rejects mixed runner-only identity modes even with no YAML publishers', () => {
+    const config = new ConfigReader({
+      catalog: {
+        providers: {
+          rhaap: {
+            first: { orgs: ['Default'], multiOrgEnabled: false },
+            second: { orgs: ['Engineering'], multiOrgEnabled: true },
+          },
+        },
+      },
+      ansible: { rhaap: { baseUrl: 'https://rhaap.test', token: 'testtoken' } },
+    });
+    expect(() =>
+      AAPEntityProvider.fromConfig(config, mockAnsibleService, {
+        logger: mockServices.logger.mock(),
+        schedule: new PersistingTaskRunner(),
+      }),
+    ).toThrow(/Caller-supplied identity runner/);
+  });
+
+  it('keeps runner-only environments already covered by the sign-in/JIT scope', () => {
+    const config = new ConfigReader({
+      catalog: {
+        providers: {
+          rhaap: {
+            identity: { orgs: ['Default'], sync: { orgsUsersTeams: {} } },
+            custom: { orgs: ['Default'] },
+            disabled: {
+              multiOrgEnabled: true,
+              orgs: ['Other'],
+              sync: { orgsUsersTeams: { enabled: false } },
+            },
+          },
+        },
+      },
+      ansible: { rhaap: { baseUrl: 'https://rhaap.test', token: 'testtoken' } },
+    });
+    expect(
+      AAPEntityProvider.fromConfig(config, mockAnsibleService, {
+        logger: mockServices.logger.mock(),
+        schedule: new PersistingTaskRunner(),
+      }),
+    ).toHaveLength(2);
+  });
+
   it('uses an injected task runner when the identity sync block is omitted', () => {
     const config = new ConfigReader({
       catalog: {

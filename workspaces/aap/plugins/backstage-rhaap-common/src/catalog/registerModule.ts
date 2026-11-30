@@ -33,9 +33,15 @@ import type {
   ContentCatalogRegistration,
 } from './contentProviderContracts';
 import {
+  CATALOG_PROVIDERS_AAP,
+  CATALOG_PROVIDERS_CONTENT,
   catalogProvidersConfigRootForSlice,
+  envPublishesAapIdentity,
+  legacyRootPublishesAapIdentity,
   runWithCatalogProvidersConfigRoot,
 } from './catalogProviderConfig';
+import { InputError } from '@backstage/errors';
+import type { Config } from '@backstage/config';
 import {
   assertCatalogModuleSliceAllowed,
   type CatalogModuleSlice,
@@ -52,6 +58,42 @@ function includesContent(slice: CatalogModuleSlice): boolean {
 
 function includesEe(slice: CatalogModuleSlice): boolean {
   return slice === 'all' || slice === 'ee' || slice === 'content';
+}
+
+function assertCatalogConfigCutover(
+  config: Config,
+  slice: CatalogModuleSlice,
+): void {
+  // The shim ingests only rhaap; downstream content consumers prefer content.
+  if (slice === 'all' && config.has(CATALOG_PROVIDERS_CONTENT)) {
+    throw new InputError(
+      'catalog.providers.content requires catalog-backend-module-content. Remove the content root while using the rhaap shim, or switch to the split catalog modules.',
+    );
+  }
+  if (!includesAap(slice)) return;
+  const aapConfig = config.getOptionalConfig(CATALOG_PROVIDERS_AAP);
+  const aapPublishesIdentity = aapConfig
+    ?.keys()
+    .some(key => envPublishesAapIdentity(aapConfig.getConfig(key)));
+  if (
+    slice === 'aap' &&
+    aapConfig &&
+    !aapPublishesIdentity &&
+    legacyRootPublishesAapIdentity(config)
+  ) {
+    throw new InputError(
+      'catalog.providers.aap is set but identity sync is still configured only under catalog.providers.rhaap. Move sync.orgsUsersTeams to aap, or remove the aap root to use the legacy fallback.',
+    );
+  }
+  if (
+    slice === 'all' &&
+    aapPublishesIdentity &&
+    !legacyRootPublishesAapIdentity(config)
+  ) {
+    throw new InputError(
+      'The rhaap shim cannot publish identity sync configured only under catalog.providers.aap. Keep sync.orgsUsersTeams under rhaap until switching to catalog-backend-module-aap.',
+    );
+  }
 }
 
 export interface CreateCatalogModuleOptions {
@@ -104,6 +146,7 @@ export function createCatalogModule(options: CreateCatalogModuleOptions) {
           signals,
           database,
         }) {
+          assertCatalogConfigCutover(config, slice);
           assertCatalogModuleSliceAllowed(moduleId, slice);
 
           if (deprecated) {

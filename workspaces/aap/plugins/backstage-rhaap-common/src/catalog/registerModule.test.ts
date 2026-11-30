@@ -214,6 +214,143 @@ describe('createCatalogModule', () => {
     }
   });
 
+  it.each([{}, { development: { sync: { jobTemplates: { enabled: true } } } }])(
+    'rejects an AAP root that hides legacy identity publishers: %j',
+    async aap => {
+      await expect(
+        startTestBackend({
+          features: [
+            catalogPlugin,
+            createCatalogModule({ moduleId: 'aap', slice: 'aap' }),
+            ansibleServiceFactory,
+            mockSignalsServiceFactory,
+            mockServices.rootConfig.factory({
+              data: {
+                ansible: {
+                  rhaap: {
+                    baseUrl: 'https://aap.example.test',
+                    token: 'test-token',
+                  },
+                },
+                catalog: {
+                  providers: {
+                    aap,
+                    rhaap: {
+                      development: { sync: { orgsUsersTeams: {} } },
+                    },
+                  },
+                },
+              },
+            }),
+          ],
+        }),
+      ).rejects.toThrow(/identity sync is still configured only under/);
+      expect(AAPEntityProvider.fromConfig).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([{}, { development: { sync: { ansibleGitContents: {} } } }])(
+    'rejects a content root while the shim is active: %j',
+    async content => {
+      await expect(
+        startTestBackend({
+          features: [
+            catalogPlugin,
+            createCatalogModule({
+              moduleId: 'rhaap',
+              slice: 'all',
+              contentCatalogRegistration: mockContentRegistration,
+            }),
+            ansibleServiceFactory,
+            mockSignalsServiceFactory,
+            mockServices.rootConfig.factory({
+              data: {
+                ansible: {
+                  rhaap: {
+                    baseUrl: 'https://aap.example.test',
+                    token: 'test-token',
+                  },
+                },
+                catalog: { providers: { content, rhaap: { development: {} } } },
+              },
+            }),
+          ],
+        }),
+      ).rejects.toThrow(/content requires catalog-backend-module-content/);
+      expect(mockContentRegistration.createProviders).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects moving identity to aap before replacing the shim', async () => {
+    await expect(
+      startTestBackend({
+        features: [
+          catalogPlugin,
+          createCatalogModule({
+            moduleId: 'rhaap',
+            slice: 'all',
+            contentCatalogRegistration: mockContentRegistration,
+          }),
+          ansibleServiceFactory,
+          mockSignalsServiceFactory,
+          mockServices.rootConfig.factory({
+            data: {
+              ansible: {
+                rhaap: {
+                  baseUrl: 'https://aap.example.test',
+                  token: 'test-token',
+                },
+              },
+              catalog: {
+                providers: {
+                  aap: { development: { sync: { orgsUsersTeams: {} } } },
+                  rhaap: {},
+                },
+              },
+            },
+          }),
+        ],
+      }),
+    ).rejects.toThrow(/shim cannot publish identity sync/);
+    expect(AAPEntityProvider.fromConfig).not.toHaveBeenCalled();
+  });
+
+  it('allows the split content module with leftover legacy configuration', async () => {
+    const backend = await startTestBackend({
+      features: [
+        catalogPlugin,
+        createCatalogModule({
+          moduleId: 'content',
+          slice: 'content',
+          contentCatalogRegistration: mockContentRegistration,
+        }),
+        ansibleServiceFactory,
+        mockSignalsServiceFactory,
+        mockServices.rootConfig.factory({
+          data: {
+            ansible: {
+              rhaap: {
+                baseUrl: 'https://aap.example.test',
+                token: 'test-token',
+              },
+            },
+            catalog: {
+              providers: {
+                content: { development: {} },
+                rhaap: { legacy: {} },
+              },
+            },
+          },
+        }),
+      ],
+    });
+    try {
+      expect(mockContentRegistration.createProviders).toHaveBeenCalled();
+    } finally {
+      await backend.stop();
+    }
+  });
+
   it('registers AAP entity providers from catalog.providers.aap with rhaap fallback', async () => {
     const { AAPEntityProvider: ActualAAPEntityProvider } = jest.requireActual(
       './providers/AAPEntityProvider',

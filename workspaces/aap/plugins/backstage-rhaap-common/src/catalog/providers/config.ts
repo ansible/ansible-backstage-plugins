@@ -6,7 +6,38 @@ import type { Config } from '@backstage/config';
 import { InputError } from '@backstage/errors';
 import { resolveActiveOrganizations } from '@ansible/aap-node';
 import type { AapConfig, PAHRepositoryConfig } from './types';
-import { getResolvedCatalogProvidersConfig } from '../catalogProviderConfig';
+import {
+  envPublishesAapIdentity,
+  getResolvedAapProvidersConfig,
+  getResolvedCatalogProvidersConfig,
+  isAapMultiOrgEnabled,
+} from '../catalogProviderConfig';
+
+/** An injected runner must not publish identities outside the auth/JIT scope. */
+function assertRunnerIdentityScope(config: Config, providers: Config): void {
+  const identityRoot = getResolvedAapProvidersConfig(config);
+  const identityEnvs =
+    identityRoot?.keys().map(key => identityRoot.getConfig(key)) ?? [];
+  const publishers = identityEnvs.filter(envPublishesAapIdentity);
+  const scopedEnvs = publishers.length > 0 ? publishers : identityEnvs;
+  const organizations = new Set(
+    scopedEnvs.flatMap(env => resolveActiveOrganizations(env)),
+  );
+  const mode = isAapMultiOrgEnabled(config);
+  for (const key of providers.keys()) {
+    const env = providers.getConfig(key);
+    if (env.getOptionalBoolean('sync.orgsUsersTeams.enabled') === false)
+      continue;
+    if (
+      (env.getOptionalBoolean('multiOrgEnabled') ?? false) !== mode ||
+      resolveActiveOrganizations(env).some(org => !organizations.has(org))
+    ) {
+      throw new InputError(
+        `Caller-supplied identity runner for "${key}" disagrees with the sign-in identity mode or provisioning organization scope. Configure sync.orgsUsersTeams explicitly for every identity environment and align the aap/rhaap roots.`,
+      );
+    }
+  }
+}
 
 export function readAapApiEntityConfigs(
   config: Config,
@@ -19,6 +50,9 @@ export function readAapApiEntityConfigs(
   });
   if (!providerConfigs) {
     return [];
+  }
+  if (syncEntity === 'orgsUsersTeams' && options?.allowMissingSchedule) {
+    assertRunnerIdentityScope(config, providerConfigs);
   }
   return providerConfigs
     .keys()
