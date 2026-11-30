@@ -42,7 +42,9 @@ export interface Config {
         };
       };
       /** Legacy fallback — prefer `aap` for split deployments */
-      rhaap?: Record<string, unknown>;
+      rhaap?: {
+        [authEnv: string]: unknown;
+      };
     };
   };
   ansible: {
