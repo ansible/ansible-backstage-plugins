@@ -5,6 +5,7 @@ import ExtensionIcon from '@material-ui/icons/Extension';
 import LibraryBooks from '@material-ui/icons/LibraryBooks';
 import CreateComponentIcon from '@material-ui/icons/AddCircleOutline';
 import CategoryIcon from '@material-ui/icons/Category';
+import SecurityIcon from '@material-ui/icons/Security';
 import LogoFull from './LogoFull';
 import LogoIcon from './LogoIcon';
 import {
@@ -24,7 +25,6 @@ import {
   useSidebarOpenState,
   Link,
 } from '@backstage/core-components';
-import HistoryIcon from '@material-ui/icons/History';
 import MenuIcon from '@material-ui/icons/Menu';
 import CodeIcon from '@material-ui/icons/Code';
 import SearchIcon from '@material-ui/icons/Search';
@@ -93,12 +93,8 @@ export const Root = ({ children }: PropsWithChildren<{}>) => (
           {/* Content discovery (execution environments, collections) from the
               configured OCI registries — /automation-content */}
           <AutomationContentSidebarItem />
+          <SidebarItem icon={SecurityIcon} to="/compliance" text="Compliance" />
           <SidebarItem icon={HomeIcon} to="/create" text="Self-service" />
-          <SidebarItem
-            icon={HistoryIcon}
-            to="/self-service/create/tasks"
-            text="History"
-          />
           <SidebarItem
             icon={MenuIcon}
             to="/self-service/ee"
