@@ -29,6 +29,30 @@ Both backend packages are registered in the development backend at
 configuration lives under `catalog.providers.automationContent` in the root
 `app-config.yaml` (disabled by default).
 
+## Dynamic plugin exports
+
+The three installable plugins use the repository's pinned RHDH CLI 2.1.2 through
+`yarn run -T rhdh-cli`. They do not install separate workspace-local CLI versions.
+Build their workspace dependencies first, then export from the repository root:
+
+```bash
+yarn workspace @ansible/plugin-automation-content export-dynamic --clean
+yarn workspace @ansible/plugin-automation-content-backend export-dynamic --clean
+yarn workspace @ansible/plugin-catalog-backend-module-automation-content export-dynamic --clean
+```
+
+The frontend export targets the native frontend system (NFS), with its `./alpha`
+feature, `dist/mf-manifest.json` and `dist/remoteEntry.js`. CLI 2.1 does not produce
+legacy Scalprum assets. Deploy these exports in an NFS host such as RHDH 2.1.
+Deployments that still need Scalprum must retain a compatible earlier artifact.
+The source frontend's existing legacy exports are unchanged.
+
+Keep each package's explicit embed arguments when changing export tooling.
+Install the backend plugin and catalog module alongside their required host
+services. Use the integrity values from the actual packed archives during RHDH
+validation, and verify catalog discovery, backend routes and native frontend
+registration before publishing new dynamic artifacts.
+
 ## EE discovery developer preview
 
 The deployment configuration below defaults EE discovery to off.
