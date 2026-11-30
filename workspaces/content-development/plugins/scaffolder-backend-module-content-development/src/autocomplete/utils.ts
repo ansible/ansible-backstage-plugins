@@ -8,7 +8,7 @@ import { AuthenticationError, NotAllowedError } from '@backstage/errors';
 import type {
   Collections,
   SourceVersionDetail,
-} from '@ansible/content-development-common';
+} from '@ansible/portal-scaffolder-common';
 
 const COLLECTIONS_CACHE_TTL_MS = 60_000;
 const COLLECTIONS_CACHE_MAX_ENTRIES = 100;
@@ -128,7 +128,7 @@ export function buildCollectionsFromCatalogEntities(
       const detail: SourceVersionDetail = {
         ref,
         version,
-        label: ref && version ? `${ref} / ${version}` : (version ?? ref),
+        label: ref && version ? `${ref} / ${version}` : version ?? ref,
         ...(source ? { source } : {}),
       };
       const isDuplicate = versions.some(
@@ -245,7 +245,7 @@ export async function getCollections(options: {
       return { results: [] as Collections[] };
     }
     const body = await response.json();
-    const entities = Array.isArray(body) ? body : (body?.items ?? []);
+    const entities = Array.isArray(body) ? body : body?.items ?? [];
     const result = {
       results: buildCollectionsFromCatalogEntities(entities),
     };

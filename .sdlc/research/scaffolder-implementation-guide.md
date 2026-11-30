@@ -70,7 +70,8 @@ workspaces/
 │   └── scaffolder-backend-module-aap/                   # AAP actions + AAP autocomplete
 │
 └── content-development/plugins/
-    ├── content-development-common/                      # creator client and Scaffolder-facing lifecycle contract
+    ├── content-development-common/                      # Scaffolder-facing EE lifecycle contract and compatibility exports
+    ├── portal-scaffolder-common/                         # shared scaffolder schemas, routes, and types
     └── scaffolder-backend-module-content-development/  # creator CLI / ADT actions + autocomplete
 
 workspaces/content-management/plugins/
@@ -110,9 +111,9 @@ workspaces/content-management/plugins/
 
 ### 3.2 `backstage-rhaap-common` dependency edge and config reads
 
-The content-development scaffolder module imports creator/SCM clients and EE lifecycle contracts from `@ansible/content-development-common`. The AAP common package retains a compatibility re-export for existing consumers, but the content-development packages do not depend on `@ansible/backstage-rhaap-common`.
+The content-development scaffolder module uses the Scaffolder-facing EE lifecycle contract from `@ansible/content-development-common`, generic SCM clients and the catalog-provider registry from `@ansible/portal-plugin-node`, and collection autocomplete types from `@ansible/portal-scaffolder-common`. `@ansible/content-development-common` retains compatibility exports for SCM consumers; content-development packages do not depend on `@ansible/backstage-rhaap-common`.
 
-**Phase 1 ownership:** `@ansible/content-development-common` owns the creator/SCM client and the Scaffolder-facing EE lifecycle service ref. The content-development scaffolder module owns the lifecycle adapter. `@ansible/backstage-plugin-catalog-backend-module-content` owns the EE provider and its factory/registration alongside PAH and Git providers. The adapter discovers the provider through the generic registry in `@ansible/portal-plugin-node`; that SDK package contains no EE-specific contract or identifier.
+**Current ownership:** `@ansible/content-development-common` owns the Scaffolder-facing EE lifecycle service contract and ref. The content-development scaffolder module owns the lifecycle adapter. `@ansible/backstage-plugin-catalog-backend-module-content` owns the EE provider and its factory/registration alongside PAH and Git providers. The adapter discovers the provider through the generic registry in `@ansible/portal-plugin-node`; that SDK package contains no EE-specific contract or identifier. `@ansible/portal-scaffolder-common` owns collection autocomplete types shared by scaffolder code.
 
 `createEEDefinition.ts` is ~1240 lines containing PAH repo identifiers, SCM provider/host/org/repo parsing, galaxy server config, and semver-based collection merging. It depends on creator-service / ADT configuration and now lives in content development. Its remaining AAP/catalog configuration reads are transitional and should be extracted behind a content-side contract in a follow-up.
 
@@ -200,7 +201,7 @@ Capture a machine-readable inventory before changing anything.
 | Register all `ansible:*` and `rhaap:*` action IDs                                  | ✅     |
 | Register autocomplete resources (`collections`, `collection_sources`, …)           | ✅     |
 | Document provider migration from `aap-api-cloud` to `aap-api` and `portal-catalog` | ✅     |
-| Capture the picker↔action source-string format as an explicit contract (§1.4)     | ✅     |
+| Capture the picker↔action source-string format as an explicit contract (§1.4)      | ✅     |
 
 ### Phase 1 PR series — Final ownership split and EE lifecycle replacement (#992–#999)
 
