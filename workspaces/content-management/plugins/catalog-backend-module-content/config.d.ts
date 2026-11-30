@@ -73,7 +73,9 @@ export interface Config {
         };
       };
       /** Legacy fallback — prefer `content` for split deployments */
-      rhaap?: Record<string, unknown>;
+      rhaap?: {
+        [authEnv: string]: unknown;
+      };
     };
   };
   /**
