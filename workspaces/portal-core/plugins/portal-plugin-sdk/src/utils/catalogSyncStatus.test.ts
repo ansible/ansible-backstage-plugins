@@ -33,6 +33,80 @@ beforeEach(() => {
   _resetSplitOnlyCache();
 });
 
+describe.each([
+  {
+    name: 'AAP',
+    load: fetchCatalogAapSyncStatus,
+    query: 'aap_entities',
+    split: 'aap',
+    payload: {
+      aap: {
+        orgsUsersTeams: { lastSync: null, syncInProgress: false },
+        jobTemplates: { lastSync: null, syncInProgress: false },
+      },
+    },
+  },
+  {
+    name: 'content',
+    load: fetchCatalogContentSyncStatus,
+    query: 'ansible_contents',
+    split: 'content',
+    payload: { content: { providers: [], syncInProgress: false } },
+  },
+])('$name route discovery cache', ({ load, query, split, payload }) => {
+  it('reuses a 404 decision across calls but isolates different catalog base URLs', async () => {
+    const bases = [
+      'http://first.test/api/catalog',
+      'http://second.test/api/catalog',
+    ];
+    const fetchApi = mockFetchApi(
+      Object.fromEntries(
+        bases.flatMap(base => [
+          [
+            `${base}/ansible/sync/status?${query}=true`,
+            async () => ({ ok: false, status: 404, body: {} }),
+          ],
+          [
+            `${base}/ansible/sync/status/${split}`,
+            async () => ({ ok: true, status: 200, body: payload }),
+          ],
+        ]),
+      ),
+    );
+
+    await expect(load(bases[0], fetchApi)).resolves.toEqual(payload);
+    await expect(load(bases[0], fetchApi)).resolves.toEqual(payload);
+    await expect(load(bases[1], fetchApi)).resolves.toEqual(payload);
+
+    expect(
+      (fetchApi.fetch as jest.Mock).mock.calls.map(([url]) => url),
+    ).toEqual([
+      `${bases[0]}/ansible/sync/status?${query}=true`,
+      `${bases[0]}/ansible/sync/status/${split}`,
+      `${bases[0]}/ansible/sync/status/${split}`,
+      `${bases[1]}/ansible/sync/status?${query}=true`,
+      `${bases[1]}/ansible/sync/status/${split}`,
+    ]);
+  });
+
+  it('retries the legacy route after a permission failure instead of caching it', async () => {
+    const base = 'http://permission.test/api/catalog';
+    const fetchApi = mockFetchApi({
+      [`${base}/ansible/sync/status?${query}=true`]: async () => ({
+        ok: false,
+        status: 403,
+        body: {},
+      }),
+    });
+    await expect(load(base, fetchApi)).resolves.toBeNull();
+    await expect(load(base, fetchApi)).resolves.toBeNull();
+    expect(fetchApi.fetch).toHaveBeenCalledTimes(2);
+    expect(fetchApi.fetch).toHaveBeenLastCalledWith(
+      `${base}/ansible/sync/status?${query}=true`,
+    );
+  });
+});
+
 describe('fetchCatalogAapSyncStatus', () => {
   const base = 'http://catalog.test/api/catalog';
 
