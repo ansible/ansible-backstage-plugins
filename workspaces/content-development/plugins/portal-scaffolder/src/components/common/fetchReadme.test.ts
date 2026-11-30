@@ -1,4 +1,4 @@
-import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/automation-content-common/scm';
+import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
 import {
   fetchReadmeFromBackend,
   fetchGitFileContentFromBackend,

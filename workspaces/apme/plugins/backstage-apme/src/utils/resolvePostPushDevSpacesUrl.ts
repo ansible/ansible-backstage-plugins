@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { buildDevSpacesRemediationUrl } from '@ansible/portal-scaffolder-common';
+import { buildDevSpacesRemediationUrl } from './devSpaces';
 
 export type ResolvePostPushDevSpacesUrlOptions = {
   sessionVisible: boolean;

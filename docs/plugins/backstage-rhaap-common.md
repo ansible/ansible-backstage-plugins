@@ -150,12 +150,13 @@ owner/SDK packages instead:
 
 - Repository identity: `@ansible/backstage-apme-common/catalogEntity` and
   `@ansible/backstage-apme-common/normalizeRepoUrl`.
-- Dev Spaces URL helpers: `@ansible/backstage-apme-common/devSpaces`.
+- Dev Spaces behavior: owner-local frontend helpers; generic URL utilities come
+  from `@ansible/portal-extension-common`.
 - Settings permissions: `@ansible/backstage-apme-common/permissions`; their
   backend resource rules now live in APME's catalog module.
 - Git Repositories extension/cache APIs: the corresponding
-  `@ansible/portal-scaffolder-react` subpaths.
-- Shared repository-view permission: `@ansible/automation-content-common/permissions`.
+  `@ansible/portal-extension-api` subpaths.
+- Shared repository-view permission: `@ansible/portal-extension-common`.
 - SCM clients and token resolution: `@ansible/portal-plugin-node`.
 
 The old `catalogEntity`, `devSpaces` and `permissionRules` entry points and the
@@ -176,15 +177,13 @@ For provider-specific connection configuration, use the related module's guide.
 
 ## Dev Spaces helper migration
 
-Repository, branch, and pull-request link builders previously provided by the
-legacy `./devSpaces` subpath now come from the content-development shared library
-`@ansible/portal-scaffolder-common`. Import `buildDevSpacesUrlFromRepoUrl` or
-`buildDevSpacesRemediationUrl` from that package root. APME's frontend supplies
-its configured base URL and retains its own link-visibility and branch-selection
-decisions. It declares and embeds the shared library in its dynamic artifact.
+APME keeps its repository, branch and pull-request link policy in its frontend
+helpers. Content-development keeps its own Dev Spaces adapter and public helper
+exports. Neither feature imports the other's implementation. Only repository
+URL parsing and URL-fragment joining are shared through
+`@ansible/portal-extension-common`; their existing behavior is unchanged.
 
-The URL builders and their tests move unchanged; this does not create a Dev
-Spaces workspace or change catalog providers. The unused legacy config-reading
-helper is not part of the new exports. The content scaffolder's separate
-configuration helper remains unchanged. Rebuild consumers with the matching
-shared-library revision; no package version change is included.
+External callers of the retired legacy `./devSpaces` subpath should use those
+generic SDK utilities with their own feature adapter. No APME Dev Spaces helper
+subpath is published. Opening a link does not register a service or create a
+workspace until the user follows it.

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { buildDevSpacesUrlFromRepoUrl } from '@ansible/portal-scaffolder-common';
+import { buildDevSpacesUrlFromRepoUrl } from './devSpaces';
 
 export type ResolveDefaultBranchDevSpacesUrlOptions = {
   devSpacesBaseUrl?: string;

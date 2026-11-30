@@ -7,12 +7,11 @@ Use `./permissions` for the unchanged `ansible.settings.view` /
 `ansible.settings.edit` resource permissions scoped to `ansible-settings` and capability `apme`.
 
 These entry points are browser/backend safe. Frontend extension and cache APIs
-come from the dedicated `portal-scaffolder-react` subpaths; backend SCM clients/token resolution come from
+come from the dedicated `portal-extension-api` subpaths; backend SCM clients/token resolution come from
 `portal-plugin-node`. No APME package imports or embeds `backstage-rhaap-common`.
 
-Dev Spaces link builders come from `@ansible/portal-scaffolder-common` in
-content-development. APME keeps its default-branch and post-push decisions in its
-frontend wrappers. Its dynamic artifact embeds the shared library; importing it
-does not create a Dev Spaces workspace or register a backend service.
-The retired legacy config-reading Dev Spaces helper had no repository callers;
+Dev Spaces link policy stays in APME's frontend helpers, including its default
+branch, visibility and post-push decisions. It uses only generic repository URL
+utilities from the Portal SDK. No content-development helper dependency or embed
+is required. The retired legacy config-reading helper had no repository callers;
 the content scaffolder's independent helper remains unchanged.
