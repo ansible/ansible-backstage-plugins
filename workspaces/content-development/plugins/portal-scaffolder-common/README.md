@@ -31,8 +31,8 @@ const url = buildDevSpacesUrlFromRepoUrl(
 // https://devspaces.example.com/#https://github.com/team/demo/tree/fix-error
 ```
 
-APME retains its own decisions about link visibility, the default branch, and
-the remediation branch or pull request. Its frontend declares and embeds this
-library. Rebuild the affected libraries and consumers from the same repository
+APME retains its own Dev Spaces adapter and does not depend on this library.
+The SDK shares only the generic repository URL parsing and fragment joining.
+Content Development keeps its authoring-specific link policy here. Rebuild the affected libraries and consumers from the same repository
 revision, because this migration does not change package versions. The separate
 content scaffolder configuration helper and its URL behavior are unchanged.

@@ -200,11 +200,6 @@ export type User = {
   is_orguser?: boolean;
 };
 
-export type {
-  SourceVersionDetail,
-  Collections,
-} from '@ansible/content-development-common';
-
 export type Users = User[];
 
 export type Team = {

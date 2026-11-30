@@ -215,8 +215,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ansible/aap-common@workspace:workspaces/aap/plugins/aap-common"
   dependencies:
-    "@ansible/automation-content-common": "workspace:^"
-    "@ansible/content-development-common": "workspace:^"
     "@ansible/portal-extension-common": "workspace:^"
     "@backstage/cli": "npm:^0.36.0"
     "@backstage/integration": "npm:^2.0.0"
@@ -626,8 +624,6 @@ __metadata:
   resolution: "@ansible/plugin-backstage-apme@workspace:workspaces/apme/plugins/backstage-apme"
   dependencies:
     "@ansible/backstage-apme-common": "workspace:^"
-    "@ansible/backstage-rhaap-common": "workspace:^"
-    "@ansible/plugin-automation-content": "workspace:^"
     "@ansible/portal-extension-common": "workspace:^"
     "@ansible/portal-extension-host": "workspace:^"
     "@apme/ui-workflow": "https://github.com/ansible/apme/releases/download/v2026.9.3/apme-ui-workflow-2026.9.3.tgz"
@@ -642,6 +638,7 @@ __metadata:
     "@backstage/integration-react": "npm:1.2.21"
     "@backstage/plugin-catalog": "npm:2.0.8"
     "@backstage/plugin-catalog-react": "npm:3.2.2"
+    "@backstage/plugin-permission-common": "npm:0.9.10"
     "@backstage/plugin-permission-react": "npm:0.5.4"
     "@backstage/plugin-scaffolder-react": "npm:2.0.3"
     "@backstage/plugin-user-settings": "npm:0.9.6"
@@ -1145,8 +1142,7 @@ __metadata:
     "@ansible/aap-app-auth": "workspace:^"
     "@ansible/aap-common": "workspace:^"
     "@ansible/backstage-rhaap-common": "workspace:^"
-    "@ansible/plugin-automation-content": "workspace:^"
-    "@ansible/automation-content-common": "workspace:^"
+    "@ansible/content-development-common": "workspace:^"
     "@ansible/portal-extension-common": "workspace:^"
     "@ansible/portal-plugin-sdk": "workspace:^"
     "@ansible/portal-scaffolder-common": "workspace:^"

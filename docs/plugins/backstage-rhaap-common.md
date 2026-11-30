@@ -154,9 +154,14 @@ owner/SDK packages instead:
   from `@ansible/portal-extension-common`.
 - Settings permissions: `@ansible/backstage-apme-common/permissions`; their
   backend resource rules now live in APME's catalog module.
-- Git Repositories extension/cache APIs: the corresponding
-  `@ansible/portal-extension-api` subpaths.
-- Shared repository-view permission: `@ansible/portal-extension-common`.
+- Git browsing APIs are defined in Content Management's
+  `@ansible/plugin-automation-content` frontend package. APME contributes its
+  own components through generic Portal contracts and retains an adapter for
+  the existing legacy API IDs; it does not import the content implementation.
+- Git/Collection permission definitions: Content Management's
+  `@ansible/automation-content-common/permissions`. APME's legacy redirect
+  requests the same repository-view permission through Backstage's generic
+  permission API, without registering another policy.
 - SCM clients and token resolution: `@ansible/portal-plugin-node`.
 
 The old `catalogEntity`, `devSpaces` and `permissionRules` entry points and the
@@ -165,6 +170,15 @@ consumers. Update external imports of those paths before using this revision.
 The unused legacy config-reading Dev Spaces helper is not moved; the content
 scaffolder's separate helper remains unchanged. Permission IDs/resource types,
 repository keys, API IDs and URL/token behavior are preserved.
+
+## Transitional browsing consumers
+
+Existing browsing pages still use the legacy frontend API, permission and SCM
+error subpaths while their separate page relocation is completed. Those paths
+forward to Content Management's canonical definitions; the SDK does not own
+Git-specific APIs, Collection models or feature permissions. Keep the required
+forwards until those consumers have migrated. AAP's reusable common library
+no longer forwards content permissions or depends on a content workspace.
 
 ## Related modules
 

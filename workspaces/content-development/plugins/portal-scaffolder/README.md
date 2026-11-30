@@ -118,13 +118,14 @@ dynamicPlugins:
           icon: pluginsInfoIcon
 ```
 
-## Shared repository contracts
+## Transitional repository contracts
 
-Repository cache invalidation uses
-`@ansible/portal-extension-api/gitRepositoriesCatalog`. SCM authentication errors
-use `SCM_INTEGRATION_AUTH_FAILED_CODE` from `@ansible/portal-extension-common`.
-The API ID, no-op fallback, cache behavior and `INTEGRATION_AUTH_FAILED` value
-are unchanged. The plugin no longer imports or directly depends on
-`@ansible/backstage-rhaap-common`; no backend plugin is embedded or registered by
-these frontend imports. AAP authentication and other existing permissions are
-unchanged by this migration.
+The existing browsing pages keep their legacy frontend API, permission and SCM
+error imports during the separately coordinated move to Content Management.
+The old-common frontend subpaths forward to Content Management's canonical
+Git APIs and content values. They are not generic Portal SDK exports.
+
+Keep those required compatibility forwards available until the browsing pages
+have migrated. API IDs, permission IDs and shapes, empty defaults, cache
+invalidation and the `INTEGRATION_AUTH_FAILED` value remain unchanged. This
+frontend compatibility does not install or register a backend service.

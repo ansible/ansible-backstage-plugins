@@ -47,7 +47,7 @@ jest.mock('../GitRepositories/RepositoryDetailsPage', () => ({
   ),
 }));
 
-jest.mock('@ansible/aap-common/permissions', () => ({
+jest.mock('@ansible/backstage-rhaap-common/permissions', () => ({
   executionEnvironmentsViewPermission: {
     type: 'basic',
     name: 'ee.view',

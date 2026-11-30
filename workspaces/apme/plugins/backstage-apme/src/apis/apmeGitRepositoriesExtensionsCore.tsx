@@ -6,25 +6,23 @@
  * settings page tabs, Overview quality card, Run quality scan, status chrome.
  */
 
-import { Suspense, type ComponentType } from 'react';
+import { Suspense, type ComponentType, type ReactNode } from 'react';
 import { Box } from '@material-ui/core';
 import {
   AnyApiFactory,
   configApiRef,
   createApiFactory,
+  createApiRef,
 } from '@backstage/core-plugin-api';
 import { Entity } from '@backstage/catalog-model';
 import { isApmeEnabled } from '@ansible/backstage-apme-common/config';
 import {
-  DefaultGitRepositoriesExtensionsApi,
-  gitRepositoriesExtensionsApiRef,
-  type GitRepositoriesExtensionsApi,
   type GitRepositoriesPageTabContext,
   type GitRepositoryDetailTabContext,
   type GitRepositoryDetailHeaderMenuContext,
   type GitRepositoryCatalogColumnDefinition,
   type GitRepositoryCatalogRowMenuContext,
-} from '@ansible/portal-extension-api/gitRepositoriesExtensions';
+} from './legacyCatalogContexts';
 import { normalizeRepoUrlFromEntity } from '@ansible/backstage-apme-common/catalogEntity';
 import { ansibleSettingsViewPermission } from '@ansible/backstage-apme-common/permissions';
 import { ApmeAddRepositoryHeaderAction } from '../components/ApmeAddRepositoryHeaderAction/ApmeAddRepositoryHeaderAction';
@@ -72,7 +70,7 @@ export type ApmeGitRepositoriesComponents = {
 
 export function createApmeGitRepositoriesExtensionsApi(
   components: ApmeGitRepositoriesComponents,
-): new () => GitRepositoriesExtensionsApi {
+) {
   const {
     FleetQualityTab,
     EntityQualityTab,
@@ -84,10 +82,7 @@ export function createApmeGitRepositoriesExtensionsApi(
     ApmeViolationsCell,
   } = components;
 
-  return class ApmeGitRepositoriesExtensionsApi
-    extends DefaultGitRepositoriesExtensionsApi
-    implements GitRepositoriesExtensionsApi
-  {
+  return class ApmeGitRepositoriesExtensionsApi {
     getPageHeaderActions() {
       return [
         {
@@ -243,6 +238,12 @@ export function createApmeGitRepositoriesExtensionsApi(
       ];
     }
 
+    getCollectionsTabContent(
+      _context: GitRepositoryDetailTabContext,
+    ): ReactNode | null {
+      return null;
+    }
+
     /** Parity with prototype: no status chips on the catalog list (noisy). */
     getCatalogRowSlots() {
       return [];
@@ -263,8 +264,18 @@ export function createApmeGitRepositoriesExtensionsApi(
   };
 }
 
+type ApmeLegacyCatalogApi = InstanceType<
+  ReturnType<typeof createApmeGitRepositoriesExtensionsApi>
+>;
+
+// Existing external integration ID. Backstage resolves API factories by ID;
+// the feature owner's canonical reference and legacy forwards stay unchanged.
+const gitRepositoriesExtensionsApiRef = createApiRef<ApmeLegacyCatalogApi>({
+  id: 'plugin.rhaap.git-repositories.extensions',
+});
+
 export function createGitRepositoriesExtensionsApiFactory(
-  ApiClass: new () => GitRepositoriesExtensionsApi,
+  ApiClass: new () => ApmeLegacyCatalogApi,
 ): AnyApiFactory {
   return createApiFactory({
     api: gitRepositoriesExtensionsApiRef,
@@ -272,6 +283,18 @@ export function createGitRepositoriesExtensionsApiFactory(
     factory: ({ configApi }) =>
       isApmeEnabled(configApi)
         ? new ApiClass()
-        : new DefaultGitRepositoriesExtensionsApi(),
+        : {
+            getPageTabs: () => [],
+            getPageHeaderActions: () => [],
+            getDetailTabs: () => [],
+            getDetailOverviewSlots: () => [],
+            getDetailHeaderMenuItems: () => [],
+            getDetailOverlays: () => [],
+            getCatalogOverlays: () => [],
+            getCollectionsTabContent: () => null,
+            getCatalogRowSlots: () => [],
+            getCatalogRowMenuItems: () => [],
+            getCatalogColumns: () => [],
+          },
   });
 }

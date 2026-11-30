@@ -8,7 +8,7 @@ import {
 } from '@backstage/core-plugin-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { Entity } from '@backstage/catalog-model';
-import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
+import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/backstage-rhaap-common/constants';
 import { RepositoryDetailsPage } from './RepositoryDetailsPage';
 
 const mockNavigate = jest.fn();
@@ -34,7 +34,7 @@ jest.mock('@backstage/plugin-permission-react', () => ({
   RequirePermission: (props: any) => props.children,
 }));
 
-jest.mock('@ansible/aap-common/permissions', () => ({
+jest.mock('@ansible/backstage-rhaap-common/permissions', () => ({
   gitRepositoriesViewPermission: {
     type: 'basic',
     name: 'git-repositories.view',

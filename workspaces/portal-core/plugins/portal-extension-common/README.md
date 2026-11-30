@@ -106,7 +106,6 @@ EXTENSION_POINTS.GIT_REPO_DETAIL_TABS; // 'rhaap.git-repository.detail.tabs'
 CONTENT_TYPES.PLAYBOOK_REPOSITORY; // 'playbook-repository'
 ```
 
-
 ## Shared migration contracts
 
 The root exports preserve existing Ansible permission IDs and shapes, the SCM

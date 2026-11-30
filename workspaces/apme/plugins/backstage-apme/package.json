@@ -32,8 +32,6 @@
   },
   "dependencies": {
     "@ansible/backstage-apme-common": "workspace:^",
-    "@ansible/backstage-rhaap-common": "workspace:^",
-    "@ansible/plugin-automation-content": "workspace:^",
     "@ansible/portal-extension-common": "workspace:^",
     "@apme/ui-workflow": "https://github.com/ansible/apme/releases/download/v2026.9.3/apme-ui-workflow-2026.9.3.tgz",
     "@backstage/catalog-model": "1.10.2",
@@ -44,6 +42,7 @@
     "@backstage/integration-react": "1.2.21",
     "@backstage/plugin-catalog": "2.0.8",
     "@backstage/plugin-catalog-react": "3.2.2",
+    "@backstage/plugin-permission-common": "0.9.10",
     "@backstage/plugin-permission-react": "0.5.4",
     "@backstage/plugin-scaffolder-react": "2.0.3",
     "@backstage/plugin-user-settings": "0.9.6",
