@@ -7,3 +7,5 @@ export * from './ScmIntegrationAuthError';
 export * from './SkeletonLoader';
 export * from './SyncDialog';
 export * from './SyncProgressPopover';
+
+export * from './PortalCatalogBody';

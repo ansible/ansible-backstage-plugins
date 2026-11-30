@@ -1,3 +1,4 @@
+import portalEvaluation from '@ansible/portal-scaffolder/evaluation';
 import { createAapSettingsModule } from '@ansible/aap-app-auth/settings';
 import { createApp } from '@backstage/frontend-defaults';
 import {
@@ -67,6 +68,7 @@ export const portalNfsFeatures: (FrontendFeature | FrontendFeatureLoader)[] = [
     ],
   }),
   optionalContributorLoader,
+  portalEvaluation,
 ];
 
 export default createApp({ features: portalNfsFeatures }).createRoot();
