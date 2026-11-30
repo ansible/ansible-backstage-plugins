@@ -1853,11 +1853,13 @@ lower bounds, each checkable by grep:
 
 - **From composition.** `createFrontendModule` with only D.1 blueprints means
   _at least_ L3. A `PageBlueprint` or `SubPageBlueprint` with a **new**
-  extension id and path means _at least_ L4. A `makeWithOverrides` that
-  re-declares an existing id and calls the original factory is not L4: same id,
-  same route, same loader, so it is L0 in effect (Appendix E). A
-  `withOverrides(` that swaps an extension's loader or behaviour is a slot
-  workaround, and wants an upstream issue.
+  extension id and path means _at least_ L4. A `makeWithOverrides` that keeps
+  the existing id and route is not L4 on those grounds, but it is not
+  automatically L0 either: `originalFactory` runs the blueprint's factory, so
+  what the body declares is what the page gets. RHDH's rename is L0 because it
+  re-declares the same input and no loader (Appendix E). A `withOverrides(`
+  that swaps an extension's loader or behaviour is a slot workaround, and wants
+  an upstream issue.
 - **From imports.** The non-BUI imports counted by the drift check give a floor
   on the custom components. They say nothing about which surfaces those
   components sit in.
@@ -1905,11 +1907,21 @@ export const rhdhScaffolderPlugin = scaffolderPlugin.withOverrides({
 });
 ```
 
-**Why this is L0 and not L4.** The extension id is unchanged — RHDH's own test
+**Why this is L0 in effect.** The extension id is unchanged — RHDH's own test
 asserts `getExtension("page:scaffolder")` — as are the `/create` path, the
-`formFields` input and the loader, because the factory calls `originalFactory`.
-Nothing new is owned. The route ref alias keeps other plugins' links resolving
-after the re-declaration.
+`formFields` input, and the absence of a loader. Only the title and the icon
+differ, and the route ref alias keeps other plugins' links resolving after the
+re-declaration.
+
+**None of that is inherited.** `originalFactory` runs the _blueprint's_
+factory with the params RHDH passed; it does not clone the stock page. RHDH
+reproduces the stock declaration field for field — the path and route ref in
+the params, the `formFields` input in `inputs`, and no `loader` — and the level
+is L0 only because the copy is faithful. Drop the `inputs` block and the page
+loses every form-field extension; pass a `loader` and its sub-pages stop
+rendering as tabs (`4.4`). That is the mechanism `F.3` reports from the other
+direction, where RHDH's catalog re-declaration drops the `filters` input and has
+to pass `CustomCatalogFilters` as a prop instead.
 
 **Why it is an override rather than configuration.** Upstream hardcodes the
 title, so there was no configuration key to set. The mechanism is a
@@ -1917,9 +1929,9 @@ re-declaration; the effect is a label. That is the distinction L0 turns on, and
 the reason `D.3` cannot use "a `PageBlueprint` appears in the diff" as its test.
 
 **What it costs.** One label, plus tracking the upstream page's inputs: if
-Backstage adds an input to `page:scaffolder`, RHDH's copy must declare it or the
-page silently loses that capability. Small, but not zero, and it is the kind of
-cost a record makes visible.
+Backstage adds an input to `page:scaffolder`, RHDH's copy must declare it or
+nothing attaches to it. Small, but not zero, and it is the kind of cost a
+record makes visible.
 
 ## Appendix F — Four list pages, one archetype
 
