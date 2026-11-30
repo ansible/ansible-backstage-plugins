@@ -1,70 +1,85 @@
-import { SignInPage } from './SignInPage';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import { ConfigReader } from '@backstage/config';
+import { configApiRef } from '@backstage/core-plugin-api';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
-import { rhAapAuthApiRef } from '../../api';
-
-// Mock the SignInPage from @backstage/core-components
-jest.mock('@backstage/core-components', () => ({
-  SignInPage: jest.fn(props => (
-    <div data-testid="mock-signin-page">
-      <div>Title: {props.title}</div>
-      <div>Align: {props.align}</div>
-      <div>Auto: {props.auto ? 'true' : 'false'}</div>
-      <div>
-        Providers:
-        <ul>
-          {props.providers.map((provider: any, index: number) => (
-            <li key={index} data-testid={`provider-${provider.id}`}>
-              <div>ID: {provider.id}</div>
-              <div>Title: {provider.title}</div>
-              <div>Message: {provider.message}</div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  )),
-}));
+import { SignInPage } from './SignInPage';
+import { AapAuthApiType, rhAapAuthApiRef } from '../../api';
 
 describe('SignInPage', () => {
-  const mockOnSignInSuccess = jest.fn();
+  const identity = {
+    identity: {
+      type: 'user' as const,
+      userEntityRef: 'user:default/test-user',
+      ownershipEntityRefs: ['user:default/test-user'],
+    },
+    token: 'test-token',
+  };
 
-  const render = (children: JSX.Element) => {
-    return renderInTestApp(
-      <TestApiProvider apis={[[rhAapAuthApiRef, {}]]}>
-        <>{children}</>
+  const createAuthApi = () =>
+    ({
+      getBackstageIdentity: jest.fn(),
+      getProfile: jest.fn().mockResolvedValue({
+        displayName: 'Test User',
+      }),
+    }) as unknown as jest.Mocked<AapAuthApiType>;
+
+  const render = async (
+    authApi: jest.Mocked<AapAuthApiType>,
+    onSignInSuccess = jest.fn(),
+  ) => {
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [configApiRef, new ConfigReader({ app: { title: 'Test Portal' } })],
+          [rhAapAuthApiRef, authApi],
+        ]}
+      >
+        <SignInPage onSignInSuccess={onSignInSuccess} />
       </TestApiProvider>,
     );
+
+    return { onSignInSuccess };
   };
 
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('should render the sign-in page with correct props', async () => {
-    await render(<SignInPage onSignInSuccess={mockOnSignInSuccess} />);
+  it('uses an existing session without starting another OAuth request', async () => {
+    const authApi = createAuthApi();
+    authApi.getBackstageIdentity.mockResolvedValue(identity);
 
-    // Check if the mock SignInPage is rendered with correct props
-    expect(screen.getByTestId('mock-signin-page')).toBeInTheDocument();
-    expect(
-      screen.getByText('Title: Select a Sign-in method'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Align: center')).toBeInTheDocument();
-    expect(screen.getByText('Auto: true')).toBeInTheDocument();
+    const { onSignInSuccess } = await render(authApi);
+
+    await waitFor(() => expect(onSignInSuccess).toHaveBeenCalledTimes(1));
+    expect(authApi.getBackstageIdentity).toHaveBeenCalledTimes(1);
+    expect(authApi.getBackstageIdentity).toHaveBeenCalledWith({
+      optional: true,
+    });
+    expect(screen.queryByText(/Login failed/i)).not.toBeInTheDocument();
   });
 
-  it('should render the RHAAP provider', async () => {
-    await render(<SignInPage onSignInSuccess={mockOnSignInSuccess} />);
+  it('keeps a missing nonce failure on the sign-in page', async () => {
+    const authApi = createAuthApi();
+    authApi.getBackstageIdentity
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(
+        new Error('Auth response is missing cookie nonce'),
+      );
 
-    // Check if the RHAAP provider is rendered with correct props
-    const provider = screen.getByTestId('provider-rhaap');
-    expect(provider).toBeInTheDocument();
-    expect(screen.getByText('ID: rhaap')).toBeInTheDocument();
+    const { onSignInSuccess } = await render(authApi);
+
     expect(
-      screen.getByText('Title: Ansible Automation Platform'),
+      await screen.findByText('Auth response is missing cookie nonce'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('Message: Sign in using Ansible Automation Platform'),
-    ).toBeInTheDocument();
+    expect(onSignInSuccess).not.toHaveBeenCalled();
+    expect(authApi.getBackstageIdentity).toHaveBeenNthCalledWith(1, {
+      optional: true,
+    });
+    expect(authApi.getBackstageIdentity).toHaveBeenNthCalledWith(2, {
+      instantPopup: true,
+    });
+    expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
+    expect(screen.queryByText(/Login failed/i)).not.toBeInTheDocument();
   });
 });
