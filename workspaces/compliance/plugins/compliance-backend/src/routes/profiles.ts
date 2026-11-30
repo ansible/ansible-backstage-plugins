@@ -58,8 +58,7 @@ export function registerProfileRoutes(
   // registered with the host's `PortalOperations` as
   // `compliance.profile.save` / `compliance.profile.delete`. These routes
   // only translate between Express and those operations — see
-  // `routes/scans.ts`'s `POST /scan` for the identical production/
-  // development branching they mirror.
+  // `routes/scans.ts`'s `POST /scan` for the same adapter pattern.
   router.post('/compliance-profiles', async (req, res) => {
     const body = req.body;
 

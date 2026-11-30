@@ -96,7 +96,7 @@ export function registerComplianceOperations(options: {
 ```
 
 `registerComplianceOperations()` is called unconditionally from `plugin.ts`'s `init()` — not
-always registered (authMode toggle removed; same as `permissionsRegistry.addPermissions()`):
+always registered (same as `permissionsRegistry.addPermissions()`; no runtime config toggle):
 
 ```171:171:workspaces/compliance/plugins/compliance-backend/src/plugin.ts
 registerComplianceOperations({ operations, service, database: complianceDb, logger });
@@ -139,7 +139,7 @@ immediately. Fixed to `{ type: ['string', 'null'] }` before the handler was wire
 
 ### 0.4 Express handlers converted to legacy transport adapters
 
-`scans.ts`, `remediation.ts`, `profiles.ts` now split on auth mode:
+`scans.ts`, `remediation.ts`, `profiles.ts` are legacy transport adapters (`operations.execute()` at runtime; direct handler only in tests):
 
 ```399:452:workspaces/compliance/plugins/compliance-backend/src/routes/scans.ts
 router.post('/scan', async (req, res) => {
@@ -158,19 +158,18 @@ router.post('/scan', async (req, res) => {
     res.json(result);
     return;
   }
-  // Development auth mode: no authenticated Backstage principal to run
-  // operations.execute() against, so call the same handler directly.
+  // Unit-test fallback when portal operation deps are omitted:
+  // call the same handler directly.
   const result = await handleScanLaunch(input, { service, database, logger });
   res.json(result);
 });
 ```
 
 `remediation.ts`'s `POST /remediate` and `profiles.ts`'s `POST`/`DELETE /compliance-profiles*`
-follow the identical production/dev-mode branch shape. This closes Revision 2 §1's step 4 (legacy
-transport adapters, URLs and response shapes unchanged — verified by `router.test.ts`'s existing
-HTTP-contract tests, which pass unmodified except for one stale assertion removed, see §0.6) and
-makes the production path for every mutating compliance operation go through the exact same
-permission/schema/audit pipeline APME's operations use.
+follow the same adapter shape. This closes Revision 2 §1's step 4 (legacy transport adapters,
+URLs and response shapes unchanged — verified by `router.test.ts`'s existing HTTP-contract tests,
+which pass unmodified except for one stale assertion removed, see §0.6) and makes every mutating
+compliance operation at runtime go through the same permission/schema/audit pipeline APME uses.
 
 **Dev-mode fallback — a deliberate, scoped exception, not a second production path.**
 `PortalOperations.execute()` requires an authenticated `'user'`-type Backstage principal

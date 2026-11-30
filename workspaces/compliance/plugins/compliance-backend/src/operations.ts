@@ -7,17 +7,13 @@
  * compliance write action (scan launch, remediation launch, profile
  * save/delete). It is called from two places:
  *
- *   1. The registered `PortalOperations` handler (production auth mode) —
- *      reached via `operations.execute()`, which has already enforced the
- *      operation's permission, validated `request.input` against its
- *      `inputSchema`, and will emit the SUCCESS/FAILURE audit event around
- *      whatever this function returns or throws.
- *   2. The route's development-mode fallback (see `routes/scans.ts`,
- *      `routes/remediation.ts`, `routes/profiles.ts`) — reached directly,
- *      when tests omit `operations`/`httpAuth` — production always passes
- *      Backstage credentials for `operations.execute()` to authenticate
- *      (`requirePermission()` has the same no-op-when-unauthenticated
- *      bypass today; see `routes/permissions.ts`).
+ *   1. The registered `PortalOperations` handler — reached via
+ *      `operations.execute()` (permission, inputSchema, audit already
+ *      applied by the host).
+ *   2. Legacy REST adapters (see `routes/scans.ts`, `remediation.ts`,
+ *      `profiles.ts`) — call these handlers directly only when unit tests
+ *      omit `operations`/`httpAuth`/`permissions`; production always uses
+ *      path (1).
  *
  * Keeping one implementation per action — rather than duplicating it across
  * an "operation handler" and a "dev route handler" — is the whole point of
@@ -424,9 +420,9 @@ export async function handleProfileDelete(
  * Register compliance's four write operations with the host's
  * `PortalOperations` registry. Called unconditionally from `plugin.ts`
  * — registration has no
- * security implication on its own; it is `operations.execute()`, reached
- * only from the production-mode branch of each legacy transport adapter,
- * that actually enforces permissions and emits audit events.
+ * security implication on its own; legacy REST adapters reach
+ * `operations.execute()` at runtime to enforce permissions and emit audit
+ * events.
  */
 export function registerComplianceOperations(options: {
   operations: PortalOperations;

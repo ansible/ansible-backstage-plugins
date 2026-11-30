@@ -49,10 +49,8 @@ export interface RouterOptions {
    * legacy transport adapters' `resolvePortalContext()` call immediately
    * before each `operations.execute()` (see `routes/types.ts`'s
    * `RouterDependencies.operations` doc comment). Always available from
-   * `plugin.ts` regardless of auth mode — unlike `httpAuth`/`permissions`/
-   * `operations` above, resolving these has no auth-bypass implications of
-   * its own; it's the adapter's `httpAuth`/`permissions`/`operations`
-   * presence check that gates whether they're ever reached.
+   * `plugin.ts`. Optional typing matches `httpAuth`/`permissions`/`operations`
+   * (omitted only in isolated unit tests).
    */
   userInfo?: UserInfoService;
   organizations?: ActiveOrganizationResolver;
