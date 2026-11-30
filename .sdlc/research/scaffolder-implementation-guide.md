@@ -201,7 +201,7 @@ Capture a machine-readable inventory before changing anything.
 | Register all `ansible:*` and `rhaap:*` action IDs                                  | ✅     |
 | Register autocomplete resources (`collections`, `collection_sources`, …)           | ✅     |
 | Document provider migration from `aap-api-cloud` to `aap-api` and `portal-catalog` | ✅     |
-| Capture the picker↔action source-string format as an explicit contract (§1.4)     | ✅     |
+| Capture the picker↔action source-string format as an explicit contract (§1.4)      | ✅     |
 
 ### Phase 1 PR series — Final ownership split and EE lifecycle replacement (#992–#999)
 
@@ -231,12 +231,12 @@ The eight-PR sequence freezes contracts, adds and wires the AAP module, adds and
 
 ### Phase 3 — Validate workspace boundaries and deployment
 
-| Item                          | Notes                                                                                                                                                                                                                         |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Item                          | Notes                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Verify package boundaries     | `@ansible/content-development-common`, `@ansible/plugin-scaffolder-backend-module-content-development`, and `@ansible/portal-scaffolder-common` have no direct `@ansible/backstage-rhaap-common` dependency; `@ansible/portal-scaffolder` still depends on it. AAP common keeps a compatibility re-export for existing consumers. |
-| Verify deployment composition | Install the AAP catalog and scaffolder modules, `@ansible/backstage-plugin-catalog-backend-module-content`, and the content-development scaffolder module; confirm EE provider registration and lifecycle service resolution. |
-| Verify dynamic exports        | Confirm the content-management catalog package and content-development scaffolder module embed the generic Portal SDK dependency and install once without duplicate provider or action IDs.                                   |
-| Update operator guidance      | Document the Phase 1 package ownership and required dynamic-plugin installation.                                                                                                                                              |
+| Verify deployment composition | Install the AAP catalog and scaffolder modules, `@ansible/backstage-plugin-catalog-backend-module-content`, and the content-development scaffolder module; confirm EE provider registration and lifecycle service resolution.                                                                                                     |
+| Verify dynamic exports        | Confirm the content-management catalog package and content-development scaffolder module embed the generic Portal SDK dependency and install once without duplicate provider or action IDs.                                                                                                                                       |
+| Update operator guidance      | Document the Phase 1 package ownership and required dynamic-plugin installation.                                                                                                                                                                                                                                                  |
 
 ---
 
