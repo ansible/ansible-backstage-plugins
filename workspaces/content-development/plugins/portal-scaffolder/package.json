@@ -30,13 +30,13 @@
     "clean": "backstage-cli package clean",
     "prepack": "backstage-cli package prepack",
     "postpack": "backstage-cli package postpack",
-    "export-dynamic": "yarn run -T rhdh-cli plugin export"
+    "export-dynamic": "yarn run -T rhdh-cli plugin export --embed-package @ansible/backstage-rhaap-common"
   },
   "dependencies": {
     "@ansible/aap-app-auth": "workspace:^",
     "@ansible/aap-common": "workspace:^",
     "@ansible/backstage-rhaap-common": "workspace:^",
-    "@ansible/plugin-automation-content": "workspace:^",
+    "@ansible/portal-extension-common": "workspace:^",
     "@ansible/portal-plugin-sdk": "workspace:^",
     "@ansible/portal-scaffolder-common": "workspace:^",
     "@ansible/portal-scaffolder-react": "workspace:^",
@@ -82,6 +82,7 @@
     "react-router-dom": "^6.30.5"
   },
   "devDependencies": {
+    "@ansible/content-development-common": "workspace:^",
     "@backstage/cli": "0.36.5",
     "@backstage/dev-utils": "1.1.26",
     "@backstage/frontend-test-utils": "0.6.3",

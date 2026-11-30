@@ -117,3 +117,15 @@ dynamicPlugins:
           to: extensions
           icon: pluginsInfoIcon
 ```
+
+## Transitional repository contracts
+
+The existing browsing pages keep their legacy frontend API, permission and SCM
+error imports during the separately coordinated move to Content Management.
+The old-common frontend subpaths forward to Content Management's canonical
+Git APIs and content values. They are not generic Portal SDK exports.
+
+Keep those required compatibility forwards available until the browsing pages
+have migrated. API IDs, permission IDs and shapes, empty defaults, cache
+invalidation and the `INTEGRATION_AUTH_FAILED` value remain unchanged. This
+frontend compatibility does not install or register a backend service.

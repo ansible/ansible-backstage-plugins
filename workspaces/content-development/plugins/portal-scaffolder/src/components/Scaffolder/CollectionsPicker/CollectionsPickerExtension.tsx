@@ -20,7 +20,7 @@ import CloseIcon from '@material-ui/icons/Close';
 import { CollectionItem } from './types';
 import { identityApiRef, useApi } from '@backstage/core-plugin-api';
 import { rhAapAuthApiRef } from '@ansible/aap-app-auth';
-import type { SourceVersionDetail } from '@ansible/aap-common';
+import type { SourceVersionDetail } from '@ansible/content-development-common';
 
 function isSourceVersionDetail(v: unknown): v is SourceVersionDetail {
   return (

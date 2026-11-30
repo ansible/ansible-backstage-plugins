@@ -46,3 +46,6 @@ export { CONTENT_TYPES, EXTENSION_POINTS } from './extensionPoints';
 export type { ContentTypeId, ExtensionPointId } from './extensionPoints';
 
 export { compareVersions } from './versions';
+
+export { joinUrlFragment, parseScmRepoUrl } from './repositoryUrls';
+export type { ScmRepoParts } from './repositoryUrls';
