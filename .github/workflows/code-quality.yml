@@ -21,19 +21,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  sonar-status:
+    name: Report pending Sonar status
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      !startsWith(github.event.workflow_run.head_branch, 'patchback/backports/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    outputs:
+      eligible: ${{ steps.pending.outputs.eligible }}
+    steps:
+      # This is the trusted workflow revision, never the PR's source revision.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+      - name: Link approval run from the PR checks
+        id: pending
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ci/sonar-status.mjs pending
+
   sonarcloud:
     name: SonarCloud Analysis
+    needs: sonar-status
     runs-on: ubuntu-latest
     # Require environment approval for PR analysis before using the SonarCloud token.
     # https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/
     # The 'sonarcloud-analysis' environment should have required reviewers configured.
     environment: ${{ github.event_name == 'workflow_run' && 'sonarcloud-analysis' || '' }}
-    # Skip for patchback PRs (automated backports of already-tested code)
+    # Explicit status function also permits push/manual runs when the reporter skips.
     if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      !startsWith(github.event.workflow_run.head_branch, 'patchback/backports/'))
+      !cancelled() &&
+      (github.event_name != 'workflow_run' ||
+      needs.sonar-status.outputs.eligible == 'true')
     permissions:
       actions: read
       contents: read
@@ -292,3 +319,27 @@ jobs:
             -Dsonar.host.url=https://sonarcloud.io
             -Dsonar.branch.name=${{ github.ref_name }}
             -Dsonar.qualitygate.wait=true
+
+  sonar-result:
+    name: Report Sonar result
+    needs: [sonar-status, sonarcloud]
+    if: >-
+      always() && github.event_name == 'workflow_run' &&
+      needs.sonar-status.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      # Keep the result reporter separate from the secret-bearing PR scan checkout.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+      - name: Update the PR status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_RESULT: ${{ needs.sonarcloud.result }}
+        run: node scripts/ci/sonar-status.mjs complete
