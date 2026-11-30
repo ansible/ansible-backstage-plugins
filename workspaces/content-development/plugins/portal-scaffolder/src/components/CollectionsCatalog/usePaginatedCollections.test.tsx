@@ -97,6 +97,7 @@ function setupDefaultMocks() {
           providers: [
             {
               sourceId: 'src-1',
+              syncInProgress: false,
               lastSyncTime: '2024-01-01T00:00:00Z',
               lastFailedSyncTime: null,
             },

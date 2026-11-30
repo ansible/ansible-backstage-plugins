@@ -188,7 +188,9 @@ describe('syncPollingService', () => {
         json: () =>
           Promise.resolve({
             content: {
-              providers: [{ sourceId: 'src-1', syncInProgress: true }],
+              providers: [
+                { sourceId: 'src-1', syncInProgress: true, lastSyncTime: null },
+              ],
             },
           }),
       });
@@ -210,7 +212,9 @@ describe('syncPollingService', () => {
         json: () =>
           Promise.resolve({
             content: {
-              providers: [{ sourceId: 'src-1', syncInProgress: true }],
+              providers: [
+                { sourceId: 'src-1', syncInProgress: true, lastSyncTime: null },
+              ],
             },
           }),
       });
@@ -267,7 +271,9 @@ describe('syncPollingService', () => {
         json: () =>
           Promise.resolve({
             content: {
-              providers: [{ sourceId: 'src-1', syncInProgress: true }],
+              providers: [
+                { sourceId: 'src-1', syncInProgress: true, lastSyncTime: null },
+              ],
             },
           }),
       });
@@ -1825,7 +1831,9 @@ describe('syncPollingService', () => {
         json: () =>
           Promise.resolve({
             content: {
-              providers: [{ sourceId: 'src-1', syncInProgress: true }],
+              providers: [
+                { sourceId: 'src-1', syncInProgress: true, lastSyncTime: null },
+              ],
             },
           }),
       });

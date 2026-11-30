@@ -171,8 +171,14 @@ describe('Ansible API module', () => {
         status: 200,
         json: jest.fn().mockResolvedValue({
           aap: {
-            orgsUsersTeams: { lastSync: '2024-01-15T10:00:00Z' },
-            jobTemplates: { lastSync: '2024-01-15T11:00:00Z' },
+            orgsUsersTeams: {
+              lastSync: '2024-01-15T10:00:00Z',
+              syncInProgress: false,
+            },
+            jobTemplates: {
+              lastSync: '2024-01-15T11:00:00Z',
+              syncInProgress: false,
+            },
           },
         }),
       }),
@@ -191,8 +197,14 @@ describe('Ansible API module', () => {
     );
     expect(result).toEqual({
       aap: {
-        orgsUsersTeams: { lastSync: '2024-01-15T10:00:00Z' },
-        jobTemplates: { lastSync: '2024-01-15T11:00:00Z' },
+        orgsUsersTeams: {
+          lastSync: '2024-01-15T10:00:00Z',
+          syncInProgress: false,
+        },
+        jobTemplates: {
+          lastSync: '2024-01-15T11:00:00Z',
+          syncInProgress: false,
+        },
       },
     });
   });

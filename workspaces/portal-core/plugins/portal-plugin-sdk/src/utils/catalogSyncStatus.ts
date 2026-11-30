@@ -17,7 +17,7 @@ export type CatalogContentProviderStatus = {
 };
 
 export type CatalogContentSyncStatus = {
-  syncInProgress: boolean;
+  syncInProgress?: boolean;
   providers: CatalogContentProviderStatus[];
 };
 
@@ -46,44 +46,61 @@ export type CatalogContentSyncStatusResponse = {
   content: CatalogContentSyncStatus;
 };
 
-/**
- * Type guard that validates a response contains a valid AAP sync status payload.
- * Checks for the presence of `aap.orgsUsersTeams` and `aap.jobTemplates` objects.
- */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string';
+}
+
+function hasAapStatusBlock(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isNullableString(value.lastSync) &&
+    typeof value.syncInProgress === 'boolean'
+  );
+}
+
+/** Require usable status fields in both AAP blocks; diagnostics are optional. */
 function hasAapPayload(data: unknown): data is CatalogAapSyncStatusResponse {
-  if (typeof data !== 'object' || data === null || !('aap' in data)) {
+  if (!isRecord(data) || !isRecord(data.aap)) {
     return false;
   }
-  const aap = (data as CatalogAapSyncStatusResponse).aap;
   return (
-    typeof aap === 'object' &&
-    aap !== null &&
-    'orgsUsersTeams' in aap &&
-    typeof aap.orgsUsersTeams === 'object' &&
-    aap.orgsUsersTeams !== null &&
-    'jobTemplates' in aap &&
-    typeof aap.jobTemplates === 'object' &&
-    aap.jobTemplates !== null
+    hasAapStatusBlock(data.aap.orgsUsersTeams) &&
+    hasAapStatusBlock(data.aap.jobTemplates)
+  );
+}
+
+function hasContentProvider(
+  value: unknown,
+): value is CatalogContentProviderStatus {
+  return (
+    isRecord(value) &&
+    typeof value.sourceId === 'string' &&
+    typeof value.syncInProgress === 'boolean' &&
+    isNullableString(value.lastSyncTime)
   );
 }
 
 /**
  * Validates that the response contains a content sync status payload.
- * Only requires `providers` to be an array — `syncInProgress` is optional
+ * Requires valid provider entries — aggregate `syncInProgress` is optional
  * because legacy and split routes may omit it at the top level.
  */
 function hasContentPayload(
   data: unknown,
 ): data is CatalogContentSyncStatusResponse {
-  if (typeof data !== 'object' || data === null || !('content' in data)) {
+  if (!isRecord(data) || !isRecord(data.content)) {
     return false;
   }
-  const content = (data as CatalogContentSyncStatusResponse).content;
+  const content = data.content;
   return (
-    typeof content === 'object' &&
-    content !== null &&
-    'providers' in content &&
-    Array.isArray(content.providers)
+    (content.syncInProgress === undefined ||
+      typeof content.syncInProgress === 'boolean') &&
+    Array.isArray(content.providers) &&
+    content.providers.every(hasContentProvider)
   );
 }
 
@@ -99,7 +116,14 @@ async function fetchJsonIfOk(
   if (!response.ok) {
     return { ok: false, status: response.status };
   }
-  return { ok: true, data: await response.json() };
+  try {
+    return { ok: true, data: await response.json() };
+  } catch (error) {
+    // A successful HTML/invalid-JSON response is an incompatible payload,
+    // not evidence that the legacy route is absent. Do not memoize it as 404.
+    if (error instanceof SyntaxError) return { ok: true, data: null };
+    throw error;
+  }
 }
 
 /**

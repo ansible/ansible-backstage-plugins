@@ -144,6 +144,7 @@ const mockFetchApi = {
           providers: [
             {
               sourceId: 'source-1',
+              syncInProgress: false,
               lastSyncTime: '2024-06-15T10:00:00Z',
               lastFailedSyncTime: null,
             },

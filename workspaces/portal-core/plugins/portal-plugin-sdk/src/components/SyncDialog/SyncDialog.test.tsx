@@ -14,6 +14,7 @@ describe('SDK SyncDialog', () => {
   const providers = [
     {
       sourceId: 'one',
+      syncInProgress: false,
       scmProvider: 'github',
       hostName: 'github.test',
       organization: 'one',
@@ -21,6 +22,7 @@ describe('SDK SyncDialog', () => {
     },
     {
       sourceId: 'two',
+      syncInProgress: false,
       scmProvider: 'github',
       hostName: 'github.test',
       organization: 'two',
@@ -28,6 +30,7 @@ describe('SDK SyncDialog', () => {
     },
     {
       sourceId: 'other',
+      syncInProgress: false,
       scmProvider: 'github',
       hostName: 'enterprise.test',
       organization: 'other',
@@ -35,13 +38,20 @@ describe('SDK SyncDialog', () => {
     },
     {
       sourceId: 'gitlab',
+      syncInProgress: false,
       scmProvider: 'gitlab',
       hostName: 'gitlab.test',
       lastSyncTime: null,
     },
-    { sourceId: 'pah', repository: 'published', lastSyncTime: null },
+    {
+      sourceId: 'pah',
+      syncInProgress: false,
+      repository: 'published',
+      lastSyncTime: null,
+    },
     {
       sourceId: 'custom',
+      syncInProgress: false,
       scmProvider: 'custom',
       hostName: 'custom.test',
       lastSyncTime: null,
