@@ -49,8 +49,8 @@ registerManifest(complianceManifest);
  * `compliance` is NOT statically imported by `AppNfs.tsx`; it is loaded
  * through `portal-core/packages/app/src/composition.ts`'s
  * `optionalContributorLoader`, the same dynamic `import()` mechanism APME
- * and RHAAP use. See the gap analysis §1.2 for why a static import in the
- * core app is the anti-pattern this fixes.
+ * and RHAAP use. See ADR-040 for why a static import in the core app is the
+ * anti-pattern this avoids.
  */
 const compliancePlugin: FrontendPlugin = createFrontendPlugin({
   pluginId: 'compliance',
