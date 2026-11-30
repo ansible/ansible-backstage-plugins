@@ -225,6 +225,9 @@ in the content-management catalog package at
 `IAAPService` and `AAPClient` retain the 35 Controller operations;
 `isValidPAHRepository` and `syncCollectionsByRepositories` belong to `PAHClient`.
 The content provider needs only the content-owned `PAHService` contract.
+`Collection` and `CollectionLinks` are defined in Content Management's
+`@ansible/content-model`; AAP common no longer exports those PAH types.
+Legacy common retains a temporary type-only forward for compatibility.
 
 The default content registration constructs this client. It keeps the existing
 `ansible.rhaap` endpoint, token and TLS setting; it does not switch to the

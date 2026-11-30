@@ -464,6 +464,7 @@ __metadata:
     "@ansible/aap-backend": "workspace:^"
     "@ansible/aap-common": "workspace:^"
     "@ansible/aap-node": "workspace:^"
+    "@ansible/content-model": "workspace:^"
     "@ansible/plugin-automation-content": "workspace:^"
     "@ansible/portal-extension-common": "workspace:^"
     "@ansible/portal-plugin-node": "workspace:^"
