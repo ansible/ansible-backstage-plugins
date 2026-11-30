@@ -839,19 +839,20 @@ are what the price buys.
 
 This section applies only once a surface already hosts the journey, meaning
 section 2.4 has found a native surface that performs the shape of the step. When
-that surface does not do what the goal needs, the gap is one of three kinds. The
+that surface does not do what the goal needs, the gap is one of four kinds. The
 kind is not cosmetic. It determines who fixes it, how long that takes, whether a
 local workaround is affordable, and which repository an upstream issue belongs
-in. None of the three labels is a construct: they never appear in code, and they
+in. None of the four labels is a construct: they never appear in code, and they
 are not vocabulary from section 1.
 
-The three labels map onto terms defined in section 1:
+The four labels map onto terms defined in section 1:
 
-| Gap label         | Term that defines it              | Section | Classified at | Recorded as      |
-| ----------------- | --------------------------------- | ------- | ------------- | ---------------- |
-| missing wiring    | Wiring; Installed vs registered   | A       | gate 2        | `gap: wiring`    |
-| missing slot      | Extension input / extension point | A       | gate 2        | `gap: slot`      |
-| missing primitive | Primitive / kit                   | D       | gate 2        | `gap: primitive` |
+| Gap label         | Term that defines it               | Section | Classified at | Recorded as      |
+| ----------------- | ---------------------------------- | ------- | ------------- | ---------------- |
+| missing wiring    | Wiring; Installed vs registered    | A       | gate 2        | `gap: wiring`    |
+| version lag       | Stream (the release the host pins) | B       | gate 2        | `gap: version`   |
+| missing slot      | Extension input / extension point  | A       | gate 2        | `gap: slot`      |
+| missing primitive | Primitive / kit                    | D       | gate 2        | `gap: primitive` |
 
 **Missing wiring** — the extension exists in the installed package, but the app
 has not registered or enabled it.
@@ -860,6 +861,18 @@ has not registered or enabled it.
   `app.packages`, or `app.extensions`.
 - `In RHDH:` a plugin is present in the image and still absent from the sidebar
   until an administrator enables it in configuration.
+
+**Version lag** — the capability exists in a Backstage release newer than the
+one the host pins, so it is absent from everything we run.
+
+- `Code:` the key or input is in upstream's `extensions.tsx` at a tag the host
+  has not consumed, and not in the tag it has. `templateFilter` on
+  `sub-page:scaffolder/templates` is the case: absent in 1.54.9, a config key
+  from 1.55.0, and an input after that.
+- `In RHDH:` the product behaves as though the feature does not exist, and no
+  configuration enables it, because it is not in the code that shipped.
+- `Fix lives in:` the host — an RHDH release that consumes the newer Backstage.
+  No upstream issue is needed, because the code is already written.
 
 **Missing slot** — the surface is the right place for the content, but the
 plugin that owns it declares no extension point for content of that kind.
@@ -882,31 +895,34 @@ arrangement of existing components reproduces it.
 - `Fix lives in:` `backstage/backstage` for `@backstage/ui`, or
   `redhat-developer/rhdh-plugins` for the theme.
 
-**Check order: wiring, then slot, then primitive.** The cheapest explanation is
+**Check order: wiring, then version lag, then slot, then primitive.** The cheapest explanation is
 the most common one. "The header cannot show our button" is usually an
 unregistered module, occasionally a missing input, and rarely a missing
 component.
 
-| Gap       | Who fixes it                      | Lead time         | Local workaround                  | Workaround cost            |
-| --------- | --------------------------------- | ----------------- | --------------------------------- | -------------------------- |
-| Wiring    | us, or the customer administrator | days              | none needed                       | none — it is configuration |
-| Slot      | maintainers of the owning plugin  | weeks to quarters | a feature override of the surface | custom surface             |
-| Primitive | upstream Backstage or RHDH design | quarters          | write a component                 | custom surface             |
+| Gap         | Who fixes it                      | Lead time         | Local workaround                  | Workaround cost            |
+| ----------- | --------------------------------- | ----------------- | --------------------------------- | -------------------------- |
+| Wiring      | us, or the customer administrator | days              | none needed                       | none — it is configuration |
+| Version lag | the host, by advancing Backstage  | one host release  | build it, then delete on upgrade  | custom surface             |
+| Slot        | maintainers of the owning plugin  | weeks to quarters | a feature override of the surface | custom surface             |
+| Primitive   | upstream Backstage or RHDH design | quarters          | write a component                 | custom surface             |
 
-Two misclassifications cause most of the damage:
+Three misclassifications cause most of the damage:
 
 - **Wiring treated as a primitive.** A component is written for something the
-  product already ships, and is then maintained forever. The execution
-  environments case sits next to this: a duplicate templates page, when
-  `templateFilter` is a configuration key on the stock sub-page, not a component
-  to write.
+  product already ships, and is then maintained forever — a page header rebuilt
+  when the app simply had not registered the module that supplies one.
+- **Version lag treated as a missing slot.** An upstream issue is filed for
+  something that already exists in a newer Backstage, and closed as
+  already-implemented. Nothing is missing; the host is behind. Appendix A is
+  this case: `config.templateFilter` arrived in 1.55.0 and the host pins 1.54.9.
 - **Slot treated as a primitive.** A whole page is forked to add something the
   owning surface could accept, when the honest request was one extension input
-  upstream. Appendix A is this case: the stock templates sub-page has no input
-  for the grouped list, and a fork buys a permanent second list.
+  upstream. Appendix B is this case: the panel is forked because the owning
+  surface has no `hostShipActions` input, and the fork buys a permanent copy.
 
 The classification also answers the question the tree asks at this point. It is
-not "should we open a BUI pull request" but "which of the three is absent, and
+not "should we open a BUI pull request" but "which of the four is absent, and
 therefore which repository owns the fix": `backstage/backstage` for a primitive
 in `@backstage/ui`, the repository that authors the plugin for a slot, and the
 host configuration for wiring.
@@ -1165,10 +1181,10 @@ the case it came from.
 | `custom_surfaces`      | every surface we now own, named                                                                              | gate 3     |
 | `revalidation_surface` | what has to be retested on each RHDH release                                                                 | gate 1     |
 | `reversal_cost`        | what removing it later costs: routes, nav items, links, habits                                               | gate 1     |
-| `gap`                  | wiring, slot or primitive, or none                                                                           | gate 2     |
+| `gap`                  | wiring, version lag, slot or primitive, or none                                                              | gate 2     |
 | `filing_stream`        | Backstage upstream, the RHDH product stream, or the Automation portal                                        | gate 2     |
 | `custom_kind`          | domain or platform gap, decided by the substitution test (`2.2`)                                             | gate 3     |
-| `upstream_issue`       | the issue whose landing removes platform-gap custom; `none` for domain custom                                | gate 2     |
+| `upstream_issue`       | the issue whose landing removes platform-gap custom; `none` for domain custom and for version lag            | gate 2     |
 | `justification`        | one sentence, wherever a level was skipped or a component written                                            | gates 1–3  |
 
 When the levels disagree — a contribution into someone else's page that carries
@@ -1250,8 +1266,8 @@ The record for Appendix A, in full:
   - L0 with `groups` — sections the templates, but the page still lists them
     all.
   - L0 with `templateFilter` — the answer we want, unavailable in 1.54.9 and
-    present on Backstage `main`. It is a configuration key, so landing it costs a
-    value rather than a contribution.
+    present from Backstage 1.55.0. It is a configuration key, so landing it
+    costs a value rather than a contribution.
   - L1 — the stock page and its stock nav item, which serves browsing the
     product rather than the person who opened a page about execution
     environments.
@@ -1267,13 +1283,13 @@ The record for Appendix A, in full:
   list.
 - **Revalidated per release:** both, plus the `spec.type` predicate when
   scaffolder changes how templates are selected.
-- **Gap:** a missing input — `templateFilter`, already on Backstage `main`. The
-  same input removes the second list, which is why the upstream issue is worth
-  filing even though the release is close.
-- **Filing stream:** Backstage upstream. `sub-page:scaffolder/templates` is
-  Backstage's page and `templateFilter` is the input it lacks;
-  `portal-scaffolder` in this repository owns the page to be deleted, not the
-  gap.
+- **Gap:** version lag — `config.templateFilter` exists from Backstage 1.55.0
+  and the host pins 1.54.9. Nothing is missing upstream, so a missing-slot
+  record would file an issue that would close as already-implemented.
+- **Filing stream:** RHDH product stream. The key is already upstream; what we
+  wait on is an RHDH release that consumes 1.55.0 or later.
+- **Upstream issue:** none. The remover is a version, not an issue, and that is
+  what distinguishes a version lag from a missing slot.
 - **Custom kind:** Platform-gap custom (the template list exists because
   `templateFilter` is missing from the stock page).
 - **Reversal cost:** medium. The page has a route and a nav item, so removing it
@@ -1354,7 +1370,7 @@ pins (Backstage 1.54.9) the only inputs are `groups` and `enableBackstageUi`.
 - Not adequate: grouping files templates into named sections and puts the rest
   under "Other". It removes nothing, so the page still lists every template in
   the catalogue. What would remove them is a page-wide `templateFilter` input,
-  which exists on Backstage `main` and not in 1.54.9 — so at 2.1 it is not
+  which arrives in Backstage 1.55.0 — so on the release 2.1 pins it is not
   available to us at all.
 
 **L1.** The whole stock page with its stock nav item. This is engineering's
