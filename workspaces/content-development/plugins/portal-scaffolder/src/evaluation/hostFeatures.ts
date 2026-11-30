@@ -1,4 +1,7 @@
-import { createFrontendModule, type FrontendPlugin } from '@backstage/frontend-plugin-api';
+import {
+  createFrontendModule,
+  type FrontendPlugin,
+} from '@backstage/frontend-plugin-api';
 import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import { stockCatalogProofPage } from './StockCatalogProof';
 import {
