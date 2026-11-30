@@ -1853,13 +1853,20 @@ lower bounds, each checkable by grep:
 
 - **From composition.** `createFrontendModule` with only D.1 blueprints means
   _at least_ L3. A `PageBlueprint` or `SubPageBlueprint` with a **new**
-  extension id and path means _at least_ L4. A `makeWithOverrides` that keeps
-  the existing id and route is not L4 on those grounds, but it is not
-  automatically L0 either: `originalFactory` runs the blueprint's factory, so
-  what the body declares is what the page gets. RHDH's rename is L0 because it
-  re-declares the same input and no loader (Appendix E). A `withOverrides(`
-  that swaps an extension's loader or behaviour is a slot workaround, and wants
-  an upstream issue.
+  extension id and path means _at least_ L4.
+
+  Keeping the id and route is not enough for L0, because two override forms
+  look alike and are not. `Blueprint.makeWithOverrides({ inputs, factory })`
+  starts from the blueprint's own inputs plus what you declare, so it does
+  **not** carry the inputs the page you are replacing had declared: grep the
+  diff for `inputs:` and compare it with the original.
+  `extension.override({ params })` merges the existing inputs (`bindInputs` in
+  `createExtension.ts`), so it cannot drop them, but it replaces the params,
+  which must be restated in full. RHDH's rename uses the first form and is L0
+  only because the `inputs` block is reproduced (Appendix E). A
+  `withOverrides(` that swaps an extension's loader or behaviour is a slot
+  workaround, and wants an upstream issue.
+
 - **From imports.** The non-BUI imports counted by the drift check give a floor
   on the custom components. They say nothing about which surfaces those
   components sit in.
@@ -1932,6 +1939,12 @@ the reason `D.3` cannot use "a `PageBlueprint` appears in the diff" as its test.
 Backstage adds an input to `page:scaffolder`, RHDH's copy must declare it or
 nothing attaches to it. Small, but not zero, and it is the kind of cost a
 record makes visible.
+
+The extension-level `override({ params })` merges the existing inputs
+(`bindInputs` in `createExtension.ts`), so it would not lose them; it replaces
+the params instead, which are restated in full either way. RHDH re-declares, so
+the `inputs` block is kept in step by hand — which is the cost above, and the
+reason the next section's catalog fork loses `filters` (`F.3`).
 
 ## Appendix F — Four list pages, one archetype
 
