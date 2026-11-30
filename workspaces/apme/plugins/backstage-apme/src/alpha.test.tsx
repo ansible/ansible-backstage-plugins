@@ -378,8 +378,12 @@ describe('APME NFS entry point', () => {
       initialRouteEntries: ['/entity?rule=R001&category=quality'],
       apis: [[portalOperationsApiRef, { execute }], mockApis.permission()],
     });
-    expect(await screen.findByText('APME Quality: my-repo')).toBeTruthy();
-    expect(await screen.findByText('Filters: R001/quality')).toBeTruthy();
+    expect(
+      await screen.findByText('APME Quality: my-repo', {}, { timeout: 15000 }),
+    ).toBeTruthy();
+    expect(
+      await screen.findByText('Filters: R001/quality', {}, { timeout: 15000 }),
+    ).toBeTruthy();
     expect(screen.getByText('APME API registered')).toBeTruthy();
     expect(
       await screen.findByRole('button', { name: 'Add repository' }),

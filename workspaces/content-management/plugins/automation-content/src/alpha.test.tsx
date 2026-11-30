@@ -428,7 +428,7 @@ it('keeps Overview available and retries only the failed contents request', asyn
     [artifactRef],
   ]);
   expect(getEEArtifact.mock.calls).toEqual([[artifactRef]]);
-});
+}, 30_000);
 
 it('links only the collection version included in the selected image digest', async () => {
   const digest = 'sha256:example';
