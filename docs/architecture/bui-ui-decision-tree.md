@@ -1548,7 +1548,7 @@ today.
 
 | Component            | Use it for                                               | You change it with       | Carrying cost |
 | -------------------- | -------------------------------------------------------- | ------------------------ | ------------- |
-| `Accordion`          | progressive disclosure of related sections               | props, theme values      | low           |
+| `Accordion`          | progressive disclosure of related sections               | props, theme values      | none          |
 | `Alert`              | inline status message: info, success, warning, danger    | props                    | none          |
 | `Avatar`             | a person or entity image, with initials as fallback      | props                    | none          |
 | `Badge`              | a small count or status marker                           | props                    | none          |
@@ -1561,20 +1561,20 @@ today.
 | `CheckboxGroup`      | several independent choices, labelled as a set           | props                    | none          |
 | `Combobox`           | a text input with a filtered suggestion list             | props                    | none          |
 | `Container`          | a max-width wrapper for page content                     | props                    | none          |
-| `DatePicker`         | a single date                                            | props, theme values      | low           |
-| `DateRangePicker`    | a start and end date                                     | props, theme values      | low           |
-| `Dialog`             | a modal for confirmation or detail                       | props, theme values      | low           |
+| `DatePicker`         | a single date                                            | props, theme values      | none          |
+| `DateRangePicker`    | a start and end date                                     | props, theme values      | none          |
+| `Dialog`             | a modal for confirmation or detail                       | props, theme values      | none          |
 | `FieldLabel`         | the label above a form field                             | props                    | none          |
 | `Flex`               | one-dimensional layout: row or column, gap, alignment    | props                    | none          |
 | `FullPage`           | a full-height page shell                                 | props                    | none          |
 | `Grid`               | two-dimensional layout                                   | props                    | none          |
-| `Header`             | a page header with title, description and actions        | props, theme values      | low           |
+| `Header`             | a page header with title, description and actions        | props, theme values      | none          |
 | `Link`               | a text link                                              | props                    | none          |
 | `List`               | a bulleted or numbered list                              | props                    | none          |
 | `Menu`               | a dropdown of actions                                    | props                    | none          |
 | `NumberField`        | a numeric input                                          | props                    | none          |
 | `PasswordField`      | a masked input                                           | props                    | none          |
-| `PluginHeader`       | a page header that carries plugin context                | props, theme values      | low           |
+| `PluginHeader`       | a page header that carries plugin context                | props, theme values      | none          |
 | `Popover`            | anchored content that floats over the page               | props                    | none          |
 | `RadioGroup`         | one choice from a small set                              | props                    | none          |
 | `SearchAutocomplete` | a search input with suggestions                          | props                    | none          |
@@ -1585,7 +1585,7 @@ today.
 | `Switch`             | an immediate on/off toggle                               | props                    | none          |
 | `Table`              | tabular data, with sorting and row selection             | props, theme values, CSS | medium        |
 | `TablePagination`    | paging controls under a table                            | props                    | none          |
-| `Tabs`               | switching between sibling views                          | props, theme values      | low           |
+| `Tabs`               | switching between sibling views                          | props, theme values      | none          |
 | `TagGroup`           | a set of tags, optionally removable                      | props                    | none          |
 | `Text`               | body and heading text with variants                      | props                    | none          |
 | `TextAreaField`      | a multi-line text input                                  | props                    | none          |
@@ -1601,13 +1601,21 @@ Every row above can be changed three ways, and they cost different amounts:
 | Way                | What it means                                                                | Carrying cost |
 | ------------------ | ---------------------------------------------------------------------------- | ------------- |
 | props              | you pass what the component already accepts                                  | none          |
-| theme values       | colour, spacing and type from the theme, applied to every instance           | low           |
+| theme values       | colour, spacing and type from the theme, applied to every instance           | none          |
 | `className` or CSS | you own the look from that point on: it is a custom component, and it drifts | medium        |
 | your own component | you replace it rather than change it                                         | high          |
 
 The step from theme values to CSS is the one that matters. Above it, the
 component is still upstream's and the drift check leaves you alone. Below it,
 you are revalidating a look on every release, and no check will remind you.
+
+**A token is the platform's name; a variable we invent is ours.** Setting a
+theme value the platform already names is free — it puts nothing of ours into
+the next release, and it survives an upgrade by construction. Inventing a value
+the theme does not name is not free: we own the name, we reconcile it when the
+theme gains one of its own, and it belongs in the portal layer (`portal-core`)
+rather than in a plugin, so that one change reaches every surface instead of
+one.
 
 ### C.2 RHDH constructs
 
