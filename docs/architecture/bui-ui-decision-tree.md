@@ -1212,9 +1212,14 @@ the case it came from.
 | `reversal_cost`        | what removing it later costs: routes, nav items, links, habits                                               | gate 1     |
 | `gap`                  | wiring, version lag, slot or primitive, or none                                                              | gate 2     |
 | `filing_stream`        | Backstage upstream, the RHDH product stream, or the Automation portal                                        | gate 2     |
-| `custom_kind`          | domain or platform gap, decided by the substitution test (`2.2`)                                             | gate 3     |
+| `custom_kind`          | domain or platform gap, decided by the substitution test (`2.2`)                                             | gate 2     |
 | `upstream_issue`       | the issue whose landing removes platform-gap custom; `none` for domain custom and for version lag            | gate 2     |
 | `justification`        | one sentence, wherever a level was skipped or a component written                                            | gates 1–3  |
+
+`custom_kind` is a gate-2 field although the custom it describes is built at
+gate 3, because `upstream_issue` depends on it: a platform gap needs one, domain
+custom and version lag do not. The substitution test is applied when the gap is
+classified, which is before anyone decides what to build.
 
 When the levels disagree — a contribution into someone else's page that carries
 a bespoke region inside it — `level` records the highest level any part of the
