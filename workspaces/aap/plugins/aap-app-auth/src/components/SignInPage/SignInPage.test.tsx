@@ -62,28 +62,45 @@ describe('SignInPage', () => {
     expect(screen.queryByText(/Login failed/i)).not.toBeInTheDocument();
   });
 
-  it('keeps a missing nonce failure on the sign-in page', async () => {
+  it('shows an actionable message without exposing nonce details', async () => {
     const authApi = createAuthApi();
+    const error = new Error('Auth response is missing cookie nonce');
+    const consoleError = jest.spyOn(console, 'error').mockImplementation();
     authApi.getBackstageIdentity
       .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(
-        new Error('Auth response is missing cookie nonce'),
+      .mockRejectedValueOnce(error);
+
+    try {
+      const { onSignInSuccess } = await render(authApi);
+
+      expect(
+        await screen.findByText(
+          'We could not sign you in with Ansible Automation Platform. Please try again.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/cookie nonce/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/rhaap-nonce/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/caused by.*Error/i)).not.toBeInTheDocument();
+      expect(onSignInSuccess).not.toHaveBeenCalled();
+      expect(authApi.getBackstageIdentity).toHaveBeenNthCalledWith(1, {
+        optional: true,
+      });
+      expect(authApi.getBackstageIdentity).toHaveBeenNthCalledWith(2, {
+        instantPopup: true,
+      });
+      expect(
+        screen.getByRole('button', { name: 'Sign In' }),
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(consoleError).toHaveBeenCalledWith(
+          'Ansible Automation Platform sign-in failed.',
+          error,
+        ),
       );
-
-    const { onSignInSuccess } = await render(authApi);
-
-    expect(
-      await screen.findByText('Auth response is missing cookie nonce'),
-    ).toBeInTheDocument();
-    expect(onSignInSuccess).not.toHaveBeenCalled();
-    expect(authApi.getBackstageIdentity).toHaveBeenNthCalledWith(1, {
-      optional: true,
-    });
-    expect(authApi.getBackstageIdentity).toHaveBeenNthCalledWith(2, {
-      instantPopup: true,
-    });
-    expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
-    expect(screen.queryByText(/Login failed/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Login failed/i)).not.toBeInTheDocument();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it('allows retrying after an OAuth redirect error', async () => {
