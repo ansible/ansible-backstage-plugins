@@ -895,8 +895,8 @@ arrangement of existing components reproduces it.
 - `Fix lives in:` `backstage/backstage` for `@backstage/ui`, or
   `redhat-developer/rhdh-plugins` for the theme.
 
-**Check order: wiring, then version lag, then slot, then primitive.** The cheapest explanation is
-the most common one. "The header cannot show our button" is usually an
+**Check order: wiring, then version lag, then slot, then primitive.** The
+cheapest explanation is the most common one. "The header cannot show our button" is usually an
 unregistered module, occasionally a missing input, and rarely a missing
 component.
 
@@ -1362,16 +1362,17 @@ preference stated in a meeting.
 ### A.2 Gate 1 — how far the stock surface goes
 
 **L0.** The templates sub-page can be reconfigured, but in the release RHDH 2.1
-pins (Backstage 1.54.9) the only inputs are `groups` and `enableBackstageUi`.
+pins (Backstage 1.54.9) the only configuration keys are `groups` and
+`enableBackstageUi`.
 
 - `Code:` `groups: [{ title, filter }]` on `sub-page:scaffolder/templates`, with
   each predicate written as `createZodV4FilterPredicateSchema()` from
   `@backstage/filter-predicates`.
 - Not adequate: grouping files templates into named sections and puts the rest
   under "Other". It removes nothing, so the page still lists every template in
-  the catalogue. What would remove them is a page-wide `templateFilter` input,
-  which arrives in Backstage 1.55.0 — so on the release 2.1 pins it is not
-  available to us at all.
+  the catalogue. What would remove them is a page-wide `templateFilter` value,
+  which arrives as a configuration key in Backstage 1.55.0 — so on the release
+  2.1 pins it is not available to us at all.
 
 **L1.** The whole stock page with its stock nav item. This is engineering's
 proposal, and it is the cheapest complete answer. Not adequate: it answers the
@@ -1384,9 +1385,9 @@ section, not a replacement card.
 **L3.** Contribute into the stock templates sub-page rather than rebuilding it.
 
 - `Code:` the contribution is the sub-page's `templateFilter` **input** — a
-  `ScaffolderTemplateFilterBlueprint` supplying `useTemplateFilter`. `groups:
-[...]` on the same sub-page is configuration, not a contribution, so it stays
-  with L0 above.
+  `ScaffolderTemplateFilterBlueprint` supplying `useTemplateFilter`. Writing
+  `groups: [...]` on the same sub-page is configuration, not a contribution, so
+  it stays with L0 above.
 - Not adequate: a `spec.type` predicate is serialisable, so `config.templateFilter`
   expresses it once the release carries the key. A module here would say what a
   value will say.
@@ -1416,8 +1417,8 @@ sub-page the product already ships.
 page as the browse surface, and let its Create entry point open the stock
 templates page with a group. The person lands on a page that also lists other
 templates: that is the trade, and it is smaller than maintaining a second list.
-When `templateFilter` reaches the release, the group becomes a filter and the
-trade disappears.
+When RHDH moves to a Backstage that carries the key — 1.55.0 or later — the
+group becomes a filter and the trade disappears.
 
 ### A.3 What the current implementation costs
 
@@ -1645,15 +1646,15 @@ one.
 What you attach to, rather than what you draw with. These are the surfaces from
 section 1.C, and the cheapest way to change each.
 
-| Construct                 | You change it by                                                         | Carrying cost |
-| ------------------------- | ------------------------------------------------------------------------ | ------------- |
-| App shell and sidebar     | `NavContentBlueprint`, or the page's own title and icon                  | low           |
-| Page                      | `withOverrides` on the owning plugin: title, icon, path                  | none          |
-| Sub-page                  | its configuration inputs, for example `groups` on the templates sub-page | none          |
-| One nested component      | `SwappableComponentBlueprint`, where the owner offers one                | low           |
-| Theme and language        | `ThemeBlueprint`, `IconBundleBlueprint`, `TranslationBlueprint`          | low           |
-| A new page of stock parts | `PageBlueprint` composed from the primitives above                       | medium        |
-| A copy of a stock page    | forking it into our own plugin                                           | high          |
+| Construct                 | You change it by                                                  | Carrying cost |
+| ------------------------- | ----------------------------------------------------------------- | ------------- |
+| App shell and sidebar     | `NavContentBlueprint`, or the page's own title and icon           | low           |
+| Page                      | `withOverrides` on the owning plugin: title, icon, path           | none          |
+| Sub-page                  | its configuration, for example `groups` on the templates sub-page | none          |
+| One nested component      | `SwappableComponentBlueprint`, where the owner offers one         | low           |
+| Theme and language        | `ThemeBlueprint`, `IconBundleBlueprint`, `TranslationBlueprint`   | low           |
+| A new page of stock parts | `PageBlueprint` composed from the primitives above                | medium        |
+| A copy of a stock page    | forking it into our own plugin                                    | high          |
 
 For how to attach a contribution to a surface you do not own — an entity tab,
 card, action, catalog column or form field — see Appendix D, which names the
