@@ -65,6 +65,11 @@ app:
 
 Use the actual ID of the host sign-in page if it differs from the built-in ID.
 
+When AAP sign-in fails, the Portal page shows a short retry message instead of
+exposing OAuth implementation details such as cookie or nonce names. The full
+error is retained in the browser console for support diagnostics, including any
+request or correlation identifier supplied by the authentication provider.
+
 To contribute AAP Sign out explicitly:
 
 ```tsx
