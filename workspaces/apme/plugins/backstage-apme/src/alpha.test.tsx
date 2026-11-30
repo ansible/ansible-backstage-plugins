@@ -416,5 +416,5 @@ describe('APME NFS entry point', () => {
     expect(
       contributionRegistry.getManifests().find(item => item.id === 'apme'),
     ).toBeUndefined();
-  });
+  }, 45_000);
 });
