@@ -44,3 +44,5 @@ export type {
 
 export { CONTENT_TYPES, EXTENSION_POINTS } from './extensionPoints';
 export type { ContentTypeId, ExtensionPointId } from './extensionPoints';
+
+export { compareVersions } from './versions';

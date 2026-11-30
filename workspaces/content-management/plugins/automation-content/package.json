@@ -7,7 +7,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./alpha": "./src/alpha.tsx",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./gitRepositoriesExtensions": "./src/contracts/gitRepositoriesExtensions.ts",
+    "./gitRepositoriesCatalog": "./src/contracts/gitRepositoriesCatalog.ts"
   },
   "license": "Apache-2.0",
   "publishConfig": {
@@ -71,5 +73,15 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.30.5"
+  },
+  "typesVersions": {
+    "*": {
+      "gitRepositoriesExtensions": [
+        "src/contracts/gitRepositoriesExtensions.ts"
+      ],
+      "gitRepositoriesCatalog": [
+        "src/contracts/gitRepositoriesCatalog.ts"
+      ]
+    }
   }
 }

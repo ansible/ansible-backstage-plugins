@@ -1,9 +1,29 @@
 import type { BasicPermission } from '@backstage/plugin-permission-common';
 
-/** Existing EE read grant used by deployed RBAC policies. */
+/** Permission to view Ansible execution environments. */
 export const executionEnvironmentsViewPermission: BasicPermission = {
   type: 'basic',
   name: 'ansible.execution-environments.view',
+  attributes: {},
+};
+
+/** Permission to start an execution-environment build. */
+export const executionEnvironmentsBuildPermission: BasicPermission = {
+  type: 'basic',
+  name: 'ansible.execution-environments.build',
+  attributes: { action: 'update' },
+};
+
+/** Permission to view Git repositories. */
+export const gitRepositoriesViewPermission: BasicPermission = {
+  type: 'basic',
+  name: 'ansible.git-repositories.view',
+  attributes: {},
+};
+
+export const collectionsViewPermission: BasicPermission = {
+  type: 'basic',
+  name: 'ansible.collections.view',
   attributes: {},
 };
 
@@ -11,12 +31,5 @@ export const executionEnvironmentsViewPermission: BasicPermission = {
 export const contentSyncPermission: BasicPermission = {
   type: 'basic',
   name: 'ansible.content.sync',
-  attributes: { action: 'update' },
-};
-
-/** Allows dispatching an execution-environment image build. */
-export const executionEnvironmentsBuildPermission: BasicPermission = {
-  type: 'basic',
-  name: 'ansible.execution-environments.build',
   attributes: { action: 'update' },
 };

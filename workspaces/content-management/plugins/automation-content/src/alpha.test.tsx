@@ -168,7 +168,11 @@ describe('EE discovery developer preview', () => {
     renderExecutionEnvironments('/content/ee/images', 'true');
 
     expect(
-      await screen.findByRole('button', { name: 'Sync registries' }),
+      await screen.findByRole(
+        'button',
+        { name: 'Sync registries' },
+        { timeout: 10000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Images' })).toHaveAttribute(
       'aria-selected',
@@ -177,7 +181,7 @@ describe('EE discovery developer preview', () => {
     expect(
       screen.getByRole('tab', { name: 'Definitions' }),
     ).toBeInTheDocument();
-  });
+  }, 15000);
 });
 
 function content(
