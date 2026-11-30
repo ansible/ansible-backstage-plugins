@@ -2,11 +2,11 @@
 
 The monolithic `@ansible/plugin-scaffolder-backend-module-backstage-rhaap` package is gone. Load these four modules together. Do not also load the removed package; the two generations register the same action and autocomplete IDs.
 
-| Package | Role |
-| --- | --- |
-| `@ansible/backstage-plugin-catalog-backend-module-aap` | AAP catalog |
-| `@ansible/plugin-scaffolder-backend-module-aap` | `rhaap:*` actions, template filters, autocomplete id `aap-api` |
-| `@ansible/backstage-plugin-catalog-backend-module-content` | PAH, Git, and execution-environment catalog providers |
+| Package                                                         | Role                                                                    |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `@ansible/backstage-plugin-catalog-backend-module-aap`          | AAP catalog                                                             |
+| `@ansible/plugin-scaffolder-backend-module-aap`                 | `rhaap:*` actions, template filters, autocomplete id `aap-api`          |
+| `@ansible/backstage-plugin-catalog-backend-module-content`      | PAH, Git, and execution-environment catalog providers                   |
 | `@ansible/plugin-scaffolder-backend-module-content-development` | Creator actions, autocomplete id `portal-catalog`, EE lifecycle adapter |
 
 The portal-core backend already registers this set in `workspaces/portal-core/packages/backend/src/index.ts`.
