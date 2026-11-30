@@ -80,6 +80,7 @@ function setup(features: BackendFeature[]) {
   const providers: EntityProvider[] = [];
   const providerRegistries = new Map<string, CatalogEntityProvidersService>();
   const addActions = jest.fn();
+  const addAutocompleteProvider = jest.fn();
   const registerProvider = jest.fn();
   const setFieldValidators = jest.fn();
   const services = new Map<
@@ -149,7 +150,7 @@ function setup(features: BackendFeature[]) {
           addTemplateGlobals: jest.fn(),
         });
         reg.registerExtensionPoint(scaffolderAutocompleteExtensionPoint, {
-          addAutocompleteProvider: jest.fn(),
+          addAutocompleteProvider,
         });
         reg.registerInit({ deps: {}, async init() {} });
       },
@@ -171,6 +172,7 @@ function setup(features: BackendFeature[]) {
     providers,
     providerRegistries,
     addActions,
+    addAutocompleteProvider,
     registerProvider,
     setFieldValidators,
     services,
