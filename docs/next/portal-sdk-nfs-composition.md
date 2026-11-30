@@ -286,13 +286,31 @@ After exporting and restarting the host, verify that `api:app/rhaap-auth` and
 unresolved `ansible.auth.rhaap` API is a reason to check the installed dynamic
 plugin list, not to restore authentication exports in portal-scaffolder.
 
+### AAP Authentication Providers settings
+
+The auth package automatically adds AAP to the native Settings provider list
+when the compatible native user-settings plugin is installed. No Settings
+feature flag or YAML block is required. Register the AAP frontend API as usual.
+The settings loader does not select an AAP sign-in page or change host login.
+
+The Settings Sign out control only disconnects AAP credentials. Full Portal
+identity and OIDC browser logout remain with the separate host logout integration.
+
+A host without native user-settings has no page to extend and the framework
+ignores the Settings module. Hosts already replacing the singleton provider-list
+input must compose the AAP row into that list and replace or disable the standard
+AAP adapter through normal extension configuration. See the auth package README
+for source composition and custom-list options. The source Portal app installs
+its adapter explicitly, including its legacy Settings page.
+
 ### Landing behavior
 
-The Portal host owns `/`. With no `portal.landingPage` override, it opens
-`/self-service` only if that NFS page is mounted. If no destination is available,
-Portal displays a neutral welcome message inside the existing app shell instead
-of redirecting to a missing page. This fallback is not a separate content catalog
-or a new homepage design.
+The Portal host owns `/`. With no `portal.landingPage` override, it opens `/create`
+only if the Templates page is mounted there. Until Templates mounts at `/create`,
+set `portal.landingPage` to the installed path (often `/self-service`). If no
+destination is available, Portal displays a neutral welcome message inside the
+existing app shell instead of redirecting to a missing page. This fallback is
+not a separate content catalog or a new homepage design.
 
 An explicit override must match an installed top-level NFS page's effective
 path, including any NFS page-path configuration override. The host checks
@@ -310,8 +328,9 @@ ordering and visibility do not grant access or change landing selection.
 ### Configuring the landing destination
 
 Prerequisites: install the Portal native frontend host and the destination page
-in the NFS app. No additional landing configuration is needed for the default
-Templates behavior; omit `portal.landingPage` in the minimal configuration.
+in the NFS app. No additional landing configuration is needed when Templates is
+mounted at `/create`; omit `portal.landingPage` in the minimal configuration.
+For Templates mounted at another path, see the migration guidance below.
 
 1. To override the default, set the exact installed page path in host config:
 
@@ -330,11 +349,13 @@ Templates behavior; omit `portal.landingPage` in the minimal configuration.
    normal permission checks still apply. With an unavailable destination, verify
    the neutral fallback rather than a missing-page redirect.
 
-Migration: existing deployments with Templates at `/self-service` need no new
-setting. If NFS configuration moves that page, set `portal.landingPage` to its
-effective path. Deployments without portal-scaffolder may select another
-installed page or leave the host fallback. This does not remove portal-scaffolder
-from source-app or installer composition; deployment selection is separate.
+Migration: until Templates mounts at `/create`, set `portal.landingPage` to the
+installed path (often `/self-service`). Once Templates is mounted at `/create`,
+no override is needed. If NFS configuration moves that page, set
+`portal.landingPage` to its effective path. Deployments without portal-scaffolder
+may select another installed page or leave the host fallback. This does not
+remove portal-scaffolder from source-app or installer composition; deployment
+selection is separate.
 
 Verify the routing behavior with:
 

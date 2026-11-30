@@ -11,6 +11,7 @@ import { rhaapOrganizationServiceFactory } from './rhaapOrganizationResolver';
 
 const backend = createBackend();
 backend.add(rhaapOrganizationServiceFactory);
+backend.add(import('@ansible/aap-backend'));
 
 backend.add(import('@backstage/plugin-app-backend'));
 backend.add(import('@backstage/plugin-proxy-backend'));
@@ -62,15 +63,17 @@ backend.add(import('@backstage/plugin-kubernetes-backend'));
 // signals plugin — real-time sync status push to frontend
 backend.add(import('@backstage/plugin-signals-backend'));
 
-backend.add(import('@ansible/backstage-plugin-catalog-backend-module-rhaap'));
+backend.add(import('@ansible/backstage-plugin-catalog-backend-module-aap'));
 backend.add(
   import(
     '@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner'
   ),
 );
 backend.add(import('@ansible/backstage-plugin-catalog-backend-module-apme'));
+backend.add(import('@ansible/plugin-scaffolder-backend-module-aap'));
+backend.add(import('@ansible/backstage-plugin-catalog-backend-module-content'));
 backend.add(
-  import('@ansible/plugin-scaffolder-backend-module-backstage-rhaap'),
+  import('@ansible/plugin-scaffolder-backend-module-content-development'),
 );
 
 // Automation content — OCI registry content provider and content API
@@ -82,5 +85,8 @@ backend.add(import('@ansible/plugin-automation-content-backend'));
 // Portal health aggregation — exposes GET /api/portal-health/status
 backend.add(import('@ansible/portal-health-backend'));
 backend.add(import('@ansible/portal-operations-backend'));
+
+// Compliance — scanning, findings review, and selective remediation
+backend.add(import('@ansible/plugin-compliance-backend'));
 
 backend.start();

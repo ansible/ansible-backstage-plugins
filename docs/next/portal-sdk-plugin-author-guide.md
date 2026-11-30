@@ -9,20 +9,21 @@ self-service or importing another optional plugin's implementation. Declare
 frontend extensions statically through NFS and register backend operations
 through injected host services.
 
-This guide describes the current experimental SDK for teams developing plugins
-inside this repository's workspaces. The preview uses `workspace:^` SDK
-dependencies and the shared root lockfile; npm publication is not required.
+This guide describes the experimental SDK for teams developing plugins in their
+own repositories or inside this repository's workspaces. Published integration
+preview packages are available from npm. In-repository development can continue
+using `workspace:^` SDK dependencies and the shared root lockfile.
 Supported-release compatibility guarantees and backend authorization closure
-are not yet complete. Use this guide for coordinated internal development,
+are not yet complete. Use this guide for coordinated plugin development,
 not as a production-readiness certification.
 
-## Internal developer-preview contract
+## Developer-preview contract
 
-This section defines the proposed contract for coordinated internal plugin
-development. The implemented behavior below is available on the SDK branch;
+This section defines the proposed contract for coordinated plugin development.
+The implemented behavior below is available in the SDK;
 the compatibility and migration policy still requires agreement between SDK
-maintainers and consuming teams. This document does not announce a published
-preview release or certify every existing backend path.
+maintainers and consuming teams. Publication of an integration preview does not
+certify every existing backend path or establish production readiness.
 
 ### Preview API boundary
 
@@ -128,13 +129,13 @@ can change; record the tested image digest, SDK revision, package versions, and
 dynamic artifacts for a reproducible acceptance run. Validation beyond this
 baseline is not required for the current preview scope.
 
-The shared SDK packages remain private workspace packages. Preview teams develop
-their plugins in this monorepo using `workspace:^` dependencies, the shared root
-lockfile, and repository build/test tooling. Acceptance starts from a fresh
-clone and includes dynamic export and installation in RHDH. Public npm packages,
-an external repository starter, and out-of-tree onboarding are outside this
-preview scope, not release prerequisites. A third-party plugin is architecturally
-independent of the host even when its source lives in the same repository.
+The SDK and supporting host/auth packages have a public npm integration preview.
+Feature plugins are outside that publication scope. Teams can consume exact
+published SDK versions in their own repositories or use `workspace:^`
+dependencies and the shared root lockfile in this monorepo. An external repository
+starter is not provided by this guide. Acceptance starts from a fresh clone and
+includes dynamic export and installation in RHDH. A third-party plugin remains
+independent of the host in either repository layout.
 
 ## Contribution and experience model
 
@@ -186,12 +187,28 @@ A frontend-only contribution does not require a backend. A shared domain package
 is useful when frontend and backend consume the same contracts. A scaffolder
 action can live in a separate backend module, as APME demonstrates.
 
-Create preview plugins under the appropriate `workspaces/<contributor>/plugins/`
-ownership group and declare SDK dependencies with `workspace:^`. A new ownership
-group also requires root workspace/CI registration rather than only creating a
-directory. Repository co-location does not permit imports of host internals or
-another optional plugin's implementation. Out-of-tree development would require
-a separately agreed dependency delivery model and is not part of this preview.
+You can develop a plugin in your own repository using the published integration
+preview packages. Install only the SDK packages your plugin uses. For example,
+frontend contributions can use the published `0.1.0-alpha.0` libraries:
+
+```bash
+yarn add @ansible/portal-extension-common@0.1.0-alpha.0 \
+  @ansible/portal-extension-api@0.1.0-alpha.0 \
+  @ansible/portal-plugin-sdk@0.1.0-alpha.0
+```
+
+Use compatible Backstage peer dependencies and configure the target host's Portal
+integration separately. Installing an SDK library does not register host plugins
+or deploy your plugin into RHDH. RHDH deployment still requires the appropriate
+dynamic plugin export and host configuration. These packages are integration
+previews with the risk disclosures in their package READMEs.
+
+For development inside this monorepo, use the appropriate
+`workspaces/<contributor>/plugins/` ownership group and declare SDK dependencies
+with `workspace:^`. A new ownership group also requires root workspace/CI
+registration rather than only creating a directory. In either layout, depend on
+public SDK contracts instead of host internals or another feature workspace's
+implementation.
 
 ## API entry points
 
@@ -236,16 +253,42 @@ scaffolder templates, not arbitrary routes.
 
 ### Field declarations and optional templates adapters
 
-Declare native fields through `ScaffolderFieldBlueprint` using the existing
-`ScaffolderFieldDescriptor` and `defineScaffolderField` contracts. The Blueprint
-attaches metadata to Portal's shared contribution provider, not to a
-portal-scaffolder page. The provider validates ownership, manifests, version
+Contribute any custom picker through the generic field API; the picker does not
+need to belong to `portal-scaffolder` or be an EE-specific field. Add a
+`scaffolder-field` entry point to your plugin manifest, then pair its Portal
+declaration with a native Scaffolder field blueprint:
+
+```tsx
+import { createPortalScaffolderFieldBlueprints } from '@ansible/portal-extension-api/alpha';
+
+const teamPickerFields = createPortalScaffolderFieldBlueprints('team-picker', {
+  manifest: myPluginManifest,
+  capabilityId: 'my-plugin.scaffolder-fields',
+  entryPointId: 'my-plugin.team-picker',
+  attachment: 'scaffolder.fields',
+  fieldName: 'TeamPicker',
+  loader: async () => {
+    const { TeamPicker } = await import('./TeamPicker');
+    return { name: 'TeamPicker', component: TeamPicker };
+  },
+});
+
+// Include both definitions in the contributing plugin's extensions.
+const extensions = [...teamPickerFields];
+```
+
+The template's `ui:field` name must match `fieldName`. Declare supported
+content types and any required permission in the manifest entry point. The
+Blueprint attaches metadata to Portal's shared contribution provider, not to a
+`portal-scaffolder` page. The provider validates ownership, manifests, version
 compatibility, and duplicate IDs/names without loading the widget.
 
 An installed templates host uses `createPortalScaffolderPage` and
 `NativeScaffolderFields` from `@ansible/portal-extension-host/alpha` to consume
-accepted declarations and apply runtime gates before loading widgets. Field
-names, value/UI schemas, component props, and validation functions are unchanged.
+accepted declarations and apply runtime gates before loading widgets. The same
+field declaration can be consumed by the existing Portal wizard and native
+Scaffolder through the paired blueprints. Field names, value/UI schemas,
+component props, and validation functions are unchanged.
 Without a templates consumer, declarations remain inspectable but unused and
 widget loaders do not run. Declaring a field does not install a templates page
 or make its workflow available.
@@ -542,6 +585,33 @@ Backend context supplies `organizationId` for a single membership or
 in this SDK flow. For display, `usePortalContext` reads authenticated
 `GET /api/portal-operations/context`; its result is not backend authority.
 
+## Contributing a backend catalog entity provider
+
+Feature workspaces integrate through shared SDK contracts rather than direct
+dependencies on another feature workspace. The backend SDK exports
+`CatalogEntityProvider`, `CatalogEntityMutation` and
+`portalCatalogEntityProvidersServiceRef` for generic catalog provider discovery.
+Contributors own their provider implementations, registration IDs, validation,
+durable mutation locks and catalog connectivity. Consumers retain their own
+permission-aware adapters and authorize the initiating caller inside the locked
+mutation callback. No domain-specific provider is installed by the SDK.
+
+Resolve providers while handling work, after backend initialization. Registration
+does not establish readiness. The registry fails for unknown IDs, unavailable
+providers and writes to a different entity reference. Mutation handles expire
+after their callback. Providers supply a synchronous `assertLockHeld()` guard,
+invalidate it before releasing their lock, and recheck it after internal awaits
+immediately before effects. The SDK checks it at callback admission and before
+state reads and queued writes. Accepted entity payloads are copied before any
+queue wait. Registration state includes interrupted, pending writes
+so replacement authorization does not rely solely on catalog visibility.
+
+See the [backend SDK provider contract](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/portal-core/plugins/portal-plugin-node/README.md#catalog-entity-provider-contributions)
+for provider obligations, host service wiring and consumer examples. These are
+internal backend interfaces, not an alternative to operation authorization,
+organization checks or authenticated transport. An existing feature must be
+explicitly migrated and validated before it uses this contract.
+
 ## Configuration and packaging responsibilities
 
 Separate package installation, native extension configuration, capability
@@ -602,9 +672,11 @@ Use the repository's `export-dynamic` scripts and actual `rhdh-cli` embedding
 options, rather than the historical Janus/Scalprum examples. Re-export consumers
 when shared contracts change. Packaging compatibility has only been exercised
 against `next-2.1` in this work; supported version policy remains to be agreed.
-Build SDK dependencies from the same repository revision and export the
-resulting dynamic plugin artifacts for RHDH. This does not require npm
-publication, a shared mutable registry singleton, or mount-point YAML.
+Use compatible published SDK versions in an external repository, or build the
+workspace SDK dependencies from the agreed repository revision. Export the
+resulting dynamic plugin artifacts for RHDH. Installing npm dependencies does not
+deploy those artifacts or configure the host. This does not require a shared
+mutable registry singleton or mount-point YAML.
 
 ## Author acceptance checklist
 
@@ -629,15 +701,17 @@ publication, a shared mutable registry singleton, or mount-point YAML.
 
 ### Preview onboarding acceptance
 
-Before declaring the in-repository preview ready for a consuming team, SDK
-maintainers and that team must complete the following from a fresh clone:
+Before declaring an integration ready for a consuming team, SDK maintainers and
+that team must complete the following from a fresh clone:
 
-1. Check out the agreed SDK revision, install dependencies from the repository
-   root with `./install-deps`, and confirm the team's plugin is included in root
-   workspace/CI configuration. Keep SDK dependencies as `workspace:^` and use the
-   shared root lockfile; no separately published SDK packages are required.
-2. Run the repository checks below, build the required SDK and plugin packages,
-   and export the plugin dynamically. Install it on the recorded RHDH baseline
+1. In an external repository, install exact published SDK versions with compatible
+   Backstage peer dependencies and commit the resulting lockfile. In this
+   monorepo, check out the agreed SDK revision, run `./install-deps` from the root,
+   and include the plugin in root workspace/CI configuration. Keep in-repository
+   SDK dependencies as `workspace:^` and use the shared root lockfile.
+2. Run the consuming repository's type, lint and test checks, build the required
+   plugin packages, and export the plugin dynamically. For in-repository work,
+   use the checks below. Install the artifact on the recorded RHDH baseline
    without importing its implementation into the host plugin.
 3. Verify a supported contribution and operation, including nonmatching content,
    disabled configuration, permission/entitlement denial, and contained failures.
@@ -645,9 +719,9 @@ maintainers and that team must complete the following from a fresh clone:
    behavior before the consuming team depends on it.
 
 APME provides an in-tree integration reference. Each consuming team's plugin
-still needs fresh-clone acceptance; success in an existing developer checkout
-does not prove reproducibility. The checklist does not require npm publication
-or an external-plugin repository and does not claim this acceptance is complete.
+still needs fresh-clone acceptance. Success in an existing developer checkout
+does not prove reproducibility, and package publication alone does not complete
+the consuming team's acceptance checks.
 
 ### Repository checks
 

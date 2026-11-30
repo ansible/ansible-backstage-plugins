@@ -1,5 +1,4 @@
 import { useNavigate } from 'react-router-dom';
-import PersonIcon from '@material-ui/icons/Person';
 import { TemplateEntityV1beta3 } from '@backstage/plugin-scaffolder-common';
 import {
   Button,
@@ -11,18 +10,25 @@ import {
   Divider,
   Link,
   Typography,
-  useTheme,
 } from '@material-ui/core';
 import { FavoriteEntity } from '@backstage/plugin-catalog-react';
 import { useRouteRef } from '@backstage/core-plugin-api';
 import { usePermission } from '@backstage/plugin-permission-react';
 import { taskCreatePermission } from '@backstage/plugin-scaffolder-common/alpha';
+import {
+  CONTROLLER_TEMPLATE_TAG,
+  controllerTemplateNavigationState,
+  type ControllerTemplateSource,
+} from '../../controllerTemplateSource';
 import { rootRouteRef } from '../../../routes';
 
 export function WizardCard({
   template,
-}: Readonly<{ template: TemplateEntityV1beta3 }>) {
-  const theme = useTheme();
+  controllerSource,
+}: Readonly<{
+  template: TemplateEntityV1beta3;
+  controllerSource?: ControllerTemplateSource;
+}>) {
   const navigate = useNavigate();
   const rootLink = useRouteRef(rootRouteRef);
   const namespace = template?.metadata?.namespace ?? 'default';
@@ -31,11 +37,20 @@ export function WizardCard({
     permission: taskCreatePermission,
   });
 
+  const source = template.metadata.tags?.includes(CONTROLLER_TEMPLATE_TAG)
+    ? controllerSource
+    : undefined;
+  const openTemplate = (path: string) => {
+    if (source) {
+      navigate(path, { state: controllerTemplateNavigationState(source) });
+    } else {
+      navigate(path);
+    }
+  };
   const chooseWizardItem = () =>
-    navigate(`${rootLink()}/create/templates/${namespace}/${name}`);
-
+    openTemplate(`${rootLink()}/create/templates/${namespace}/${name}`);
   const onTemplateClick = () =>
-    navigate(`${rootLink()}/catalog/${namespace}/${name}`);
+    openTemplate(`${rootLink()}/catalog/${namespace}/${name}`);
 
   return (
     <Card data-testid={`${namespace}-${name}`}>
@@ -91,34 +106,9 @@ export function WizardCard({
         style={{
           marginLeft: 1,
           marginRight: 1,
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
         }}
       >
-        <div className="owner">
-          {template?.spec?.owner && (
-            <div>
-              <PersonIcon
-                fontSize="small"
-                style={{ position: 'relative', top: 4 }}
-              />
-              <Typography
-                component="span"
-                style={{
-                  color:
-                    theme.palette.type === 'light'
-                      ? '#181818'
-                      : 'rgba(255, 255, 255, 0.70)',
-                  fontSize: '14px',
-                  fontWeight: '400',
-                  lineHeight: '24px',
-                  marginBottom: '16px',
-                }}
-              >
-                {template.spec.owner}
-              </Typography>
-            </div>
-          )}
-        </div>
         {canCreateTask ? (
           <Button
             size="small"

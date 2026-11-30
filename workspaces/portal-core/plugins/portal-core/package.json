@@ -1,8 +1,12 @@
 {
   "name": "@ansible/portal-core",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.1",
   "license": "Apache-2.0",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ansible/ansible-backstage-plugins.git",
+    "directory": "workspaces/portal-core/plugins/portal-core"
+  },
   "description": "Singleton provider for the Portal plugin extension system. Must be loaded before any portal content plugin in RHDH so that @ansible/portal-extension-api is available as a shared module federation singleton.",
   "main": "src/index.ts",
   "types": "src/index.ts",
@@ -19,7 +23,10 @@
   },
   "backstage": {
     "role": "frontend-plugin",
-    "pluginId": "portal-core"
+    "pluginId": "portal-core",
+    "pluginPackages": [
+      "@ansible/portal-core"
+    ]
   },
   "sideEffects": false,
   "scripts": {
@@ -43,7 +50,7 @@
     "@backstage/plugin-catalog-react": "3.2.2"
   },
   "peerDependencies": {
-    "@backstage/catalog-model": "^1.10.0",
+    "@backstage/catalog-model": "^1.10.2",
     "@backstage/core-plugin-api": "^1.12.9",
     "@backstage/plugin-permission-react": "^0.5.4",
     "@material-ui/core": "^4.9.13",
@@ -53,7 +60,7 @@
     "react-router-dom": "^6.30.5"
   },
   "devDependencies": {
-    "@backstage/catalog-model": "1.10.0",
+    "@backstage/catalog-model": "1.10.2",
     "@backstage/cli": "0.36.5",
     "@backstage/config": "1.3.8",
     "@backstage/core-plugin-api": "1.12.9",

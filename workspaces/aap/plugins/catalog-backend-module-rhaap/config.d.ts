@@ -2,6 +2,15 @@ import { SchedulerServiceTaskScheduleDefinitionConfig } from '@backstage/backend
 
 export interface Config {
   catalog?: {
+    /** @visibility backend */
+    eeBuild?: {
+      /**
+       * Exact authenticated service subjects allowed to dispatch EE builds.
+       * Missing or empty denies all service callers. No wildcard matching.
+       * @visibility backend
+       */
+      allowedServiceSubjects?: string[];
+    };
     providers?: {
       /** @visibility frontend */
       rhaap?: {
@@ -15,9 +24,15 @@ export interface Config {
           multiOrgEnabled?: boolean;
           orgs?: string | string[];
           sync?: {
-            orgsUsersTeams?: {
-              schedule: SchedulerServiceTaskScheduleDefinitionConfig;
-            };
+            orgsUsersTeams?:
+              | {
+                  enabled: false;
+                  schedule?: SchedulerServiceTaskScheduleDefinitionConfig;
+                }
+              | {
+                  enabled?: true;
+                  schedule: SchedulerServiceTaskScheduleDefinitionConfig;
+                };
             jobTemplates?: {
               enabled: boolean;
               labels?: Array<string>;
@@ -25,17 +40,29 @@ export interface Config {
               surveyEnabled?: boolean;
               schedule?: SchedulerServiceTaskScheduleDefinitionConfig;
             };
-            pahCollections: {
-              enabled: boolean;
-              repositories: Array<{
-                /** Name of the PAH repository to sync collections from */
-                name: string;
-                /** Optional repository-specific schedule. Falls back to top-level schedule if not provided */
-                schedule?: SchedulerServiceTaskScheduleDefinitionConfig;
-              }>;
-              /** Default schedule for all repositories that don't have their own schedule */
-              schedule?: SchedulerServiceTaskScheduleDefinitionConfig;
-            };
+            pahCollections?:
+              | {
+                  enabled: false;
+                  repositories?: Array<{
+                    /** Name of the PAH repository to sync collections from */
+                    name: string;
+                    /** Optional repository-specific schedule. Falls back to top-level schedule if not provided */
+                    schedule?: SchedulerServiceTaskScheduleDefinitionConfig;
+                  }>;
+                  /** Default schedule for all repositories that don't have their own schedule */
+                  schedule?: SchedulerServiceTaskScheduleDefinitionConfig;
+                }
+              | {
+                  enabled: true;
+                  repositories: Array<{
+                    /** Name of the PAH repository to sync collections from */
+                    name: string;
+                    /** Optional repository-specific schedule. Falls back to top-level schedule if not provided */
+                    schedule?: SchedulerServiceTaskScheduleDefinitionConfig;
+                  }>;
+                  /** Default schedule for all repositories that don't have their own schedule */
+                  schedule?: SchedulerServiceTaskScheduleDefinitionConfig;
+                };
             ansibleGitContents?: {
               /** @default true */
               enabled?: boolean;

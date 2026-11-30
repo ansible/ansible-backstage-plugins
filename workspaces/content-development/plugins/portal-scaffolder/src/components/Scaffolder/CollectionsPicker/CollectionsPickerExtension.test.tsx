@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CollectionsPickerExtension } from './CollectionsPickerExtension';
 import { CollectionItem } from './types';
-import { useApi } from '@backstage/core-plugin-api';
+import { identityApiRef, useApi } from '@backstage/core-plugin-api';
 import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
 import { rhAapAuthApiRef } from '@ansible/aap-app-auth';
 
@@ -41,6 +41,7 @@ function mockVersionOption(
 describe('CollectionsPickerExtension', () => {
   let mockScaffolderApi: { autocomplete: jest.Mock };
   let mockAapAuth: { getAccessToken: jest.Mock };
+  let mockIdentityApi: { getCredentials: jest.Mock };
 
   beforeEach(() => {
     mockScaffolderApi = {
@@ -49,6 +50,11 @@ describe('CollectionsPickerExtension', () => {
 
     mockAapAuth = {
       getAccessToken: jest.fn().mockResolvedValue('test-token'),
+    };
+    mockIdentityApi = {
+      getCredentials: jest
+        .fn()
+        .mockResolvedValue({ token: 'backstage-user-token' }),
     };
 
     jest.clearAllMocks();
@@ -59,6 +65,9 @@ describe('CollectionsPickerExtension', () => {
       }
       if (ref === rhAapAuthApiRef) {
         return mockAapAuth;
+      }
+      if (ref === identityApiRef) {
+        return mockIdentityApi;
       }
       return {};
     });
@@ -101,6 +110,31 @@ describe('CollectionsPickerExtension', () => {
   });
 
   describe('Initial Rendering', () => {
+    it('keeps collections returned by autocomplete available to the picker', async () => {
+      mockScaffolderApi.autocomplete.mockResolvedValue({
+        results: [
+          {
+            name: 'community.general',
+            id: 'community.general',
+            sources: ['Galaxy'],
+            versions: [mockVersionOption('9.0.0')],
+          },
+        ],
+      });
+      render(<CollectionsPickerExtension {...createMockProps()} />);
+
+      const collectionInput = getInputElement('Collection')!;
+      fireEvent.mouseDown(collectionInput);
+      fireEvent.change(collectionInput, {
+        target: { value: 'community.general' },
+      });
+
+      expect(await screen.findByText('community.general')).toBeInTheDocument();
+      expect(mockScaffolderApi.autocomplete).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: 'portal-catalog' }),
+      );
+    });
+
     it('renders the component with Add collection card', () => {
       mockScaffolderApi.autocomplete.mockResolvedValue({ results: [] });
       const props = createMockProps();
@@ -183,9 +217,10 @@ describe('CollectionsPickerExtension', () => {
         expect(mockScaffolderApi.autocomplete).toHaveBeenCalledWith({
           token: 'test-token',
           resource: 'collections',
-          provider: 'aap-api-cloud',
+          provider: 'portal-catalog',
           context: {
             searchQuery: 'spec.type=ansible-collection',
+            backstageIdentityToken: 'backstage-user-token',
           },
         });
       });

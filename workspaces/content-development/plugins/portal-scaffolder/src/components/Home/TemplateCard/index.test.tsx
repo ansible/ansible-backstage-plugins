@@ -113,15 +113,9 @@ describe('WizardCard', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('renders owner name', () => {
+  it('does not render owner footer even when spec.owner is present', () => {
     renderWithTheme(<WizardCard template={makeTemplate()} />);
-    expect(screen.getByText('team-a')).toBeInTheDocument();
-  });
-
-  it('renders correctly with dark theme', () => {
-    const darkTheme = createTheme({ palette: { type: 'dark' } });
-    renderWithTheme(<WizardCard template={makeTemplate()} />, darkTheme);
-    expect(screen.getByText('team-a')).toBeInTheDocument();
+    expect(screen.queryByText('team-a')).not.toBeInTheDocument();
   });
 
   it('navigates to template details when title is clicked', () => {
@@ -137,6 +131,28 @@ describe('WizardCard', () => {
     fireEvent.click(screen.getByTestId('template-card-actions--create'));
     expect(mockNavigate).toHaveBeenCalledWith(
       '/self-service/create/templates/default/test-template',
+    );
+  });
+
+  it('starts the matching template with the selected image prefilled', () => {
+    const initialFormData = {
+      name: 'network-ee',
+      image: 'registry.example.com/team/network-ee:stable',
+    };
+    const controllerRepository = {
+      registry: 'test',
+      repository: 'team/network-ee',
+    };
+    renderWithTheme(
+      <WizardCard
+        template={makeTemplate({ tags: ['use-in-controller'] })}
+        controllerSource={{ ...initialFormData, controllerRepository }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/self-service/create/templates/default/test-template',
+      { state: { initialFormData, controllerRepository } },
     );
   });
 

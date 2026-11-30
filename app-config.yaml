@@ -19,9 +19,24 @@
 app:
   title: Automation Portal
   baseUrl: http://localhost:3000
+  packages:
+    include:
+      - "@ansible/plugin-automation-content"
   extensions:
     - nav-content:app/sidebar: false
     - nav-content:app/portal: true
+    # Enable EE discovery by default in the monorepo development app.
+    # Remove the CONTENT_MANAGEMENT switch when EE discovery reaches general availability.
+    - sub-page:automation-content/images: ${CONTENT_MANAGEMENT:-true}
+    - scaffolder-field:automation-content/ee-image-version: ${CONTENT_MANAGEMENT:-true}
+    - scaffolder-form-field:automation-content/ee-image-version: ${CONTENT_MANAGEMENT:-true}
+    - entity-header-layout:automation-content/ee-repository: ${CONTENT_MANAGEMENT:-true}
+    - entity-content-layout:automation-content/ee-repository: ${CONTENT_MANAGEMENT:-true}
+    - entity-detail-tab:automation-content/image: ${CONTENT_MANAGEMENT:-true}
+    - sub-page:portal-scaffolder/ee-definitions: true
+    - sub-page:scaffolder/actions: false
+    - sub-page:scaffolder/editor: false
+    - sub-page:scaffolder/templating-extensions: false
 portal:
   navigation:
     topOffset: 64
@@ -30,13 +45,10 @@ portal:
         page: page:ansible
         title: Ansible
       - id: templates
-        path: /self-service
-        title: Templates
-      - id: history
-        path: /self-service/create/tasks
-        title: History
+        path: /create
+        title: Self-service
       - id: execution-environments
-        path: /self-service/ee
+        page: page:automation-content/ee
         title: Execution Environments
       - id: collections
         path: /self-service/collections
@@ -44,6 +56,9 @@ portal:
       - id: repositories
         path: /self-service/repositories
         title: Git repositories
+      - id: compliance
+        path: /compliance
+        title: Compliance
       - id: administration
         # For a direct link instead, remove children and set path: /rbac.
         title: Administration
@@ -257,7 +272,13 @@ catalog:
     #         username: ${CONTENT_REGISTRY_USERNAME}
     #         password: ${CONTENT_REGISTRY_PASSWORD}
 
+automationContent:
+  manualSync:
+    enabled: true
+
 ansible:
+  ee:
+    catalogProviderId: content-management.execution-environments
   devSpaces:
     baseUrl: https://devspaces.apps.ansible-rhdh.testing.ansible.com/
   automationHub:
@@ -272,6 +293,10 @@ ansible:
     port: '8000'
   feedback:
     enabled: false
+  compliance:
+    enabled: true
+    retentionDays: 90
+    ingestTokenTtlMinutes: 60
 kubernetes: null
 
 permission:
@@ -293,6 +318,8 @@ permission:
       - catalog
       - scaffolder
       - permission
+      - automation-content
+      - compliance
     # Multi-org RBAC examples (uncomment when configuring 2+ orgs):
     # Team groups use org-scoped namespaces; org groups stay in default.
     #   g, group:engineering/deploy-team, role:default/deployer

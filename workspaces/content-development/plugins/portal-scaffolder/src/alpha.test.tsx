@@ -1,15 +1,33 @@
 import '@testing-library/jest-dom';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
-import { createFrontendPlugin } from '@backstage/frontend-plugin-api';
+import {
+  createFrontendPlugin,
+  PageBlueprint,
+  type FrontendFeature,
+} from '@backstage/frontend-plugin-api';
+import { useApi } from '@backstage/core-plugin-api';
+import { useEffect, useState } from 'react';
+import { compatWrapper } from '@backstage/core-compat-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import catalogImportPlugin from '@backstage/plugin-catalog-import/alpha';
 import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
+import scaffolderFrontendPlugin, {
+  formDecoratorsApiRef,
+} from '@backstage/plugin-scaffolder/alpha';
+import { formFieldsApiRef } from '@backstage/plugin-scaffolder-react/alpha';
 import {
   contributionRegistry,
   CONTENT_TYPES,
 } from '@ansible/portal-extension-api';
 import {
+  createPortalScaffolderFieldBlueprints,
   ScaffolderFieldBlueprint,
   type ScaffolderFieldDescriptor,
 } from '@ansible/portal-extension-api/alpha';
@@ -22,6 +40,85 @@ afterEach(() => notificationStore.clearAll());
 const portalHost = createFrontendPlugin({
   pluginId: 'portal',
   extensions: [createPortalContributionProvider()],
+});
+
+function NativeFormFieldsProbe() {
+  const formFieldsApi = useApi(formFieldsApiRef);
+  const [fieldNames, setFieldNames] = useState<string[]>();
+  useEffect(() => {
+    void formFieldsApi
+      .loadFormFields()
+      .then(fields =>
+        setFieldNames(
+          fields.map(field => (field as unknown as { name: string }).name),
+        ),
+      );
+  }, [formFieldsApi]);
+  return (
+    <div data-testid="native-form-fields">
+      {fieldNames?.join(',') ?? 'loading'}
+    </div>
+  );
+}
+
+const nativeFormFieldsProbePlugin = createFrontendPlugin({
+  pluginId: 'native-form-fields-probe',
+  extensions: [
+    PageBlueprint.make({
+      name: 'native-form-fields-probe',
+      params: {
+        path: '/native-form-fields-probe',
+        title: 'Native form fields probe',
+        loader: async () => compatWrapper(<NativeFormFieldsProbe />),
+      },
+    }),
+  ],
+});
+
+function NativeFormDecoratorsProbe() {
+  const decoratorsApi = useApi(formDecoratorsApiRef);
+  const [ids, setIds] = useState<string[]>();
+  useEffect(() => {
+    void decoratorsApi
+      .getFormDecorators()
+      .then(decorators => setIds(decorators.map(decorator => decorator.id)));
+  }, [decoratorsApi]);
+  return (
+    <div data-testid="native-form-decorators">
+      {ids?.join(',') ?? 'loading'}
+    </div>
+  );
+}
+
+const nativeFormDecoratorsProbePlugin = createFrontendPlugin({
+  pluginId: 'native-form-decorators-probe',
+  extensions: [
+    PageBlueprint.make({
+      params: {
+        path: '/native-form-decorators-probe',
+        title: 'Native form decorators probe',
+        loader: async () => compatWrapper(<NativeFormDecoratorsProbe />),
+      },
+    }),
+  ],
+});
+
+it('registers the AAP token decorator through the native app extension tree', async () => {
+  await renderTestApp({
+    features: [
+      portalHost,
+      scaffolderFrontendPlugin,
+      plugin,
+      nativeFormDecoratorsProbePlugin,
+    ],
+    initialRouteEntries: ['/native-form-decorators-probe'],
+    apis: [mockApis.permission()],
+  });
+  await waitFor(() =>
+    expect(screen.getByTestId('native-form-decorators')).toHaveTextContent(
+      'ansible.aap-user-token',
+    ),
+  );
 });
 
 const mockSuperuser = jest.fn(() => ({ isSuperuser: true, loading: false }));
@@ -66,14 +163,8 @@ jest.mock('./components/Home', () => ({
     <div data-testid="templates-content">Portal templates</div>
   ),
 }));
-jest.mock('./components/TaskList', () => ({
-  HistoryRoutesPage: () => <div>Portal task history</div>,
-}));
 jest.mock('./components/CollectionsCatalog', () => ({
   CollectionsRoutesPage: () => <div>Native collections section</div>,
-}));
-jest.mock('./components/ExecutionEnvironments', () => ({
-  EERoutesPage: () => <div>Native execution environments section</div>,
 }));
 jest.mock('./components/GitRepositories', () => ({
   GitRepositoriesRoutesPage: () => <div>Native repositories section</div>,
@@ -149,20 +240,120 @@ it('provides distinct native sidebar icons for the existing self-service section
     apis: [mockApis.permission()],
   });
   await screen.findByTestId('templates-content', {}, { timeout: 10000 });
-  const paths = [
-    'Templates',
-    'History',
-    'Execution Environments',
-    'Collections',
-    'Git repositories',
-  ].map(name =>
+  const paths = ['Templates', 'Collections', 'Git repositories'].map(name =>
     screen
       .getByRole('link', { name })
       .querySelector('svg path')
       ?.getAttribute('d'),
   );
   expect(paths.every(Boolean)).toBe(true);
-  expect(new Set(paths).size).toBe(5);
+  expect(new Set(paths).size).toBe(3);
+  expect(screen.queryByRole('link', { name: 'History' })).toBeNull();
+  expect(
+    screen.queryByRole('link', { name: 'Execution Environments' }),
+  ).toBeNull();
+});
+
+it('loads contributed custom picker fields through Backstage formFieldsApiRef', async () => {
+  async function loadFieldNames(features: FrontendFeature[]) {
+    cleanup();
+    await renderTestApp({
+      features,
+      initialRouteEntries: ['/native-form-fields-probe'],
+      apis: [mockApis.permission()],
+    });
+    const fieldCount = await screen.findByTestId('native-form-fields');
+    await waitFor(() => expect(fieldCount.textContent).not.toBe('loading'));
+    return (fieldCount.textContent ?? '').split(',').filter(Boolean).sort();
+  }
+
+  const baseFieldNames = await loadFieldNames([
+    portalHost,
+    scaffolderFrontendPlugin,
+    nativeFormFieldsProbePlugin,
+  ]);
+  const contributedFieldNames = await loadFieldNames([
+    portalHost,
+    scaffolderFrontendPlugin,
+    plugin,
+    nativeFormFieldsProbePlugin,
+  ]);
+
+  const contributedNames = contributedFieldNames.filter(
+    name => !baseFieldNames.includes(name),
+  );
+  expect(contributedNames).toEqual(
+    [
+      'AAPResourcePicker',
+      'CollectionsPicker',
+      'BaseImagePicker',
+      'FileUploadPicker',
+      'PackagesPicker',
+      'MCPServersPicker',
+      'ScmSelector',
+      'AdditionalBuildStepsPicker',
+      'EEFileNamePicker',
+      'EETagsPicker',
+    ].sort(),
+  );
+});
+
+it('blocks native submission when an optional field with no default fails to load', async () => {
+  const scaffold = jest.fn();
+  await renderTestApp({
+    features: [
+      portalHost,
+      scaffolderFrontendPlugin,
+      createFrontendPlugin({
+        pluginId: 'contributor',
+        extensions: [
+          ...createPortalScaffolderFieldBlueprints('url', {
+            ...declaration,
+            loader: jest.fn().mockRejectedValue(new Error('Chunk unavailable')),
+          }),
+        ],
+      }),
+    ],
+    initialRouteEntries: ['/create/templates/default/register-repo'],
+    apis: [
+      mockApis.permission(),
+      [
+        catalogApiRef,
+        { getEntityByRef: jest.fn().mockResolvedValue(undefined) },
+      ],
+      [
+        scaffolderApiRef,
+        {
+          getTemplateParameterSchema: jest.fn().mockResolvedValue({
+            title: 'Register repository',
+            steps: [
+              {
+                title: 'Details',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    repoUrl: { type: 'string', 'ui:field': 'RepositoryURL' },
+                  },
+                },
+              },
+            ],
+          }),
+          scaffold,
+        },
+      ],
+    ],
+  });
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Field RepositoryURL could not be loaded',
+  );
+  const review = await screen.findByRole('button', { name: 'Review' });
+  await act(async () => {
+    fireEvent.click(review);
+  });
+  expect(
+    screen.queryByRole('button', { name: 'Create' }),
+  ).not.toBeInTheDocument();
+  expect(scaffold).not.toHaveBeenCalled();
 });
 
 it('discovers native fields on the real Portal wizard route and keeps the existing task/secrets flow', async () => {
@@ -218,20 +409,15 @@ it('discovers native fields on the real Portal wizard route and keeps the existi
       secrets: { SCM_TOKEN: 'test-secret' },
     }),
   );
-  expect(await screen.findByText('Portal task history')).toBeInTheDocument();
   expect(contributionRegistry.getScaffolderFields()).toEqual([]);
 });
 
 it.each([
   ['/self-service/collections', 'Native collections section'],
   ['/self-service/collections/example', 'Native collections section'],
-  ['/self-service/ee/catalog', 'Native execution environments section'],
-  ['/self-service/ee/create', 'Native execution environments section'],
   ['/self-service/repositories/catalog', 'Native repositories section'],
   ['/self-service/repositories/example', 'Native repositories section'],
   ['/self-service/repositories/ci-activity', 'Native repositories section'],
-  ['/self-service/create/tasks', 'Portal task history'],
-  ['/self-service/create/tasks/example-task', 'Portal task history'],
   ['/self-service/catalog', 'Portal templates'],
   ['/self-service/catalog/default/example', 'Portal templates'],
   ['/self-service/catalog-import', 'Native catalog import'],

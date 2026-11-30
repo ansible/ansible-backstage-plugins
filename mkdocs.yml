@@ -81,7 +81,7 @@ nav:
           - backstage-rhaap-common: plugins/backstage-rhaap-common.md
           - catalog-backend-module-rhaap: plugins/catalog.md
           - catalog-backend-module-rhaap-user-provisioner: plugins/catalog-user-provisioner.md
-          - scaffolder-backend-module-backstage-rhaap: plugins/scaffolder.md
+          - scaffolder-backend-modules: plugins/scaffolder.md
       - APME:
           - backstage-apme: plugins/backstage-apme.md
           - backstage-apme-common: plugins/backstage-apme-common.md
@@ -92,6 +92,7 @@ nav:
   - Portal SDK:
       - SDK architecture: next/portal-sdk-architecture.md
       - Third-party plugin authors: next/portal-sdk-plugin-author-guide.md
+      - npm package readiness: next/portal-sdk-package-readiness.md
       - Native NFS composition: next/portal-sdk-nfs-composition.md
       - Implementation guide: next/portal-plugin-factory-implementation-guide.md
       - Content picker proposal: next/portal-content-picker-contract-proposal.md

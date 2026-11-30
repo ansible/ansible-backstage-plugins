@@ -1,5 +1,13 @@
 # @ansible/portal-extension-host
 
+## Developer preview
+
+This preview is intended for plugin integration testing. It carries temporary
+accepted findings in upstream dependencies and is not a production-readiness
+certification. Review the [release limitations and exception policy](https://github.com/ansible/ansible-backstage-plugins/blob/main/scripts/sdk-package-validation/PUBLISHING.md#reviewing-dependency-exceptions)
+and the [current dependency decisions](https://github.com/ansible/ansible-backstage-plugins/blob/main/scripts/sdk-package-validation/audit-exceptions.json)
+for affected versions, usage restrictions and expiry before using it in a host.
+
 Runtime host for portal plugin contributions. Provides per-contribution error isolation, rendering wrappers for tabs/cards/actions, experience slots, manifest validation, and the dynamic extension discovery component.
 
 ## NFS composition (experimental)
@@ -18,8 +26,10 @@ optional templates-page adapter that reads its validated `scaffolderFields`
 snapshot. `NativeScaffolderFields` applies configuration, experience, permission,
 and reserved-name checks before loading widgets, preserving their value/UI
 schemas and asynchronous validators. Without a templates consumer, declarations
-remain inspectable and widget loaders do not run. The collector does not import
-the optional portal-scaffolder implementation. See
+remain inspectable and widget loaders do not run. Native Scaffolder form fields
+are registered by contributors with paired `FormFieldBlueprint`s from the
+Portal API. The collector does not import the optional portal-scaffolder
+implementation. See
 the [NFS composition guide](../../../../docs/next/portal-sdk-nfs-composition.md).
 The registry/discovery examples below are legacy migration APIs.
 

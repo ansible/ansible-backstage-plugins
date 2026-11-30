@@ -28,7 +28,7 @@ flowchart TB
     SDK["Frontend and backend toolkits<br/>plugin-sdk, plugin-node"]
     Services["Backend services<br/>operations-backend, health-backend"]
   end
-  Self["Self-service workspace<br/>portal-scaffolder and host surfaces"]
+  Self["Content-development workspace<br/>scaffolder actions and authoring surfaces"]
   APME["APME workspace<br/>Frontend, shared domain library,<br/>catalog and scaffolder backend modules"]
   AAP["AAP workspace<br/>Clients, permissions, authentication,<br/>catalog providers and scaffolder actions"]
 
@@ -61,8 +61,8 @@ domain rules.
 - `portal-rhdh`: optional adapter to RHDH's public header Blueprint for
   contributed profile-menu items. It has no AAP dependency;
   AAP auth owns its opt-in Sign out contribution. Generic SDK contracts do not import it.
-- `portal-plugin-node`: injected backend services and helpers for operations,
-  identity/context, audit, organization and health.
+- `portal-plugin-node`: injected backend services and helpers for SCM clients,
+  operations, identity/context, audit, organization and health.
 - `portal-operations-backend`: authenticated operation transport and
   server-resolved entitlement decisions.
 - `portal-health-backend`: aggregated backend health endpoint.
@@ -71,11 +71,22 @@ Native composition does not depend on a shared mutable
 `ContributionRegistry`, module-load registration, or a `portal-core` MF
 singleton. Library packages are not standalone page plugins.
 
-### Self-service
+### Content development
 
-`@ansible/portal-scaffolder` owns templates, tasks, authoring and picker
-integration. It also currently hosts collection, repository and execution-
-environment browsing/detail pages pending content extraction.
+- `@ansible/portal-scaffolder` owns templates, tasks, authoring and picker
+  integration. It also hosts collection, repository and execution-environment
+  browsing/detail pages.
+- `@ansible/content-development-common` owns the Scaffolder-facing EE lifecycle
+  service contract and keeps compatibility exports for the SCM clients now
+  provided by `@ansible/portal-plugin-node`.
+- `@ansible/portal-scaffolder-common` owns shared scaffolder route paths and EE
+  build wire types. Collection discovery autocomplete types live in
+  `@ansible/content-development-common` until #1158.
+- `@ansible/plugin-scaffolder-backend-module-content-development` owns
+  creator actions, EE lifecycle coordination and collection autocomplete.
+- `@ansible/backstage-plugin-catalog-backend-module-content` owns PAH, Git, and
+  EE catalog providers. EE lifecycle coordination resolves its provider through
+  the generic catalog-provider registry in `@ansible/portal-plugin-node`.
 
 ### APME
 

@@ -1,9 +1,14 @@
 import type { BasicPermission } from '@backstage/plugin-permission-common';
 
-export const executionEnvironmentsViewPermission: BasicPermission = {
-  type: 'basic',
-  name: 'ansible.execution-environments.view',
-  attributes: {},
+import {
+  executionEnvironmentsViewPermission,
+  executionEnvironmentsBuildPermission,
+} from '@ansible/automation-content-common/permissions';
+
+/** @deprecated Import from @ansible/automation-content-common/permissions. */
+export {
+  executionEnvironmentsViewPermission,
+  executionEnvironmentsBuildPermission,
 };
 
 export const gitRepositoriesViewPermission: BasicPermission = {
@@ -31,6 +36,7 @@ export const historyViewPermission: BasicPermission = {
 };
 
 export const ansiblePermissions = [
+  executionEnvironmentsBuildPermission,
   executionEnvironmentsViewPermission,
   gitRepositoriesViewPermission,
   collectionsViewPermission,

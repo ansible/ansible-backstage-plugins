@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
+import { executionEnvironmentsViewPermission as ownedPermission } from '@ansible/automation-content-common/permissions';
+
 import {
   executionEnvironmentsViewPermission,
+  executionEnvironmentsBuildPermission,
   gitRepositoriesViewPermission,
   collectionsViewPermission,
   templatesViewPermission,
@@ -25,6 +28,7 @@ import {
 
 describe('permissions', () => {
   it('exports executionEnvironmentsViewPermission with correct shape', () => {
+    expect(executionEnvironmentsViewPermission).toBe(ownedPermission);
     expect(executionEnvironmentsViewPermission).toEqual({
       type: 'basic',
       name: 'ansible.execution-environments.view',
@@ -64,9 +68,10 @@ describe('permissions', () => {
     });
   });
 
-  it('ansiblePermissions contains all five permissions', () => {
-    expect(ansiblePermissions).toHaveLength(5);
+  it('ansiblePermissions contains all six permissions', () => {
+    expect(ansiblePermissions).toHaveLength(6);
     expect(ansiblePermissions).toContain(executionEnvironmentsViewPermission);
+    expect(ansiblePermissions).toContain(executionEnvironmentsBuildPermission);
     expect(ansiblePermissions).toContain(gitRepositoriesViewPermission);
     expect(ansiblePermissions).toContain(collectionsViewPermission);
     expect(ansiblePermissions).toContain(templatesViewPermission);
@@ -76,7 +81,11 @@ describe('permissions', () => {
   it('each permission has type basic and attributes object', () => {
     ansiblePermissions.forEach(permission => {
       expect(permission.type).toBe('basic');
-      expect(permission.attributes).toEqual({});
+      expect(permission.attributes).toEqual(
+        permission === executionEnvironmentsBuildPermission
+          ? { action: 'update' }
+          : {},
+      );
       expect(typeof permission.name).toBe('string');
       expect(permission.name.length).toBeGreaterThan(0);
     });
