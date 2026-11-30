@@ -66,7 +66,7 @@ export function createEERegistrationLock(
     const client = knex;
 
     const owner = randomUUID();
-    const registrationState = await acquireLock(client, entityRef, owner);
+    let registrationState = await acquireLock(client, entityRef, owner);
 
     let leaseLost: Error | undefined;
     let renewalInFlight: Promise<void> | undefined;
@@ -90,6 +90,9 @@ export function createEERegistrationLock(
         );
         assertLockHeld();
       }
+      if (registrationPending) {
+        registrationState = 'pending';
+      }
     };
     const updateRegistrationState = async (
       nextState: Exclude<EERegistrationState, 'pending'>,
@@ -105,6 +108,7 @@ export function createEERegistrationLock(
         );
         assertLockHeld();
       }
+      registrationState = nextState;
     };
     const heartbeat = setInterval(() => {
       if (!renewalInFlight) {
@@ -135,7 +139,9 @@ export function createEERegistrationLock(
         beginRegistrationMutation: () => beginMutation(true),
         completeRegistration: () => updateRegistrationState('registered'),
         clearRegistration: () => updateRegistrationState('none'),
-        registrationState,
+        get registrationState() {
+          return registrationState;
+        },
       });
       if (renewalInFlight !== undefined) await renewalInFlight;
       assertLockHeld();
