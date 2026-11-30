@@ -12,8 +12,9 @@
  *      applied by the host).
  *   2. Legacy REST adapters (see `routes/scans.ts`, `remediation.ts`,
  *      `profiles.ts`) — call these handlers directly only when unit tests
- *      omit `operations`/`httpAuth`/`permissions`; production always uses
- *      path (1).
+ *      omit any of `operations`, `httpAuth`, `permissions`, `userInfo`, or
+ *      `organizations`; production and local dev always use path (1). That
+ *      fallback does not run the operation permission check or audit path.
  *
  * Keeping one implementation per action — rather than duplicating it across
  * an "operation handler" and a "dev route handler" — is the whole point of

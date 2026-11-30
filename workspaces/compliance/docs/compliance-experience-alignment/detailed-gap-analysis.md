@@ -95,8 +95,8 @@ export function registerComplianceOperations(options: {
 }
 ```
 
-`registerComplianceOperations()` is called unconditionally from `plugin.ts`'s `init()` — not
-always registered (same as `permissionsRegistry.addPermissions()`; no runtime config toggle):
+`registerComplianceOperations()` is always registered unconditionally from `plugin.ts`'s `init()`
+(same as `permissionsRegistry.addPermissions()`; no runtime config toggle):
 
 ```171:171:workspaces/compliance/plugins/compliance-backend/src/plugin.ts
 registerComplianceOperations({ operations, service, database: complianceDb, logger });
@@ -166,19 +166,16 @@ router.post('/scan', async (req, res) => {
 ```
 
 `remediation.ts`'s `POST /remediate` and `profiles.ts`'s `POST`/`DELETE /compliance-profiles*`
-follow the same adapter shape. This closes Revision 2 §1's step 4 (legacy transport adapters,
-URLs and response shapes unchanged — verified by `router.test.ts`'s existing HTTP-contract tests,
-which pass unmodified except for one stale assertion removed, see §0.6) and makes every mutating
-compliance operation at runtime go through the same permission/schema/audit pipeline APME uses.
-
-**Dev-mode fallback — a deliberate, scoped exception, not a second production path.**
-`PortalOperations.execute()` requires an authenticated `'user'`-type Backstage principal
-(`resolvePortalContext()` throws `NotAllowedError` otherwise). Compliance's standalone
-guest-auth dev shell has no such principal, so `operations.execute()` cannot run there at all —
-the same reason `requirePermission()` has always been a documented no-op when `httpAuth`/
-`permissions` are undefined. The dev-mode branch calls the identical extracted handler function
-(`handleScanLaunch`, etc.) directly, so there is exactly one implementation of the business logic,
-not two — only the dispatch path differs, and only in a mode that never runs in production.
+follow the same adapter shape. This closes Revision 2 §1's step 4 (legacy transport adapters:
+URL paths unchanged; HTTP bodies match each operation's declared `outputSchema` except the
+`plan` field removed from remediation responses — see §0.6). `router.test.ts`'s HTTP-contract
+tests pass with one stale assertion removed (§0.6). In production and local dev (`yarn start`,
+including guest sign-in), `plugin.ts` always passes `operations`, `httpAuth`, `permissions`,
+`userInfo`, and `organizations` into the router, so every mutating route uses
+`operations.execute()` and the same permission/schema/audit pipeline as APME. The direct-handler
+branch (`handleScanLaunch`, etc.) runs only when unit tests omit one or more of those
+dependencies; it shares one business-logic implementation but does not exercise operation-level
+permission checks or audit emission.
 
 ### 0.5 Manifest entry points now launch operations, not just reference their permission
 
