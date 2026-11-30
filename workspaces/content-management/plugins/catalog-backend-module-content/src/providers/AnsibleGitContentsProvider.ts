@@ -1,4 +1,4 @@
-import { getCatalogProvidersConfigRoot } from '@ansible/backstage-rhaap-common/catalog';
+import { getCatalogProvidersConfigRoot } from '../catalogProviderConfig';
 import type {
   LoggerService,
   SchedulerService,

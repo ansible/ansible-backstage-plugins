@@ -42,7 +42,7 @@ import {
   envPublishesAapIdentity,
   legacyRootPublishesAapIdentity,
   runWithCatalogProvidersConfigRoot,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from './catalogProviderConfig';
 import { InputError } from '@backstage/errors';
 import type { Config } from '@backstage/config';
 

@@ -31,7 +31,7 @@ jest.mock('@ansible/portal-plugin-node', () => {
 
 import express from 'express';
 import request from 'supertest';
-import { createLegacyEeBuildRouter } from './eeBuildRouter';
+import { createEeBuildRouter } from './eeBuildRouter';
 import {
   LoggerService,
   HttpAuthService,
@@ -141,7 +141,7 @@ describe('createRouter', () => {
       testApp.use(express.json());
       testApp.use(
         '/',
-        createLegacyEeBuildRouter({
+        createEeBuildRouter({
           logger: mockLogger,
           config: mockConfig,
           httpAuth: mockHttpAuth,

@@ -222,3 +222,10 @@ Add to `dynamic-plugins.yaml`:
 ```
 
 See `docs/next/portal-sdk-rhdh-dynamic-plugin.md` for the full configuration guide.
+
+## Git Repository contracts
+
+The content-development library owns the existing Git Repository frontend API
+contracts at `@ansible/portal-scaffolder-react/gitRepositoriesExtensions` and
+`@ansible/portal-scaffolder-react/gitRepositoriesCatalog`. Their IDs and defaults
+are unchanged. The old common forwarding subpaths have been retired.

@@ -15,3 +15,36 @@ ansible:
 ```
 
 The content-management provider owns EE entity validation, catalog connectivity, durable registration state, and mutation locking. This module keeps the permission-aware lifecycle adapter and passes the initiating caller's credentials through its locked mutations.
+
+## Existing EE build endpoint
+
+This package also owns the existing GitHub Actions/GitLab pipeline build endpoint.
+Its default loader registers the build module with the catalog plugin, preserving
+`POST /api/catalog/ansible/ee/build`. The catalog plugin supplies the URL namespace;
+the implementation and build credentials belong to Content Development.
+The EE catalog provider and its durable lock remain in Content Management.
+
+The portal already installs this package's default loader, so its backend entry
+point needs no extra installation. Hosts that need only the build endpoint can
+install the same package's dedicated entry instead:
+
+```ts
+backend.add(
+  import(
+    '@ansible/plugin-scaffolder-backend-module-content-development/ee-build'
+  ),
+);
+```
+
+Use either the default loader or the dedicated entry, not both. A catalog-only
+host that previously obtained the build route from the combined catalog must add
+this entry when upgrading its catalog artifact. Replace that old artifact and
+enable the new build entry in the same deployment update, before restart, so the
+route has exactly one owner. Export this existing Content Development package as
+a dynamic plugin for RHDH; embedding a library alone does not install the module.
+
+The request body, response shapes, user/service-token checks, external-subject
+allowlist, catalog credentials, permission checks, Git host checks, workflow and
+pipeline dispatch, and TLS behavior are preserved. The owner-local router and
+helpers are exposed through `/ee-build` for explicit host composition and tests;
+feature plugins must not import them across workspace boundaries.

@@ -23,7 +23,6 @@
     "@ansible/backstage-plugin-catalog-backend-module-content": "workspace:^",
     "@ansible/backstage-plugin-catalog-backend-module-rhaap": "workspace:^",
     "@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner": "workspace:^",
-    "@ansible/backstage-rhaap-common": "workspace:^",
     "@ansible/plugin-automation-content-backend": "workspace:^",
     "@ansible/plugin-catalog-backend-module-automation-content": "workspace:^",
     "@ansible/plugin-compliance-backend": "workspace:^",
@@ -82,7 +81,8 @@
     "@types/express": "^5.0.3",
     "@types/supertest": "^6.0.3",
     "express": "^5.1.0",
-    "supertest": "^7.1.1"
+    "supertest": "^7.1.1",
+    "typescript": "~5.8.0"
   },
   "files": [
     "dist"

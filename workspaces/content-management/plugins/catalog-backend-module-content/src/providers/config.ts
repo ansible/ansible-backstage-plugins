@@ -8,7 +8,7 @@ import {
   CATALOG_PROVIDERS_RHAAP,
   getCatalogProvidersConfigRoot,
   getResolvedCatalogProvidersConfig,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from '../catalogProviderConfig';
 import type { AnsibleGitContentsSourceConfig, ScmProvider } from './types';
 
 type ScheduleDefinition = ReturnType<

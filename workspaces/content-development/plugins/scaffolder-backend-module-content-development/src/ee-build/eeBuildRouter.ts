@@ -24,7 +24,7 @@ import type {
 } from '@backstage/backend-plugin-api';
 import type { CatalogClient } from '@backstage/catalog-client';
 import { catalogEntityReadPermission } from '@backstage/plugin-catalog-common/alpha';
-import { executionEnvironmentsViewPermission } from './permissionRequests';
+import { createPermission } from '@backstage/plugin-permission-common';
 import { createPermissionCheckMiddleware } from '@ansible/portal-plugin-node';
 import {
   createRequireUserOrExternalAccessMiddleware,
@@ -34,7 +34,13 @@ import {
   isKnownEeBuildError,
 } from './helpers';
 
-export interface LegacyEeBuildRouterOptions {
+// Request the existing browsing grant; Content Management registers its policy.
+const executionEnvironmentsViewPermission = createPermission({
+  name: 'ansible.execution-environments.view',
+  attributes: {},
+});
+
+export interface EeBuildRouterOptions {
   logger: LoggerService;
   config: Config;
   httpAuth: HttpAuthService;
@@ -44,9 +50,9 @@ export interface LegacyEeBuildRouterOptions {
   allowedExternalAccessSubjects?: string[];
 }
 
-/** Existing EE build endpoint retained until its separate authoring-owner move. */
-export function createLegacyEeBuildRouter(
-  options: LegacyEeBuildRouterOptions,
+/** Existing EE build endpoint, mounted under the catalog plugin for URL compatibility. */
+export function createEeBuildRouter(
+  options: EeBuildRouterOptions,
 ): express.Router {
   const {
     logger,

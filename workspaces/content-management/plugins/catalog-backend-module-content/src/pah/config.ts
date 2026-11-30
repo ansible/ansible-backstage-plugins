@@ -1,4 +1,4 @@
-import { getResolvedCatalogProvidersConfig } from '@ansible/backstage-rhaap-common/catalog';
+import { getResolvedCatalogProvidersConfig } from '../catalogProviderConfig';
 import {
   readSchedulerServiceTaskScheduleDefinitionFromConfig,
   type SchedulerServiceTaskScheduleDefinition,

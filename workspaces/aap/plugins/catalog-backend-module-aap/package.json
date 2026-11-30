@@ -9,7 +9,8 @@
     "./alpha": "./src/alpha.ts",
     "./package.json": "./package.json",
     "./catalogHelpers": "./src/catalog/helpers.ts",
-    "./catalogParsers": "./src/catalog/providers/entityParser.ts"
+    "./catalogParsers": "./src/catalog/providers/entityParser.ts",
+    "./catalogConfiguration": "./src/catalog/catalogProviderConfig.ts"
   },
   "license": "Apache-2.0",
   "private": true,
@@ -28,12 +29,11 @@
     "lint": "backstage-cli package lint",
     "test": "backstage-cli package test",
     "clean": "backstage-cli package clean",
-    "export-dynamic": "yarn run -T rhdh-cli plugin export --embed-package @ansible/aap-common --embed-package @ansible/aap-node --embed-package @ansible/portal-plugin-node --embed-package @ansible/portal-extension-common --embed-package @ansible/content-development-common --embed-package @ansible/automation-content-common --embed-package @ansible/content-model --embed-package @ansible/backstage-rhaap-common"
+    "export-dynamic": "yarn run -T rhdh-cli plugin export --embed-package @ansible/aap-common --embed-package @ansible/aap-node --embed-package @ansible/portal-plugin-node --embed-package @ansible/portal-extension-common"
   },
   "dependencies": {
     "@ansible/aap-common": "workspace:^",
     "@ansible/aap-node": "workspace:^",
-    "@ansible/backstage-rhaap-common": "workspace:^",
     "@ansible/portal-plugin-node": "workspace:^",
     "@backstage/backend-plugin-api": "1.10.0",
     "@backstage/catalog-client": "1.16.1",
@@ -79,6 +79,9 @@
       ],
       "catalogParsers": [
         "src/catalog/providers/entityParser.ts"
+      ],
+      "catalogConfiguration": [
+        "src/catalog/catalogProviderConfig.ts"
       ]
     }
   }

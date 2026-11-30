@@ -227,7 +227,8 @@ in the content-management catalog package at
 The content provider needs only the content-owned `PAHService` contract.
 `Collection` and `CollectionLinks` are defined in Content Management's
 `@ansible/content-model`; AAP common no longer exports those PAH types.
-Legacy common retains a temporary type-only forward for compatibility.
+The intermediate extraction retained a type-only forward. The final backend
+cleanup removes that obsolete forward after its callers migrate.
 
 The default content registration constructs this client. It keeps the existing
 `ansible.rhaap` endpoint, token and TLS setting; it does not switch to the
@@ -245,7 +246,8 @@ feature plugins should not import another workspace’s backend implementation.
 This client extraction does not change catalog loaders, organization lookup,
 combined sync routes, or EE ownership. The following catalog handover handles
 owner installation and helper migration. Legacy common remains during that
-transition; the agreed EE-only remainder is retained for the separate EE work.
+transition. After the backend and EE build moves, only the documented frontend
+compatibility forwards remain until their browsing callers migrate.
 
 ## Phase 4: catalog owner handover
 
@@ -256,3 +258,40 @@ Use `@ansible/portal-operations-backend/alpha` for the shared root factories.
 Never load the old combined artifact or both content entries alongside this setup.
 The facade retains organization/JIT adapters and combined status; no `contentContributor` setting is needed.
 Custom helpers use their owner packages; manual combined AAP routers must receive `statusSources`.
+
+## EE build ownership handover
+
+The build endpoint and its helpers now belong to
+`@ansible/plugin-scaffolder-backend-module-content-development`, not the Content
+Management catalog module. The URL remains
+`POST /api/catalog/ansible/ee/build`; Content Development registers a catalog
+backend module to keep that existing address. Its default loader installs the
+module. Catalog-only hosts must explicitly install its `/ee-build` entry instead.
+Choose one installation path and replace the old combined catalog artifact in the
+same deployment update. Do not load both old and new build route implementations.
+
+The Content Management catalog provider and durable lock from the merged EE
+provider migration remain unchanged. This build move does not relocate browsing
+pages or change authorization, credential handling, configuration or dispatch
+behavior. Remaining legacy frontend forwards still require their consumer
+migration before complete old-common package deletion.
+
+## Current legacy remainder after backend migration
+
+The old package now retains only the narrow frontend forwards used by existing
+Content Development browsing pages: Git repository APIs, permission objects and
+the SCM authentication error code. These are temporary compatibility paths, not
+new SDK domain definitions. Remove the forwards and then the package once their
+actual browsing callers have migrated. Do not treat the package as EE-only.
+
+AAP identity configuration validation now belongs to aap-node. Owner-local
+catalog configuration readers preserve the merged aap/content roots, legacy
+rhaap fallback and startup scope. AAP and Content Management catalog packages
+expose their configuration helpers through `/catalogConfiguration` for explicit
+host composition; feature plugins do not import the other owner's implementation.
+The upstream configuration regression cases remain attached to the real owners.
+
+The unused legacy EE lock is removed with the backend exports. The active
+Content Management provider/lock and Content Development authoring lifecycle
+adapter are unchanged. EE build dispatch remains at the existing catalog URL,
+registered by Content Development's loader as documented above.

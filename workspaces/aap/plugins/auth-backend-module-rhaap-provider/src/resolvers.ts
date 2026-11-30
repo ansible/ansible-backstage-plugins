@@ -15,7 +15,7 @@ import {
 import type { Config } from '@backstage/config';
 import { toUserEntityName } from '@ansible/aap-common';
 import { IUserProvisioner } from '@ansible/aap-node';
-import { isAapMultiOrgEnabled } from '@ansible/backstage-rhaap-common/catalog';
+import { isAapMultiOrgEnabled } from '@ansible/aap-node';
 
 function readMultiOrgEnabled(config?: Config): boolean {
   return isAapMultiOrgEnabled(config);

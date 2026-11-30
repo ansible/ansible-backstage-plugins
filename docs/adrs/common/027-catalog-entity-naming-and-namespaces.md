@@ -249,7 +249,7 @@ Bootc and operator validate **configured AAP org names** in `orgs` / `spec.plugi
 - [ADR-021](../host/021-template-type-taxonomy.md) — Template type taxonomy
 - [ADR-022](022-multi-org-rbac-and-auth.md) — Multi-org RBAC and auth
 - [ADR-026](026-multi-org-architecture-overview.md) — Multi-org architecture overview
-- `workspaces/aap/plugins/backstage-rhaap-common/src/utils/nameFormatting.ts` — shared naming helpers
+- `workspaces/aap/plugins/aap-common/src/utils/nameFormatting.ts` — shared naming helpers
 - `workspaces/aap/plugins/auth-backend-module-rhaap-provider/src/resolvers.ts` — flag off: raw username; flag on: AAP user id
 - `bootc/scripts/lib/yaml-helper.py` — Day 0 sanitizer (bootc)
 - `internal/controller/catalog_orgs.go` — Day 0 sanitizer (operator)

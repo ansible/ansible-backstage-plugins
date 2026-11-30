@@ -2,9 +2,9 @@
  * Architectural import boundaries for the plugin monorepo.
  * Enforces the dependency flow documented in AGENTS.md.
  *
- *   backstage-rhaap-common (foundation)
- *     └── backend modules (catalog, scaffolder, auth)
- *   frontend plugins → Backstage APIs only, not AAP/SCM clients from common
+ *   AAP contracts/client/factory → aap-common / aap-node / aap-backend
+ *   shared cross-owner contracts → existing Portal SDK packages
+ *   frontend plugins → Backstage APIs, never server-side AAP/SCM clients
  *
  * Frontend boundary selectors are exposed separately because the Backstage
  * eslint-factory createConfigForRole overwrites no-restricted-syntax with
