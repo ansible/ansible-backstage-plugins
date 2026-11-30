@@ -605,6 +605,35 @@ construct, and it has no runtime presence.
 - `In the automation portal:` Compass says what to migrate and when a journey is
   signed off. It does not define production UI without that sign-off.
 
+**Seam** _(program)_ — the point where one surface hands a task to another:
+the Create action on a list of execution environments is a seam between browsing
+them and creating one. A journey can be right on both sides of a seam and still
+feel wrong, which is why gate 0 records where the person enters.
+
+- `Code:` no construct; it is a boundary between two surfaces.
+- `In the automation portal:` pressing Create on the execution environments page
+  and landing on a page that lists every template in the product.
+
+**Drift check** _(program + scan)_ — the advisory CI job from `#1040`:
+`scripts/check-bui-drift.mjs` against `bui-baseline.yaml`. It fails on a new
+non-BUI import, or on the baseline growing. It counts components, not surfaces
+(`D.3`).
+
+- `Code:` an import of `@material-ui/*`, `@patternfly/*` or `@mui/*` in a
+  workspace file, counted per file against a frozen baseline.
+- `In the automation portal:` a pull request that adds a Material UI `Card` and
+  trips the advisory job, while a bespoke page built only from `@backstage/ui`
+  passes it.
+
+**Plugin Factory intake** — the program's route for decisions this document does
+not make: whether a journey should exist at all (gate 0), and a net-new plugin
+(`L6`). It is product intake, not a UI construct.
+
+- `Code:` none; no package, no export.
+- `In the automation portal:` the review that decides whether converting a
+  repository from another tool is something the portal should do, before any
+  surface is chosen for it.
+
 ### F. Sounds like UI, isn't
 
 **Software template** — the catalog entity the page lists.
@@ -793,8 +822,8 @@ and `Guidelines/`. A story renders one thing in isolation. It carries no route
 and no nav item, so it cannot show an assembled surface, and L1 and L2 — reuse a
 whole page, reuse a sub-page — have nowhere to appear in it at all. Widgets and
 components are what L3 contributions and L4 compositions are _made of_, which is
-why a gallery makes those rungs easy to imagine and makes every journey look
-like something to compose. `C.4` and `C.5` are the other half of the shelf; read
+why a gallery makes those levels easy to imagine and makes every journey look
+like something to compose. `C.4` and `C.5` are the other half of the inventory; read
 them before the gallery, not after.
 
 **Both directions are drift.** There are two ways to avoid a cheap answer:
@@ -811,20 +840,20 @@ evidence that sentence rests on. Both go in the record. Without them, "we
 considered it" and "we did not think of it" are indistinguishable, which is the
 state the execution-environment discussion started in.
 
-**Exit criteria.** Each rung has an artifact that has to exist before the next
-one is a legitimate answer. These are not permissions — the shelf is priced, not
+**Exit criteria.** Each level has an artifact that has to exist before the next
+one is a legitimate answer. These are not permissions — each level is priced, not
 prohibited (`0`) — they are the price of the skip: a level may be left, but the
 receipt comes with it, and the receipt lands in `alternatives` (`4.2`).
 
-| Rung | Before leaving it                                                                | Artifact                              | Owner                                   |
-| ---- | -------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------- |
-| L0   | every config key read, alpha schema included, and the predicates tried           | the keys, in one line                 | engineering                             |
-| L1   | the page walked in a running host, not the storybook (`C.5`)                     | one sentence on the journey gap       | UX                                      |
-| L2   | the swap prop or input named, its absence shown in the page's source             | the prop and the line it is hardcoded | engineering                             |
-| L3   | the page's `inputs` read, the missing one filed or already an issue              | `upstream_issue`, `filing_stream`     | engineering, product for the stream     |
-| L4   | a stakeholder saw it in a running build, not a mock, with the receipts           | the review and its date               | UX and the product owner                |
-| L5   | each bespoke component names the primitive it needed; upstream filed or declined | `custom_surfaces`, a reason each      | engineering lead, product for a decline |
-| L6   | intake accepted the plugin: owner, name, lifecycle, delivery stream              | the intake decision                   | intake                                  |
+| Level | Before leaving it                                                                | Artifact                              | Owner                                   |
+| ----- | -------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------- |
+| L0    | every config key read, alpha schema included, and the predicates tried           | the keys, in one line                 | engineering                             |
+| L1    | the page walked in a running host, not the storybook (`C.5`)                     | one sentence on the journey gap       | UX                                      |
+| L2    | the swap prop or input named, its absence shown in the page's source             | the prop and the line it is hardcoded | engineering                             |
+| L3    | the page's `inputs` read, the missing one filed or already an issue              | `upstream_issue`, `filing_stream`     | engineering, product for the stream     |
+| L4    | a stakeholder saw it in a running build, not a mock, with the receipts           | the review and its date               | UX and the product owner                |
+| L5    | each bespoke component names the primitive it needed; upstream filed or declined | `custom_surfaces`, a reason each      | engineering lead, product for a decline |
+| L6    | intake accepted the plugin: owner, name, lifecycle, delivery stream              | the intake decision                   | intake                                  |
 
 Three properties make the criteria work rather than become a ritual. **They are
 dated, not permanent:** when the blocker clears — the input lands, the issue is
@@ -832,7 +861,7 @@ fixed — the criterion is met after the fact, and the decision goes back down t
 ladder. Appendix F's exit section is that rule applied. **They name a person, not
 a committee,** because a receipt nobody owns is a sentence nobody checked.
 **They are cheap at the bottom and expensive at the top,** which is the point:
-L0 costs a reading, L5 costs a pull request. The rungs are priced; the criteria
+L0 costs a reading, L5 costs a pull request. The levels are priced; the criteria
 are what the price buys.
 
 ### 2.3 Gap classification
@@ -1142,7 +1171,7 @@ and composition is the default. The questions are narrow.
 - Does the theme's values — colour, spacing, type — cover the difference, or is
   the difference a new visual idea?
 - Is the new component doing something, or only reproducing something on the
-  shelf under a different name?
+  the product already ships under a different name?
 
 Every custom component that survives these questions gets one sentence of
 justification and a name in the registry, so that section 4 can count and
@@ -1199,7 +1228,7 @@ cheapest first, so the levels were walked rather than sampled. Every level below
 the chosen level appears, because skipping one is what this document exists to
 surface. Every level above it that somebody actually proposed appears too,
 because "we could just build a page" is a proposal to answer rather than absorb.
-Each line carries its reason and, where a rung was left, the artifact `2.2`
+Each line carries its reason and, where a level was left, the artifact `2.2`
 asks for — the keys read, the page walked, the prop named, the issue filed. A
 reason without an artifact reads like consideration and is usually its absence,
 which is the failure mode this field exists to catch.
@@ -1555,7 +1584,7 @@ One level cannot say this. It is why the record carries `level` and
 change can contribute into someone else's page and still carry a bespoke region
 inside it.
 
-## Appendix C — What is on the shelf, as of RHDH 2.1
+## Appendix C — Stock primitives and constructs, as of RHDH 2.1
 
 Reference rather than argument. Everything here is versioned: RHDH 2.1 pins
 `@backstage/ui` 0.17.1, and the component list below was read from that
@@ -1564,7 +1593,7 @@ like this is only worth having while it is true.
 
 One honest note before the tables: RHDH 2.1 imports `@backstage/ui` in a single
 file, so most of these components do not yet appear in the product's own pages.
-That is a fact about adoption, not about availability: they are supported shelf
+That is a fact about adoption, not about availability: they are supported
 in 2.1. The middle column says what a component is for, not where you can see it
 today.
 
@@ -1732,7 +1761,7 @@ the choice between them is the journey question in section 2.4.
      today, with few sub-pages in that monorepo's inventory.
    - **Portal-authored** pages and sub-pages in `@ansible/*`.
 
-   Sub-pages may be Backstage-authored and still be RHDH-supported shelf. File
+   Sub-pages may be Backstage-authored and still be supported by RHDH. File
    slot and primitive gaps with the authoring stream; file wiring with the host
    configuration.
 
@@ -1740,7 +1769,7 @@ the choice between them is the journey question in section 2.4.
    `EntityContentBlueprint` and `EntityDetailTabBlueprint`. They are not pages
    and do not appear in any route list.
 
-Upstream is an authorship word, not a shelf word: a construct can be
+Upstream is an authorship word, not a support word: a construct can be
 upstream-authored and still be supported and shipped in RHDH.
 
 Two cautions. Search results are a floor, not a total: pages are occasionally
@@ -1748,7 +1777,7 @@ declared indirectly, and a code search is capped. And a page existing in a
 package is not the same as it being enabled in a deployment, which is why step 1
 comes first.
 
-### C.5 Where each rung is visible
+### C.5 Where each level is visible
 
 Nobody publishes a rendered catalogue of stock surfaces, so the reuse levels are
 not equally visible. Knowing which ones are is the difference between "there is
@@ -1762,7 +1791,7 @@ nothing to reuse" and "nobody showed me it".
 | L4          | The `Recipes/` and `Guidelines/` stories, partly          |
 
 Two consequences. The storybook renders, so it is the default way to answer
-"what could this look like?" — and it answers with a lower rung. And the
+"what could this look like?" — and it answers with a lower level. And the
 surfaces that are cheapest to reuse are the ones with no rendering at all, which
 makes "nothing suitable exists" the likely conclusion of anyone reading only the
 gallery. A record that starts at L4 is therefore worth a sentence on what it was
