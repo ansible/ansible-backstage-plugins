@@ -51,6 +51,7 @@ assert(
 for (const directory of ['artifacts', 'logs'])
   mkdirSync(join(output, directory));
 const consumer = join(output, 'consumer');
+const hostIntegration = process.argv.includes('--host-integration');
 console.log(`SDK validation output: ${output}`);
 
 async function run(command, args, cwd, label) {
@@ -75,6 +76,83 @@ async function run(command, args, cwd, label) {
     closeSync(fd);
   }
   return readFileSync(log, 'utf8');
+}
+
+async function exportCandidate(name, options) {
+  const { path, manifest } = packages.find(pkg => pkg.manifest.name === name);
+  const packageName = name.split('/')[1];
+  await run(
+    'yarn',
+    ['workspace', name, 'export-dynamic', '--clean', ...options],
+    repo,
+    `export-${packageName}`,
+  );
+
+  const target = join(consumer, 'dynamic', packageName);
+  cpSync(join(repo, path, 'dist-dynamic'), target, { recursive: true });
+  const exported = readJson(join(target, 'package.json'));
+  assert.equal(exported.name, `${name}-dynamic`);
+  assert.equal(exported.version, manifest.version);
+  const archive = join(output, `${packageName}-dynamic.tgz`);
+  await run(
+    'tar',
+    ['-czf', archive, '-C', target, '.'],
+    consumer,
+    `archive-${packageName}`,
+  );
+  return {
+    target,
+    identity: {
+      name: exported.name,
+      version: exported.version,
+      sha256: createHash('sha256').update(readFileSync(archive)).digest('hex'),
+    },
+  };
+}
+
+async function verifyHost() {
+  const backend = await exportCandidate('@ansible/portal-operations-backend', [
+    '--no-build',
+  ]);
+  const frontend = await exportCandidate('@ansible/portal-core', []);
+  const assets = join(frontend.target, 'dist');
+  const federation = readJson(join(assets, 'mf-manifest.json'));
+  const alpha = federation.exposes.find(entry => entry.path === './alpha');
+  assert(alpha?.assets.js.sync.length, 'Portal frontend must expose ./alpha');
+  const remote = federation.metaData.remoteEntry;
+  for (const asset of [
+    join(remote.path, remote.name),
+    ...alpha.assets.js.sync,
+  ]) {
+    assert(
+      readFileSync(join(assets, asset)).length > 0,
+      `Empty frontend asset: ${asset}`,
+    );
+  }
+
+  await run(
+    'yarn',
+    ['jest', '--config', 'host/jest.config.cjs', '--runInBand'],
+    consumer,
+    'external-host',
+  );
+
+  return {
+    backstage: readJson(join(repo, 'backstage.json')).version,
+    exporter: (
+      await run(
+        'yarn',
+        ['rhdh-cli', '--version'],
+        repo,
+        'dynamic-exporter-version',
+      )
+    ).trim(),
+    dynamicBackend: backend.identity,
+    dynamicFrontend: frontend.identity,
+    frontend: 'packed native field and catalog action composition in jsdom',
+    backend:
+      'exported alpha loader and required provider registry in a test backend',
+  };
 }
 
 async function main() {
@@ -139,6 +217,11 @@ async function main() {
   cpSync(join(here, 'consumer'), consumer, { recursive: true });
   const fixture = readJson(join(consumer, 'package.json'));
   fixture.packageManager = rootManifest.packageManager;
+  if (hostIntegration) {
+    fixture.devDependencies = readJson(
+      join(consumer, 'host', 'dependencies.json'),
+    );
+  }
   fixture.resolutions = {
     '@backstage/core-app-api':
       rootManifest.resolutions['@backstage/core-app-api'],
@@ -169,7 +252,13 @@ async function main() {
     'consumer-install',
   );
   await run('yarn', ['tsc'], consumer, 'consumer-types');
-  await run('yarn', ['node', 'verify.mjs'], consumer, 'consumer-runtime');
+  await run(
+    'yarn',
+    ['node', 'verify.mjs', ...(hostIntegration ? ['--host-integration'] : [])],
+    consumer,
+    'consumer-runtime',
+  );
+  const host = hostIntegration ? await verifyHost() : undefined;
   const commit = (
     await run('git', ['rev-parse', 'HEAD'], repo, 'revision')
   ).trim();
@@ -200,6 +289,7 @@ async function main() {
             )
             .digest('hex'),
         })),
+        host,
         checks: [
           'archive contents and metadata',
           'isolated install',

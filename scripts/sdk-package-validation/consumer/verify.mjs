@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { build } from 'esbuild';
 import semver from 'semver';
 
@@ -16,11 +16,16 @@ function assertInsideConsumer(path) {
 }
 
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+const packedPackages = [];
 for (const name of Object.keys(manifest.dependencies).filter(n =>
   n.startsWith('@ansible/'),
 )) {
   assertInsideConsumer(require.resolve(name));
   const packed = require(`${name}/package.json`);
+  packedPackages.push({
+    manifest: packed,
+    directory: dirname(realpathSync(require.resolve(`${name}/package.json`))),
+  });
   for (const field of [
     'dependencies',
     'optionalDependencies',
@@ -37,6 +42,38 @@ for (const name of Object.keys(manifest.dependencies).filter(n =>
   }
 }
 
+// The consumer installs all candidate tarballs. Check direct imports too,
+// so a sibling installed at the consumer root cannot hide a missing declaration.
+const declaredRuntimeImports = {
+  name: 'declared-runtime-imports',
+  setup(buildContext) {
+    buildContext.onResolve({ filter: /^@ansible\// }, args => {
+      if (!args.importer) return;
+      const owner = packedPackages.find(packed => {
+        const location = relative(packed.directory, args.importer);
+        return !location.startsWith('..') && !isAbsolute(location);
+      });
+      if (!owner) return;
+      const dependency = args.path.split('/').slice(0, 2).join('/');
+      if (
+        dependency === owner.manifest.name ||
+        ['dependencies', 'peerDependencies', 'optionalDependencies'].some(
+          field => Object.hasOwn(owner.manifest[field] ?? {}, dependency),
+        )
+      ) {
+        return;
+      }
+      return {
+        errors: [
+          {
+            text: `${owner.manifest.name} imports undeclared runtime package ${dependency}`,
+          },
+        ],
+      };
+    });
+  },
+};
+
 const result = await build({
   entryPoints: [
     'frontend.tsx',
@@ -51,6 +88,9 @@ const result = await build({
   outdir: 'build',
   metafile: true,
   logLevel: 'warning',
+  plugins: process.argv.includes('--host-integration')
+    ? [declaredRuntimeImports]
+    : [],
 });
 for (const input of Object.keys(result.metafile.inputs)) {
   // esbuild represents browser:false mappings as virtual empty modules.
