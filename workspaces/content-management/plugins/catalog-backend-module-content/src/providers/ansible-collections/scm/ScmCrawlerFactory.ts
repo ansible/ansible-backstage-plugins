@@ -1,6 +1,6 @@
 import type { LoggerService } from '@backstage/backend-plugin-api';
 import type { Config } from '@backstage/config';
-import { ScmClientFactory } from '@ansible/backstage-rhaap-common';
+import { ScmClientFactory } from '@ansible/portal-plugin-node';
 
 import type { ScmCrawler } from './ScmCrawler';
 import type { AnsibleGitContentsSourceConfig } from '../../types';

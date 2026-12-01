@@ -3,7 +3,7 @@ import {
   ScmClient,
   RepositoryInfo,
   DirectoryEntry,
-} from '@ansible/backstage-rhaap-common';
+} from '@ansible/portal-plugin-node';
 import type {
   DiscoveredGalaxyFile,
   AnsibleGitContentsSourceConfig,
@@ -24,7 +24,7 @@ function formatUnknownError(error: unknown): string {
 export type {
   RepositoryInfo,
   DirectoryEntry,
-} from '@ansible/backstage-rhaap-common';
+} from '@ansible/portal-plugin-node';
 
 export interface DiscoveryOptions {
   branches?: string[];

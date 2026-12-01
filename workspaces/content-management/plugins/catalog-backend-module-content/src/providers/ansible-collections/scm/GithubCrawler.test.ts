@@ -6,7 +6,7 @@ import type {
   ScmClient,
   RepositoryInfo,
   DirectoryEntry,
-} from '@ansible/backstage-rhaap-common';
+} from '@ansible/portal-plugin-node';
 
 import { GithubCrawler } from './GithubCrawler';
 import type { AnsibleGitContentsSourceConfig } from '../../types';

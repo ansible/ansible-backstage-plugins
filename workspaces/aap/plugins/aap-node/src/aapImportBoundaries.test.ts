@@ -12,6 +12,16 @@ const temporaryCatalogConsumers = new Set([
   'auth-backend-module-rhaap-provider',
 ]);
 const temporaryCatalogExports = new Set([
+  'resolveCatalogProvidersConfig',
+  'legacyRootPublishesAapIdentity',
+  'runWithCatalogProvidersConfigRoot',
+  'getResolvedCatalogProvidersConfig',
+  'getCatalogProvidersConfigRoot',
+  'catalogProvidersConfigRootForSlice',
+  'CATALOG_PROVIDERS_RHAAP',
+  'CATALOG_PROVIDERS_CONTENT',
+  'CATALOG_PROVIDERS_AAP',
+  'generateTemplate', // Preparation bridge removed by the catalog handover.
   'createCatalogModule',
   'createRouter',
   'CatalogModuleSlice',
