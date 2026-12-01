@@ -5,7 +5,7 @@ import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
 import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createPortalContributionProvider } from '@ansible/portal-extension-host/alpha';
 import automationContentPlugin from './alpha';
 import { discoveryApiRef, fetchApiRef } from '@backstage/core-plugin-api';
@@ -100,7 +100,7 @@ const gitRepository: Entity = {
   },
 };
 
-function renderAt(path: string) {
+async function renderAt(path: string) {
   const catalogApi = catalogApiMock({ entities: [collection, gitRepository] });
   jest.spyOn(catalogApi, 'queryEntities').mockImplementation(async request => {
     const filter =
@@ -127,40 +127,43 @@ function renderAt(path: string) {
     }),
   };
 
-  return renderTestApp({
-    config: {
-      app: {
-        extensions: [
-          {
-            'page:automation-content/collections': {
-              config: { path: '/content/collections' },
+  // Let the lazy page and its permission check settle before querying its content.
+  await act(async () => {
+    renderTestApp({
+      config: {
+        app: {
+          extensions: [
+            {
+              'page:automation-content/collections': {
+                config: { path: '/content/collections' },
+              },
             },
-          },
-          {
-            'page:automation-content/repositories': {
-              config: { path: '/content/repositories' },
+            {
+              'page:automation-content/repositories': {
+                config: { path: '/content/repositories' },
+              },
             },
-          },
-        ],
+          ],
+        },
       },
-    },
-    features: [automationContentPlugin, catalogPlugin, portal],
-    apis: [
-      catalogApi,
-      mockApis.permission({ authorize: AuthorizeResult.ALLOW }),
-      [
-        discoveryApiRef,
-        { getBaseUrl: async () => 'http://localhost/api/catalog' },
+      features: [automationContentPlugin, catalogPlugin, portal],
+      apis: [
+        catalogApi,
+        mockApis.permission({ authorize: AuthorizeResult.ALLOW }),
+        [
+          discoveryApiRef,
+          { getBaseUrl: async () => 'http://localhost/api/catalog' },
+        ],
+        [fetchApiRef, fetchApi],
       ],
-      [fetchApiRef, fetchApi],
-    ],
-    initialRouteEntries: [path],
+      initialRouteEntries: [path],
+    });
   });
 }
 
 describe('content catalog pages mounted at custom paths', () => {
   it('keeps collection detail and breadcrumb navigation under the configured path', async () => {
-    renderAt('/content/collections');
+    await renderAt('/content/collections');
 
     fireEvent.click(
       await screen.findByText('sample_namespace.sample_collection'),
@@ -185,7 +188,7 @@ describe('content catalog pages mounted at custom paths', () => {
   });
 
   it('builds repository detail links under the configured path', async () => {
-    renderAt('/content/repositories/catalog');
+    await renderAt('/content/repositories/catalog');
 
     const repositoryLink = await screen.findByRole('button', {
       name: 'Sample repository',
@@ -201,7 +204,7 @@ describe('content catalog pages mounted at custom paths', () => {
   });
 
   it('keeps repository detail, back, and tab navigation under the configured path', async () => {
-    renderAt('/content/repositories/sample-repository');
+    await renderAt('/content/repositories/sample-repository');
 
     expect(
       (await screen.findAllByText('Repository detail description')).length,

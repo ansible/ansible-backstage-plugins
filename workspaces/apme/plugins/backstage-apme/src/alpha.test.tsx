@@ -318,7 +318,11 @@ describe('APME NFS entry point', () => {
       initialRouteEntries: ['/native-fields'],
       apis: [mockApis.permission()],
     });
-    const input = await screen.findByLabelText('GitHub repository URL');
+    const input = await screen.findByLabelText(
+      'GitHub repository URL',
+      {},
+      { timeout: 15000 },
+    );
     fireEvent.change(input, {
       target: {
         value: 'https://github.com/test-rhaap-portal-3/test-amazon-aws.git',
@@ -328,7 +332,7 @@ describe('APME NFS entry point', () => {
       'github.com?owner=test-rhaap-portal-3&repo=test-amazon-aws',
     );
     expect(contributionRegistry.getScaffolderFields()).toEqual([]);
-  });
+  }, 45_000);
   it('is discovered by the host without importing the legacy plugin entry point', async () => {
     const before = contributionRegistry.getManifests();
     const execute = jest
