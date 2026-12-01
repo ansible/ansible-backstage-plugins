@@ -23,6 +23,7 @@ import aapBackend from '@ansible/aap-backend';
 import { catalogModuleAap } from '@ansible/backstage-plugin-catalog-backend-module-aap';
 import {
   AAPClient,
+  RhaapOrganizationResolver,
   ansibleServiceRef,
   userProvisionerRef,
   type IAAPService,
@@ -44,6 +45,8 @@ import provisionerLoader, {
 import contentCatalogLoader from '@ansible/backstage-plugin-catalog-backend-module-content';
 import contentScaffolderLoader from '@ansible/plugin-scaffolder-backend-module-content-development';
 import {
+  portalActiveOrganizationServiceRef,
+  type ActiveOrganizationResolver,
   portalCatalogEntityProvidersServiceRef,
   type CatalogEntityProvidersService,
 } from '@ansible/portal-plugin-node';
@@ -85,7 +88,11 @@ function setup(features: BackendFeature[]) {
   const setFieldValidators = jest.fn();
   const services = new Map<
     string,
-    { client: IAAPService; provisioner: IUserProvisioner }
+    {
+      client: IAAPService;
+      provisioner: IUserProvisioner;
+      organizations: ActiveOrganizationResolver;
+    }
   >();
   const probes = ['auth', 'catalog', 'scaffolder'].map(pluginId =>
     createBackendModule({
@@ -93,7 +100,11 @@ function setup(features: BackendFeature[]) {
       moduleId: 'aap-service-registration-test',
       register(reg) {
         reg.registerInit({
-          deps: { client: ansibleServiceRef, provisioner: userProvisionerRef },
+          deps: {
+            client: ansibleServiceRef,
+            provisioner: userProvisionerRef,
+            organizations: portalActiveOrganizationServiceRef,
+          },
           async init(deps) {
             services.set(pluginId, deps);
           },
@@ -251,6 +262,9 @@ describe('explicit AAP backend installation', () => {
       const auth = services.get('auth')!;
       const catalog = services.get('catalog')!;
       const scaffolder = services.get('scaffolder')!;
+      expect(auth.organizations).toBeInstanceOf(RhaapOrganizationResolver);
+      expect(auth.organizations).toBe(catalog.organizations);
+      expect(auth.organizations).toBe(scaffolder.organizations);
       expect(auth.client).toBeInstanceOf(AAPClient);
       expect(catalog.client).toBeInstanceOf(AAPClient);
       expect(scaffolder.client).toBeInstanceOf(AAPClient);

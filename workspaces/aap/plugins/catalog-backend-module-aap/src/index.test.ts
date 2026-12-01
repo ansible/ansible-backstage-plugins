@@ -1,4 +1,4 @@
-import ansibleServiceFactory from '@ansible/aap-backend';
+import aapBackend, { ansibleServiceFactory } from '@ansible/aap-backend';
 import { userProvisionerRef } from '@ansible/aap-node';
 import { resetCatalogModuleSliceGuardForTests } from '@ansible/backstage-rhaap-common/catalog';
 import { mockServices, startTestBackend } from '@backstage/backend-test-utils';
@@ -56,7 +56,7 @@ describe('catalog AAP feature loader', () => {
     const backend = await startTestBackend({
       features: [
         catalogPlugin,
-        ansibleServiceFactory,
+        aapBackend,
         catalogAapFeatureLoader,
         mockSignalsServiceFactory,
         splitBackendConfig,
@@ -74,7 +74,7 @@ describe('catalog AAP feature loader', () => {
     const backend = await startTestBackend({
       features: [
         catalogPlugin,
-        ansibleServiceFactory,
+        aapBackend,
         catalogAapFeatureLoader,
         catalogModuleContent,
         mockSignalsServiceFactory,
@@ -113,7 +113,7 @@ describe('catalog AAP alpha feature loader', () => {
     const backend = await startTestBackend({
       features: [
         catalogPlugin,
-        ansibleServiceFactory,
+        aapBackend,
         catalogAapAlphaFeatureLoader,
         mockSignalsServiceFactory,
         splitBackendConfig,

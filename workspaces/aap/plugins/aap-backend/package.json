@@ -31,6 +31,7 @@
   },
   "dependencies": {
     "@ansible/aap-node": "workspace:^",
+    "@ansible/portal-plugin-node": "workspace:^",
     "@backstage/backend-plugin-api": "1.10.0"
   },
   "devDependencies": {
@@ -42,6 +43,8 @@
     "dist",
     "dist-dynamic/*.*",
     "dist-dynamic/dist/**",
-    "src/**/*.d.ts"
-  ]
+    "src/**/*.d.ts",
+    "config.d.ts"
+  ],
+  "configSchema": "config.d.ts"
 }
