@@ -4,6 +4,14 @@ import { pathToFileURL } from 'node:url';
 
 export const statusContext = 'SonarCloud Analysis';
 
+function statusOwner(url) {
+  const match =
+    /^(https?:\/\/.+\/actions\/runs\/[1-9]\d*)\/attempts\/([1-9]\d*)$/.exec(
+      url || '',
+    );
+  return match && { runUrl: match[1], attempt: BigInt(match[2]) };
+}
+
 function matches(pr, run, repository) {
   return (
     pr.state === 'open' &&
@@ -69,8 +77,18 @@ export async function reportStatus({
       `/repos/${repository}/commits/${run.head_sha}/status`,
     );
     const previous = latest.statuses.find(s => s.context === statusContext);
-    // A cancelled/superseded run must not overwrite a newer run's status.
-    if (previous?.target_url !== targetUrl) return false;
+    const owner = statusOwner(previous?.target_url);
+    const current = statusOwner(targetUrl);
+    // Failed-job reruns retain the successful pending job, so its status can
+    // belong to an earlier attempt. Only this run may finish it, never an older
+    // attempt overwriting a newer attempt's pending status or result.
+    if (
+      !owner ||
+      !current ||
+      owner.runUrl !== current.runUrl ||
+      owner.attempt > current.attempt
+    )
+      return false;
     state = result === 'success' ? 'success' : 'failure';
     description =
       result === 'success'

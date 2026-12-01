@@ -104,6 +104,47 @@ test('older runs and attempts cannot overwrite newer results', async () => {
   }
 });
 
+test('failed-job retries complete without rerunning the successful pending reporter', async () => {
+  for (const previousAttempt of [1, 2]) {
+    const { calls, options } = fixture({
+      previous: targetUrl.replace(
+        '/attempts/1',
+        `/attempts/${previousAttempt}`,
+      ),
+    });
+    const retryUrl = targetUrl.replace('/attempts/1', '/attempts/3');
+    assert.equal(
+      await reportStatus({
+        ...options,
+        targetUrl: retryUrl,
+        phase: 'complete',
+        result: 'success',
+      }),
+      true,
+    );
+    assert.equal(calls.at(-1).options.body.state, 'success');
+    assert.equal(calls.at(-1).options.body.target_url, retryUrl);
+  }
+});
+
+test('completion requires an existing status owned by this exact workflow run', async () => {
+  for (const previous of [
+    null,
+    'not-a-run-url',
+    targetUrl.replace('/attempts/1', '/attempts/0'),
+    targetUrl.replace(repository, 'other/repository'),
+    targetUrl.replace('github.com', 'example.com'),
+    targetUrl.replace('/123/', '/122/'),
+  ]) {
+    const { calls, options } = fixture({ previous });
+    assert.equal(
+      await reportStatus({ ...options, phase: 'complete', result: 'success' }),
+      false,
+    );
+    assert(!calls.some(c => c.options?.method === 'POST'));
+  }
+});
+
 test('backports, failed tests and non-PR events never publish a status', async () => {
   for (const changes of [
     { head_branch: 'patchback/backports/1' },
