@@ -553,20 +553,11 @@ export function registerScanRoutes(
   // `PortalOperations` as `compliance.scan.launch`. This route only
   // translates between Express and that operation.
   //
-  // In `production` auth mode, `operations`/`httpAuth`/`permissions`/
-  // `userInfo`/`organizations` are all present, and the route dispatches
-  // through `operations.execute()`, which enforces the
-  // `compliance.scan.launch` permission, validates the request against the
-  // operation's `inputSchema`, invokes `handleScanLaunch()`, and emits the
-  // SUCCESS/FAILURE audit event — replacing the `requirePermission()` call,
-  // hand-rolled field validation, and `emitAuditEvent()` calls this route
-  // used to perform itself.
-  //
-  // In `development` auth mode those five dependencies are all omitted
-  // (there is no real Backstage identity for `execute()` to authenticate),
-  // so the route falls back to calling `handleScanLaunch()` directly with
-  // equivalent field validation, matching `requirePermission()`'s existing
-  // no-op-when-unauthenticated behavior for every other route.
+  // When `operations`/`httpAuth`/`permissions`/`userInfo`/`organizations` are
+  // present (normal runtime from `plugin.ts`), dispatch through
+  // `operations.execute()` — permission, AJV input validation, audit, then
+  // `handleScanLaunch()`. When any are omitted (unit tests only), call
+  // `handleScanLaunch()` directly with equivalent field validation.
   router.post('/scan', async (req, res) => {
     const body = req.body;
     const input: LaunchScanRequest & { aapToken?: string } = {

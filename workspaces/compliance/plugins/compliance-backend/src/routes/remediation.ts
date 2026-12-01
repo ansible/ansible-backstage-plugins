@@ -47,8 +47,8 @@ export function registerRemediationRoutes(
   // `handleRemediationLaunch()` (`compliance-backend/src/operations.ts`),
   // registered with the host's `PortalOperations` as
   // `compliance.remediation.launch`. This route only translates between
-  // Express and that operation — see `routes/scans.ts`'s `POST /scan` for
-  // the identical production/development branching this mirrors.
+  // Express and that operation — see `routes/scans.ts`'s `POST /scan` for the
+  // same `operations.execute()` vs direct-handler pattern.
   router.post('/remediate', async (req, res) => {
     const body = req.body;
     const input: LaunchRemediationRequest & { aapToken?: string } = {

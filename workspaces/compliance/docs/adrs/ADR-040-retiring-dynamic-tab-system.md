@@ -116,6 +116,5 @@ it is a layout primitive composed within the one dynamic-tab entry point.
 ## Related
 
 - Supersedes ADR-027 (`ADR-027-dynamic-tab-system.md`).
-- See `.sdlc/research/compliance-experience-alignment/detailed-gap-analysis.md`
-  for the Content Experience alignment handover (manifest, operations, and
-  Tier 1 re-expression as `compliance.scan-and-assess.profile-tab`).
+- Tier 1 re-expression: `compliance.scan-and-assess.profile-tab` entry point (manifest); operations
+  registration via `registerComplianceOperations()` in `compliance-backend`.

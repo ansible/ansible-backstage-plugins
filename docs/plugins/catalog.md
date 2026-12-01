@@ -75,10 +75,29 @@ For detailed configuration and usage of job template synchronization, see the [J
 
 The catalog backend module exposes HTTP routes on the **catalog** service (paths are relative to the catalog plugin base URL, for example `/api/catalog` in development). These **superuser-only** endpoints trigger on-demand sync from AAP:
 
-| Method | Path                                      | Purpose                                                                                  |
-| ------ | ----------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `GET`  | `/ansible/sync/from-aap/orgs_users_teams` | Sync organizations, users, and teams                                                     |
-| `GET`  | `/ansible/sync/from-aap/job_templates`    | Sync job templates into catalog templates                                                |
-| `GET`  | `/ansible/sync/status`                    | Query sync status (supports query parameters such as `aap_entities`, `ansible_contents`) |
+| Method | Path                                      | Purpose                                   |
+| ------ | ----------------------------------------- | ----------------------------------------- |
+| `POST` | `/ansible/sync/from-aap/orgs_users_teams` | Sync organizations, users, and teams      |
+| `POST` | `/ansible/sync/from-aap/job_templates`    | Sync job templates into catalog templates |
+
+### Sync status routes
+
+These read-only routes require `catalogEntityReadPermission`, not superuser
+status. Non-superusers with catalog-read permission can retrieve source names
+and sync data. All paths are relative to the catalog service base URL.
+
+| Method | Path                                | Purpose                                                                                                                                                           |
+| ------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/ansible/sync/status`              | Combined status in the shim; content status in the content-only slice. Supports `aap_entities` and `ansible_contents` query parameters.                           |
+| `GET`  | `/ansible/sync/status/aap`          | AAP-only sync status when an AAP provider is configured.                                                                                                          |
+| `GET`  | `/ansible/sync/status/content`      | PAH/SCM content sync status.                                                                                                                                      |
+| `GET`  | `/ansible/sync/status/self-service` | Placeholder only: always returns `syncInProgress: false` and `lastSyncStatus: 'idle'`. Does not report live EE activity and must not be used to monitor EE syncs. |
+
+Portal UI clients try the legacy `/ansible/sync/status` route first, then fall
+back to the matching per-module route on a 404 or malformed status payload.
+Legacy-route 404s are cached per catalog base URL for the page lifetime so
+subsequent polls and dialog opens skip that request. Reload the page after a
+deployment change to discover the routes again. Other HTTP errors, including
+permission failures, do not trigger fallback or populate the 404 cache.
 
 **Migration:** Older releases used paths under `/aap/sync_*`. Those were replaced by the `/ansible/sync/from-aap/...` routes above. Update any custom automation or bookmarks accordingly. See the [project CHANGELOG](https://github.com/ansible/ansible-backstage-plugins/blob/main/CHANGELOG.md) for details.

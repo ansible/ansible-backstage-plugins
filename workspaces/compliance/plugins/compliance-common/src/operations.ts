@@ -20,21 +20,19 @@
  * `operations.execute()`.
  *
  * `organizationScope: 'shared'` on every descriptor reflects compliance's
- * single-tenant-per-deployment data model (see `.sdlc/research/
- * compliance-experience-alignment/detailed-gap-analysis.md` §2.1); without
- * it, `PortalOperations.execute()` would require a resolved `organizationId`
+ * single-tenant-per-deployment data model until AAP-103178; without it,
+ * `PortalOperations.execute()` would require a resolved `organizationId`
  * before dispatching.
  *
- * Priority order (write operations with real side effects first, per the
- * gap analysis §3 and §6 task breakdown):
+ * Priority order (write operations with real side effects first):
  * 1. `complianceScanLaunchOperation` — launches an OpenSCAP/compliance scan.
  * 2. `complianceRemediationLaunchOperation` — launches a remediation job.
  * 3. `complianceProfileSaveOperation` / `complianceProfileDeleteOperation` —
  *    profile lifecycle (create, update, delete).
  *
  * Read-only operations (`scan.list`, `findings.list`, `inventory.list`,
- * `dashboard.summary`, etc.) are intentionally deferred — see the gap
- * analysis §3 table for the full candidate list.
+ * `dashboard.summary`, etc.) are intentionally deferred — not registered as
+ * `OperationDescriptor`s yet.
  *
  * **Carve-out:** `POST /findings/ingest` is deliberately NOT modeled as an
  * `OperationDescriptor` here. It is called by an AAP Controller job using a
@@ -55,7 +53,7 @@ import { scanLaunchPermission, remediateLaunchPermission } from './permissions';
  */
 export const complianceScanLaunchOperation = {
   // Compliance has one deployment-wide AAP Controller, not per-organization
-  // partitioning — see gap analysis §2.1; `PortalOperations.execute()` would
+  // AAP-103178 — `PortalOperations.execute()` would
   // otherwise demand a resolved `organizationId` before dispatching.
   organizationScope: 'shared' as const,
   id: 'compliance.scan.launch',
