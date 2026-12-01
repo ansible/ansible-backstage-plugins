@@ -9,7 +9,21 @@ The monolithic `@ansible/plugin-scaffolder-backend-module-backstage-rhaap` packa
 | `@ansible/backstage-plugin-catalog-backend-module-content`      | PAH, Git, and execution-environment catalog providers                   |
 | `@ansible/plugin-scaffolder-backend-module-content-development` | Creator actions, autocomplete id `portal-catalog`, EE lifecycle adapter |
 
-The portal-core backend already registers this set in `workspaces/portal-core/packages/backend/src/index.ts`.
+The portal-core backend already registers this set in [`workspaces/portal-core/packages/backend/src/index.ts`](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/portal-core/packages/backend/src/index.ts).
+
+### Required AAP service
+
+The AAP catalog and AAP scaffolder modules request `ansibleServiceRef`, whose
+`rhaap.client.service` reference has no default factory. When composing this
+module set, install exactly one `@ansible/aap-backend` service factory, or
+provide a host implementation of `ansibleServiceRef`. The source app registers
+`@ansible/aap-backend` separately from the four feature modules. For source and
+RHDH dynamic installation steps, see the [AAP service registration guide](backstage-rhaap-common.md#aap-service-registration)
+and the [`@ansible/aap-backend` README](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/aap/plugins/aap-backend/README.md).
+
+Embedding a package in a dynamic plugin artifact only bundles its code; it does
+not register the service factory. Enable the `@ansible/aap-backend` dynamic
+artifact separately, exactly once, unless the host supplies its own factory.
 
 Template autocomplete `aap-api-cloud` is removed. Use `aap-api` for Controller resources and `portal-catalog` for collections.
 
