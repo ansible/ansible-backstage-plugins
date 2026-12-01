@@ -166,17 +166,6 @@ org’s template) requires an **explicit product decision and ADR revision**. Un
 - Multi-org users need consistent **active organization** UX where `organizationScope: 'organization'` applies.
 - Until layer 2 (Portal organization context) ships, behavior matches ADR-002 only: layer 1 + layer 3 only (global compliance permissions + AAP enforcement).
 
-## Implementation notes (current codebase)
-
-| Layer                                                                                                                  | Today (`ansible-backstage-plugins` compliance workspace)                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1** — Portal session and RBAC                                                                                        | Implemented — `plugin.ts`, `routes/permissions.ts`, `compliance-common/src/permissions.ts`                                                                 |
-| **2** — Portal organization context                                                                                    | **Not implemented** — [AAP-103178](https://redhat.atlassian.net/browse/AAP-103178); `organizationScope: 'shared'` defers active-org requirement until then |
-| **3** — AAP Controller RBAC                                                                                            | Implemented — `getUserAapToken`, `ComplianceService.launchScan`, `ControllerClient` launch methods                                                         |
-| `organizationId` on scan row at launch ([AAP-103178](https://redhat.atlassian.net/browse/AAP-103178), ties to layer 2) | **Not implemented**                                                                                                                                        |
-
-**Relevant files:** `compliance-backend/src/service/ComplianceService.ts` (launch paths), `compliance-backend/src/service/ControllerClient.ts`, `compliance-common/src/operations.ts`, `portal-plugin-node` `PortalOperations` organization and entitlement checks.
-
 ## Related
 
 - [AAP-103178](https://redhat.atlassian.net/browse/AAP-103178) — multi-org data isolation and implementation
