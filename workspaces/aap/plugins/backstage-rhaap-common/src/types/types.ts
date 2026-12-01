@@ -35,9 +35,3 @@ export type {
   SummaryField,
   RoleAssignmentResponse,
 } from '@ansible/aap-common';
-
-/** @deprecated Collection discovery response types are shared SDK contracts. */
-export type {
-  SourceVersionDetail,
-  Collections,
-} from '@ansible/portal-extension-common';

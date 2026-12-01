@@ -95,7 +95,8 @@ function RepositoryDetails({
   const [refresh, setRefresh] = useState(0);
   const artifactRef = selected?.artifactRef;
   const artifactDetail = useAsyncRetry(
-    async () => (artifactRef ? api.getEEArtifact(artifactRef) : undefined),
+    () =>
+      artifactRef ? api.getEEArtifact(artifactRef) : Promise.resolve(undefined),
     [api, artifactRef, refresh],
   );
   const currentArtifact =

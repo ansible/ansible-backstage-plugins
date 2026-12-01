@@ -1,7 +1,4 @@
-/**
- * Version details returned for a collection from a configured content source.
- * This serializable contract is shared by content authoring and catalog UIs.
- */
+/** Version details returned for a collection from a configured content source. */
 export type SourceVersionDetail = {
   source?: string;
   ref: string;
@@ -10,7 +7,7 @@ export type SourceVersionDetail = {
   name?: string;
 };
 
-/** Collection catalog response shared by content authoring and catalog UIs. */
+/** Collection catalog response used by Content Management. */
 export type Collections = {
   name: string;
   id?: number;

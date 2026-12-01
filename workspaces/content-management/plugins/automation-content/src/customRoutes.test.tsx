@@ -101,6 +101,24 @@ const gitRepository: Entity = {
 };
 
 function renderAt(path: string) {
+  const catalogApi = catalogApiMock({ entities: [collection, gitRepository] });
+  jest.spyOn(catalogApi, 'queryEntities').mockImplementation(async request => {
+    const filter =
+      request && 'filter' in request
+        ? (request.filter as Record<string, string | string[]> | undefined)
+        : undefined;
+    const requestedType = filter?.['spec.type'];
+    const entities = [collection, gitRepository].filter(
+      entity => entity.spec?.type === requestedType,
+    );
+
+    return {
+      items: entities,
+      totalItems: entities.length,
+      pageInfo: {},
+    };
+  });
+
   const fetchApi = {
     fetch: jest.fn().mockResolvedValue({
       ok: true,
@@ -128,7 +146,7 @@ function renderAt(path: string) {
     },
     features: [automationContentPlugin, catalogPlugin, portal],
     apis: [
-      catalogApiMock({ entities: [collection, gitRepository] }),
+      catalogApi,
       mockApis.permission({ authorize: AuthorizeResult.ALLOW }),
       [
         discoveryApiRef,

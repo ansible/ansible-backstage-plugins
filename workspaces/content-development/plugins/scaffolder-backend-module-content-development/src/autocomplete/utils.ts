@@ -6,8 +6,8 @@ import {
 } from '@backstage/backend-plugin-api';
 import { AuthenticationError, NotAllowedError } from '@backstage/errors';
 import type {
-  Collections,
-  SourceVersionDetail,
+  AuthoringCollection,
+  AuthoringSourceVersion,
 } from '@ansible/content-development-common';
 
 const COLLECTIONS_CACHE_TTL_MS = 60_000;
@@ -22,12 +22,15 @@ const ALLOWED_CATALOG_FILTER_FIELDS = new Set([
 const collectionsCache = new Map<
   string,
   {
-    result: { results: Collections[] };
+    result: { results: AuthoringCollection[] };
     timestamp: number;
   }
 >();
 
-const inflightRequests = new Map<string, Promise<{ results: Collections[] }>>();
+const inflightRequests = new Map<
+  string,
+  Promise<{ results: AuthoringCollection[] }>
+>();
 
 export function clearCollectionsCache(): void {
   collectionsCache.clear();
@@ -78,16 +81,16 @@ function compareVersionsDescending(a: string, b: string): number {
 }
 
 function compareSourceVersionDetailsDescending(
-  a: SourceVersionDetail,
-  b: SourceVersionDetail,
+  a: AuthoringSourceVersion,
+  b: AuthoringSourceVersion,
 ): number {
   return compareVersionsDescending(a.version ?? '', b.version ?? '');
 }
 
 export function buildCollectionsFromCatalogEntities(
   entities: any[],
-): Collections[] {
-  const map = new Map<string, Collections>();
+): AuthoringCollection[] {
+  const map = new Map<string, AuthoringCollection>();
 
   for (const item of entities) {
     const ns = item.spec?.collection_namespace;
@@ -125,7 +128,7 @@ export function buildCollectionsFromCatalogEntities(
     const shouldPushDetail = (version !== null && version !== '') || ref !== '';
 
     if (shouldPushDetail) {
-      const detail: SourceVersionDetail = {
+      const detail: AuthoringSourceVersion = {
         ref,
         version,
         label: ref && version ? `${ref} / ${version}` : (version ?? ref),
@@ -184,7 +187,7 @@ export async function getCollections(options: {
   logger: LoggerService;
   searchQuery?: string;
   identityToken?: string;
-}): Promise<{ results: Collections[] }> {
+}): Promise<{ results: AuthoringCollection[] }> {
   const { auth, discovery, logger, searchQuery, identityToken } = options;
   if (!identityToken) {
     throw new AuthenticationError(
@@ -242,7 +245,7 @@ export async function getCollections(options: {
       logger.warn(
         `Catalog entities request failed: ${response.status} ${response.statusText}`,
       );
-      return { results: [] as Collections[] };
+      return { results: [] as AuthoringCollection[] };
     }
     const body = await response.json();
     const entities = Array.isArray(body) ? body : (body?.items ?? []);

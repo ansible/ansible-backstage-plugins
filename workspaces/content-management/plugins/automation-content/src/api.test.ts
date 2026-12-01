@@ -185,3 +185,85 @@ it('preserves the registry outcome when inventory was saved but audit confirmati
     message: 'Content API request failed: 500',
   });
 });
+
+it('builds content queries only from the supplied filters', async () => {
+  const { client, fetch } = createClient({
+    ok: true,
+    status: 200,
+    json: async () => ({ items: [] }),
+  });
+
+  await client.getContents('registry/image@sha256:abc', {
+    depth: 'flat',
+    type: 'module',
+  });
+  await client.getContents('registry/image@sha256:abc');
+  await client.listCollections('network & security');
+  await client.listCollections();
+  await client.searchContentItems({
+    q: 'ip address',
+    type: 'module',
+    collection: 'ansible.builtin',
+    in: 'registry/image@sha256:abc',
+    limit: 0,
+  });
+  await client.searchContentItems({});
+
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    `${baseUrl}/content/registry%2Fimage%40sha256%3Aabc/contents?depth=flat&type=module`,
+    `${baseUrl}/content/registry%2Fimage%40sha256%3Aabc/contents`,
+    `${baseUrl}/collections?q=network%20%26%20security`,
+    `${baseUrl}/collections`,
+    `${baseUrl}/content-items?q=ip+address&type=module&collection=ansible.builtin&in=registry%2Fimage%40sha256%3Aabc&limit=0`,
+    `${baseUrl}/content-items?limit=100`,
+  ]);
+});
+
+it('selects a content item from a set of artifact variants', async () => {
+  const selected = { fqcn: 'ansible.builtin.copy' };
+  const { client } = createClient({
+    ok: true,
+    status: 200,
+    json: async () => ({ variants: [selected, { fqcn: 'other.copy' }] }),
+  });
+
+  await expect(client.getContentItem('ansible.builtin.copy')).resolves.toBe(
+    selected,
+  );
+});
+
+it('reports when a content item has no documented artifact variants', async () => {
+  const { client } = createClient({
+    ok: true,
+    status: 200,
+    json: async () => ({ variants: [] }),
+  });
+
+  await expect(client.getContentItem('ansible.builtin.copy')).rejects.toThrow(
+    'No documentation found for ansible.builtin.copy',
+  );
+});
+
+it('posts a repository sync request and returns registry data', async () => {
+  const result = { accepted: true };
+  const { client, fetch } = createClient({
+    ok: true,
+    status: 200,
+    json: async () => result,
+  });
+
+  await expect(client.syncEERepository('dev west', 'ns/image')).resolves.toBe(
+    result,
+  );
+  await expect(client.getRegistryStatus()).resolves.toBe(result);
+  expect(fetch).toHaveBeenNthCalledWith(
+    1,
+    `${baseUrl}/execution-environment-repositories/sync`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ registry: 'dev west', repository: 'ns/image' }),
+    },
+  );
+  expect(fetch).toHaveBeenNthCalledWith(2, `${baseUrl}/registries`);
+});
