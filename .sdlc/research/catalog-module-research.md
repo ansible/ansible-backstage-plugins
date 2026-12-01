@@ -494,7 +494,7 @@ Use with §4.5 bundles and §4.8 duplicate-provider rules. Mirrors §13.2 contra
 
 | Concern                      | Current path after Phase 1                                              | Terminal direction                                                           |
 | ---------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| AAP providers                | `catalog-backend-module-aap/src/providers/`                             | Same AAP-owned module                                                        |
+| AAP providers                | `backstage-rhaap-common/src/catalog/providers/`                         | Same AAP-owned module                                                        |
 | Content providers            | `catalog-backend-module-content/src/providers/`                         | WP-041/WP-015 adapters + WP-016 type adapter + WP-018 projector              |
 | EE provider                  | `workspaces/content-management/plugins/catalog-backend-module-content/` | Content primitives/self-service ownership                                    |
 | AAP and content routes       | `backstage-rhaap-common/src/catalog/router.ts`                          | Owner-local APIs with WP-014 compatibility aliases                           |
