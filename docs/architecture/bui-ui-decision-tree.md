@@ -1987,9 +1987,9 @@ where the justification is a gap upstream rather than a preference here.
 
 Four mocks, one shape: a catalog list, an execution environment list, a
 collection list and a git repository list. Three of the four exist in this
-repository today, in MUI; the fourth is the archetype's own gallery entry. What
-is new is not the surface but the implementation: one list, parameterised by
-columns, filters, page size and tabs, instead of four.
+repository today; the fourth is the archetype's own gallery entry. What is new
+is not the surface but the implementation: one list, parameterised by columns,
+filters, page size and tabs, instead of four.
 
 ### F.1 What the four have in common
 
@@ -1998,11 +1998,11 @@ is identical in all four: a filter panel on the left, a search field above the
 table, a table, a star and an overflow menu per row, and pagination beneath.
 Four instances of one component with four parameters.
 
-And three are already ours, in MUI:
+And three are already ours:
 
 - Collections mounts `EntityListProvider`, `CatalogFilterLayout` and
   `UserListPicker`, and already carries the latest-version checkbox —
-  `workspaces/content-development/plugins/portal-scaffolder/src/components/CollectionsCatalog/CollectionsListPage.tsx`.
+  `workspaces/content-management/plugins/automation-content/src/components/CollectionsCatalog/CollectionsListPage.tsx`.
 - Git Repositories already declares its `CI Activity` tab —
   `components/GitRepositories/GitRepositoriesPage.tsx:93`.
 - Execution Environments is `page:ee` with `EETabs`, recorded in Appendix A.
@@ -2180,24 +2180,28 @@ the upstream issue.
     proposal.
   - L6 — a new plugin. Proposed by nobody: each page already has a home plugin.
 - **Custom surfaces:** the Collections, Execution Environments and Git
-  Repositories routes; the shared list component; and per page, the cell
-  renderers and action menus.
-- **Revalidated per release:** the three routes, the shared component, and the
-  cell renderers, against the catalog and BUI packages.
+  Repositories routes; four per-page list implementations, each with its own
+  table and pagination; and per page, the cell renderers and action menus.
+- **Revalidated per release:** the three routes, the four list implementations,
+  and the cell renderers, against the catalog and BUI packages.
 - **Reversal cost:** medium. Three routes and three nav items, with bookmarks
   behind them; moving off them again breaks URLs rather than code.
 - **Gap:** slot — `tableColumns` and `tableActions` inputs on `page:catalog`,
   and the loader-less restructure for tabs.
-- **Custom kind:** Platform-gap custom (the shared list component exists because
+- **Custom kind:** Platform-gap custom (the list implementations exist because
   `page:catalog` lacks column and action inputs).
 - **Filing stream:** Backstage upstream, with RHDH as the consumer that should
   delete its fork.
 - **Upstream issue:** `backstage/backstage#33438` for columns and actions, and
-  `#36767` for the sub-page restructure. Both are untriaged and unowned, and both
-  need a merged pull request rather than more agreement. That makes the exit a
-  commitment of ours, not a wait on someone else — `F.6` prices it, and the
-  priority call between that work and this workaround's carrying cost is not made
-  by this record.
+  `#36767` for the sub-page restructure. `#33438` is untriaged and unowned: open
+  since March 2026, no assignee, two pull requests attempted and closed unmerged.
+  `#36767` has been triaged and deferred: on 19 November the maintainers said the
+  current behaviour is intentional, that a change would likely be breaking this
+  soon after 1.0, and that work on it should wait. Neither lands without a merged
+  pull request rather than more agreement. That makes the exit a commitment of
+  ours, not a wait on someone else — `F.6` prices it, and the priority call
+  between that work and this workaround's carrying cost is not made by this
+  record.
 - **Justification:** the page is ours only for the columns, actions and tabs
   `page:catalog` does not expose; when those inputs land, the archetype collapses
   into configuration and a column contribution, and RHDH's fork collapses with
@@ -2207,16 +2211,29 @@ the upstream issue.
 
 This appendix is written to be deleted from. The issues to watch are
 `backstage/backstage#33438` for columns and actions and `#36767` for the tab
-structure; `#34397` is the pull request shape that would satisfy the first. The
-moment a `columns` input and a loader-less catalog page exist upstream, three
-things happen together:
+structure; `#34397` is the pull request shape that would satisfy the first. An
+upstream merge is not the removal trigger on its own. The record is reassessed
+at each RHDH release point rather than waiting on an upstream event, and three
+conditions must hold together: the `columns` input and a loader-less catalog
+page are adopted upstream; they are available in a supported RHDH release; and
+they are validated here against the columns, actions, filters and migration
+behaviour this record commits to. When all three hold, three things happen
+together:
 
-- the shared list component is replaced by configuration on the stock page plus
-  a columns contribution, and `custom_surfaces` drops to the cells;
+- the four list implementations are replaced by configuration on the stock page
+  plus a columns contribution, and `custom_surfaces` drops to the cells;
 - RHDH's re-declaration in `packages/app/src/modules/catalog` is removed, and
   its filter input comes back with it;
 - every page that adopted the archetype is a candidate to move back to `L1`,
   which is the point at which the mocks become configurations.
+
+**What the exit costs us.** The deletion is not one component. Four live
+surfaces have to go: `CollectionsListPage.tsx` (652 lines),
+`RepositoriesTable.tsx` (556), `EEImagesPage.tsx` (580), and the older
+`ExecutionEnvironments/catalog/CatalogContent.tsx` (806), which `EEDefinitionsTab`
+still mounts. Their four test suites come to 156 KB. That is roughly 2,600 lines
+of component and four deletions rather than one, and it is the number a delivery
+assessment has to price.
 
 **What the pull request would cost.** The two attempts measure the work: 25
 files, +1902/−18 and 51 commits for the version that included the table itself,
