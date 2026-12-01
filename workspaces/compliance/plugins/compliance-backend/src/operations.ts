@@ -180,8 +180,20 @@ export async function handleScanLaunch(
         .catch(() => {});
       await database.updateScanErrorDetails(scanRecordId, msg).catch(() => {});
     }
+    const is403 =
+      /\b403\b/.test(msg) ||
+      /forbidden/i.test(msg) ||
+      /HTTP 403/i.test(msg);
+    const is404 =
+      /\b404\b/.test(msg) || /not found/i.test(msg) || /HTTP 404/i.test(msg);
+    if (is403) {
+      throw new ComplianceOperationError(403, { error: msg });
+    }
+    if (is404) {
+      throw new ComplianceOperationError(404, { error: msg });
+    }
     throw new ComplianceOperationError(500, {
-      error: 'Failed to launch compliance scan',
+      error: `Failed to launch compliance scan: ${msg}`,
     });
   }
 }
@@ -388,7 +400,7 @@ export async function handleProfileSave(
     const msg = error instanceof Error ? error.message : String(error);
     logger.error(`Failed to save compliance profile: ${msg}`);
     throw new ComplianceOperationError(500, {
-      error: 'Failed to save compliance profile',
+      error: `Failed to save compliance profile: ${msg}`,
     });
   }
 }
@@ -410,7 +422,7 @@ export async function handleProfileDelete(
     const msg = error instanceof Error ? error.message : String(error);
     logger.error(`Failed to delete compliance profile: ${msg}`);
     throw new ComplianceOperationError(500, {
-      error: 'Failed to delete compliance profile',
+      error: `Failed to delete compliance profile: ${msg}`,
     });
   }
 }

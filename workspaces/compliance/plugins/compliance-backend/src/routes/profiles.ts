@@ -48,7 +48,9 @@ export function registerProfileRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get compliance profile: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve compliance profile' });
+      res
+        .status(500)
+        .json({ error: `Failed to retrieve compliance profile: ${msg}` });
     }
   });
 
@@ -240,7 +242,7 @@ export function registerProfileRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to connect profile: ${msg}`);
-      res.status(500).json({ error: 'Failed to connect profile' });
+      res.status(500).json({ error: `Failed to connect profile: ${msg}` });
     }
   });
 
@@ -282,7 +284,7 @@ export function registerProfileRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to disconnect profile: ${msg}`);
-      res.status(500).json({ error: 'Failed to disconnect profile' });
+      res.status(500).json({ error: `Failed to disconnect profile: ${msg}` });
     }
   });
 

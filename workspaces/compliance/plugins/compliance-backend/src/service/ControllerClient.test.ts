@@ -115,26 +115,28 @@ describe('ControllerClient', () => {
       );
     });
 
-    it('throws specific message on 403', async () => {
+    it('throws resource hint and status on 403', async () => {
       const { client } = createClient();
-      mockFetch.mockResolvedValue(errorResponse(403, 'Forbidden'));
+      mockFetch.mockResolvedValue(
+        errorResponse(403, 'Forbidden', { detail: 'Not allowed' }),
+      );
       await expect(client.getJobStatus(1)).rejects.toThrow(
-        'Insufficient privileges. Please contact your administrator.',
+        'GET job status failed: HTTP 403 Forbidden. Not allowed',
       );
     });
 
-    it('throws with status and statusText on other errors', async () => {
+    it('throws with status and resource hint on other errors', async () => {
       const { client } = createClient();
       mockFetch.mockResolvedValue(errorResponse(500, 'Internal Server Error'));
       await expect(client.getJobStatus(1)).rejects.toThrow(
-        '500 Internal Server Error',
+        'GET job status failed: HTTP 500 Internal Server Error',
       );
     });
 
     it('throws wrapped message on network error', async () => {
       const { client } = createClient();
       mockFetch.mockRejectedValue(new Error('ECONNREFUSED'));
-      await expect(client.getJobStatus(1)).rejects.toThrow('Failed to fetch');
+      await expect(client.getJobStatus(1)).rejects.toThrow('Failed GET');
       await expect(client.getJobStatus(1)).rejects.toThrow('ECONNREFUSED');
     });
 
@@ -162,11 +164,11 @@ describe('ControllerClient', () => {
       expect(body.extra_vars).toBeDefined();
     });
 
-    it('throws specific message on 403', async () => {
+    it('throws resource hint on 403', async () => {
       const { client } = createClient();
       mockFetch.mockResolvedValue(errorResponse(403, 'Forbidden'));
       await expect(client.launchWorkflow(10)).rejects.toThrow(
-        'Insufficient privileges. Please contact your administrator.',
+        'POST workflow job template launch failed: HTTP 403 Forbidden',
       );
     });
 
@@ -175,9 +177,7 @@ describe('ControllerClient', () => {
       mockFetch.mockResolvedValue(
         errorResponse(400, 'Bad Request', { detail: 'Invalid vars' }),
       );
-      await expect(client.launchWorkflow(10)).rejects.toThrow(
-        '400 Bad Request',
-      );
+      await expect(client.launchWorkflow(10)).rejects.toThrow('Invalid vars');
       expect(logger.error).toHaveBeenCalledWith(
         expect.stringContaining('Invalid vars'),
       );

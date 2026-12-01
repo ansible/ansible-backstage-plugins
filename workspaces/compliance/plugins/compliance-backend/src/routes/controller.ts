@@ -29,7 +29,7 @@ export function registerControllerRoutes(
       const msg = error instanceof Error ? error.message : String(error);
       logger.warn(`Failed to fetch JT detail for ${id}: ${msg}`);
       res.status(502).json({
-        error: 'Failed to fetch job template details from Controller',
+        error: `Failed to fetch job template details from Controller: ${msg}`,
       });
     }
   });
@@ -55,7 +55,7 @@ export function registerControllerRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get workflow status for ${jobId}: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve job status' });
+      res.status(500).json({ error: `Failed to retrieve job status: ${msg}` });
     }
   });
 
@@ -72,7 +72,7 @@ export function registerControllerRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get job status for ${jobId}: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve job status' });
+      res.status(500).json({ error: `Failed to retrieve job status: ${msg}` });
     }
   });
 
@@ -97,7 +97,9 @@ export function registerControllerRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get workflow nodes for ${jobId}: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve workflow nodes' });
+      res
+        .status(500)
+        .json({ error: `Failed to retrieve workflow nodes: ${msg}` });
     }
   });
 
@@ -114,7 +116,7 @@ export function registerControllerRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get job events for ${jobId}: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve job events' });
+      res.status(500).json({ error: `Failed to retrieve job events: ${msg}` });
     }
   });
 
@@ -128,7 +130,9 @@ export function registerControllerRoutes(
       logger.error(`Failed to list job templates: ${msg}`);
       res
         .status(500)
-        .json({ error: 'Failed to retrieve job templates from Controller' });
+        .json({
+          error: `Failed to retrieve job templates from Controller: ${msg}`,
+        });
     }
   });
 
@@ -144,7 +148,7 @@ export function registerControllerRoutes(
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to list workflow job templates: ${msg}`);
       res.status(500).json({
-        error: 'Failed to retrieve workflow templates from Controller',
+        error: `Failed to retrieve workflow templates from Controller: ${msg}`,
       });
     }
   });
@@ -158,7 +162,7 @@ export function registerControllerRoutes(
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to list execution environments: ${msg}`);
       res.status(500).json({
-        error: 'Failed to retrieve execution environments from Controller',
+        error: `Failed to retrieve execution environments from Controller: ${msg}`,
       });
     }
   });

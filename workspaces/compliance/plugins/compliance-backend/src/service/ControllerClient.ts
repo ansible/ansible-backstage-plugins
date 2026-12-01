@@ -60,6 +60,85 @@ export class ControllerClient {
     return token ?? this.serviceToken;
   }
 
+  /** Short resource label from an API path (no query string or secrets). */
+  private endpointResourceHint(normalizedEndpoint: string): string {
+    const path = normalizedEndpoint.replace(/\?.*$/, '');
+    if (path.includes('workflow_job_templates') && path.includes('/launch/')) {
+      return 'workflow job template launch';
+    }
+    if (path.includes('job_templates') && path.includes('/launch/')) {
+      return 'job template launch';
+    }
+    if (path.includes('workflow_jobs') && path.includes('workflow_nodes')) {
+      return 'workflow job nodes';
+    }
+    if (path.includes('workflow_jobs')) {
+      return 'workflow job status';
+    }
+    if (path.includes('job_events')) {
+      return 'job events';
+    }
+    if (path.includes('/stdout/')) {
+      return 'job stdout';
+    }
+    if (path.includes('/jobs/')) {
+      return 'job status';
+    }
+    if (path.includes('/inventories/') && path.includes('/hosts/')) {
+      return 'inventory hosts';
+    }
+    if (path.includes('/inventories/')) {
+      return 'inventory';
+    }
+    if (path.includes('ansible_facts')) {
+      return 'host ansible facts';
+    }
+    if (path.includes('execution_environments')) {
+      return 'execution environments';
+    }
+    if (path.includes('workflow_job_templates')) {
+      return 'workflow job templates';
+    }
+    if (path.includes('job_templates')) {
+      return 'job templates';
+    }
+    return 'Controller API';
+  }
+
+  private async readShortErrorDetail(
+    response: { json: () => Promise<unknown> },
+  ): Promise<string> {
+    try {
+      const errorBody = (await response.json()) as Record<string, unknown>;
+      const detail = errorBody.detail;
+      if (
+        typeof detail === 'string' &&
+        detail.length > 0 &&
+        detail.length <= 500
+      ) {
+        return detail;
+      }
+    } catch {
+      // body not JSON or unreadable
+    }
+    return '';
+  }
+
+  private buildHttpErrorMessage(
+    method: 'GET' | 'POST',
+    normalizedEndpoint: string,
+    status: number,
+    statusText: string,
+    detail?: string,
+  ): string {
+    const hint = this.endpointResourceHint(normalizedEndpoint);
+    const base = `${method} ${hint} failed: HTTP ${status}${statusText ? ` ${statusText}` : ''}`;
+    if (detail) {
+      return `${base}. ${detail}`;
+    }
+    return base;
+  }
+
   // ─── Low-level request helpers (match upstream AAPClient) ───────────
 
   private async executeGetRequest<T>(
@@ -82,24 +161,26 @@ export class ControllerClient {
       });
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
+      const hint = this.endpointResourceHint(normalizedEndpoint);
       this.logger.error(
-        `[${ControllerClient.LOG_PREFIX}]: Failed GET ${url}: ${msg}`,
+        `[${ControllerClient.LOG_PREFIX}]: Failed GET ${hint}: ${msg}`,
       );
-      throw new Error(`Failed to fetch ${url}: ${msg}`);
+      throw new Error(`Failed GET ${hint}: ${msg}`);
     }
 
     if (!response.ok) {
+      const detail = await this.readShortErrorDetail(response);
+      const message = this.buildHttpErrorMessage(
+        'GET',
+        normalizedEndpoint,
+        response.status,
+        response.statusText,
+        detail || undefined,
+      );
       this.logger.error(
-        `[${ControllerClient.LOG_PREFIX}]: GET ${url} returned ${response.status} ${response.statusText}`,
+        `[${ControllerClient.LOG_PREFIX}]: GET ${this.endpointResourceHint(normalizedEndpoint)} returned ${response.status}: ${detail || response.statusText}`,
       );
-      if (response.status === 403) {
-        throw new Error(
-          'Insufficient privileges. Please contact your administrator.',
-        );
-      }
-      throw new Error(
-        `GET ${url} failed: ${response.status} ${response.statusText}`,
-      );
+      throw new Error(message);
     }
 
     return (await response.json()) as T;
@@ -127,30 +208,41 @@ export class ControllerClient {
       });
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
+      const hint = this.endpointResourceHint(normalizedEndpoint);
       this.logger.error(
-        `[${ControllerClient.LOG_PREFIX}]: Failed POST ${url}: ${msg}`,
+        `[${ControllerClient.LOG_PREFIX}]: Failed POST ${hint}: ${msg}`,
       );
-      throw new Error(`Failed to POST ${url}: ${msg}`);
+      throw new Error(`Failed POST ${hint}: ${msg}`);
     }
 
     if (!response.ok) {
-      let errorDetail = '';
+      let shortDetail = '';
+      let logDetail = '';
       try {
-        const errorBody = await response.json();
-        errorDetail = JSON.stringify(errorBody);
+        const errorBody = (await response.json()) as Record<string, unknown>;
+        logDetail = JSON.stringify(errorBody);
+        const detail = errorBody.detail;
+        if (
+          typeof detail === 'string' &&
+          detail.length > 0 &&
+          detail.length <= 500
+        ) {
+          shortDetail = detail;
+        }
       } catch {
         // body not parseable
       }
       this.logger.error(
-        `[${ControllerClient.LOG_PREFIX}]: POST ${url} returned ${response.status}: ${errorDetail}`,
+        `[${ControllerClient.LOG_PREFIX}]: POST ${this.endpointResourceHint(normalizedEndpoint)} returned ${response.status}: ${logDetail || response.statusText}`,
       );
-      if (response.status === 403) {
-        throw new Error(
-          'Insufficient privileges. Please contact your administrator.',
-        );
-      }
       throw new Error(
-        `POST ${url} failed: ${response.status} ${response.statusText}`,
+        this.buildHttpErrorMessage(
+          'POST',
+          normalizedEndpoint,
+          response.status,
+          response.statusText,
+          shortDetail || undefined,
+        ),
       );
     }
 

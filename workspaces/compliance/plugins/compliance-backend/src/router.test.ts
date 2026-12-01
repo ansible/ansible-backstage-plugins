@@ -670,7 +670,9 @@ describe('compliance backend router', () => {
       });
 
       expect(res.status).toBe(500);
-      expect((res.body as any).error).toBe('Failed to launch compliance scan');
+      expect((res.body as any).error).toBe(
+        'Failed to launch compliance scan: Controller unreachable',
+      );
     });
   });
 

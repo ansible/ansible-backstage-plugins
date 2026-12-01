@@ -13,6 +13,7 @@ import {
   InputLabel,
   Box,
   CircularProgress,
+  Tooltip,
   makeStyles,
 } from '@material-ui/core';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
@@ -128,6 +129,13 @@ export const LaunchScanDialog: React.FC<LaunchScanDialogProps> = ({
   const selectedLabel =
     profileOptions.find(p => p.value === profileId)?.label ?? '';
 
+  const launchDisabled = !profileId || launching || !canLaunchScan;
+  const launchDisabledReason = !canLaunchScan
+    ? 'Launch requires the compliance.scan.launch permission.'
+    : !profileId
+      ? 'Select a compliance profile before launching.'
+      : null;
+
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>Launch Scan</DialogTitle>
@@ -216,20 +224,24 @@ export const LaunchScanDialog: React.FC<LaunchScanDialogProps> = ({
         <Button onClick={onClose} disabled={launching}>
           Cancel
         </Button>
-        <Button
-          variant="contained"
-          color="primary"
-          onClick={handleLaunch}
-          disabled={!profileId || launching || !canLaunchScan}
-          title={
-            !canLaunchScan
-              ? 'You do not have permission to launch scans'
-              : undefined
-          }
-          startIcon={launching ? <CircularProgress size={16} /> : undefined}
+        <Tooltip
+          title={launchDisabledReason ?? ''}
+          disableHoverListener={!launchDisabledReason}
         >
-          {launching ? 'Launching...' : 'Launch Scan'}
-        </Button>
+          <span>
+            <Button
+              variant="contained"
+              color="primary"
+              onClick={handleLaunch}
+              disabled={launchDisabled}
+              startIcon={
+                launching ? <CircularProgress size={16} /> : undefined
+              }
+            >
+              {launching ? 'Launching...' : 'Launch Scan'}
+            </Button>
+          </span>
+        </Tooltip>
       </DialogActions>
     </Dialog>
   );
