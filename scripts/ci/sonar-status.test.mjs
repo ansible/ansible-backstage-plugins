@@ -26,13 +26,20 @@ const pr = {
     repo: { full_name: run.head_repository.full_name },
   },
 };
-function fixture({ prs = [pr], previous = targetUrl } = {}) {
+function fixture({ prs = [pr], previous = targetUrl, statusPages } = {}) {
   const calls = [];
   const api = async (path, options) => {
     calls.push({ path, options });
     if (path.includes('/pulls?')) return prs;
-    if (path.endsWith('/status'))
-      return { statuses: [{ context: statusContext, target_url: previous }] };
+    if (path.includes('/status?')) {
+      const query = new URL(path, 'https://api.github.com').searchParams;
+      assert.equal(query.get('per_page'), '100');
+      return {
+        statuses: statusPages
+          ? (statusPages[Number(query.get('page')) - 1] ?? [])
+          : [{ context: statusContext, target_url: previous }],
+      };
+    }
     assert.equal(options.method, 'POST');
     return {};
   };
@@ -67,6 +74,76 @@ for (const [result, state] of [
     assert.equal(calls.at(-1).options.body.state, state);
   });
 }
+
+const unrelatedStatuses = Array.from({ length: 100 }, (_, index) => ({
+  context: `other-check-${index}`,
+  target_url: 'https://example.com/check',
+}));
+
+test('completion finds Sonar on a later status page and stops at that page', async () => {
+  const { calls, options } = fixture({
+    statusPages: [
+      unrelatedStatuses,
+      [{ context: statusContext, target_url: targetUrl }],
+    ],
+  });
+  assert.equal(
+    await reportStatus({ ...options, phase: 'complete', result: 'success' }),
+    true,
+  );
+  const reads = calls.filter(c => c.path.includes('/status?'));
+  assert.equal(reads.length, 2);
+  assert(reads[1].path.endsWith('page=2'));
+  assert.equal(calls.at(-1).options.body.state, 'success');
+});
+
+test('a later-page Sonar status still requires the current run owner', async () => {
+  const { calls, options } = fixture({
+    statusPages: [
+      unrelatedStatuses,
+      [
+        {
+          context: statusContext,
+          target_url: targetUrl.replace('/123/', '/124/'),
+        },
+      ],
+    ],
+  });
+  assert.equal(
+    await reportStatus({ ...options, phase: 'complete', result: 'success' }),
+    false,
+  );
+  assert(!calls.some(c => c.options?.method === 'POST'));
+});
+
+test('completion exhausts status pages without posting when Sonar is absent', async () => {
+  const { calls, options } = fixture({
+    statusPages: [unrelatedStatuses, unrelatedStatuses],
+  });
+  assert.equal(
+    await reportStatus({ ...options, phase: 'complete', result: 'success' }),
+    false,
+  );
+  assert.equal(calls.filter(c => c.path.includes('/status?')).length, 3);
+  assert(!calls.some(c => c.options?.method === 'POST'));
+});
+
+test('later-page API failures do not publish a completion status', async () => {
+  const { api, calls, options } = fixture({ statusPages: [unrelatedStatuses] });
+  await assert.rejects(
+    reportStatus({
+      ...options,
+      phase: 'complete',
+      result: 'success',
+      api: async (path, request) => {
+        if (path.endsWith('page=2')) throw new Error('API unavailable');
+        return api(path, request);
+      },
+    }),
+    /API unavailable/,
+  );
+  assert(!calls.some(c => c.options?.method === 'POST'));
+});
 
 test('superseded or closed PR heads and mismatched source repositories do not receive statuses', async () => {
   for (const wrong of [

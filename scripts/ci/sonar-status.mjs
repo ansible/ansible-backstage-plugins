@@ -73,10 +73,14 @@ export async function reportStatus({
   let state = 'pending';
   let description = 'Awaiting sonarcloud-analysis approval or analysis';
   if (phase === 'complete') {
-    const latest = await api(
-      `/repos/${repository}/commits/${run.head_sha}/status`,
-    );
-    const previous = latest.statuses.find(s => s.context === statusContext);
+    let previous;
+    for (let page = 1; ; page++) {
+      const { statuses } = await api(
+        `/repos/${repository}/commits/${run.head_sha}/status?per_page=100&page=${page}`,
+      );
+      previous = statuses.find(s => s.context === statusContext);
+      if (previous || statuses.length < 100) break;
+    }
     const owner = statusOwner(previous?.target_url);
     const current = statusOwner(targetUrl);
     // Failed-job reruns retain the successful pending job, so its status can
