@@ -4,6 +4,7 @@ import {
 } from '@backstage/backend-plugin-api';
 import { ansibleServiceFactory } from './service';
 import { rhaapOrganizationServiceFactory } from './organization';
+import { requireHostOrganizationResolver } from './hostOrganizationResolver';
 
 export { ansibleServiceFactory } from './service';
 export { rhaapOrganizationServiceFactory } from './organization';
@@ -14,8 +15,10 @@ export default createBackendFeatureLoader({
   loader: function* loadAapServices({ config }) {
     yield ansibleServiceFactory;
     if (
-      !config.getOptionalBoolean('ansible.rhaap.useHostOrganizationResolver')
+      config.getOptionalBoolean('ansible.rhaap.useHostOrganizationResolver')
     ) {
+      yield requireHostOrganizationResolver;
+    } else {
       yield rhaapOrganizationServiceFactory;
     }
   },

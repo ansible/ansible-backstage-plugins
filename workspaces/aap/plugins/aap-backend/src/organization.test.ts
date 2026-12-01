@@ -164,3 +164,29 @@ it.each(['before', 'after'])(
     await backend.stop();
   },
 );
+
+it('rejects host resolver mode without a custom factory even with a configured fallback organization', async () => {
+  const startWithoutHostResolver = async () => {
+    const backend = await startTestBackend({
+      features: [
+        aapBackend,
+        mockServices.rootConfig.factory({
+          data: {
+            ...config,
+            ansible: {
+              rhaap: {
+                ...config.ansible.rhaap,
+                useHostOrganizationResolver: true,
+              },
+            },
+          },
+        }),
+      ],
+    });
+    // Keep the regression test leak-free if startup unexpectedly succeeds.
+    await backend.stop();
+  };
+  await expect(startWithoutHostResolver()).rejects.toThrow(
+    /portal\.active-organization/,
+  );
+});

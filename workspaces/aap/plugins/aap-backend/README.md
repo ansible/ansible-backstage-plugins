@@ -108,6 +108,15 @@ backend still registers `ansibleServiceFactory` but does not register its own
 organization resolver, regardless of loader order. The default is `false` and
 installs the AAP membership resolver.
 
+When host-resolver mode is enabled, an eager root-service guard requires an
+explicitly installed `portal.active-organization` factory. If the custom artifact
+is missing or its factory fails to initialize, backend startup fails, even when
+`portal.organization.id` is configured and no plugin has requested the resolver.
+The generic SDK fallback cannot satisfy this check. The guard runs after all
+feature loaders have registered their factories, so either loader order works.
+It does not inspect membership itself: the host implementation remains responsible
+for verifying users and denying unverified access.
+
 Do not enable this option without the custom resolver artifact. The SDK's
 configured-organization fallback is not a substitute for trusted membership
 verification. Do not disable the whole AAP backend artifact: consumers still need
