@@ -1031,14 +1031,14 @@ walks the tree; its output is one paragraph that a reviewer can check against
 the vocabulary in section 1. No gate is skipped, and no gate revisits what an
 earlier one settled.
 
-"Good enough" means one thing throughout: the person reaches the goal without a
-surface we do not already own being created, and without visiting a surface that
-exists only to hand them to another one. Moving between surfaces we already own
-is normal — Appendix A does exactly that — and what the tree forbids is
-inventing a doorway. Experience quality inside the journey — context, flow,
-completion — is UX's call. Whether the chosen reuse level is built correctly —
-NFS, blueprint registration, stock components, tests — is engineering's (section
-2.1).
+"Good enough" means one thing throughout: the person reaches the goal without
+visiting a surface that exists only to hand them to another one, and without a
+surface of ours being created unless gate 3 has justified it. Moving between
+surfaces we already own is normal — Appendix A does exactly that — and what the
+tree forbids is inventing a doorway. Experience quality inside the journey —
+context, flow, completion — is UX's call. Whether the chosen reuse level is
+built correctly — NFS, blueprint registration, stock components, tests — is
+engineering's (section 2.1).
 
 The tree is per change, not per programme. One journey routinely produces
 several records, and the execution-environment work is three templates, one
@@ -1127,19 +1127,22 @@ recorded the same way, so the proposal is answered rather than absorbed.
 ### 3.3 Gate 2 — what is actually missing?
 
 Enter this gate only when both passes of gate 1 are recorded: the experience
-pass and the reuse pass. Classify the gap with section 2.3 — wiring, slot or
-primitive — and take the outcome that matches.
+pass and the reuse pass. Classify the gap with section 2.3 — wiring, version
+lag, slot or primitive — and take the outcome that matches.
 
-Before slot or primitive classification, rule out the two wiring cases, because
-both look like a missing capability and neither is:
+Before slot or primitive classification, rule out the two wiring cases and
+version lag, because all three look like a missing capability and none is:
 
 - **Installed but not wired.** The blueprint is registered and the loader is
   mounted nowhere: a `features` or `app.extensions` gap, fixed in configuration.
 - **Still on legacy mount points.** The surface works through legacy
   configuration today and the fix is to move it to the new frontend system. That
   is a wiring or migration gap, not a missing slot.
+- **Version lag.** The capability exists in a Backstage release newer than the
+  one the host pins, so it is absent from everything we run. Nothing is missing
+  and nothing needs filing: the code is already written upstream (`2.3`).
 
-There are three outcomes, and each ends somewhere different.
+There are four outcomes, and each ends somewhere different.
 
 - **Fix and continue.** A wiring gap: the extension is installed and not
   registered. Fix the configuration and return to gate 1's level. Nothing is
@@ -1152,14 +1155,18 @@ There are three outcomes, and each ends somewhere different.
   deletable; without it, the workaround is inherited. Appendix F is this outcome
   worked end to end: a slot on the stock catalog page, an ask upstream, and an
   exit written into the record.
+- **Wait for the host, or build to delete.** A version lag: wait for the release
+  that carries it, or work around it and delete the workaround on upgrade.
+  Either way the record names the target host release, because a wait without a
+  named release is the plan.
 
 **Present before building.** The gap analysis and the proposed workaround go to
 the UX journey owner together, as a proposal, before any code. The carrying cost
 is estimated jointly: experience by UX, revalidation by engineering. Reviewing a
 gap analysis is cheap; reviewing a built page is not.
 
-**Recorded:** the gap, the filing stream, the upstream issue, and either the
-deadline or the justification.
+**Recorded:** the gap, the filing stream, the upstream issue where one exists,
+and the deadline, the target host release, or the justification.
 
 ### 3.4 Gate 3 — which primitive, if the level reaches L4?
 
@@ -1451,8 +1458,12 @@ sub-page the product already ships.
 page as the browse surface, and let its Create entry point open the stock
 templates page with a group. The person lands on a page that also lists other
 templates: that is the trade, and it is smaller than maintaining a second list.
-When RHDH moves to a Backstage that carries the key — 1.55.0 or later — the
-group becomes a filter and the trade disappears.
+An RHDH that carries the key can set `templateFilter` on the sub-page, but the
+key is config on the page rather than on the entry point: the list narrows for
+every visitor, so the trade moves rather than disappears. It is eliminated only
+when the host can scope the filter to the entry point, which today it cannot;
+until then the page-wide filter is recorded as a trade of its own, with its own
+`experience_cost`.
 
 ### A.3 What the current implementation costs
 
@@ -2007,9 +2018,10 @@ And three are already ours:
   `components/GitRepositories/GitRepositoriesPage.tsx:93`.
 - Execution Environments is `page:ee` with `EETabs`, recorded in Appendix A.
 
-So the change is a step down the ladder, not up it: three `L5` pages replaced by
-one `L4` archetype. That is the strongest argument in the proposal, and it is
-the one a reviewer should hold on to.
+So the change is a reduction in what we carry, not a step down the ladder: three
+`L5` pages replaced by one `L5` archetype, which is a single composed page
+instead of three hand-built lists. That is the strongest argument in the
+proposal, and it is the one a reviewer should hold on to.
 
 The fourth mock — the one labelled "Blueprint", with a Catalog tab and an
 Activity tab — is the archetype displayed on itself. It is a gallery entry, not
@@ -2158,10 +2170,13 @@ the upstream issue.
   the grouping is carried by the sidebar decision, not by this record.
 - **Architecture:** NFS, registered through an extension blueprint, yes;
   `createPortalCatalogPage` supplies our own content, so a stock loader, no.
-- **Level:** L4 — a page composed of stock primitives, with bespoke cells and
-  action menus inside it. Those are named in `custom_surfaces` rather than
-  raising the level, because the page, the table, the filter panel, the search
-  and the pagination are not ours.
+- **Level:** L5 — a page composed from stock primitives, with bespoke cells and
+  action menus inside it. Section 4.1 records the highest level any part
+  occupies, so the cells set the level; the page, the table, the filter panel,
+  the search and the pagination are not ours, and `custom_surfaces` says where
+  the bespoke part actually sits. The change is still a large reduction in what
+  we carry — four bespoke list implementations become one composed page — but it
+  is not a step down a level.
 - **Alternatives, cheapest first.** Each line carries the artifact `2.2` asks
   for, not only the reason:
   - L0 — configure the stock catalog page: `pagination` and the filter set. Not
@@ -2174,10 +2189,12 @@ the upstream issue.
     them. Blocked by the page, not by the component.
   - L3 — contribute into `page:catalog`. Filters work today; columns and actions
     have no input (`F.2`).
-  - L4 — compose the page from stock primitives. Chosen.
-  - L5 — the current state: four bespoke MUI implementations. The change is a
-    step down from here, which is why the alternative above it is not a
-    proposal.
+  - L4 — compose the page from stock primitives alone. Not adequate: the columns
+    and row actions are what the page exists for, and stock primitives cannot
+    express them.
+  - L5 — a page with bespoke cells and action menus. Chosen: one composed page
+    replacing four implementations. The current state is the same level, with
+    four lists rather than one.
   - L6 — a new plugin. Proposed by nobody: each page already has a home plugin.
 - **Custom surfaces:** the Collections, Execution Environments and Git
   Repositories routes; four per-page list implementations, each with its own
@@ -2224,8 +2241,10 @@ together:
   plus a columns contribution, and `custom_surfaces` drops to the cells;
 - RHDH's re-declaration in `packages/app/src/modules/catalog` is removed, and
   its filter input comes back with it;
-- every page that adopted the archetype is a candidate to move back to `L1`,
-  which is the point at which the mocks become configurations.
+- every page that adopted the archetype is a candidate to move back to `L3` —
+  configuration on the stock catalog page plus a columns contribution, which is
+  the point at which the mocks become configurations. The cells stay ours, so on
+  `4.1` the record's level is still set by them until they go too.
 
 **What the exit costs us.** The deletion is not one component. Four live
 surfaces have to go: `CollectionsListPage.tsx` (652 lines),
@@ -2241,7 +2260,7 @@ files, +1902/−18 and 51 commits for the version that included the table itself
 the realistic shape — a blueprint in `plugin-catalog-react`, a `columns` input
 on the page, a changeset, and a docs page. What it buys is the deletion of this
 archetype and of RHDH's fork. Whether that is worth the staff time against the
-carrying cost of one `L4` archetype is a priority decision for the people paying
+carrying cost of one `L5` archetype is a priority decision for the people paying
 for both, and it is deliberately not decided here: the record records the
 trade-off, the decision gets made above it.
 
