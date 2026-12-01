@@ -318,6 +318,43 @@ describe('ComplianceService', () => {
       expect(mockListWorkflowJobTemplates).not.toHaveBeenCalled();
     });
 
+    it('sends a scanner API endpoint only for scanners other than OpenSCAP', async () => {
+      await service.launchScan({
+        profileId: 'supply',
+        inventoryId: 1,
+        workflowTemplateId: 42,
+        scanner: 'syft-grype',
+        scannerApiEndpoint: 'https://scanner.example.com/api',
+      });
+
+      expect(mockLaunchWorkflow).toHaveBeenCalledWith(
+        42,
+        expect.objectContaining({
+          scanner: 'syft-grype',
+          scanner_api_endpoint: 'https://scanner.example.com/api',
+        }),
+        undefined,
+        undefined,
+        undefined,
+        1,
+      );
+
+      mockLaunchWorkflow.mockClear();
+      await service.launchScan({
+        profileId: 'rhel9-stig',
+        inventoryId: 1,
+        workflowTemplateId: 42,
+        scanner: 'openscap',
+        scannerApiEndpoint: 'https://ignored.example.com',
+      });
+      expect(mockLaunchWorkflow.mock.calls[0][1]).toMatchObject({
+        scanner: 'openscap',
+      });
+      expect(mockLaunchWorkflow.mock.calls[0][1]).not.toHaveProperty(
+        'scanner_api_endpoint',
+      );
+    });
+
     it('tier 2: uses profile from DB when no explicit ID', async () => {
       mockDb.getProfile.mockResolvedValue({
         id: 'rhel9-stig',

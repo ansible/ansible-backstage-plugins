@@ -56,4 +56,45 @@ describe('jobTemplatesFromCatalogEntities', () => {
       { id: 10, name: 'Scan RHEL', description: 'STIG scan' },
     ]);
   });
+
+  it('drops duplicate, missing, and non-positive job template ids', () => {
+    const templates = jobTemplatesFromCatalogEntities([
+      entity('zeta', 2),
+      entity('alpha', '2'),
+      entity('alpha-again', 8),
+      entity('zero', 0),
+      entity('negative', -3),
+      entity('fraction', 1.5),
+      entity('blank', ''),
+      entity('missing', undefined),
+    ]);
+
+    expect(templates).toEqual([
+      { id: 8, name: 'alpha-again', description: '' },
+      { id: 2, name: 'zeta', description: '' },
+    ]);
+  });
 });
+
+function entity(
+  name: string,
+  aapJobTemplateId: unknown,
+): {
+  kind: string;
+  metadata: {
+    name: string;
+    aapJobTemplateId?: unknown;
+    tags: string[];
+    annotations: Record<string, string>;
+  };
+} {
+  return {
+    kind: 'Template',
+    metadata: {
+      name,
+      aapJobTemplateId,
+      tags: ['compliance'],
+      annotations: { 'ansible.com/template-source': 'aap-template' },
+    },
+  };
+}

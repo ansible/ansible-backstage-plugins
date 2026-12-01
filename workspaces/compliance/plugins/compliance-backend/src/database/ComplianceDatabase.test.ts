@@ -271,7 +271,10 @@ describe('ComplianceDatabase', () => {
           workflowJobId: i,
           status: 'completed',
           startedAt: `2026-04-${String(25 + i).padStart(2, '0')}T10:00:00.000Z`,
-          completedAt: `2026-04-${String(25 + i).padStart(2, '0')}T10:05:00.000Z`,
+          completedAt: `2026-04-${String(25 + i).padStart(
+            2,
+            '0',
+          )}T10:05:00.000Z`,
           errorDetails: null,
         });
       }
@@ -1640,8 +1643,9 @@ describe('ComplianceDatabase', () => {
       expect(defaultList).toHaveLength(1);
       expect(defaultList[0].name).toBe('Active Profile');
 
-      const archivedList =
-        await complianceDb.listRemediationProfiles('archived');
+      const archivedList = await complianceDb.listRemediationProfiles(
+        'archived',
+      );
       expect(archivedList).toHaveLength(1);
       expect(archivedList[0].name).toBe('Old Profile');
     });
@@ -1742,8 +1746,9 @@ describe('ComplianceDatabase', () => {
       expect(isPinned).toBe(true);
 
       await complianceDb.unpinBaselineTarget(target.id);
-      const isStillPinned =
-        await complianceDb.isProfilePinnedAsBaseline(profileId);
+      const isStillPinned = await complianceDb.isProfilePinnedAsBaseline(
+        profileId,
+      );
       expect(isStillPinned).toBe(false);
     });
 
@@ -1775,8 +1780,9 @@ describe('ComplianceDatabase', () => {
       });
       expect(t1.id).not.toBe(t2.id);
 
-      const targets =
-        await complianceDb.getBaselineTargetsForProfile('rhel9-stig');
+      const targets = await complianceDb.getBaselineTargetsForProfile(
+        'rhel9-stig',
+      );
       expect(targets).toHaveLength(2);
     });
   });
@@ -2512,6 +2518,74 @@ describe('ComplianceDatabase', () => {
       expect(await complianceDb.claimIngestScan(scan.id, 'token-b', 60)).toBe(
         'invalid',
       );
+    });
+
+    it('rejects a missing scan, a missing token, and an expired token', async () => {
+      expect(
+        await complianceDb.claimIngestScan('missing-scan', 'token', 60),
+      ).toBe('missing');
+
+      const scan = await complianceDb.createScan(scanInput);
+      await complianceDb.storeIngestToken(scan.id, 'token-a');
+      expect(await complianceDb.claimIngestScan(scan.id, undefined, 60)).toBe(
+        'invalid',
+      );
+
+      await db('compliance_scans')
+        .where('id', scan.id)
+        .update({
+          ingest_token_created_at: new Date(
+            Date.now() - 120 * 60_000,
+          ).toISOString(),
+        });
+      expect(await complianceDb.claimIngestScan(scan.id, 'token-a', 60)).toBe(
+        'invalid',
+      );
+    });
+
+    it('treats a blank stored organization as the legacy id', async () => {
+      const scan = await complianceDb.createScan(scanInput);
+      await complianceDb.storeIngestToken(scan.id, 'token-a');
+      await db('compliance_scans')
+        .where('id', scan.id)
+        .update({ organization_id: '' });
+
+      expect(
+        await complianceDb.claimIngestScan(scan.id, 'token-a', 60),
+      ).toEqual({ organizationId: 'default' });
+    });
+
+    it('moves legacy rows onto the deployment organization and leaves other rows', async () => {
+      const legacy = await complianceDb.createScan(scanInput);
+      const kept = await complianceDb
+        .forOrganization('org-real')
+        .createScan(scanInput);
+      await db.schema.createTable('compliance_scan_artifacts', table => {
+        table.string('id').primary();
+        table.string('note').notNullable();
+      });
+      await db('compliance_scan_artifacts').insert({
+        id: 'artifact-1',
+        note: 'no organization column',
+      });
+
+      await complianceDb.reassignLegacyOrganization('', 'org-real');
+      await complianceDb.reassignLegacyOrganization('org-real', 'org-real');
+      expect(await complianceDb.getScanById(legacy.id)).not.toBeNull();
+
+      await complianceDb.reassignLegacyOrganization('default', 'org-real');
+
+      expect(await complianceDb.getScanById(legacy.id)).toBeNull();
+      expect(
+        await complianceDb.forOrganization('org-real').getScanById(legacy.id),
+      ).not.toBeNull();
+      expect(
+        await complianceDb.forOrganization('org-real').getScanById(kept.id),
+      ).not.toBeNull();
+      expect(await db('compliance_scan_artifacts').first()).toMatchObject({
+        id: 'artifact-1',
+        note: 'no organization column',
+      });
     });
   });
 });
