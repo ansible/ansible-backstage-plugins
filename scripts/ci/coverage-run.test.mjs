@@ -22,7 +22,7 @@ const step = workflow.jobs.sonarcloud.steps.find(s => s.id === 'get-run-id');
 const repository = 'ansible/ansible-backstage-plugins';
 const sha = 'a'.repeat(40);
 const runPath = `/repos/${repository}/actions/runs/123`;
-const pushRunsPath = `/repos/${repository}/actions/workflows/push.yml/runs?head_sha=${sha}&event=push&per_page=1`;
+const pushRunsPath = `/repos/${repository}/actions/workflows/push.yml/runs?head_sha=${sha}&event=push&branch=main&per_page=1`;
 const producer = (overrides = {}) => ({
   id: 123,
   run_attempt: 1,
@@ -199,7 +199,7 @@ test('missing push runs fail after bounded discovery', t => {
   const result = execute(
     t,
     { [pushRunsPath]: [{ value: null }] },
-    { EVENT_NAME: 'push' },
+    { EVENT_NAME: 'push', HEAD_BRANCH: 'main' },
   );
   assertRejected(result, /No coverage workflow run found/);
   assert.equal(result.counts[pushRunsPath], 30);
@@ -230,3 +230,47 @@ for (const env of [
     assert.equal(result.calls.length, 0);
   });
 }
+
+test('push discovery filters and encodes the branch before selecting a producer on the same SHA', t => {
+  const branch = 'stable/release+fix';
+  const unfiltered = `/repos/${repository}/actions/workflows/push.yml/runs?head_sha=${sha}&event=push&per_page=1`;
+  const filtered = `/repos/${repository}/actions/workflows/push.yml/runs?head_sha=${sha}&event=push&branch=stable%2Frelease%2Bfix&per_page=1`;
+  const result = execute(
+    t,
+    {
+      // Without the branch filter, a newer devel run would be chosen and rejected.
+      [unfiltered]: [{ value: 999 }],
+      [filtered]: [{ value: 123 }],
+      [`/repos/${repository}/actions/runs/999`]: [
+        {
+          value: producer({
+            id: 999,
+            event: 'push',
+            path: '.github/workflows/push.yml',
+            head_branch: 'devel',
+            head_repository: { full_name: repository },
+          }),
+        },
+      ],
+      [runPath]: [
+        {
+          value: producer({
+            event: 'push',
+            path: '.github/workflows/push.yml',
+            head_branch: branch,
+            head_repository: { full_name: repository },
+          }),
+        },
+      ],
+    },
+    { EVENT_NAME: 'push', HEAD_BRANCH: branch, HEAD_REPOSITORY: repository },
+  );
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(result.output, 'run_id=123\n');
+  assert.equal(result.counts[filtered], 1);
+  assert.equal(result.counts[unfiltered], undefined);
+  assert.equal(
+    result.counts[`/repos/${repository}/actions/runs/999`],
+    undefined,
+  );
+});
