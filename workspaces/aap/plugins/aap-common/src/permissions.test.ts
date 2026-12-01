@@ -15,26 +15,40 @@
  */
 
 import {
-  ansiblePermissions,
   templatesViewPermission,
   historyViewPermission,
+  ansiblePermissions,
 } from './permissions';
 
-describe('AAP permissions', () => {
-  it('preserves the existing Templates and History permission IDs and shapes', () => {
+describe('permissions', () => {
+  it('exports templatesViewPermission with correct shape', () => {
     expect(templatesViewPermission).toEqual({
       type: 'basic',
       name: 'ansible.templates.view',
       attributes: {},
     });
+  });
+
+  it('exports historyViewPermission with correct shape', () => {
     expect(historyViewPermission).toEqual({
       type: 'basic',
       name: 'ansible.history.view',
       attributes: {},
     });
-    expect(ansiblePermissions).toEqual([
-      templatesViewPermission,
-      historyViewPermission,
-    ]);
+  });
+
+  it('registers only AAP-owned permissions', () => {
+    expect(ansiblePermissions).toHaveLength(2);
+    expect(ansiblePermissions).toContain(templatesViewPermission);
+    expect(ansiblePermissions).toContain(historyViewPermission);
+  });
+
+  it('each registered permission has type basic and attributes object', () => {
+    ansiblePermissions.forEach(permission => {
+      expect(permission.type).toBe('basic');
+      expect(permission.attributes).toEqual({});
+      expect(typeof permission.name).toBe('string');
+      expect(permission.name.length).toBeGreaterThan(0);
+    });
   });
 });

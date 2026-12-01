@@ -8,10 +8,7 @@ import {
   defaultContentTypes,
   readRegistryConfigs,
 } from '@ansible/plugin-catalog-backend-module-automation-content';
-import {
-  contentSyncPermission,
-  executionEnvironmentsViewPermission,
-} from '@ansible/automation-content-common/permissions';
+import { automationContentPermissions } from '@ansible/automation-content-common/permissions';
 import { ContentStore, type TagChange } from './ContentStore';
 import { auditResource, auditTagChanges, startRefreshAudit } from './audit';
 import { createRouter, registryRefreshTaskId } from './router';
@@ -106,10 +103,7 @@ export const automationContentPlugin = createBackendPlugin({
           config.getOptionalBoolean('automationContent.manualSync.enabled') ??
           true;
 
-        permissionsRegistry.addPermissions([
-          executionEnvironmentsViewPermission,
-          contentSyncPermission,
-        ]);
+        permissionsRegistry.addPermissions(automationContentPermissions);
         httpRouter.use(
           await createRouter({
             db: store,

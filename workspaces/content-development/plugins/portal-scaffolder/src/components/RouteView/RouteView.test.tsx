@@ -26,50 +26,6 @@ jest.mock('../ExecutionEnvironments', () => ({
 jest.mock('../ExecutionEnvironments/catalog/EEDetailsPage', () => ({
   EEDetailsPage: () => <div data-testid="ee-details">EEDetails</div>,
 }));
-jest.mock('../CollectionsCatalog', () => ({
-  CollectionsCatalogPage: () => (
-    <div data-testid="collections-catalog">CollectionsCatalog</div>
-  ),
-}));
-jest.mock('../CollectionsCatalog/CollectionDetailsPage', () => ({
-  CollectionDetailsPage: () => (
-    <div data-testid="collection-details">CollectionDetails</div>
-  ),
-}));
-jest.mock('../GitRepositories', () => ({
-  GitRepositoriesPage: () => (
-    <div data-testid="git-repositories">GitRepositories</div>
-  ),
-}));
-jest.mock('../GitRepositories/RepositoryDetailsPage', () => ({
-  RepositoryDetailsPage: () => (
-    <div data-testid="repository-details">RepositoryDetails</div>
-  ),
-}));
-
-jest.mock('@ansible/backstage-rhaap-common/permissions', () => ({
-  executionEnvironmentsViewPermission: {
-    type: 'basic',
-    name: 'ee.view',
-    attributes: {},
-  },
-  collectionsViewPermission: {
-    type: 'basic',
-    name: 'collections.view',
-    attributes: {},
-  },
-  gitRepositoriesViewPermission: {
-    type: 'basic',
-    name: 'repos.view',
-    attributes: {},
-  },
-  templatesViewPermission: {
-    type: 'basic',
-    name: 'templates.view',
-    attributes: {},
-  },
-}));
-
 // Track every permission passed to RequirePermission.
 // Default behaviour: render children (allowed).
 // Tests can override via mockImplementation to simulate denial.
@@ -162,42 +118,22 @@ describe('RouteView', () => {
       {
         path: '/catalog',
         childTestId: 'home',
-        permissionName: 'templates.view',
+        permissionName: 'ansible.templates.view',
       },
       {
         path: '/catalog/ns/my-template',
         childTestId: 'catalog-details',
-        permissionName: 'templates.view',
+        permissionName: 'ansible.templates.view',
       },
       {
         path: '/ee/catalog',
         childTestId: 'ee-tabs',
-        permissionName: 'ee.view',
+        permissionName: 'ansible.execution-environments.view',
       },
       {
         path: '/catalog/my-ee',
         childTestId: 'ee-details',
-        permissionName: 'ee.view',
-      },
-      {
-        path: '/collections',
-        childTestId: 'collections-catalog',
-        permissionName: 'collections.view',
-      },
-      {
-        path: '/collections/my-col',
-        childTestId: 'collection-details',
-        permissionName: 'collections.view',
-      },
-      {
-        path: '/repositories/catalog',
-        childTestId: 'git-repositories',
-        permissionName: 'repos.view',
-      },
-      {
-        path: '/repositories/my-repo',
-        childTestId: 'repository-details',
-        permissionName: 'repos.view',
+        permissionName: 'ansible.execution-environments.view',
       },
     ])(
       'renders $childTestId at $path with $permissionName',
@@ -227,8 +163,6 @@ describe('RouteView', () => {
     it.each([
       { path: '/catalog', childTestId: 'home' },
       { path: '/ee/catalog', childTestId: 'ee-tabs' },
-      { path: '/collections', childTestId: 'collections-catalog' },
-      { path: '/repositories/catalog', childTestId: 'git-repositories' },
     ])('blocks $childTestId at $path', ({ path, childTestId }) => {
       render(
         <MemoryRouter initialEntries={[path]}>
