@@ -9,23 +9,87 @@ host-owned surfaces. Plugins declare capabilities and typed native frontend
 extensions; the host validates, filters, and renders them. Backend operations
 are registered separately so multiple UI surfaces can reuse the same handler.
 
-This page describes the current implementation on the plugin-factory SDK branch. It is an experimental implementation, not a supported release
-or a claim that the complete Content Experience Architecture has shipped.
+## Portal at a glance
 
-## Host, experience, and contributor
+Portal combines a Backstage application shell with shared SDK contracts and
+independently installed plugins. RHDH loads dynamic plugin exports. The source
+application uses the same native frontend system (NFS) contracts for development.
+The host selects navigation and page layout. Plugins supply their domain features
+and contributions without declaring an `experienceId`.
 
-- **Host:** owns the supported interaction contracts, semantic attachment
-  regions, context, validation, and presentation lifecycle.
-- **Experience:** a host-owned user goal such as Content Quality, Authoring,
-  or Migration. A plugin is not an experience.
-- **Contributor:** supplies domain components, predicates, operation handlers,
-  and plugin-owned persistence. APME is the current third-party example.
-- **Capability:** a plugin's functionality, with one or more entry points such
-  as a summary card, detail tab, or scan action.
+```mermaid
+flowchart TB
+  User["Portal users"]
 
-Self-service currently supplies the catalog and detail pages. It consumes host
-adapters without importing APME's implementation. Content browsing still awaits
-the planned content ownership split.
+  subgraph Portal["Automation Portal on RHDH / Backstage"]
+    Shell["Application shell<br/>Navigation, theme, sign-in and profile"]
+    Pages["User-facing pages<br/>Native Templates and Tasks<br/>Content browsing, authoring and plugin pages"]
+    Composition["Portal frontend host<br/>Discover, validate and render contributions<br/>Tabs, cards, actions and template fields"]
+    Backend["Backend services<br/>Backstage Catalog, Scaffolder and auth<br/>Portal operations, identity and health"]
+    Features["Installed feature plugins<br/>AAP integration<br/>Content Management and Content Development<br/>Optional third-party integrations, such as APME"]
+  end
+
+  SDK["Published Portal SDK libraries<br/>Shared contracts and blueprints<br/>Reusable UI and backend service interfaces"]
+  Systems["External systems<br/>AAP Controller and Automation Hub<br/>Git providers, registries and plugin-specific services"]
+
+  User --> Shell --> Pages
+  Composition -->|"Eligible UI contributions"| Pages
+  Features -->|"Declare UI contributions"| Composition
+  Pages -->|"Authenticated requests"| Backend
+  Features -->|"Register backend handlers and providers"| Backend
+  Backend -->|"Plugin-owned integrations"| Systems
+  SDK -.->|"Shared interfaces"| Composition
+  SDK -.->|"Shared interfaces"| Features
+  SDK -.->|"Shared interfaces"| Backend
+```
+
+Solid arrows show composition, registration or request flow, as labeled. Dotted
+arrows show use of shared libraries. The SDK is a set of packages used by plugins
+and hosts, not a separate running service. The diagram summarizes architectural
+roles, not an exhaustive dependency graph or a list of plugins enabled in every
+deployment.
+
+### Responsibilities
+
+- **Portal host:** owns navigation, page composition and contribution eligibility.
+  Native Backstage Scaffolder supplies the Templates and Tasks experience, with
+  Portal adapters for supported contribution points.
+- **Portal SDK:** provides typed contracts, native extension blueprints, reusable
+  UI and backend service interfaces. A blueprint is a factory for declaring a
+  supported extension. A contract defines the data and behavior shared by the
+  host and contributor.
+- **AAP integration:** supplies AAP authentication, Controller integration,
+  catalog discovery and automation actions. AAP frontend token consumers require
+  the configured backend auth provider on their host.
+- **Content Management:** owns content discovery and browsing, including Git
+  repositories, collections and execution environment catalog content.
+- **Content Development:** owns authoring and build tools, including execution
+  environment definition workflows and their custom Scaffolder fields.
+- **Third-party plugins:** own their pages, integrations, operation handlers and
+  persistence. They can contribute supported tabs, cards, actions and fields to
+  host surfaces. APME demonstrates this pattern. Other teams can develop plugins
+  in their own repositories using the published preview SDK packages.
+
+Feature workspaces keep their implementation dependencies separate. Shared SDK
+contracts connect contributors to the host. Explicit published integration APIs,
+such as AAP authentication, can be consumed where required. The ownership list
+states the intended boundaries. Compatibility forwards and migrations still need
+to be checked when changing existing consumers.
+
+### Security and deployment boundaries
+
+Frontend eligibility checks control what users see. Backend services authorize
+requests independently. The Portal operations dispatcher validates registered
+operations and calls plugin-owned handlers, which remain responsible for
+resource access and domain checks. Catalog providers and Scaffolder actions use
+their own backend integration contracts. Legacy routes do not automatically gain
+operation-dispatcher authorization.
+
+SDK libraries are available as npm preview packages for plugin development.
+Installation in RHDH uses dynamic plugin exports and host configuration.
+Contributors and deployers must check the published compatibility guidance and
+required host services. Installing an SDK library alone does not install those
+services or enable a plugin in a running host.
 
 ## Package and runtime relationships
 
@@ -42,7 +106,7 @@ flowchart TB
     Guest["Contributor frontend<br/>Static alpha declarations and components"]
     Core["portal-core<br/>Installs shared frontend APIs"]
     Host["portal-extension-host<br/>Validation, filtering, rendering"]
-    Pages["Host surfaces<br/>Self-service catalogs and detail pages"]
+    Pages["Host surfaces<br/>Content catalogs and detail pages"]
   end
 
   subgraph Backend["Backend"]
@@ -80,7 +144,7 @@ flowchart LR
   Declare["Plugin alpha entry point<br/>Blueprint and manifest references"]
   Discover["NFS discovery<br/>Typed descriptors"]
   Validate["Validate<br/>Ownership, versions, references, region, scope"]
-  Filter["Filter<br/>Content/source, experience/config,<br/>permission, entitlement, predicate"]
+  Filter["Filter<br/>Content/source, host config,<br/>permission, entitlement, predicate"]
   Load["Load eligible component"]
   Render["Render within host<br/>error boundary and loading lifecycle"]
   Omit["Omit contribution<br/>Diagnostics for invalid declarations"]
@@ -225,17 +289,18 @@ entity actions support operations and constrained entity-tab follow-ons;
 catalog-header workflows use registered scaffolder template descriptors.
 Other combinations require a supported host adapter.
 
-Remaining work includes content extraction and agreed query/write
+Remaining work includes completing ownership migrations and agreed query/write
 contracts, authorization migration for remaining legacy routes and automatic
-background work, remaining operation guarantees, configuration/default-off conformance, published preview
-artifacts, and repeatable release acceptance. Audit emission currently means
+background work, remaining operation guarantees, and configuration/default-off
+conformance. Published SDK previews and dynamic packaging are available, but each
+release still needs its own compatibility and runtime acceptance evidence. Audit emission currently means
 structured events, not a durable audit database; `idempotent` metadata does not
 provide a persisted idempotency-key mechanism.
 
-Packed dynamic exports were exercised on `next-2.1` with mock AAP authentication.
-Real AAP login and completed scan-only work were verified separately in the
-source NFS app. These are bounded acceptance checks, not broad platform or
-remediation compatibility guarantees.
+Dynamic exports and real-AAP authentication have been exercised in local RHDH
+validation. These are bounded acceptance checks. They do not establish broad
+platform compatibility or runtime validation of every subsequently packaged
+image.
 
 ## Related documentation
 
