@@ -103,7 +103,8 @@ jobs:
         uses: codecov/codecov-action@v4
         with:
           use_oidc: ${{ github.event_name == 'push'}}
-          file: ./coverage/lcov-plugins.info
+          files: ./coverage/lcov-plugins.info
+          disable_search: true
           flags: plugins
           fail_ci_if_error: false
           verbose: true

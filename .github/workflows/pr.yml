@@ -69,6 +69,9 @@ jobs:
         with:
           cache-prefix: ${{ github.ref_name }}-${{ runner.os }}-${{ matrix.node-version }}
 
+      - name: Check quality workflow guards
+        run: node --test scripts/ci/*.test.mjs
+
       - name: Check dependency version pins
         run: |
           node --test scripts/check-dependency-pins.test.mjs
@@ -117,7 +120,8 @@ jobs:
         uses: codecov/codecov-action@v4
         with:
           use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
-          file: ./coverage/lcov-plugins.info
+          files: ./coverage/lcov-plugins.info
+          disable_search: true
           flags: plugins
           fail_ci_if_error: false
           verbose: true
