@@ -614,10 +614,11 @@ feel wrong, which is why gate 0 records where the person enters.
 - `In the automation portal:` pressing Create on the execution environments page
   and landing on a page that lists every template in the product.
 
-**Drift check** _(program + scan)_ — the advisory CI job from `#1040`:
-`scripts/check-bui-drift.mjs` against `bui-baseline.yaml`. It fails on a new
-non-BUI import, or on the baseline growing. It counts components, not surfaces
-(`D.3`).
+**Drift check** _(program + scan)_ — the advisory drift check proposed in
+`#1040`: `scripts/check-bui-drift.mjs` against `bui-baseline.yaml`. It is not in
+CI yet (`4.3`), and neither file is in this repository. When it runs it fails on
+a new non-BUI import, or on the baseline growing. It counts components, not
+surfaces (`D.3`).
 
 - `Code:` an import of `@material-ui/*`, `@patternfly/*` or `@mui/*` in a
   workspace file, counted per file against a frozen baseline.
@@ -2018,10 +2019,13 @@ And three are already ours:
   `components/GitRepositories/GitRepositoriesPage.tsx:93`.
 - Execution Environments is `page:ee` with `EETabs`, recorded in Appendix A.
 
-So the change is a reduction in what we carry, not a step down the ladder: three
-`L5` pages replaced by one `L5` archetype, which is a single composed page
-instead of three hand-built lists. That is the strongest argument in the
-proposal, and it is the one a reviewer should hold on to.
+So the level is unchanged: three `L5` pages become one `L5` archetype. What
+changes is how it is carried, not necessarily how much — the scaffolding an
+`L5` page needs (table, pagination, filters, route) is built once instead of
+four times, and a page can retire on its own while the archetype stays until
+the last one goes. The behaviour each page defines, its cells and action menus,
+is carried either way. What the change buys is retirement, not a smaller page,
+and that is the argument a reviewer should hold on to.
 
 The fourth mock — the one labelled "Blueprint", with a Catalog tab and an
 Activity tab — is the archetype displayed on itself. It is a gallery entry, not
@@ -2174,9 +2178,10 @@ the upstream issue.
   action menus inside it. Section 4.1 records the highest level any part
   occupies, so the cells set the level; the page, the table, the filter panel,
   the search and the pagination are not ours, and `custom_surfaces` says where
-  the bespoke part actually sits. The change is still a large reduction in what
-  we carry — four bespoke list implementations become one composed page — but it
-  is not a step down a level.
+  the bespoke part actually sits. The change does not move the level, and it is
+  not a saving in the total: four bespoke list implementations become one
+  composed page, so the table, pagination and filter scaffolding is built once
+  rather than four times, while the cells and action menus are still carried.
 - **Alternatives, cheapest first.** Each line carries the artifact `2.2` asks
   for, not only the reason:
   - L0 — configure the stock catalog page: `pagination` and the filter set. Not
@@ -2199,8 +2204,15 @@ the upstream issue.
 - **Custom surfaces:** the Collections, Execution Environments and Git
   Repositories routes; four per-page list implementations, each with its own
   table and pagination; and per page, the cell renderers and action menus.
-- **Revalidated per release:** the three routes, the four list implementations,
-  and the cell renderers, against the catalog and BUI packages.
+- **Revalidated per release:** today, the three routes, the four list
+  implementations, and the cell renderers, against the catalog and BUI
+  packages. Under the archetype, one composed page — its cells and action
+  menus — plus the three routes until the tabs restructure lands. What goes is
+  duplicate scaffolding, not the per-page behaviour: each page's columns and
+  actions are still reviewed every release, so this is not a lower total, only
+  not paying for the same table and paginator four times over. Retirement is
+  per page: the archetype, and RHDH's fork with it, lasts until the last page
+  retires.
 - **Reversal cost:** medium. Three routes and three nav items, with bookmarks
   behind them; moving off them again breaks URLs rather than code.
 - **Gap:** slot — `tableColumns` and `tableActions` inputs on `page:catalog`,
@@ -2289,8 +2301,8 @@ portal can contribute a filter to the stock page at all.
 - RHDH plugin migration to NFS:
   `docs/dynamic-plugins/migrating-plugins-to-new-frontend-system.md` in
   `redhat-developer/rhdh`
-- The advisory BUI drift check: `bui-baseline.yaml` and
-  `scripts/check-bui-drift.mjs` in this repository
+- The advisory BUI drift check proposed in `#1040`: `bui-baseline.yaml` and
+  `scripts/check-bui-drift.mjs`, neither of which is in this repository yet
 - Catalog page columns and actions, the open issue this appendix files against:
   <https://github.com/backstage/backstage/issues/33438>
 - A page with a loader ignoring attached sub-pages, filed separately:
