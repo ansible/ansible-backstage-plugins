@@ -36,7 +36,10 @@ describe('syncPollingService', () => {
     mockFetchApi = {
       fetch: jest.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ content: { providers: [] } }),
+        json: () =>
+          Promise.resolve({
+            content: { syncInProgress: false, providers: [] },
+          }),
       }),
     };
   });
@@ -118,7 +121,7 @@ describe('syncPollingService', () => {
         ok: true,
         json: () =>
           Promise.resolve({
-            content: { providers: [] },
+            content: { syncInProgress: false, providers: [] },
           }),
       });
 
@@ -140,7 +143,9 @@ describe('syncPollingService', () => {
         json: () =>
           Promise.resolve({
             content: {
-              providers: [{ sourceId: 'src-1', syncInProgress: true }],
+              providers: [
+                { sourceId: 'src-1', syncInProgress: true, lastSyncTime: null },
+              ],
             },
           }),
       });
@@ -162,7 +167,9 @@ describe('syncPollingService', () => {
         json: () =>
           Promise.resolve({
             content: {
-              providers: [{ sourceId: 'src-1', syncInProgress: true }],
+              providers: [
+                { sourceId: 'src-1', syncInProgress: true, lastSyncTime: null },
+              ],
             },
           }),
       });
@@ -219,7 +226,9 @@ describe('syncPollingService', () => {
         json: () =>
           Promise.resolve({
             content: {
-              providers: [{ sourceId: 'src-1', syncInProgress: true }],
+              providers: [
+                { sourceId: 'src-1', syncInProgress: true, lastSyncTime: null },
+              ],
             },
           }),
       });
@@ -1773,7 +1782,9 @@ describe('syncPollingService', () => {
         json: () =>
           Promise.resolve({
             content: {
-              providers: [{ sourceId: 'src-1', syncInProgress: true }],
+              providers: [
+                { sourceId: 'src-1', syncInProgress: true, lastSyncTime: null },
+              ],
             },
           }),
       });
@@ -1797,7 +1808,7 @@ describe('syncPollingService', () => {
         ok: true,
         json: () =>
           Promise.resolve({
-            content: { providers: [] },
+            content: { syncInProgress: false, providers: [] },
           }),
       });
 
@@ -2000,7 +2011,10 @@ describe('syncPollingService', () => {
       mockFetchApi.fetch.mockImplementation(() =>
         fetchGate.then(() => ({
           ok: true,
-          json: () => Promise.resolve({ content: { providers: [] } }),
+          json: () =>
+            Promise.resolve({
+              content: { syncInProgress: false, providers: [] },
+            }),
         })),
       );
 
@@ -2094,7 +2108,7 @@ describe('syncPollingService', () => {
           ok: true,
           json: () =>
             Promise.resolve({
-              content: { providers: [] },
+              content: { syncInProgress: false, providers: [] },
             }),
         });
       });
@@ -2137,7 +2151,10 @@ describe('syncPollingService', () => {
       mockFetchApi.fetch.mockImplementation(() => {
         return firstFetchPromise.then(() => ({
           ok: true,
-          json: () => Promise.resolve({ content: { providers: [] } }),
+          json: () =>
+            Promise.resolve({
+              content: { syncInProgress: false, providers: [] },
+            }),
         }));
       });
 

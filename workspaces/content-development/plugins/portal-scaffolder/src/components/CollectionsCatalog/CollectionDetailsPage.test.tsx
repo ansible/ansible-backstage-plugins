@@ -138,6 +138,7 @@ describe('CollectionDetailsPage', () => {
           providers: [
             {
               sourceId: 'src-1',
+              syncInProgress: false,
               lastSyncTime: '2024-06-15T10:00:00Z',
               lastFailedSyncTime: null,
             },
@@ -282,7 +283,15 @@ describe('CollectionDetailsPage', () => {
     mockFetchApi.fetch.mockResolvedValue({
       ok: true,
       json: async () => ({
-        sources: [{ sourceId: 'src-1', lastSync: '2024-06-15T12:00:00Z' }],
+        content: {
+          providers: [
+            {
+              sourceId: 'src-1',
+              syncInProgress: false,
+              lastSyncTime: '2024-06-15T12:00:00Z',
+            },
+          ],
+        },
       }),
     });
     renderWithRouter('my-namespace-my-collection');
@@ -416,6 +425,7 @@ describe('CollectionDetailsPage', () => {
           providers: [
             {
               sourceId: 'src-1',
+              syncInProgress: false,
               lastSyncTime: '2024-06-15T12:00:00Z',
               lastFailedSyncTime: '2024-06-14T10:00:00Z',
             },
@@ -463,7 +473,15 @@ describe('CollectionDetailsPage', () => {
         return Promise.resolve({
           ok: true,
           json: async () => ({
-            content: { providers: [{ sourceId: 'src-1', lastSyncTime: null }] },
+            content: {
+              providers: [
+                {
+                  sourceId: 'src-1',
+                  syncInProgress: false,
+                  lastSyncTime: null,
+                },
+              ],
+            },
           }),
         });
       }
@@ -526,7 +544,15 @@ describe('CollectionDetailsPage', () => {
         return Promise.resolve({
           ok: true,
           json: async () => ({
-            content: { providers: [{ sourceId: 'src-1', lastSyncTime: null }] },
+            content: {
+              providers: [
+                {
+                  sourceId: 'src-1',
+                  syncInProgress: false,
+                  lastSyncTime: null,
+                },
+              ],
+            },
           }),
         });
       }
@@ -579,7 +605,15 @@ describe('CollectionDetailsPage', () => {
         return Promise.resolve({
           ok: true,
           json: async () => ({
-            content: { providers: [{ sourceId: 'src-1', lastSyncTime: null }] },
+            content: {
+              providers: [
+                {
+                  sourceId: 'src-1',
+                  syncInProgress: false,
+                  lastSyncTime: null,
+                },
+              ],
+            },
           }),
         });
       }
