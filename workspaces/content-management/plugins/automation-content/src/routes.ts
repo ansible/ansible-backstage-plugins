@@ -1,8 +1,5 @@
 import { createRouteRef } from '@backstage/core-plugin-api';
-import {
-  createExternalRouteRef,
-  createRouteRef as createNativeRouteRef,
-} from '@backstage/frontend-plugin-api';
+import { createRouteRef as createNativeRouteRef } from '@backstage/frontend-plugin-api';
 
 /**
  * The plugin's root route.
@@ -17,6 +14,15 @@ export const rootRouteRef = createRouteRef({
 
 export const eeRouteRef = createNativeRouteRef();
 
-export const templatesRouteRef = createExternalRouteRef({
-  defaultTarget: 'portal-scaffolder.root',
+// Keep these legacy refs as the shared route contract for the legacy
+// routable extensions. The new frontend entry point converts the same refs so
+// both plugin systems resolve links to the host-configured mount path.
+export const collectionsRouteRef = createRouteRef({
+  id: 'automation-content.collections',
 });
+export const gitRepositoriesRouteRef = createRouteRef({
+  id: 'automation-content.git-repositories',
+});
+
+export const COLLECTIONS_ROUTE_PATH = '/self-service/collections';
+export const GIT_REPOSITORIES_ROUTE_PATH = '/self-service/repositories';

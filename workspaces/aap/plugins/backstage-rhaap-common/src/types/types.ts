@@ -36,8 +36,8 @@ export type {
   RoleAssignmentResponse,
 } from '@ansible/aap-common';
 
-/** @deprecated Collection discovery response types belong to the content owner. */
+/** @deprecated Collection discovery response types are shared SDK contracts. */
 export type {
   SourceVersionDetail,
   Collections,
-} from '@ansible/content-development-common';
+} from '@ansible/portal-extension-common';

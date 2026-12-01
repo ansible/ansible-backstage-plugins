@@ -1,15 +1,4 @@
-export type SourceVersionDetail = {
-  source?: string;
-  ref: string;
-  version: string | null;
-  label: string;
-  name?: string;
-};
+import type { SourceVersionDetail } from '@ansible/portal-extension-common';
+import type { Collections } from '@ansible/portal-extension-common';
 
-export type Collections = {
-  name: string;
-  id?: number;
-  versions?: SourceVersionDetail[];
-  sources?: string[];
-  sourceVersions?: Record<string, string[]>;
-};
+export type { Collections, SourceVersionDetail };

@@ -30,12 +30,14 @@ import {
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { catalogEntityReadPermission } from '@backstage/plugin-catalog-common/alpha';
 import {
-  gitRepositoriesViewPermission,
-  executionEnvironmentsViewPermission,
-  collectionsViewPermission,
   ScmClientFactory,
   SCM_INTEGRATION_AUTH_FAILED_CODE,
 } from '@ansible/backstage-rhaap-common';
+import {
+  collectionsViewPermission,
+  executionEnvironmentsViewPermission,
+  gitRepositoriesViewPermission,
+} from './permissionRequests';
 import { CatalogClient } from '@backstage/catalog-client';
 import type {
   ContentAnsibleGitContentsProvider,

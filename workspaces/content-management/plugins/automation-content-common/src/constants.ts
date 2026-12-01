@@ -1,2 +1,2 @@
-/** Stable error code returned when an SCM integration credential fails. */
-export const SCM_INTEGRATION_AUTH_FAILED_CODE = 'INTEGRATION_AUTH_FAILED';
+/** Compatibility export; the shared SDK owns this wire error code. */
+export { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';

@@ -19,10 +19,10 @@ import type { CapabilityLaunch } from './launch';
 /**
  * A Backstage permission gate for a capability or entry point.
  *
- * Supports both basic permissions (no resource type, e.g. `gitRepositoriesViewPermission`)
- * and resource-scoped permissions (e.g. `ansibleSettingsViewPermission` which
- * gates by `resourceRef: 'apme'`). When `permission` is a `ResourcePermission`,
- * supply `resourceRef` so the host can authorize against the correct resource instance.
+ * Supports basic permissions supplied by the feature that owns the policy,
+ * and resource-scoped permissions (e.g. a settings permission that gates by
+ * `resourceRef: 'apme'`). When `permission` is a `ResourcePermission`, supply
+ * `resourceRef` so the host can authorize against the correct resource.
  */
 export type PermissionRequirement =
   | BasicPermission
