@@ -120,6 +120,21 @@ field discovery and does not itself extract the existing content pages.
 Root routing is configured separately through the Portal host's landing
 destination.
 
+### Stock Scaffolder host validation
+
+For the stock Backstage Templates/Tasks page, compose the Scaffolder plugin with
+`@ansible/portal-core/scaffolder`. That entry exports a frontend module targeting
+`api:scaffolder/form-fields`, so contributors receive the same duplicate-name and
+reserved-built-in validation in source apps and native dynamic hosts. Portal Core
+exports the module in its existing dynamic artifact. A host without Scaffolder
+ignores the module.
+
+The source convenience `createPortalScaffolderPlugin()` remains supported and
+shares the implementation. Use one integration style and one API override owner.
+A competing module can replace the validation API, so custom hosts must reconcile
+overrides explicitly. Neither integration adds a second Templates page or changes
+`/create`. See [host installation details](../../workspaces/portal-core/plugins/portal-core/README.md#native-scaffolder-field-validation).
+
 ### Migrating field attachments
 
 Prerequisites: install the shared Portal provider and build the host, templates
