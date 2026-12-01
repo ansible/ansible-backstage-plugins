@@ -133,7 +133,7 @@ The source convenience `createPortalScaffolderPlugin()` remains supported and
 shares the implementation. Use one integration style and one API override owner.
 A competing module can replace the validation API, so custom hosts must reconcile
 overrides explicitly. Neither integration adds a second Templates page or changes
-`/create`. See [host installation details](../../workspaces/portal-core/plugins/portal-core/README.md#native-scaffolder-field-validation).
+`/create`. See [host installation details](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/portal-core/plugins/portal-core/README.md#native-scaffolder-field-validation).
 
 ### Migrating field attachments
 
