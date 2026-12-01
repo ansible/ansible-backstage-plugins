@@ -61,10 +61,9 @@ export function sendIngestClaim(
  * Machine ingest routes bind later, from the scan row.
  */
 export function bindRequestOrganization(
-  deps: Pick<
-    RouterDependencies,
-    'httpAuth' | 'userInfo' | 'organizations'
-  > & { legacyOrganizationId: string },
+  deps: Pick<RouterDependencies, 'httpAuth' | 'userInfo' | 'organizations'> & {
+    legacyOrganizationId: string;
+  },
 ) {
   const legacy = deps.legacyOrganizationId || LEGACY_ORGANIZATION_ID;
   return (req: Request, res: Response, next: NextFunction) => {
@@ -72,10 +71,7 @@ export function bindRequestOrganization(
       next();
       return;
     }
-    if (
-      req.method === 'POST' &&
-      /^\/scans\/[^/]+\/artifacts$/.test(req.path)
-    ) {
+    if (req.method === 'POST' && /^\/scans\/[^/]+\/artifacts$/.test(req.path)) {
       next();
       return;
     }

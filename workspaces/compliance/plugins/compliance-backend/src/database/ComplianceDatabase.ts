@@ -90,7 +90,8 @@ export class ComplianceDatabase {
       .select('organization_id', 'ingest_token', 'ingest_token_created_at')
       .first();
     if (!row) return 'missing';
-    if (!candidateToken || row.ingest_token !== candidateToken) return 'invalid';
+    if (!candidateToken || row.ingest_token !== candidateToken)
+      return 'invalid';
 
     const createdAt = row.ingest_token_created_at as string | null;
     if (createdAt) {
@@ -99,8 +100,7 @@ export class ComplianceDatabase {
     }
 
     return {
-      organizationId:
-        (row.organization_id as string) || LEGACY_ORGANIZATION_ID,
+      organizationId: (row.organization_id as string) || LEGACY_ORGANIZATION_ID,
     };
   }
 
@@ -113,7 +113,8 @@ export class ComplianceDatabase {
     if (!from || !to || from === to) return;
     for (const table of COMPLIANCE_ORG_TABLES) {
       if (!(await this.root.schema.hasTable(table))) continue;
-      if (!(await this.root.schema.hasColumn(table, 'organization_id'))) continue;
+      if (!(await this.root.schema.hasColumn(table, 'organization_id')))
+        continue;
       await this.root(table).where('organization_id', from).update({
         organization_id: to,
       });
@@ -842,7 +843,12 @@ export class ComplianceDatabase {
         AND a.organization_id = ? AND v.organization_id = ?
         AND a.status IN ('pass','fail') AND v.status IN ('pass','fail')
     `,
-      [assessScanId, verifyScanId, this.organizationId(), this.organizationId()],
+      [
+        assessScanId,
+        verifyScanId,
+        this.organizationId(),
+        this.organizationId(),
+      ],
     );
     const row = Array.isArray(rows) ? rows[0] : (rows?.rows?.[0] ?? {});
     return {

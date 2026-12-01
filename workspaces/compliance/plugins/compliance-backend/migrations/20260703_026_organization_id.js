@@ -1,5 +1,5 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
+'use strict';
+Object.defineProperty(exports, '__esModule', { value: true });
 exports.up = up;
 exports.down = down;
 
@@ -32,7 +32,9 @@ async function up(knex) {
   }
 
   if (!(await knex.schema.hasTable('compliance_rule_metadata'))) return;
-  if (await knex.schema.hasColumn('compliance_rule_metadata', 'organization_id')) {
+  if (
+    await knex.schema.hasColumn('compliance_rule_metadata', 'organization_id')
+  ) {
     return;
   }
 

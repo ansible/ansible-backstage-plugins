@@ -2502,7 +2502,9 @@ describe('ComplianceDatabase', () => {
 
       expect(await orgA.getFindingsByScanId(scan.id)).toHaveLength(1);
       expect(
-        await complianceDb.forOrganization('org-b').getFindingsByScanId(scan.id),
+        await complianceDb
+          .forOrganization('org-b')
+          .getFindingsByScanId(scan.id),
       ).toHaveLength(0);
 
       const claim = await complianceDb.claimIngestScan(scan.id, 'token-a', 60);

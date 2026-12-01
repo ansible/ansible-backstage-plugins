@@ -182,7 +182,8 @@ export const ScanLauncher = () => {
   }, [profiles, selectedProfile]);
 
   const scannerNeedsEndpoint = scanner !== 'openscap';
-  const scannerLabel = SCANNER_OPTIONS.find(option => option.value === scanner)?.label || scanner;
+  const scannerLabel =
+    SCANNER_OPTIONS.find(option => option.value === scanner)?.label || scanner;
 
   const doLaunch = async (gatherFacts?: boolean) => {
     setLaunchError(null);
@@ -196,7 +197,9 @@ export const ScanLauncher = () => {
         workflowTemplateId: profile?.workflowTemplateId ?? undefined,
         gatherFacts: gatherFacts || needsFactGather,
         scanner,
-        scannerApiEndpoint: scannerNeedsEndpoint ? scannerApiEndpoint.trim() : '',
+        scannerApiEndpoint: scannerNeedsEndpoint
+          ? scannerApiEndpoint.trim()
+          : '',
       };
       const result = await api.launchScan(scanRequest);
       navigate(`/compliance/results/${result.workflowJobId}`);
@@ -356,7 +359,6 @@ export const ScanLauncher = () => {
                 helperText="Required when the scanner is not OpenSCAP"
               />
             )}
-
           </div>
         );
 
@@ -471,7 +473,10 @@ export const ScanLauncher = () => {
       case 0:
         return !!selectedProfile;
       case 1:
-        return !!selectedInventory && (!scannerNeedsEndpoint || scannerApiEndpoint.trim().length > 0);
+        return (
+          !!selectedInventory &&
+          (!scannerNeedsEndpoint || scannerApiEndpoint.trim().length > 0)
+        );
       case 2:
         return true;
       default:

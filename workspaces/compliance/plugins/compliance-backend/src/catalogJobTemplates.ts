@@ -60,8 +60,7 @@ export function jobTemplatesFromCatalogEntities(
   }
 
   templates.sort(
-    (left, right) =>
-      left.name.localeCompare(right.name) || left.id - right.id,
+    (left, right) => left.name.localeCompare(right.name) || left.id - right.id,
   );
   return templates;
 }

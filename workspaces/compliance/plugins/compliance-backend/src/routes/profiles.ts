@@ -139,7 +139,7 @@ export function registerProfileRoutes(
       scannerApiEndpoint:
         (body.scanner || 'openscap') === 'openscap'
           ? ''
-          : body.scannerApiEndpoint ?? '',
+          : (body.scannerApiEndpoint ?? ''),
       platformSpec: body.platformSpec ?? null,
       workflowTemplateId: body.workflowTemplateId ?? null,
       remediateJtId: body.remediateJtId ?? null,

@@ -25,7 +25,10 @@ import type {
   SaveProfileRequest,
   CertificationStatus,
 } from '@ansible/compliance-common/types';
-import { FRAMEWORK_OPTIONS, SCANNER_OPTIONS } from '@ansible/compliance-common/types';
+import {
+  FRAMEWORK_OPTIONS,
+  SCANNER_OPTIONS,
+} from '@ansible/compliance-common/types';
 
 const useStyles = makeStyles(theme => ({
   formField: {
@@ -201,7 +204,9 @@ export const ProfileFormDialog = ({
       scannerApiEndpoint:
         ((vars.scanner as string) || prev.scanner || 'openscap') === 'openscap'
           ? ''
-          : (vars.scanner_api_endpoint as string) || prev.scannerApiEndpoint || '',
+          : (vars.scanner_api_endpoint as string) ||
+            prev.scannerApiEndpoint ||
+            '',
       version: (vars.version as string) || prev.version,
       platform: (vars.platform as string) || prev.platform,
       remediationPlaybookPath:
@@ -456,7 +461,8 @@ export const ProfileFormDialog = ({
                 onChange={e => {
                   const scanner = String(e.target.value);
                   updateForm('scanner', scanner);
-                  if (scanner === 'openscap') updateForm('scannerApiEndpoint', '');
+                  if (scanner === 'openscap')
+                    updateForm('scannerApiEndpoint', '');
                 }}
                 label="Scanner"
               >

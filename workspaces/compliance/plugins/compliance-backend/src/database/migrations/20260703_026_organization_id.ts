@@ -39,7 +39,9 @@ export async function up(knex: Knex): Promise<void> {
   }
 
   if (!(await knex.schema.hasTable('compliance_rule_metadata'))) return;
-  if (await knex.schema.hasColumn('compliance_rule_metadata', 'organization_id')) {
+  if (
+    await knex.schema.hasColumn('compliance_rule_metadata', 'organization_id')
+  ) {
     return;
   }
 

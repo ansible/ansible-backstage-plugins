@@ -32,9 +32,7 @@ type ScopedBuilder = Knex.QueryBuilder & {
   _statements?: OrgStatement[];
 };
 
-function tableScope(
-  tableArg: unknown,
-): { column: string } | null {
+function tableScope(tableArg: unknown): { column: string } | null {
   if (typeof tableArg !== 'string') return null;
   const match =
     /^(compliance_[a-z0-9_]+)(?:\s+(?:as\s+)?([A-Za-z_][\w]*))?$/i.exec(
@@ -51,7 +49,10 @@ function stampRows(data: unknown, organizationId: string): unknown {
     return data.map(row => stampRows(row, organizationId));
   }
   if (data && typeof data === 'object') {
-    return { ...(data as Record<string, unknown>), organization_id: organizationId };
+    return {
+      ...(data as Record<string, unknown>),
+      organization_id: organizationId,
+    };
   }
   return data;
 }
@@ -102,8 +103,13 @@ export function scopeComplianceKnex(
     get(target, prop, receiver) {
       if (prop === 'transaction') {
         return (arg?: unknown, maybeCallback?: unknown) => {
-          if (typeof arg !== 'function' && typeof maybeCallback !== 'function') {
-            return target.transaction(arg as Knex.TransactionConfig | undefined);
+          if (
+            typeof arg !== 'function' &&
+            typeof maybeCallback !== 'function'
+          ) {
+            return target.transaction(
+              arg as Knex.TransactionConfig | undefined,
+            );
           }
           const callback = typeof arg === 'function' ? arg : maybeCallback;
           const config = typeof arg === 'function' ? undefined : arg;

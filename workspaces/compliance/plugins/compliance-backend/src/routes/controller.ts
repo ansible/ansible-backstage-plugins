@@ -120,7 +120,9 @@ export function registerControllerRoutes(
 
   router.get('/controller/job-templates', async (req, res) => {
     if (!deps.listCatalogJobTemplates) {
-      res.status(500).json({ error: 'Catalog job template source is not configured' });
+      res
+        .status(500)
+        .json({ error: 'Catalog job template source is not configured' });
       return;
     }
     try {

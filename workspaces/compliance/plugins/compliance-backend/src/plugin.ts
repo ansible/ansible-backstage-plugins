@@ -152,9 +152,8 @@ export const complianceBackendPlugin = createBackendPlugin({
 
         const complianceDb = new ComplianceDatabase(dbClient);
         const legacyOrganizationId =
-          config.getOptionalString(
-            'ansible.compliance.legacyOrganizationId',
-          ) ?? 'default';
+          config.getOptionalString('ansible.compliance.legacyOrganizationId') ??
+          'default';
         if (legacyOrganizationId !== 'default') {
           await complianceDb.reassignLegacyOrganization(
             'default',
