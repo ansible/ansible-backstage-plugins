@@ -28,10 +28,7 @@ it('keeps workspace plugins independent of legacy common', () => {
     const relative = path.relative(root, file);
     if (path.basename(file) === 'package.json') {
       const manifest = JSON.parse(source);
-      if (
-        manifest.name !== legacy &&
-        source.includes(legacy)
-      )
+      if (manifest.name !== legacy && source.includes(legacy))
         violations.push(relative);
       continue;
     }

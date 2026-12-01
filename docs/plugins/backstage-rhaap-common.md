@@ -186,14 +186,12 @@ The unused legacy config-reading Dev Spaces helper is not moved; the content
 scaffolder's separate helper remains unchanged. Permission IDs/resource types,
 repository keys, API IDs and URL/token behavior are preserved.
 
-## Transitional browsing consumers
+## Transitional frontend exports
 
-Existing browsing pages still use the legacy frontend API, permission and SCM
-error subpaths while their separate page relocation is completed. Those paths
-forward to Content Management's canonical definitions; the SDK does not own
-Git-specific APIs, Collection models or feature permissions. Keep the required
-forwards until those consumers have migrated. AAP's reusable common library
-no longer forwards content permissions or depends on a content workspace.
+The repository's browsing pages use their Content Management owners. The old
+Git API, AAP permission and SCM error subpaths remain for compatibility with
+older consumers. AAP's reusable common library has no dependency on the
+Content Management workspace.
 
 ## Related modules
 
@@ -247,7 +245,7 @@ This client extraction does not change catalog loaders, organization lookup,
 combined sync routes, or EE ownership. The following catalog handover handles
 owner installation and helper migration. Legacy common remains during that
 transition. After the backend and EE build moves, only the documented frontend
-compatibility forwards remain until their browsing callers migrate.
+compatibility forwards remain.
 
 ## Phase 4: catalog owner handover
 
@@ -273,16 +271,14 @@ same deployment update. Do not load both old and new build route implementations
 The Content Management catalog provider and durable lock from the merged EE
 provider migration remain unchanged. This build move does not relocate browsing
 pages or change authorization, credential handling, configuration or dispatch
-behavior. Remaining legacy frontend forwards still require their consumer
-migration before complete old-common package deletion.
+behavior.
 
 ## Current legacy remainder after backend migration
 
-The old package now retains only the narrow frontend forwards used by existing
-Content Development browsing pages: Git repository APIs, permission objects and
-the SCM authentication error code. These are temporary compatibility paths, not
-new SDK domain definitions. Remove the forwards and then the package once their
-actual browsing callers have migrated. Do not treat the package as EE-only.
+The old package retains only frontend compatibility forwards for the Git
+repository APIs, AAP permissions and the SCM authentication error code.
+No workspace imports or embeds it. Complete deletion is a separate
+compatibility decision for any consumers of those remaining exports.
 
 AAP identity configuration validation now belongs to aap-node. Owner-local
 catalog configuration readers preserve the merged aap/content roots, legacy
