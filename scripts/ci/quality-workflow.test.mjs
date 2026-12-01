@@ -46,3 +46,32 @@ test('Codecov covers every workspace plugin and uploads only the intended LCOV f
     assert.equal(uploader.with.flags, 'plugins');
   }
 });
+
+test('Sonar downloads coverage only from its verified producer run', () => {
+  const steps = workflow.jobs.sonarcloud.steps;
+  assert(!JSON.stringify(steps).includes('wait-on-check-action'));
+  const producerIndex = steps.findIndex(s => s.id === 'get-run-id');
+  const downloadIndex = steps.findIndex(
+    s => s.name === 'Download coverage artifacts',
+  );
+  assert(producerIndex >= 0 && producerIndex < downloadIndex);
+  const producer = steps[producerIndex];
+  assert.equal(
+    producer.env.WORKFLOW_RUN_ID,
+    '${{ github.event.workflow_run.id }}',
+  );
+  assert.equal(
+    producer.env.WORKFLOW_RUN_ATTEMPT,
+    '${{ github.event.workflow_run.run_attempt }}',
+  );
+  assert(producer['timeout-minutes'] > 0);
+  assert.match(
+    steps[downloadIndex].with.command,
+    /steps.get-run-id.outputs.run_id/,
+  );
+  assert.match(steps[downloadIndex].with.command, /coverage-report-22/);
+  assert.equal(
+    steps.find(s => s.name === 'Run tests with coverage (manual dispatch)').if,
+    "github.event_name == 'workflow_dispatch'",
+  );
+});
