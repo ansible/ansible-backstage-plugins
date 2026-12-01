@@ -49,8 +49,8 @@ export interface RouterDependencies {
    */
   operations?: PortalOperations;
   /**
-   * Always present regardless of auth mode (see `RouterOptions.userInfo`/
-   * `organizations`' doc comment). Needed alongside `httpAuth` to resolve a
+   * Always wired from `plugin.ts` in production (optional in unit tests).
+   * Needed alongside `httpAuth` to resolve a
    * fresh `OperationContext` via `resolvePortalContext()` immediately
    * before each `operations.execute()` call, mirroring
    * `portal-operations-backend`'s generic REST router.
