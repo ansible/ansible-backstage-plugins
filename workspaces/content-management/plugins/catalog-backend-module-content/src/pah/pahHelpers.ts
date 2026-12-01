@@ -8,6 +8,14 @@ export interface PAHHelperContext {
   isValidPAHRepository: (repositoryName: string) => Promise<boolean>;
 }
 
+// Start the next request only after the caller has consumed the current result.
+function* requestInOrder<T, R>(
+  items: T[],
+  request: (item: T) => Promise<R>,
+): Generator<Promise<R>> {
+  for (const item of items) yield request(item);
+}
+
 export function sanitizePAHLimit(
   limit: number,
   context: PAHHelperContext,
@@ -34,25 +42,29 @@ export async function validateAndFilterRepositories(
   const urlSearchParams = new URLSearchParams();
   const validRepositories: string[] = [];
 
-  for (const repo of repositories) {
+  const validate = async (repo: string) => {
     try {
       const isValid = await context.isValidPAHRepository(repo);
       if (!isValid) {
         context.logger.warn(
           `[${context.pluginLogName}]: Repository '${repo}' is not a valid Private Automation Hub repository. Skipping.`,
         );
-        continue;
+        return null;
       }
-      validRepositories.push(repo);
-      urlSearchParams.append('repository_name', repo);
+      return repo;
     } catch (error) {
       context.logger.error(
         `[${
           context.pluginLogName
         }]: Error validating PAH repository '${repo}': ${String(error)}`,
       );
-      continue;
+      return null;
     }
+  };
+  for await (const repo of requestInOrder(repositories, validate)) {
+    if (repo === null) continue;
+    validRepositories.push(repo);
+    urlSearchParams.append('repository_name', repo);
   }
 
   if (validRepositories.length === 0) {
@@ -221,8 +233,9 @@ export async function appendCollectionsFromPage(
   if (!collectionsData?.data || !Array.isArray(collectionsData.data)) {
     return;
   }
-  for (const item of collectionsData.data) {
-    const entry = await processCollectionItem(item, token, context);
+  const loadEntry = (item: unknown) =>
+    processCollectionItem(item, token, context);
+  for await (const entry of requestInOrder(collectionsData.data, loadEntry)) {
     if (entry) {
       collections.push(entry);
     }

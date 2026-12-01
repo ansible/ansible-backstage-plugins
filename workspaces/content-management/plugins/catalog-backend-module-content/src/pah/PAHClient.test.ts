@@ -25,6 +25,44 @@ describe('PAH collections transport', () => {
     });
   });
 
+  it('joins the configured URL and page path with one slash', async () => {
+    const pagedClient = new PAHClient({
+      rootConfig: new ConfigReader({
+        ansible: { rhaap: { baseUrl: 'https://test.example.com///' } },
+      }),
+      logger: mockLogger,
+    });
+    mockFetch.mockResolvedValueOnce({ ok: true });
+
+    await pagedClient.executeGetRequest('/initial', 'token', '///next?page=2');
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://test.example.com/next?page=2',
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer token' }),
+      }),
+    );
+  });
+
+  it.each([
+    [403, 'Insufficient privileges. Please contact your administrator.'],
+    [500, 'Failed to fetch data.'],
+  ])('reports a PAH HTTP %s error', async (status, message) => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status });
+
+    await expect(
+      client.executeGetRequest('/collections', null),
+    ).rejects.toThrow(message);
+  });
+
+  it('reports transport failure without leaking connection details', async () => {
+    mockFetch.mockRejectedValueOnce(new Error('private connection details'));
+
+    await expect(
+      client.executeGetRequest('/collections', null),
+    ).rejects.toThrow('Failed to send GET request.');
+  });
+
   describe('isValidPAHRepository', () => {
     it('should return true for a valid repository', async () => {
       const mockResponse = {

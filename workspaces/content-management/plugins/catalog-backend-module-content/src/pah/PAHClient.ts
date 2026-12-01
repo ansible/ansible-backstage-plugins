@@ -59,44 +59,30 @@ export class PAHClient implements PAHService {
     token: string | null,
     fullUrl?: string,
   ): Promise<any> {
-    const baseUrl = this.getBaseUrl();
-    let url: string;
-    if (fullUrl) {
-      const normalizedFullUrl = fullUrl.replace(/^\/+/, '');
-      url = `${baseUrl}/${normalizedFullUrl}`;
-    } else {
-      const normalizedEndPoint = endPoint.replace(/^\/+/, '');
-      url = `${baseUrl}/${normalizedEndPoint}`;
-    }
+    const path = (fullUrl || endPoint).replace(/^\/+/, '');
+    const url = `${this.getBaseUrl()}/${path}`;
 
     this.logger.info(`[${this.pluginLogName}]: Executing GET request to AAP.`);
-    const requestOptions = {
+    const response = await fetch(url, {
       method: 'GET',
       dispatcher: this.proxyAgent,
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-    };
-    let response;
-    try {
-      response = await fetch(url, requestOptions);
-    } catch {
+    }).catch(() => {
       throw new Error('Failed to send GET request.');
-    }
-    if (!response.ok) {
-      this.logger.error(
-        `[${this.pluginLogName}]: GET request failed with status ${response.status}.`,
-      );
-      if (response.status === 403) {
-        throw new Error(
-          `Insufficient privileges. Please contact your administrator.`,
-        );
-      } else {
-        throw new Error(`Failed to fetch data.`);
-      }
-    }
-    return response;
+    });
+    if (response.ok) return response;
+
+    this.logger.error(
+      `[${this.pluginLogName}]: GET request failed with status ${response.status}.`,
+    );
+    const message =
+      response.status === 403
+        ? 'Insufficient privileges. Please contact your administrator.'
+        : 'Failed to fetch data.';
+    throw new Error(message);
   }
 
   public async isValidPAHRepository(repositoryName: string): Promise<boolean> {
@@ -150,6 +136,18 @@ export class PAHClient implements PAHService {
     let nextUrl: string | null =
       `/api/galaxy/v3/plugin/ansible/search/collection-versions/?${urlSearchParams.toString()}`;
 
+    const collectPage = async (url: string) => {
+      const page = await fetchCollectionsPage(url, token, context);
+      if (!page) return null;
+      await appendCollectionsFromPage(
+        page.collectionsData,
+        collections,
+        token,
+        context,
+      );
+      return extractNextUrl(page.collectionsData);
+    };
+
     while (nextUrl) {
       if (signal?.aborted) {
         this.logger.info(
@@ -160,19 +158,7 @@ export class PAHClient implements PAHService {
         );
       }
 
-      const pageResult = await fetchCollectionsPage(nextUrl, token, context);
-
-      if (!pageResult) {
-        break;
-      }
-
-      await appendCollectionsFromPage(
-        pageResult.collectionsData,
-        collections,
-        token,
-        context,
-      );
-      nextUrl = extractNextUrl(pageResult.collectionsData);
+      nextUrl = await collectPage(nextUrl);
     }
 
     this.logger.info(

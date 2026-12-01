@@ -28,19 +28,21 @@ export function readPahProviderConfigs(config: Config): PAHProviderConfig[] {
       !provider.getBoolean('sync.pahCollections.enabled')
     )
       return [];
+    const repositories = provider.getOptionalConfigArray(
+      'sync.pahCollections.repositories',
+    );
+    if (!repositories?.length) return [];
     const schedule = provider.has('sync.pahCollections.schedule')
       ? readSchedulerServiceTaskScheduleDefinitionFromConfig(
           provider.getConfig('sync.pahCollections.schedule'),
         )
       : undefined;
-    const repositories =
-      provider.getOptionalConfigArray('sync.pahCollections.repositories') ?? [];
     return [
       {
         id,
         baseUrl: config.getString('ansible.rhaap.baseUrl'),
         token: config.getString('ansible.rhaap.token'),
-        checkSSL: config.getBoolean('ansible.rhaap.checkSSL') ?? true,
+        checkSSL: config.getOptionalBoolean('ansible.rhaap.checkSSL') ?? true,
         pahRepositories: repositories.map(repository => ({
           name: repository.getString('name'),
           schedule: repository.has('schedule')
