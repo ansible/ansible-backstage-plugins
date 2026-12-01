@@ -51,10 +51,22 @@ backend.add(
 // Also install the underlying catalog, auth and scaffolder backend plugins.
 ```
 
-Named module registrations need the same explicit service owner. A host that
-provides a custom factory for `ansibleServiceRef` should register that factory
-instead of `@ansible/aap-backend`; do not register two explicit factories for the
-same service. The contract and all existing service IDs/scopes remain unchanged.
+Named module registrations need the same explicit service owners. A source host
+that supplies a custom `ansibleServiceRef` factory instead of the default
+`@ansible/aap-backend` loader must also register the named
+`rhaapOrganizationServiceFactory` from `@ansible/aap-backend`, or supply its own
+trusted root-scoped `portalActiveOrganizationServiceRef` factory from
+`@ansible/portal-plugin-node`. A custom AAP client alone does not verify organization
+membership. The catalog loaders no longer install the resolver, and the SDK's
+`portal.organization.id` fallback is not a membership check.
+
+Keep exactly one factory for each service. Hosts using the default AAP backend
+loader receive both factories automatically and must not add a second resolver.
+The `useHostOrganizationResolver` startup guard applies only when that loader is
+installed; omitting the loader also omits its guard. See the
+[organization resolver migration guidance](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/aap/plugins/aap-backend/README.md#organization-resolver-migration)
+for source and dynamic host alternatives. All existing service IDs and scopes
+remain unchanged.
 
 ### RHDH dynamic installations
 
