@@ -45,10 +45,7 @@ export function explainComplianceFailure(
 
   if (
     lower.includes('inventory') &&
-    (lower.includes('403') ||
-      lower.includes('forbidden') ||
-      lower.includes('use permission') ||
-      /\buse\b/.test(lower))
+    (lower.includes('403') || lower.includes('forbidden'))
   ) {
     return {
       summary:
@@ -90,6 +87,24 @@ export function explainComplianceFailure(
     return {
       summary:
         'The compliance portal rejected findings ingest (HTTP 401 or 403).',
+      detail,
+    };
+  }
+
+  if (
+    /zero findings/i.test(detail) ||
+    /stored zero/i.test(detail) ||
+    /posted nothing/i.test(detail)
+  ) {
+    return {
+      summary: 'The scan finished and the portal stored zero findings.',
+      detail,
+    };
+  }
+
+  if (/all \d+ post requests?.+failed/i.test(detail)) {
+    return {
+      summary: 'Findings were not stored. Every portal ingest request failed.',
       detail,
     };
   }

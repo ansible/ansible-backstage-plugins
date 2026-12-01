@@ -186,7 +186,7 @@ describe('ControllerClient', () => {
     it('throws wrapped message on network error', async () => {
       const { client } = createClient();
       mockFetch.mockRejectedValue(new Error('ECONNRESET'));
-      await expect(client.launchWorkflow(10)).rejects.toThrow('Failed to POST');
+      await expect(client.launchWorkflow(10)).rejects.toThrow('Failed POST');
     });
   });
 

@@ -191,6 +191,9 @@ function createMockDatabase() {
     getLatestFindings: jest.fn().mockResolvedValue([]),
     updateScanStatus: jest.fn().mockResolvedValue(undefined),
     updateScanErrorDetails: jest.fn().mockResolvedValue(undefined),
+    getFindingsByScanIdPaginated: jest
+      .fn()
+      .mockResolvedValue({ findings: [], total: 1 }),
     listProfiles: jest.fn().mockResolvedValue([]),
     saveProfile: jest.fn().mockResolvedValue({
       id: 'cart-1',
@@ -753,7 +756,9 @@ describe('compliance backend router', () => {
       });
 
       expect(res.status).toBe(500);
-      expect((res.body as any).error).toBe('Failed to save compliance profile');
+      expect((res.body as any).error).toBe(
+        'Failed to save compliance profile: DB error',
+      );
     });
 
     it('accepts platformSpec object', async () => {
@@ -910,7 +915,7 @@ describe('compliance backend router', () => {
 
       expect(res.status).toBe(500);
       expect((res.body as any).error).toBe(
-        'Failed to delete compliance profile',
+        'Failed to delete compliance profile: DB error',
       );
     });
   });
@@ -1135,7 +1140,9 @@ describe('compliance backend router', () => {
       });
 
       expect(res.status).toBe(500);
-      expect((res.body as any).error).toBe('Failed to retrieve job status');
+      expect((res.body as any).error).toBe(
+        'Failed to retrieve job status: Not found',
+      );
     });
   });
 
@@ -2161,6 +2168,41 @@ describe('compliance backend router', () => {
       const res = await testRequest(app, { path: '/scans/scan-fail-3' });
       expect(res.status).toBe(200);
       expect((res.body as any).errorDetails).toBeNull();
+    });
+
+    it('fetches job output when a completed scan stored zero findings', async () => {
+      const {
+        app,
+        database: db,
+        service,
+      } = await createApp({
+        fetchScanErrorDetails: jest
+          .fn()
+          .mockResolvedValue(
+            'All 1 POST requests to https://portal.example/api/compliance/findings/ingest failed.\n- HTTP connection-error: connect ECONNREFUSED',
+          ),
+      });
+      (db.getScanById as jest.Mock).mockResolvedValueOnce({
+        id: 'scan-empty-1',
+        profileId: 'rhel9-stig',
+        inventoryId: 1,
+        scanner: 'oscap',
+        scanType: 'assessment',
+        workflowJobId: 42,
+        status: 'completed',
+        startedAt: '2026-05-27T00:00:00.000Z',
+        completedAt: '2026-05-27T00:05:00.000Z',
+        errorDetails: null,
+      });
+      (db.getFindingsByScanIdPaginated as jest.Mock).mockResolvedValueOnce({
+        findings: [],
+        total: 0,
+      });
+
+      const res = await testRequest(app, { path: '/scans/scan-empty-1' });
+      expect(res.status).toBe(200);
+      expect(service.fetchScanErrorDetails).toHaveBeenCalledWith(42, undefined);
+      expect((res.body as any).errorDetails).toMatch(/POST requests/);
     });
 
     it('does not fetch error details for non-failed scans', async () => {

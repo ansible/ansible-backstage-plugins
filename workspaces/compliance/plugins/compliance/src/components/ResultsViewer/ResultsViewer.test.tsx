@@ -119,7 +119,7 @@ describe('ResultsViewer', () => {
       ).toBeInTheDocument();
     });
     expect(
-      screen.getByText(/portal stored zero findings/i),
+      screen.getByText(/could not reach the compliance portal/i),
     ).toBeInTheDocument();
   });
 

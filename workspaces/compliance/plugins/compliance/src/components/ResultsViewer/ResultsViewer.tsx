@@ -931,7 +931,9 @@ export const ResultsViewer = () => {
               }}
             />
             <Typography variant="h6" color="textSecondary" gutterBottom>
-              {explained.summary}
+              {/did not complete successfully/i.test(explained.summary)
+                ? 'The scan finished and the portal stored zero findings.'
+                : explained.summary}
             </Typography>
             <Typography variant="body2" color="textSecondary" paragraph>
               The Controller job completed successfully, but the compliance

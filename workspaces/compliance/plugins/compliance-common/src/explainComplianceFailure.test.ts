@@ -28,6 +28,21 @@ describe('explainComplianceFailure', () => {
     expect(result.summary).toContain('nm-rhel01');
   });
 
+  it('maps a failed findings POST', () => {
+    const result = explainComplianceFailure(
+      'All 1 POST requests to https://portal.example/api/compliance/findings/ingest failed.\n- HTTP 403: Invalid or expired ingest token',
+    );
+    expect(result.summary).toMatch(/rejected findings ingest/i);
+    expect(result.detail).toContain('403');
+  });
+
+  it('does not treat a generic inventory error as a Use permission failure', () => {
+    const result = explainComplianceFailure(
+      'GET inventory failed: HTTP 500. Please use another inventory',
+    );
+    expect(result.summary).not.toMatch(/Use permission/i);
+  });
+
   it('returns empty detail summary when input is blank', () => {
     const result = explainComplianceFailure('  ');
     expect(result.detail).toBe('');
