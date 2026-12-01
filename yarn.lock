@@ -1108,6 +1108,29 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@ansible/portal-scaffolder-module@workspace:^, @ansible/portal-scaffolder-module@workspace:workspaces/portal-core/plugins/portal-scaffolder-module":
+  version: 0.0.0-use.local
+  resolution: "@ansible/portal-scaffolder-module@workspace:workspaces/portal-core/plugins/portal-scaffolder-module"
+  dependencies:
+    "@ansible/portal-core": "workspace:^"
+    "@ansible/portal-extension-host": "workspace:^"
+    "@backstage/cli": "npm:0.36.5"
+    "@backstage/frontend-plugin-api": "npm:0.18.0"
+    "@backstage/frontend-test-utils": "npm:0.6.3"
+    "@backstage/plugin-scaffolder": "npm:1.38.2"
+    "@backstage/plugin-scaffolder-react": "npm:2.0.3"
+    "@backstage/test-utils": "npm:1.7.21"
+    "@testing-library/react": "npm:^16.0.0"
+    "@types/react": "npm:^18"
+    react: "npm:^18.3.1"
+    typescript: "npm:~5.8.0"
+  peerDependencies:
+    "@backstage/frontend-plugin-api": ^0.18.0
+    "@backstage/plugin-scaffolder-react": ^2.0.3
+    react: ^18.3.1
+  languageName: unknown
+  linkType: soft
+
 "@ansible/portal-scaffolder-react@workspace:^, @ansible/portal-scaffolder-react@workspace:workspaces/content-development/plugins/portal-scaffolder-react":
   version: 0.0.0-use.local
   resolution: "@ansible/portal-scaffolder-react@workspace:workspaces/content-development/plugins/portal-scaffolder-react"
@@ -25983,6 +26006,7 @@ __metadata:
     "@ansible/portal-extension-host": "workspace:^"
     "@ansible/portal-plugin-sdk": "workspace:^"
     "@ansible/portal-scaffolder": "workspace:^"
+    "@ansible/portal-scaffolder-module": "workspace:^"
     "@backstage-community/plugin-github-actions": "npm:^0.11.1"
     "@backstage-community/plugin-rbac": "npm:1.51.0"
     "@backstage/app-defaults": "npm:1.7.11"

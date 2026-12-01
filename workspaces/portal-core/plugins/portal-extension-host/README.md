@@ -297,3 +297,18 @@ if (!result.valid) {
 - `@material-ui/core` ^4
 - `@backstage/core-plugin-api`
 - `@rjsf/core`, `@rjsf/utils`, `@rjsf/validator-ajv8` (for `SettingsShell`)
+
+## Stock Scaffolder integration
+
+`createPortalScaffolderModule()` from `/alpha` returns a native frontend module
+for `pluginId: 'scaffolder'`. Install it with the stock Scaffolder plugin to apply
+the shared field-name validation API without replacing the Templates page.
+`@ansible/portal-scaffolder-module` packages the same module as a separately
+installable dynamic artifact. Portal Core itself does not install the override.
+Hosts with a custom API keep Portal Core installed and omit this optional artifact.
+See the [module installation and upgrade guidance](../portal-scaffolder-module/README.md).
+
+`createPortalScaffolderPlugin()` remains available as a compatibility convenience
+for source hosts that already replace the plugin directly. It uses the same field
+validation implementation. Choose either the compatibility wrapper or the stock
+plugin plus module, and install only one form-fields API override.
