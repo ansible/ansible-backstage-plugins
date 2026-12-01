@@ -49,3 +49,5 @@ export { compareVersions } from './versions';
 
 export { joinUrlFragment, parseScmRepoUrl } from './repositoryUrls';
 export type { ScmRepoParts } from './repositoryUrls';
+
+export { SCM_INTEGRATION_AUTH_FAILED_CODE } from './scmErrors';

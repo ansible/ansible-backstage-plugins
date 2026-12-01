@@ -2,11 +2,13 @@ import * as legacyExtensions from './gitRepositoriesExtensions';
 import * as contentExtensions from '@ansible/plugin-automation-content/gitRepositoriesExtensions';
 import * as legacyCatalog from './gitRepositoriesCatalog';
 import * as contentCatalog from '@ansible/plugin-automation-content/gitRepositoriesCatalog';
+import * as legacyPermissions from './permissions';
+import {
+  templatesViewPermission,
+  historyViewPermission,
+} from '@ansible/aap-common';
 import { SCM_INTEGRATION_AUTH_FAILED_CODE as legacyScmCode } from './constants';
-import { gitRepositoriesViewPermission as legacyPermission } from './permissions';
-import { gitRepositoriesViewPermission } from '@ansible/automation-content-common/permissions';
-
-import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/automation-content-common/constants';
+import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
 
 it('forwards frontend API objects without creating another reference or default', () => {
   expect(legacyExtensions.gitRepositoriesExtensionsApiRef).toBe(
@@ -29,13 +31,12 @@ it('forwards frontend API objects without creating another reference or default'
   );
 });
 
-it('preserves the shared permission identity, shape and SCM error code', () => {
-  expect(legacyPermission).toBe(gitRepositoriesViewPermission);
-  expect(legacyPermission).toEqual({
-    type: 'basic',
-    name: 'ansible.git-repositories.view',
-    attributes: {},
-  });
+it('keeps permission compatibility exports owned by AAP and SCM errors in the SDK', () => {
+  expect(legacyPermissions.templatesViewPermission).toBe(
+    templatesViewPermission,
+  );
+  expect(legacyPermissions.historyViewPermission).toBe(historyViewPermission);
+  expect(legacyPermissions).not.toHaveProperty('gitRepositoriesViewPermission');
   expect(legacyScmCode).toBe(SCM_INTEGRATION_AUTH_FAILED_CODE);
   expect(SCM_INTEGRATION_AUTH_FAILED_CODE).toBe('INTEGRATION_AUTH_FAILED');
 });

@@ -35,9 +35,3 @@ export type {
   SummaryField,
   RoleAssignmentResponse,
 } from '@ansible/aap-common';
-
-/** @deprecated Collection discovery response types belong to the content owner. */
-export type {
-  SourceVersionDetail,
-  Collections,
-} from '@ansible/content-development-common';

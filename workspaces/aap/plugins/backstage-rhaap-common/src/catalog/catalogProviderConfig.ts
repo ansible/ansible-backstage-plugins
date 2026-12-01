@@ -16,12 +16,26 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import type { Config } from '@backstage/config';
-import { InputError } from '@backstage/errors';
+import {
+  CATALOG_PROVIDERS_AAP,
+  CATALOG_PROVIDERS_RHAAP,
+  assertNoConflictingAapIdentityMode,
+  getResolvedAapProvidersConfig,
+} from '@ansible/aap-node';
+
+// Compatibility exports: identity policy is owned by AAP, independently of catalog.
+export {
+  CATALOG_PROVIDERS_AAP,
+  CATALOG_PROVIDERS_RHAAP,
+  assertNoConflictingAapIdentityMode,
+  envPublishesAapIdentity,
+  getResolvedAapProvidersConfig,
+  isAapMultiOrgEnabled,
+  legacyRootPublishesAapIdentity,
+} from '@ansible/aap-node';
 
 import type { CatalogModuleSlice } from './sliceGuard';
 
-export const CATALOG_PROVIDERS_RHAAP = 'catalog.providers.rhaap';
-export const CATALOG_PROVIDERS_AAP = 'catalog.providers.aap';
 export const CATALOG_PROVIDERS_CONTENT = 'catalog.providers.content';
 
 const catalogProvidersRootStorage = new AsyncLocalStorage<string>();
@@ -50,150 +64,6 @@ export function runWithCatalogProvidersConfigRoot<T>(
 
 export function getCatalogProvidersConfigRoot(): string {
   return catalogProvidersRootStorage.getStore() ?? CATALOG_PROVIDERS_RHAAP;
-}
-
-export function envPublishesAapIdentity(env: Config): boolean {
-  if (typeof env.has !== 'function' || !env.has('sync.orgsUsersTeams')) {
-    return false;
-  }
-  return !(
-    env.has('sync.orgsUsersTeams.enabled') &&
-    env.getBoolean('sync.orgsUsersTeams.enabled') === false
-  );
-}
-
-function identityEnvEntries(root: Config): Array<{ key: string; env: Config }> {
-  return root
-    .keys()
-    .filter(key => envPublishesAapIdentity(root.getConfig(key)))
-    .map(key => ({ key, env: root.getConfig(key) }));
-}
-
-function configuredOrgNames(env: Config): string[] {
-  const raw = env.getOptional('orgs');
-  let values: unknown[] = [];
-  if (typeof raw === 'string') {
-    values = raw.split(',');
-  } else if (Array.isArray(raw)) {
-    values = raw;
-  }
-  const names = values
-    .filter((name): name is string => typeof name === 'string')
-    .map(name => name.trim().toLowerCase())
-    .filter(name => name.length > 0);
-  const resolved = names.length > 0 ? names : ['default'];
-  if (env.getOptionalBoolean('multiOrgEnabled') === true) {
-    return resolved;
-  }
-  return [resolved[0]];
-}
-
-function organizationNames(envs: Config[]): string[] {
-  const names = new Set<string>();
-  for (const env of envs) {
-    for (const name of configuredOrgNames(env)) {
-      names.add(name);
-    }
-  }
-  return [...names].sort((left, right) => left.localeCompare(right));
-}
-
-function sameOrganizationNames(left: string[], right: string[]): boolean {
-  return (
-    left.length === right.length &&
-    left.every((name, index) => name === right[index])
-  );
-}
-
-function identityPublishingRoot(config: Config): Config | undefined {
-  const aap = config.getOptionalConfig(CATALOG_PROVIDERS_AAP);
-  const rhaap = config.getOptionalConfig(CATALOG_PROVIDERS_RHAAP);
-  if (aap && identityEnvEntries(aap).length > 0) {
-    return aap;
-  }
-  if (rhaap && identityEnvEntries(rhaap).length > 0) {
-    return rhaap;
-  }
-  return aap ?? rhaap;
-}
-
-function signInMultiOrgEnabled(config: Config): boolean {
-  const aap = config.getOptionalConfig(CATALOG_PROVIDERS_AAP);
-  const rhaap = config.getOptionalConfig(CATALOG_PROVIDERS_RHAAP);
-  let identityEnvs: Array<{ key: string; env: Config }> = [];
-  if (aap && identityEnvEntries(aap).length > 0) {
-    identityEnvs = identityEnvEntries(aap);
-  } else if (rhaap) {
-    identityEnvs = identityEnvEntries(rhaap);
-  }
-  if (identityEnvs.length > 0) {
-    return identityEnvs.some(
-      entry => entry.env.getOptionalBoolean('multiOrgEnabled') === true,
-    );
-  }
-  const providers = aap ?? rhaap;
-  return (
-    providers
-      ?.keys()
-      .some(
-        key =>
-          providers.getConfig(key).getOptionalBoolean('multiOrgEnabled') ===
-          true,
-      ) ?? false
-  );
-}
-
-/**
- * True when legacy `catalog.providers.rhaap` publishes AAP users.
- * Git-only or job-template-only entries do not.
- */
-export function legacyRootPublishesAapIdentity(config: Config): boolean {
-  const rhaap = config.getOptionalConfig(CATALOG_PROVIDERS_RHAAP);
-  if (!rhaap) {
-    return false;
-  }
-  return identityEnvEntries(rhaap).length > 0;
-}
-
-/**
- * Sign-in, provisioning, membership, and catalog sync must share one identity
- * mode. Compare every identity-publishing environment, including different
- * keys. Content-only legacy entries are ignored. A single root is unchanged.
- */
-export function assertNoConflictingAapIdentityMode(config: Config): void {
-  const aap = config.getOptionalConfig(CATALOG_PROVIDERS_AAP);
-  const rhaap = config.getOptionalConfig(CATALOG_PROVIDERS_RHAAP);
-  const aapEnvs = aap ? identityEnvEntries(aap) : [];
-  const rhaapEnvs = rhaap ? identityEnvEntries(rhaap) : [];
-  if (aapEnvs.length === 0 && rhaapEnvs.length === 0) {
-    return;
-  }
-  const signInMode = signInMultiOrgEnabled(config);
-  for (const [rootName, entries] of [
-    ['aap', aapEnvs],
-    ['rhaap', rhaapEnvs],
-  ] as const) {
-    for (const { key, env } of entries) {
-      const envMode = env.getOptionalBoolean('multiOrgEnabled') === true;
-      if (envMode !== signInMode) {
-        throw new InputError(
-          `catalog.providers.${rootName}.${key}.multiOrgEnabled (${envMode}) disagrees with the sign-in identity mode (${signInMode}). Catalog sync, sign-in, provisioning, and membership must use the same identity mode.`,
-        );
-      }
-    }
-  }
-  if (aapEnvs.length === 0 || rhaapEnvs.length === 0) {
-    return;
-  }
-  const aapOrganizations = organizationNames(aapEnvs.map(entry => entry.env));
-  const rhaapOrganizations = organizationNames(
-    rhaapEnvs.map(entry => entry.env),
-  );
-  if (!sameOrganizationNames(aapOrganizations, rhaapOrganizations)) {
-    throw new InputError(
-      `catalog.providers.aap organizations (${aapOrganizations.join(', ')}) disagree with catalog.providers.rhaap organizations (${rhaapOrganizations.join(', ')}). Provisioning and membership must use the same organization list.`,
-    );
-  }
 }
 
 export function resolveCatalogProvidersConfig(
@@ -241,23 +111,4 @@ export function getProviderScopedCatalogConfig(
     return resolveCatalogProvidersConfig(config, storedRoot);
   }
   return getResolvedAapProvidersConfig(config);
-}
-
-/**
- * AAP identity/auth/membership config is not slice-ALS-scoped.
- * Prefer `catalog.providers.aap`, then legacy `catalog.providers.rhaap`.
- */
-export function getResolvedAapProvidersConfig(
-  config: Config,
-): Config | undefined {
-  assertNoConflictingAapIdentityMode(config);
-  return identityPublishingRoot(config);
-}
-
-export function isAapMultiOrgEnabled(config?: Config): boolean {
-  if (!config) {
-    return false;
-  }
-  assertNoConflictingAapIdentityMode(config);
-  return signInMultiOrgEnabled(config);
 }

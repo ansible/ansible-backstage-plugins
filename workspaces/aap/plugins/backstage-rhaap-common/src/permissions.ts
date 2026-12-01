@@ -1,2 +1,8 @@
-/** @deprecated Compatibility exports; register permissions with their feature owner. */
-export * from './permissions/index';
+/**
+ * Re-exported from @ansible/aap-common after package extraction.
+ */
+export {
+  templatesViewPermission,
+  historyViewPermission,
+  ansiblePermissions,
+} from '@ansible/aap-common';

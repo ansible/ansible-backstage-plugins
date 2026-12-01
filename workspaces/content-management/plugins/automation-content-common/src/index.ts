@@ -87,6 +87,7 @@ export { fakeRegistryCredentials } from './testing/fakeCredentials';
 export type { MockImage, MockRegistryOptions } from './testing/MockRegistry';
 
 export * from './eeRepository';
+export type { Collections, SourceVersionDetail } from './catalog';
 export {
   eeRepositoryEntityName,
   eeRepositoryEntityRef,

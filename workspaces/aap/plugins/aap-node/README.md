@@ -26,3 +26,15 @@ installs `@ansible/aap-backend`, whose default export supplies the factory for
 Ordinary consumers request the reference through backend dependency injection.
 Direct client construction remains available for the existing root-scoped
 organization resolver and deliberately customized host implementations.
+
+## Trusted AAP organization membership
+
+`RhaapOrganizationResolver` implements the Portal SDK's
+`ActiveOrganizationResolver` contract using verified AAP user and team membership.
+The reusable implementation and identity configuration helpers live here. Backend
+service registration belongs to `@ansible/aap-backend` and is installed by its
+default feature loader, independently of catalog ingestion.
+
+Identity roots, publishing modes, organization filtering and failures retain the
+same behavior as the legacy catalog adapter. The catalog compatibility exports
+forward these helpers rather than maintaining a separate identity policy.

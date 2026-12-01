@@ -109,10 +109,9 @@ CONTENT_TYPES.PLAYBOOK_REPOSITORY; // 'playbook-repository'
 ## Shared utilities and feature contracts
 
 The root exports the generic `compareVersions`, `parseScmRepoUrl` and
-`joinUrlFragment` utilities. Content Management owns Collection wire types in
-`@ansible/content-model`, content permissions in
-`@ansible/automation-content-common/permissions`, and the SCM authentication
-error code in `@ansible/automation-content-common/constants`.
+`joinUrlFragment` utilities, plus the shared SCM authentication failure wire
+code. Content Management owns Collection wire types in `@ansible/content-model`
+and content permissions in `@ansible/automation-content-common/permissions`.
 
 Feature-specific Dev Spaces link policy stays in the consuming feature, outside
 this SDK.
