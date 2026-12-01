@@ -27,8 +27,9 @@ Ordinary consumers request the reference through backend dependency injection.
 Direct client construction remains available for the existing root-scoped
 organization resolver and deliberately customized host implementations.
 
-PAH collection synchronization belongs to the content-management catalog client.
-The old common package is removed; use node directly for Controller capabilities.
+PAH collection methods moved out of `AAPClient` and into the content-management
+catalog client. Use `@ansible/aap-node` directly for Controller capabilities.
+`@ansible/backstage-rhaap-common` remains available during the catalog transition.
 
 ## Trusted AAP organization membership
 

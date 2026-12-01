@@ -46,8 +46,12 @@ export class PAHClient implements PAHService {
   }
 
   private getBaseUrl() {
-    // Normalize URL construction to avoid double slashes
-    return this.ansibleConfig.rhaap?.baseUrl?.replace(/\/+$/, '') || ''; // NOSONAR — URL normalization, bounded input
+    const baseUrl = this.ansibleConfig.rhaap.baseUrl ?? '';
+    let end = baseUrl.length;
+    while (end > 0 && baseUrl[end - 1] === '/') {
+      end -= 1;
+    }
+    return baseUrl.slice(0, end);
   }
 
   public async executeGetRequest(
