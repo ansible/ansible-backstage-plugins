@@ -102,20 +102,15 @@ export function scopeComplianceKnex(
     },
     get(target, prop, receiver) {
       if (prop === 'transaction') {
-        return (arg?: unknown, maybeCallback?: unknown) => {
-          if (
-            typeof arg !== 'function' &&
-            typeof maybeCallback !== 'function'
-          ) {
+        return (arg?: unknown, config?: unknown) => {
+          if (typeof arg !== 'function') {
             return target.transaction(
               arg as Knex.TransactionConfig | undefined,
             );
           }
-          const callback = typeof arg === 'function' ? arg : maybeCallback;
-          const config = typeof arg === 'function' ? undefined : arg;
           const run = (trx: Knex.Transaction): Promise<unknown> =>
             Promise.resolve(
-              (callback as (scoped: Knex) => unknown)(
+              (arg as (scoped: Knex) => unknown)(
                 scopeComplianceKnex(trx, organizationId),
               ),
             );

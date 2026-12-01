@@ -1643,9 +1643,8 @@ describe('ComplianceDatabase', () => {
       expect(defaultList).toHaveLength(1);
       expect(defaultList[0].name).toBe('Active Profile');
 
-      const archivedList = await complianceDb.listRemediationProfiles(
-        'archived',
-      );
+      const archivedList =
+        await complianceDb.listRemediationProfiles('archived');
       expect(archivedList).toHaveLength(1);
       expect(archivedList[0].name).toBe('Old Profile');
     });
@@ -1746,9 +1745,8 @@ describe('ComplianceDatabase', () => {
       expect(isPinned).toBe(true);
 
       await complianceDb.unpinBaselineTarget(target.id);
-      const isStillPinned = await complianceDb.isProfilePinnedAsBaseline(
-        profileId,
-      );
+      const isStillPinned =
+        await complianceDb.isProfilePinnedAsBaseline(profileId);
       expect(isStillPinned).toBe(false);
     });
 
@@ -1780,9 +1778,8 @@ describe('ComplianceDatabase', () => {
       });
       expect(t1.id).not.toBe(t2.id);
 
-      const targets = await complianceDb.getBaselineTargetsForProfile(
-        'rhel9-stig',
-      );
+      const targets =
+        await complianceDb.getBaselineTargetsForProfile('rhel9-stig');
       expect(targets).toHaveLength(2);
     });
   });

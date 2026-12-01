@@ -83,9 +83,9 @@ describe('scopeComplianceKnex', () => {
     await scopedDb.transaction(async trx => {
       await trx('compliance_scans').insert({ id: 's1', profile_id: 'p' });
     });
-    await scopedDb.transaction({}, async trx => {
+    await scopedDb.transaction(async trx => {
       await trx('compliance_scans').insert({ id: 's2', profile_id: 'p' });
-    });
+    }, {});
 
     expect(
       await db('compliance_scans').select('id', 'organization_id'),
