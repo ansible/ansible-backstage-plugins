@@ -6,13 +6,18 @@ import type {
   DefaultGithubCredentialsProvider,
   ScmIntegrationRegistry,
 } from '@backstage/integration';
-import { GitlabClient, resolveGithubToken } from '@ansible/portal-plugin-node';
-import type { ContentAnsibleGitContentsProvider } from './contentProviderContracts';
 import {
+  GitlabClient,
+  resolveGithubToken,
+  getGitLabIntegrationForHost,
+  isGitHubHostAllowedForProxy,
+  isGitLabHostAllowedForProxy,
+  isSafeHostname,
   type RequireSuperuserDeps as SharedSuperuserDeps,
   checkRequireSuperuser as sharedSuperuserCheck,
   createRequireSuperuserMiddleware as sharedSuperuserMiddleware,
 } from '@ansible/portal-plugin-node';
+import type { ContentAnsibleGitContentsProvider } from './contentProviderContracts';
 
 export { createPermissionCheckMiddleware } from '@ansible/portal-plugin-node';
 
@@ -36,78 +41,6 @@ export const createRequireSuperuserMiddleware = (
     ...deps,
     superuserAnnotation: 'aap.platform/is_superuser',
   });
-
-function getIntegrationForHost(
-  config: Config,
-  provider: 'github' | 'gitlab',
-  host: string,
-): { token?: string; apiBaseUrl?: string } {
-  const defaultHost = provider === 'github' ? 'github.com' : 'gitlab.com';
-  const arr = config.getOptionalConfigArray(`integrations.${provider}`);
-  if (!arr?.length) return {};
-  for (const c of arr) {
-    const h = c.getOptionalString('host') ?? defaultHost;
-    if (h !== host) continue;
-    const token = c.getOptionalString('token');
-    const apiBaseUrl = c.getOptionalString('apiBaseUrl')?.replace(/\/$/, '');
-    return { token, apiBaseUrl };
-  }
-  return {};
-}
-
-export function getGitLabIntegrationForHost(
-  config: Config,
-  host: string,
-): { token?: string; apiBaseUrl?: string } {
-  return getIntegrationForHost(config, 'gitlab', host);
-}
-
-export function isGitHubHostAllowedForProxy(
-  config: Config,
-  host: string,
-): boolean {
-  if (host === 'github.com') {
-    return true;
-  }
-  const arr = config.getOptionalConfigArray('integrations.github');
-  if (!arr?.length) {
-    return false;
-  }
-  for (const c of arr) {
-    const h = c.getOptionalString('host') ?? 'github.com';
-    if (h === host) {
-      return true;
-    }
-  }
-  return false;
-}
-
-export function isGitLabHostAllowedForProxy(
-  config: Config,
-  host: string,
-): boolean {
-  if (host === 'gitlab.com') {
-    return true;
-  }
-  const arr = config.getOptionalConfigArray('integrations.gitlab');
-  if (!arr?.length) {
-    return false;
-  }
-  for (const c of arr) {
-    const h = c.getOptionalString('host') ?? 'gitlab.com';
-    if (h === host) {
-      return true;
-    }
-  }
-  return false;
-}
-
-export function isSafeHostname(host: string): boolean {
-  if (typeof host !== 'string' || host.length === 0 || host.length > 253) {
-    return false;
-  }
-  return /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/.test(host);
-}
 
 export function getSkipTlsVerifyHosts(config: Config): string[] {
   return (
@@ -802,3 +735,10 @@ export function isScmIntegrationAuthFailure(message: string): boolean {
 
   return hints.some(h => m.includes(h));
 }
+
+export {
+  getGitLabIntegrationForHost,
+  isGitHubHostAllowedForProxy,
+  isGitLabHostAllowedForProxy,
+  isSafeHostname,
+} from '@ansible/portal-plugin-node';

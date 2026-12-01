@@ -26,7 +26,6 @@ import {
   createRequireUserOrExternalAccessMiddleware,
   EE_BUILD_CATALOG_CREDENTIALS_LOCALS_KEY,
   RequireUserOrExternalAccessDeps,
-  getGitHubIntegrationForHost,
   resolveGithubRepoForEeBuild,
   parseEeBuildRequestBody,
   parseGitHubRepoFromSourceUrl,
@@ -52,101 +51,6 @@ describe('helpers', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-  });
-
-  describe('getGitHubIntegrationForHost', () => {
-    it('returns empty object when no integrations configured', () => {
-      const config = new ConfigReader({});
-      expect(getGitHubIntegrationForHost(config, 'github.com')).toEqual({});
-    });
-
-    it('returns empty object when integrations array is empty', () => {
-      const config = new ConfigReader({ integrations: { github: [] } });
-      expect(getGitHubIntegrationForHost(config, 'github.com')).toEqual({});
-    });
-
-    it('returns token for matching host', () => {
-      const config = new ConfigReader({
-        integrations: {
-          github: [{ host: 'github.com', token: 'gh-token' }],
-        },
-      });
-      const result = getGitHubIntegrationForHost(config, 'github.com');
-      expect(result).toEqual({ token: 'gh-token', apiBaseUrl: undefined });
-    });
-
-    it('returns token and apiBaseUrl for matching host', () => {
-      const config = new ConfigReader({
-        integrations: {
-          github: [
-            {
-              host: 'github.enterprise.com',
-              token: 'ghe-token',
-              apiBaseUrl: 'https://github.enterprise.com/api/v3/',
-            },
-          ],
-        },
-      });
-      const result = getGitHubIntegrationForHost(
-        config,
-        'github.enterprise.com',
-      );
-      expect(result).toEqual({
-        token: 'ghe-token',
-        apiBaseUrl: 'https://github.enterprise.com/api/v3',
-      });
-    });
-
-    it('strips trailing slash from apiBaseUrl', () => {
-      const config = new ConfigReader({
-        integrations: {
-          github: [
-            {
-              host: 'github.com',
-              token: 't',
-              apiBaseUrl: 'https://api.github.com/',
-            },
-          ],
-        },
-      });
-      expect(getGitHubIntegrationForHost(config, 'github.com').apiBaseUrl).toBe(
-        'https://api.github.com',
-      );
-    });
-
-    it('defaults host to github.com when not specified in config', () => {
-      const config = new ConfigReader({
-        integrations: { github: [{ token: 'default-token' }] },
-      });
-      expect(getGitHubIntegrationForHost(config, 'github.com')).toEqual({
-        token: 'default-token',
-        apiBaseUrl: undefined,
-      });
-    });
-
-    it('returns empty object when host does not match', () => {
-      const config = new ConfigReader({
-        integrations: {
-          github: [{ host: 'github.com', token: 'token' }],
-        },
-      });
-      expect(getGitHubIntegrationForHost(config, 'other.com')).toEqual({});
-    });
-
-    it('finds correct host among multiple integrations', () => {
-      const config = new ConfigReader({
-        integrations: {
-          github: [
-            { host: 'github.com', token: 'public-token' },
-            { host: 'ghe.corp.com', token: 'corp-token' },
-          ],
-        },
-      });
-      expect(getGitHubIntegrationForHost(config, 'ghe.corp.com')).toEqual({
-        token: 'corp-token',
-        apiBaseUrl: undefined,
-      });
-    });
   });
 
   describe('checkRequireUserOrExternalAccess', () => {
