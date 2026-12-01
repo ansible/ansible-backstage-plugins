@@ -136,18 +136,6 @@ export class PAHClient implements PAHService {
     let nextUrl: string | null =
       `/api/galaxy/v3/plugin/ansible/search/collection-versions/?${urlSearchParams.toString()}`;
 
-    const collectPage = async (url: string) => {
-      const page = await fetchCollectionsPage(url, token, context);
-      if (!page) return null;
-      await appendCollectionsFromPage(
-        page.collectionsData,
-        collections,
-        token,
-        context,
-      );
-      return extractNextUrl(page.collectionsData);
-    };
-
     while (nextUrl) {
       if (signal?.aborted) {
         this.logger.info(
@@ -158,7 +146,19 @@ export class PAHClient implements PAHService {
         );
       }
 
-      nextUrl = await collectPage(nextUrl);
+      const pageResult = await fetchCollectionsPage(nextUrl, token, context);
+
+      if (!pageResult) {
+        break;
+      }
+
+      await appendCollectionsFromPage(
+        pageResult.collectionsData,
+        collections,
+        token,
+        context,
+      );
+      nextUrl = extractNextUrl(pageResult.collectionsData);
     }
 
     this.logger.info(
