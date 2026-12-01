@@ -44,8 +44,8 @@ coverage:
 flags:
   plugins:
     paths:
-      - "plugins/"
-    carryforward: true
+      - "workspaces/*/plugins/**"
+    carryforward: false
   e2e:
     paths:
       - "e2e-tests/"
