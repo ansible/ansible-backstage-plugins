@@ -30,6 +30,7 @@ export function CatalogSyncButton({
   detailed = false,
   placement = 'bottom',
   className,
+  label = 'Sync Now',
 }: Readonly<{
   disabled: boolean;
   running: boolean;
@@ -38,6 +39,8 @@ export function CatalogSyncButton({
   detailed?: boolean;
   placement?: 'bottom' | 'bottom-end';
   className?: string;
+  /** Button text. Defaults to Sync Now for catalog pages; Templates Desired UI uses Sync. */
+  label?: string;
 }>) {
   const classes = useStyles();
   const shared = useSharedStyles();
@@ -62,7 +65,7 @@ export function CatalogSyncButton({
           if (!disabled) onSync();
         }}
       >
-        Sync Now
+        {label}
       </Button>
     </Tooltip>
   );

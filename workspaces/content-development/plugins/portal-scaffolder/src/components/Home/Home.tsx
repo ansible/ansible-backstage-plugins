@@ -608,7 +608,7 @@ export const HomeComponent = () => {
                     color="primary"
                     disabled={addTemplateDisabled}
                   >
-                    Add Template
+                    Add template
                   </Button>
                 </span>
               </Tooltip>

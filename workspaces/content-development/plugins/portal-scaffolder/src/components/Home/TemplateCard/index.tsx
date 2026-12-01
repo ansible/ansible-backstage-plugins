@@ -118,7 +118,7 @@ export function WizardCard({
             data-testid="template-card-actions--create"
             onClick={chooseWizardItem}
           >
-            Start
+            Choose
           </Button>
         ) : null}
       </CardActions>

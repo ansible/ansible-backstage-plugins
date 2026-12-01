@@ -29,6 +29,7 @@ export const TemplatesPageHeaderSection = ({
     tooltip={TEMPLATE_TOOLTIP}
     description={TEMPLATE_DESCRIPTION}
     icon={<AddCircleOutlineIcon data-testid="templates-header-icon" />}
+    syncLabel="Sync"
     onSyncClick={onSyncClick}
     syncDisabled={syncDisabled}
     syncDisabledReason={syncDisabledReason}

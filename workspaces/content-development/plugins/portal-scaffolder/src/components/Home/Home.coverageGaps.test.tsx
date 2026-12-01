@@ -176,7 +176,7 @@ describe('Home coverage gaps', () => {
     const { rerender } = await renderHome();
 
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     // New ansibleApi identity recreates refreshJobTemplates → non-background
@@ -217,7 +217,7 @@ describe('Home coverage gaps', () => {
       expect(reloadedApi.getUserJobTemplates).toHaveBeenCalled();
     });
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
   });
 
@@ -238,7 +238,7 @@ describe('Home coverage gaps', () => {
 
     await waitFor(() => {
       expect(mockAnsibleApi.getUserJobTemplates).toHaveBeenCalledTimes(2);
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
   });
 
@@ -256,7 +256,7 @@ describe('Home coverage gaps', () => {
     });
   });
 
-  it('navigates to catalog-import when Add Template is clicked', async () => {
+  it('navigates to catalog-import when Add template is clicked', async () => {
     await renderHome();
 
     await waitFor(() => {

@@ -12,7 +12,7 @@ export const TEMPLATE_TOOLTIP =
   'A template provides a guided experience to get your automation running.';
 
 export const TEMPLATE_DESCRIPTION =
-  'Browse available templates. Each template provides a guided experience to get your automation running. Select "Start" to begin the guided task.';
+  'Browse available templates. Each template provides a guided experience to get your automation running. Select a template to begin.';
 
 /** True when a template `spec.type` is an execution-environment variant. */
 export function isExecutionEnvironmentType(type: string | undefined): boolean {

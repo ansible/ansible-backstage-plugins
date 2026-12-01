@@ -240,7 +240,7 @@ describe('self-service', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Templates' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Tasks' })).toBeInTheDocument();
-    expect(screen.getByText('Add Template')).toBeInTheDocument();
+    expect(screen.getByText('Add template')).toBeInTheDocument();
     expect(screen.getByText('Personal')).toBeInTheDocument();
     expect(screen.getByText('Categories')).toBeInTheDocument();
     expect(screen.getByText('Tags')).toBeInTheDocument();
@@ -258,7 +258,7 @@ describe('self-service', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('aap-operations')).toBeInTheDocument();
     expect(screen.getByText('intermediate')).toBeInTheDocument();
-    expect(screen.getByText('Start')).toBeInTheDocument();
+    expect(screen.getByText('Choose')).toBeInTheDocument();
   });
 
   it('should open sync dialog when sync button is clicked', async () => {
@@ -277,10 +277,10 @@ describe('self-service', () => {
     await render(<HomeComponent />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
-    const syncButton = screen.getByText('Sync Now');
+    const syncButton = screen.getByText('Sync');
     fireEvent.click(syncButton);
 
     await waitFor(() => {
@@ -313,11 +313,11 @@ describe('self-service', () => {
 
     // Wait for component to load
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     // Simulate clicking sync button
-    const syncButton = screen.getByText('Sync Now');
+    const syncButton = screen.getByText('Sync');
     fireEvent.click(syncButton);
 
     // Wait for dialog to appear
@@ -363,11 +363,11 @@ describe('self-service', () => {
 
     // Wait for component to load
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     // Simulate clicking sync button
-    const syncButton = screen.getByText('Sync Now');
+    const syncButton = screen.getByText('Sync');
     fireEvent.click(syncButton);
 
     // Wait for dialog to appear
@@ -412,11 +412,11 @@ describe('self-service', () => {
 
     // Wait for component to load
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     // Simulate clicking sync button
-    const syncButton = screen.getByText('Sync Now');
+    const syncButton = screen.getByText('Sync');
     fireEvent.click(syncButton);
 
     // Wait for dialog to appear
@@ -458,11 +458,11 @@ describe('self-service', () => {
 
     // Wait for component to load
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     // Simulate clicking sync button
-    const syncButton = screen.getByText('Sync Now');
+    const syncButton = screen.getByText('Sync');
     fireEvent.click(syncButton);
 
     // Wait for dialog to appear
@@ -497,10 +497,10 @@ describe('self-service', () => {
 
     // Wait for component to load
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
-    const syncButton = screen.getByText('Sync Now');
+    const syncButton = screen.getByText('Sync');
     fireEvent.click(syncButton);
 
     await waitFor(() => {
@@ -524,7 +524,7 @@ describe('self-service', () => {
   describe('fetchJobTemplates and sync refresh', () => {
     // Helper: opens sync dialog, selects Job Templates checkbox, clicks Ok
     const triggerTemplateSync = async () => {
-      fireEvent.click(screen.getByText('Sync Now'));
+      fireEvent.click(screen.getByText('Sync'));
       await waitFor(() =>
         expect(screen.getByRole('dialog')).toBeInTheDocument(),
       );
@@ -646,7 +646,7 @@ describe('self-service', () => {
       await render(<HomeComponent />);
 
       await waitFor(() => {
-        expect(screen.getByText('Sync Now')).toBeInTheDocument();
+        expect(screen.getByText('Sync')).toBeInTheDocument();
       });
 
       const facetCallsBeforeSync =
@@ -714,7 +714,7 @@ describe('self-service', () => {
       await render(<HomeComponent />);
 
       await waitFor(() => {
-        expect(screen.getByText('Sync Now')).toBeInTheDocument();
+        expect(screen.getByText('Sync')).toBeInTheDocument();
       });
 
       jobTemplateItems = [
@@ -752,7 +752,7 @@ describe('self-service', () => {
       await render(<HomeComponent />);
 
       await waitFor(() => {
-        expect(screen.getByText('Sync Now')).toBeInTheDocument();
+        expect(screen.getByText('Sync')).toBeInTheDocument();
       });
 
       jobTemplateItems = [
@@ -792,7 +792,7 @@ describe('self-service', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Sync Now')).toBeInTheDocument();
+        expect(screen.getByText('Sync')).toBeInTheDocument();
       });
 
       // Let the initial-mount CATALOG_SETTLE_MS (750ms) effect fire and
@@ -877,7 +877,7 @@ describe('self-service', () => {
   });
 
   describe('permission gating', () => {
-    it('should show Sync Now disabled while superuser check is loading', async () => {
+    it('should show Sync disabled while superuser check is loading', async () => {
       mockUseIsSuperuser.mockReturnValue({
         isSuperuser: false,
         loading: true,
@@ -892,7 +892,7 @@ describe('self-service', () => {
 
       await render(<HomeComponent />);
 
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     it('should hide Sync now when user is not a superuser', async () => {
@@ -910,10 +910,10 @@ describe('self-service', () => {
 
       await render(<HomeComponent />);
 
-      expect(screen.queryByText('Sync Now')).toBeNull();
+      expect(screen.queryByText('Sync')).toBeNull();
     });
 
-    it('should show Add Template when user is superuser and has catalog create permission', async () => {
+    it('should show Add template when user is superuser and has catalog create permission', async () => {
       mockUseIsSuperuser.mockReturnValue({
         isSuperuser: true,
         loading: false,
@@ -941,7 +941,7 @@ describe('self-service', () => {
       ['user is superuser but lacks catalog create permission', true, false],
       ['user lacks both superuser and catalog create permission', false, false],
     ])(
-      'should hide Add Template when %s',
+      'should hide Add template when %s',
       async (_desc, isSuperuser, allowed) => {
         mockUseIsSuperuser.mockReturnValue({
           isSuperuser,
@@ -962,7 +962,7 @@ describe('self-service', () => {
       },
     );
 
-    it('should show Add Template disabled while permission check is loading', async () => {
+    it('should show Add template disabled while permission check is loading', async () => {
       mockUseIsSuperuser.mockReturnValue({
         isSuperuser: true,
         loading: false,
@@ -1334,10 +1334,10 @@ describe('self-service', () => {
     await render(<HomeComponent />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
-    const syncButton = screen.getByText('Sync Now').closest('button');
+    const syncButton = screen.getByText('Sync').closest('button');
     expect(syncButton).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -1356,10 +1356,10 @@ describe('self-service', () => {
     await render(<HomeComponent />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
-    const syncButton = screen.getByText('Sync Now').closest('button');
+    const syncButton = screen.getByText('Sync').closest('button');
     expect(syncButton).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -1380,10 +1380,10 @@ describe('self-service', () => {
     await render(<HomeComponent />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
-    const syncButton = screen.getByText('Sync Now').closest('button');
+    const syncButton = screen.getByText('Sync').closest('button');
     expect(syncButton).not.toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -1405,10 +1405,10 @@ describe('self-service', () => {
     await render(<HomeComponent />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
-    const syncButton = screen.getByText('Sync Now').closest('button');
+    const syncButton = screen.getByText('Sync').closest('button');
     expect(syncButton).not.toHaveAttribute('aria-disabled', 'true');
   });
 });
@@ -1554,7 +1554,7 @@ describe('sync signal integration', () => {
     await render(<HomeComponent />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     mockSyncSignal.lastSignal = null;
@@ -1572,7 +1572,7 @@ describe('sync signal integration', () => {
     await render(<HomeComponent />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     mockSyncSignal.lastSignal = null;
@@ -1590,7 +1590,7 @@ describe('sync signal integration', () => {
     await render(<HomeComponent />);
 
     await waitFor(() => {
-      const syncButton = screen.getByText('Sync Now').closest('button');
+      const syncButton = screen.getByText('Sync').closest('button');
       expect(syncButton).toHaveAttribute('aria-disabled', 'true');
     });
 
@@ -1603,7 +1603,7 @@ describe('sync signal integration', () => {
     };
 
     await waitFor(() => {
-      const syncButton = screen.getByText('Sync Now').closest('button');
+      const syncButton = screen.getByText('Sync').closest('button');
       expect(syncButton).toHaveAttribute('aria-disabled', 'true');
     });
 
@@ -1659,7 +1659,7 @@ describe('sync progress tooltip', () => {
   };
 
   const triggerSync = async (options: ('orgsUsersTeams' | 'templates')[]) => {
-    const syncButton = screen.getByText('Sync Now');
+    const syncButton = screen.getByText('Sync');
     fireEvent.click(syncButton);
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -1686,7 +1686,7 @@ describe('sync progress tooltip', () => {
 
     await render(<HomeComponent />);
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     await triggerSync(['orgsUsersTeams', 'templates']);
@@ -1695,7 +1695,7 @@ describe('sync progress tooltip', () => {
       expect(mockAnsibleApi.syncOrgsUsersTeam).toHaveBeenCalled();
     });
 
-    fireEvent.mouseOver(screen.getByText('Sync Now'));
+    fireEvent.mouseOver(screen.getByText('Sync'));
 
     await waitFor(() => {
       expect(screen.getByText('Syncing…')).toBeInTheDocument();
@@ -1720,7 +1720,7 @@ describe('sync progress tooltip', () => {
 
     await render(<HomeComponent />);
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     await triggerSync(['templates']);
@@ -1729,7 +1729,7 @@ describe('sync progress tooltip', () => {
       expect(mockAnsibleApi.syncTemplates).toHaveBeenCalled();
     });
 
-    fireEvent.mouseOver(screen.getByText('Sync Now'));
+    fireEvent.mouseOver(screen.getByText('Sync'));
 
     await waitFor(() => {
       expect(screen.getByText('Syncing…')).toBeInTheDocument();
@@ -1755,7 +1755,7 @@ describe('sync progress tooltip', () => {
 
     await render(<HomeComponent />);
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     await triggerSync(['orgsUsersTeams']);
@@ -1764,7 +1764,7 @@ describe('sync progress tooltip', () => {
       expect(mockAnsibleApi.syncOrgsUsersTeam).toHaveBeenCalled();
     });
 
-    fireEvent.mouseOver(screen.getByText('Sync Now'));
+    fireEvent.mouseOver(screen.getByText('Sync'));
 
     await waitFor(() => {
       expect(screen.getByText('Syncing…')).toBeInTheDocument();
@@ -1799,7 +1799,7 @@ describe('sync progress tooltip', () => {
 
     await render(<HomeComponent />);
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     await triggerSync(['templates']);
@@ -1808,7 +1808,7 @@ describe('sync progress tooltip', () => {
       expect(mockAnsibleApi.syncTemplates).toHaveBeenCalled();
     });
 
-    fireEvent.mouseOver(screen.getByText('Sync Now'));
+    fireEvent.mouseOver(screen.getByText('Sync'));
 
     await waitFor(() => {
       expect(screen.getByText('Syncing…')).toBeInTheDocument();
@@ -1844,7 +1844,7 @@ describe('sync progress tooltip', () => {
 
     await render(<HomeComponent />);
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     await triggerSync(['orgsUsersTeams']);
@@ -1853,7 +1853,7 @@ describe('sync progress tooltip', () => {
       expect(mockAnsibleApi.syncOrgsUsersTeam).toHaveBeenCalled();
     });
 
-    fireEvent.mouseOver(screen.getByText('Sync Now'));
+    fireEvent.mouseOver(screen.getByText('Sync'));
 
     await waitFor(() => {
       expect(screen.getByText('Syncing…')).toBeInTheDocument();
@@ -1879,10 +1879,10 @@ describe('sync progress tooltip', () => {
 
     await render(<HomeComponent />);
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
-    fireEvent.mouseOver(screen.getByText('Sync Now'));
+    fireEvent.mouseOver(screen.getByText('Sync'));
 
     await waitFor(() => {
       expect(screen.queryByText('Syncing…')).not.toBeInTheDocument();
@@ -1916,7 +1916,7 @@ describe('sync progress tooltip', () => {
 
     await render(<HomeComponent />);
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     await triggerSync(['orgsUsersTeams', 'templates']);
@@ -1925,7 +1925,7 @@ describe('sync progress tooltip', () => {
       expect(mockAnsibleApi.syncOrgsUsersTeam).toHaveBeenCalled();
     });
 
-    fireEvent.mouseOver(screen.getByText('Sync Now'));
+    fireEvent.mouseOver(screen.getByText('Sync'));
 
     await waitFor(() => {
       expect(
@@ -2009,7 +2009,7 @@ describe('sync progress tooltip', () => {
     await render(<HomeComponent />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sync Now')).toBeInTheDocument();
+      expect(screen.getByText('Sync')).toBeInTheDocument();
     });
 
     expect(mockShowNotification).not.toHaveBeenCalledWith(
