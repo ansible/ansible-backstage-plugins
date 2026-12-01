@@ -6,6 +6,7 @@ import {
 it('fails clearly for missing and unready sources without exposing a write API', () => {
   const registry = new PortalCatalogStatusSources();
   expect(portalCatalogStatusSourcesServiceRef.scope).toBe('root');
+  expect(registry.getOptional('content.catalog-sync')).toBeUndefined();
   expect(() => registry.get('content.catalog-sync')).toThrow(/not registered/);
   let ready = false;
   const getStatus = jest.fn(() => ({ syncInProgress: false, providers: [] }));
