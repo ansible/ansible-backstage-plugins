@@ -48,6 +48,7 @@ export interface RouterOptions {
   permissions: PermissionsService;
   auditor?: AuditorService;
   manualSyncEnabled?: boolean;
+  registryNames?: readonly string[];
   db: ContentStore;
   scheduler: SchedulerService;
 }
@@ -312,16 +313,6 @@ function reportAuditUnconfirmed(res: RouteResponse, retainedPrevious: boolean) {
   });
 }
 
-function describeValue(value: unknown): string {
-  if (value === undefined || value === null) return 'nothing';
-  if (typeof value === 'string') return value;
-  try {
-    return JSON.stringify(value) ?? 'nothing';
-  } catch {
-    return 'an unprintable value';
-  }
-}
-
 export function createRouter(options: RouterOptions): Promise<express.Router> {
   return Promise.resolve().then(() => buildRouter(options));
 }
@@ -335,8 +326,36 @@ function buildRouter(options: RouterOptions): express.Router {
     scheduler,
     auditor,
     manualSyncEnabled = false,
+    registryNames: configuredRegistryNames,
   } = options;
   const router = Router();
+  const registryIds = new Map<string, string>();
+  const registryNames = new Map<string, string>();
+  let registryIdsInitialized = false;
+  let configuredRegistries: ReturnType<ContentStore['listRegistries']>;
+
+  const initializeRegistryIds = (names: readonly string[]) => {
+    registryIds.clear();
+    registryNames.clear();
+    names.forEach((name, index) => {
+      const id = `registry-ref-${index + 1}`;
+      registryIds.set(name, id);
+      registryNames.set(id, name);
+    });
+    registryIdsInitialized = true;
+  };
+
+  if (configuredRegistryNames) initializeRegistryIds(configuredRegistryNames);
+
+  const listConfiguredRegistries = () => {
+    configuredRegistries ??= db.listRegistries();
+    if (!registryIdsInitialized) {
+      initializeRegistryIds(
+        configuredRegistries.map(state => state.connection.name),
+      );
+    }
+    return configuredRegistries;
+  };
 
   // Every JSON response passes through the live redactor so runtime bearer
   // tokens and registry-controlled metadata cannot bypass a route handler.
@@ -344,10 +363,72 @@ function buildRouter(options: RouterOptions): express.Router {
   // (response root + metadataOverlay), so 64-level submissions — the PUT
   // cap — survive the GET read-back intact.
   const redactor = db.redactor;
+  const resolveRegistryReference = (reference: string): string | undefined => {
+    listConfiguredRegistries();
+    const configuredName = registryNames.get(reference);
+    if (configuredName) return configuredName;
+    // Keep compatible identifiers that are safe to expose. A value the
+    // redactor would alter gets the same not-found response either way.
+    if (redactor.redact(reference) !== reference) return undefined;
+    return reference;
+  };
+  const publicizeRegistryReferences = (value: unknown, depth = 0): unknown => {
+    if (depth > 66) return value;
+    if (Array.isArray(value)) {
+      return value.map(item => publicizeRegistryReferences(item, depth + 1));
+    }
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        key === 'registry' && typeof item === 'string'
+          ? registryIds.get(item) ?? item
+          : publicizeRegistryReferences(item, depth + 1),
+      ]),
+    );
+  };
   router.use((_req: unknown, res: JsonCapableResponse, next: () => void) => {
     const original = res.json.bind(res);
-    res.json = (body: unknown) =>
-      original(redactor.redactValue(body, { maxDepth: 66 }));
+    res.json = (body: unknown) => {
+      const publicBody = publicizeRegistryReferences(body);
+      const redacted = redactor.redactValue(publicBody, { maxDepth: 66 });
+      if (
+        publicBody &&
+        typeof publicBody === 'object' &&
+        'manualSyncEnabled' in publicBody &&
+        Array.isArray((publicBody as { items?: unknown }).items) &&
+        redacted &&
+        typeof redacted === 'object' &&
+        Array.isArray((redacted as { items?: unknown }).items)
+      ) {
+        const sourceItems = (publicBody as unknown as { items: unknown[] })
+          .items;
+        const targetItems = (redacted as unknown as { items: unknown[] }).items;
+        sourceItems.forEach((source, index) => {
+          if (
+            !source ||
+            typeof source !== 'object' ||
+            !targetItems[index] ||
+            typeof targetItems[index] !== 'object'
+          ) {
+            return;
+          }
+          const sourceItem = source as { id?: unknown; name?: unknown };
+          if (
+            typeof sourceItem.id !== 'string' ||
+            !registryNames.has(sourceItem.id)
+          )
+            return;
+          const targetItem = targetItems[index] as {
+            id?: unknown;
+            name?: unknown;
+          };
+          targetItem.id = sourceItem.id;
+          targetItem.name = sourceItem.name;
+        });
+      }
+      return original(redacted);
+    };
     next();
   });
 
@@ -469,9 +550,21 @@ function buildRouter(options: RouterOptions): express.Router {
         });
         return;
       }
+      const registry =
+        req.body.registry === undefined
+          ? undefined
+          : resolveRegistryReference(req.body.registry);
+      if (req.body.registry !== undefined && !registry) {
+        res.status(400).json({
+          code: 'BAD_REQUEST',
+          error: messages.invalidRepositoryQuery,
+        });
+        return;
+      }
       res.json(
         await db.queryEERepositories({
           ...req.body,
+          registry,
           page: req.body.page ?? 1,
           pageSize: req.body.pageSize ?? 10,
         }),
@@ -489,7 +582,15 @@ function buildRouter(options: RouterOptions): express.Router {
         )
       )
         return;
-      const { registry, repository } = req.params;
+      const registry = resolveRegistryReference(req.params.registry);
+      const { repository } = req.params;
+      if (!registry) {
+        res.status(404).json({
+          code: 'REPOSITORY_NOT_FOUND',
+          error: messages.repositoryNotFound,
+        });
+        return;
+      }
       const details = await db.getEERepository(registry, repository);
       if (!details) {
         res.status(404).json({
@@ -585,9 +686,12 @@ function buildRouter(options: RouterOptions): express.Router {
 
     res.json({
       manualSyncEnabled,
-      items: db.listRegistries().map(state => {
+      items: listConfiguredRegistries().map((state, index) => {
         const reconcile = db.reconcileStateFor(state.connection.name);
         return {
+          id:
+            registryIds.get(state.connection.name) ??
+            `registry-ref-${index + 1}`,
           name: state.connection.name,
           url: publicUrl(state.connection.url),
           namespaces: state.connection.namespaces,
@@ -696,8 +800,8 @@ function buildRouter(options: RouterOptions): express.Router {
     '/registries/:name/poll',
     requireContentSync,
     async (req, res) => {
-      const { name } = req.params;
-      if (!db.getRegistry(name)) {
+      const name = resolveRegistryReference(req.params.name);
+      if (!name || !db.getRegistry(name)) {
         res.status(404).json({
           code: 'REGISTRY_NOT_FOUND',
           error: messages.registryNotFound,
@@ -745,8 +849,8 @@ function buildRouter(options: RouterOptions): express.Router {
     '/registries/:name/sync',
     requireContentSync,
     async (req, res) => {
-      const { name } = req.params;
-      if (!db.getRegistry(name)) {
+      const name = resolveRegistryReference(req.params.name);
+      if (!name || !db.getRegistry(name)) {
         res.status(404).json({
           code: 'REGISTRY_NOT_FOUND',
           error: messages.registryNotFound,
@@ -832,16 +936,24 @@ function buildRouter(options: RouterOptions): express.Router {
         registry: string;
         repository: string;
       };
+      const internalRegistry = resolveRegistryReference(registry);
+      if (!internalRegistry) {
+        res.status(404).json({
+          code: 'REPOSITORY_NOT_FOUND',
+          error: messages.repositoryNotFound,
+        });
+        return;
+      }
       const audit = await beginAudit(
         req,
         res,
         'repository-refresh',
-        auditResource(registry, repository),
+        auditResource(internalRegistry, repository),
       );
       if (!audit) return;
       let outcome;
       try {
-        outcome = await db.refreshEERepository(registry, repository);
+        outcome = await db.refreshEERepository(internalRegistry, repository);
       } catch (error) {
         await recordFailure(audit);
         if (error instanceof RegistryScanIncomplete) {
@@ -850,7 +962,7 @@ function buildRouter(options: RouterOptions): express.Router {
             error: messages.scanIncomplete,
             retainedPrevious: true,
             lastSuccessfulReconcileAt: db.lastSuccessfulReconcileAt(
-              registry,
+              internalRegistry,
               repository,
             ),
           });
@@ -1383,10 +1495,8 @@ function buildRouter(options: RouterOptions): express.Router {
   // -- Configuration as code ----------------------------------------------
 
   /**
-   * Render an arbitrary request value for an error message without ever
-   * throwing on it. The whole point of this endpoint is to judge malformed
-   * documents, so the error paths must survive whatever a caller sends —
-   * an object whose `toString` is null would otherwise crash the handler.
+   * Validate arbitrary input without echoing it. Echoing submitted values
+   * would let credential redaction reveal whether a guess matched.
    */
   router.post('/config/validate', (req, res) => {
     const errors: Array<{ path: string; message: string }> = [];
@@ -1396,17 +1506,13 @@ function buildRouter(options: RouterOptions): express.Router {
     if (body.apiVersion !== 'content.ansible.com/v1') {
       errors.push({
         path: 'apiVersion',
-        message: `Expected content.ansible.com/v1, got ${describeValue(
-          body.apiVersion,
-        )}`,
+        message: 'Must be content.ansible.com/v1',
       });
     }
     if (body.kind !== 'ContentConfiguration') {
       errors.push({
         path: 'kind',
-        message: `Expected ContentConfiguration, got ${describeValue(
-          body.kind,
-        )}`,
+        message: 'Must be ContentConfiguration',
       });
     }
     if (!Array.isArray(body.registries)) {
@@ -1432,7 +1538,7 @@ function buildRouter(options: RouterOptions): express.Router {
           if (seen.has(registry.name)) {
             errors.push({
               path: `${at}.name`,
-              message: `Duplicate registry name: ${registry.name}`,
+              message: 'Registry names must be unique',
             });
           }
           seen.add(registry.name);

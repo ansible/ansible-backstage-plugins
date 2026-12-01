@@ -100,10 +100,13 @@ it.each([
             syncRegistry,
             getRegistryStatus: async () => ({
               manualSyncEnabled: true,
-              items: ['first', 'second', 'third', 'unselected'].map(name => ({
-                name,
-                url: `https://${name}.example.test`,
-              })),
+              items: ['first', 'second', 'third', 'unselected'].map(
+                (name, index) => ({
+                  id: `registry-ref-${index + 1}`,
+                  name,
+                  url: `https://${name}.example.test`,
+                }),
+              ),
             }),
           },
         ],
@@ -128,7 +131,11 @@ it.each([
 
     expect(await dialog.findByText('second: Sync failed')).toBeTruthy();
     expect(await dialog.findByText(message)).toBeTruthy();
-    expect(syncRegistry.mock.calls).toEqual([['first'], ['second'], ['third']]);
+    expect(syncRegistry.mock.calls).toEqual([
+      ['registry-ref-1'],
+      ['registry-ref-2'],
+      ['registry-ref-3'],
+    ]);
     expect(onSettled).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'settled' }),
     );
@@ -146,10 +153,10 @@ it.each([
     await user.click(dialog.getByRole('button', { name: 'Sync selected' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(syncRegistry.mock.calls).toEqual([
-      ['first'],
-      ['second'],
-      ['third'],
-      ['second'],
+      ['registry-ref-1'],
+      ['registry-ref-2'],
+      ['registry-ref-3'],
+      ['registry-ref-2'],
     ]);
     expect(close).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenLastCalledWith({

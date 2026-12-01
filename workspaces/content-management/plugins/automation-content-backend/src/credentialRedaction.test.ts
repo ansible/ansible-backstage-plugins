@@ -473,8 +473,7 @@ const CASES: RouteCase[] = [
   },
   {
     route: 'POST /config/validate',
-    // A registry named after the credential: the echoed duplicate-name
-    // diagnostic is the last place it must not appear verbatim.
+    // The duplicate-name diagnostic must not echo the credential candidate.
     run: app =>
       request(app)
         .post('/config/validate')
@@ -489,7 +488,11 @@ const CASES: RouteCase[] = [
     check: res => {
       expect(res.status).toBe(200);
       expect(res.body.valid).toBe(false);
-      expect(JSON.stringify(res.body.errors)).toContain('[REDACTED]');
+      expect(JSON.stringify(res.body.errors)).not.toContain(SECRET);
+      expect(res.body.errors).toContainEqual({
+        path: 'registries[1].name',
+        message: 'Registry names must be unique',
+      });
     },
   },
 ];

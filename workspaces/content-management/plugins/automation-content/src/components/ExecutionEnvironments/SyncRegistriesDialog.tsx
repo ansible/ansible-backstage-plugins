@@ -51,7 +51,13 @@ export function SyncRegistriesDialog(): JSX.Element | null {
   const failureToast = useRef<ReturnType<typeof toastApi.post>>();
 
   if (!permitted || status.value?.manualSyncEnabled !== true) return null;
-  const names = status.value.items.map(registry => registry.name);
+  const registries = status.value.items.map(registry => ({
+    id: registry.id ?? registry.name,
+    label: registry.name,
+  }));
+  const registryIds = registries.map(registry => registry.id);
+  const labelFor = (id: string) =>
+    registries.find(registry => registry.id === id)?.label ?? id;
 
   async function syncSelected(): Promise<void> {
     if (inFlight.current || !selected.length) return;
@@ -63,10 +69,11 @@ export function SyncRegistriesDialog(): JSX.Element | null {
     const failed: string[] = [];
     try {
       const results = await Promise.allSettled(
-        selected.map(name => api.syncRegistry(name)),
+        selected.map(registryId => api.syncRegistry(registryId)),
       );
       const errors = results.flatMap((result, index) => {
-        const registry = selected[index];
+        const registryId = selected[index];
+        const registry = labelFor(registryId);
         if (
           result.status === 'fulfilled' &&
           result.value.status === 'completed'
@@ -92,11 +99,11 @@ export function SyncRegistriesDialog(): JSX.Element | null {
             return [t('sync.registryOutcomeUnknown', { registry })];
           }
           if (error.status === 409) {
-            failed.push(registry);
+            failed.push(registryId);
             return [t('sync.registryBusy', { registry })];
           }
         }
-        failed.push(registry);
+        failed.push(registryId);
         return [t('sync.registryFailed', { registry })];
       });
       if (errors.length === 0) {
@@ -104,7 +111,9 @@ export function SyncRegistriesDialog(): JSX.Element | null {
         toastApi.post({
           title:
             selected.length === 1
-              ? t('sync.registryCompleted', { registry: selected[0] })
+              ? t('sync.registryCompleted', {
+                  registry: labelFor(selected[0]),
+                })
               : t('sync.registriesCompleted', {
                   quantity: String(selected.length),
                 }),
@@ -153,21 +162,23 @@ export function SyncRegistriesDialog(): JSX.Element | null {
         <DialogBody>
           <Flex direction="column" gap="3">
             <Text>{t('sync.sourcesDescription')}</Text>
-            {names.length === 0 && <Text>{t('inventory.noRegistries')}</Text>}
-            {names.map(name => (
+            {registryIds.length === 0 && (
+              <Text>{t('inventory.noRegistries')}</Text>
+            )}
+            {registryIds.map(registryId => (
               <Checkbox
-                key={name}
+                key={registryId}
                 isDisabled={pending}
-                isSelected={selected.includes(name)}
+                isSelected={selected.includes(registryId)}
                 onChange={checked =>
                   setSelected(previous =>
                     checked
-                      ? [...previous, name]
-                      : previous.filter(value => value !== name),
+                      ? [...previous, registryId]
+                      : previous.filter(value => value !== registryId),
                   )
                 }
               >
-                {name}
+                {labelFor(registryId)}
               </Checkbox>
             ))}
             <Flex direction="column" gap="1" role="status">
@@ -179,14 +190,14 @@ export function SyncRegistriesDialog(): JSX.Element | null {
           </Flex>
         </DialogBody>
         <DialogFooter>
-          {names.length > 0 && (
+          {registryIds.length > 0 && (
             <Checkbox
               isDisabled={pending}
-              isSelected={selected.length === names.length}
+              isSelected={selected.length === registryIds.length}
               isIndeterminate={
-                selected.length > 0 && selected.length < names.length
+                selected.length > 0 && selected.length < registryIds.length
               }
-              onChange={checked => setSelected(checked ? names : [])}
+              onChange={checked => setSelected(checked ? registryIds : [])}
             >
               {t('sync.selectAll')}
             </Checkbox>

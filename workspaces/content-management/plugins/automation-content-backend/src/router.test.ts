@@ -1,7 +1,10 @@
 import express from 'express';
 import request from 'supertest';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
-import { CredentialRedactor } from '@ansible/automation-content-common';
+import {
+  CredentialRedactor,
+  redactorForConnections,
+} from '@ansible/automation-content-common';
 import {
   type ArtifactListOptions,
   ContentStore,
@@ -958,7 +961,7 @@ describe('manual refresh audit outcomes', () => {
       }));
       const app = await appWith(
         stubDB({
-          getRegistry: () => ({ connection: { name: 'reg' } }) as never,
+          getRegistry: () => ({ connection: { name: 'reg' } } as never),
           pollRegistry,
         }),
         undefined,
@@ -995,7 +998,7 @@ describe('manual refresh audit outcomes', () => {
       }));
       const app = await appWith(
         stubDB({
-          getRegistry: () => ({ connection: { name: 'reg' } }) as never,
+          getRegistry: () => ({ connection: { name: 'reg' } } as never),
           refreshRegistry,
         }),
         undefined,
@@ -1232,6 +1235,41 @@ describe('GET /registries', () => {
     expect(triggerTask).not.toHaveBeenCalled();
   });
 
+  it('shows the configured name and syncs through its public ID when the name matches a credential', async () => {
+    const sharedNameAndPassword = 'same-registry-value';
+    const connection = {
+      name: sharedNameAndPassword,
+      url: 'https://mock.registry',
+      auth: {
+        type: 'basic' as const,
+        username: 'robot',
+        password: sharedNameAndPassword,
+      },
+    };
+    const state = { connection };
+    const refreshRegistry = jest.fn(async () => ({ ok: true, discovered: 1 }));
+    const app = await appWith(
+      stubDB({
+        redactor: redactorForConnections([connection]),
+        listRegistries: () => [state],
+        getRegistry: name =>
+          name === connection.name ? (state as never) : undefined,
+        refreshRegistry,
+      }),
+    );
+
+    const listing = await request(app).get('/registries').expect(200);
+    expect(listing.body.items).toMatchObject([
+      { id: 'registry-ref-1', name: sharedNameAndPassword },
+    ]);
+    expect(listing.body.items[0].name).not.toContain('[REDACTED]');
+
+    await request(app)
+      .post('/registries/registry-ref-1/sync?wait=true')
+      .expect(202);
+    expect(refreshRegistry).toHaveBeenCalledWith(sharedNameAndPassword, false);
+  });
+
   it('returns 503 when the permission service is unavailable', async () => {
     const listRegistries = jest.fn(() => []);
     const app = await appWith(
@@ -1336,7 +1374,10 @@ describe('config validation', () => {
       .send(document([registry(), registry()]));
     expect(res.body.valid).toBe(false);
     expect(res.body.errors).toEqual([
-      { path: 'registries[1].name', message: 'Duplicate registry name: mock' },
+      {
+        path: 'registries[1].name',
+        message: 'Registry names must be unique',
+      },
     ]);
   });
 
@@ -1730,7 +1771,7 @@ describe('configuration boundary', () => {
     expect(res.body.errors).toContainEqual(
       expect.objectContaining({
         path: 'registries[1].name',
-        message: expect.stringContaining('Duplicate'),
+        message: 'Registry names must be unique',
       }),
     );
   });

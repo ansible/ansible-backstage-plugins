@@ -119,6 +119,8 @@ export interface RegistryCapabilities {
 }
 
 export interface Registry {
+  /** Public identifier used by registry sync operations. */
+  id?: string;
   name: string;
   url: string;
   /** When this registry was last read, successfully or not. */
@@ -184,7 +186,7 @@ export interface AutomationContentApi {
   getContentItem(fqcn: string, inArtifact?: string): Promise<ContentItem>;
   /** Schedule an index refresh. */
   syncAll(): Promise<InventorySyncResult>;
-  syncRegistry(name: string): Promise<RegistrySyncResult>;
+  syncRegistry(registryId: string): Promise<RegistrySyncResult>;
   syncEERepository(
     registry: string,
     repository: string,
@@ -216,10 +218,7 @@ export class ContentApiError extends Error {
 }
 
 export class IncompleteEEListError extends Error {
-  constructor(
-    readonly items: ExecutionEnvironment[],
-    cause: unknown,
-  ) {
+  constructor(readonly items: ExecutionEnvironment[], cause: unknown) {
     super('Some execution environments could not be loaded.', { cause });
     this.name = 'IncompleteEEListError';
   }
@@ -291,8 +290,10 @@ export class AutomationContentClient implements AutomationContentApi {
     return this.post('/sync');
   }
 
-  async syncRegistry(name: string): Promise<RegistrySyncResult> {
-    return this.post(`/registries/${encodeURIComponent(name)}/sync?wait=true`);
+  async syncRegistry(registryId: string): Promise<RegistrySyncResult> {
+    return this.post(
+      `/registries/${encodeURIComponent(registryId)}/sync?wait=true`,
+    );
   }
 
   async syncEERepository(

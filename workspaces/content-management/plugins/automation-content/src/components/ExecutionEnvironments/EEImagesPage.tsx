@@ -240,7 +240,7 @@ function EEInventory(): JSX.Element {
     </>
   );
   const registryByName = new Map(
-    registries.value?.items.map(item => [item.name, item]),
+    registries.value?.items.map(item => [item.id ?? item.name, item]),
   );
   function contentsLabel(count?: number): string {
     if (count === undefined) return t('inventory.contentsUnknown');
@@ -409,7 +409,7 @@ function EEInventory(): JSX.Element {
                 allLabel={t('inventory.allSources')}
                 value={registry}
                 options={(registries.value?.items ?? []).map(item => ({
-                  value: item.name,
+                  value: item.id ?? item.name,
                   label: item.name,
                 }))}
                 onChange={value => {

@@ -113,6 +113,7 @@ export const automationContentPlugin = createBackendPlugin({
             scheduler,
             auditor,
             manualSyncEnabled,
+            registryNames: registries.map(({ connection }) => connection.name),
           }),
         );
 
