@@ -58,14 +58,17 @@ For each launch, the backend resolves the **owning organization** of the resourc
 | Job template or workflow job template (JT/WJT) used for the scan or remediation | Exactly one org on Controller                                    | Template org is the **launch org** for that operation                                                                                                                                                                          |
 | **Inventory** used for the launch                                               | Exactly one org on Controller; always explicit in compliance API | Compliance always passes `inventoryId` at launch. Layer 2 must resolve and validate inventory org against template org — see [Reference: template and inventory organization](#reference-template-and-inventory-organization). |
 
-**Layer 2 checks** (after layer 1 passes; before layer 3 / Controller):
+**Layer 2 checks** (after layer 1 passes; before layer 3 launch). Portal **may** call Controller
+**read** APIs (or use equivalent catalog metadata) with the caller’s AAP token to resolve each
+resource’s organization for steps 1 and 4 — distinct from issuing the launch in layer 3.
 
 1. Resolve **launch org** from the JT/WJT used for the operation.
 2. Confirm the caller is a **member** of launch org (Portal org membership resolution).
 3. Ensure Portal **active organization** context is consistent with launch org when the user has multiple memberships (`organizationScope: 'organization'` once [AAP-103178](https://redhat.atlassian.net/browse/AAP-103178) lands).
 4. Resolve org of the **inventory** (and any other launch-scoped Controller objects) and apply the
    pairing rules in [Reference: template and inventory organization](#reference-template-and-inventory-organization).
-5. **Reject** the request (defense in depth) if any step fails, do not call Controller.
+5. **Reject** the request (defense in depth) if any step fails — **do not** issue the Controller
+   **launch** (JT/WJT execute). Validation reads in steps 1 and 4 are expected, not a layer 3 launch.
 
 **Note:** **Layer 2 (Portal organization context)** is the main **implementation gap** on current
 `main`. Until [AAP-103178](https://redhat.atlassian.net/browse/AAP-103178) lands, only layers **1**
@@ -88,10 +91,11 @@ Layer 1 — Portal session and RBAC
   Signed-in user + compliance.scan.launch | compliance.remediate.launch
 
 Layer 2 — Portal organization context
-  Launch org from JT/WJT; user ∈ launch org; active org consistent; inventory org paired (see Reference)
+  (optional Controller reads) launch org from JT/WJT; user ∈ launch org; active org consistent;
+  inventory org paired (see Reference) → reject without launch if mismatch
 
 Layer 3 — AAP Controller RBAC
-  Controller API with user token: execute on JT/WJT + inventory/credential access
+  Controller launch API with user token: execute on JT/WJT + inventory/credential access
   → Success | 403/404 from AAP
 ```
 
@@ -122,10 +126,10 @@ on the template.
 A user may belong to **multiple** organizations. That does **not** permit combining a JT/WJT from
 **Org A** with an inventory from **Org B** in a single compliance launch.
 
-| Choice                                   | Default outcome                                                                                                                                                                |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| JT/WJT in Org A + `inventoryId` in Org A | **Allowed** when layers 1–3 pass: layer 2 has user ∈ Org A and matching active org; layer 3 grants execute on template and inventory.                                          |
-| JT/WJT in Org A + `inventoryId` in Org B | **Rejected by Portal** (HTTP 400 or 403) **before** Controller — even if the user is a member of both orgs and holds `compliance.scan.launch` / `compliance.remediate.launch`. |
+| Choice                                   | Default outcome                                                                                                                                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JT/WJT in Org A + `inventoryId` in Org A | **Allowed** when layers 1–3 pass: layer 2 has user ∈ Org A and matching active org; layer 3 grants execute on template and inventory.                                                     |
+| JT/WJT in Org A + `inventoryId` in Org B | **Rejected by Portal** (HTTP 400 or 403) **before** Controller **launch** — even if the user is a member of both orgs and holds `compliance.scan.launch` / `compliance.remediate.launch`. |
 
 **Rationale:**
 
@@ -157,7 +161,7 @@ org’s template) requires an **explicit product decision and ADR revision**. Un
 
 - Clear split: Portal = **who may try** + **which org context**; AAP = **what they may execute** on Controller.
 - Aligns with AAP’s one-org-per-template model and inventory scoping.
-- Defense in depth: Portal rejects obvious cross-org launches before round-trips to Controller.
+- Defense in depth: Portal rejects obvious cross-org launches before issuing Controller **launch** APIs (validation reads are fine).
 - Ingest path can inherit `organizationId` from launch once [AAP-103178](https://redhat.atlassian.net/browse/AAP-103178) persists org on scans (ADR-010).
 
 ### Negative
