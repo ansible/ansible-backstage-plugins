@@ -78,8 +78,11 @@ client service installation. Their default and alpha entries do not supply the
 AAP client factory.
 
 For dynamic JIT provisioning, the split AAP catalog alpha entry supplies the
-shared root `userProvisionerRef` factory. The deprecated shim default/alpha also
-retain the organization resolver and shared root provisioner. The split default
+shared root `userProvisionerRef` factory. The deprecated shim default/alpha retain the shared root provisioner.
+The AAP backend loader owns organization membership resolution. Upgrade that
+backend and the deprecated catalog artifact in one rollout; mixed versions can
+either lose AAP membership validation or fail with duplicate resolver factories.
+See the [coordinated upgrade and custom resolver instructions](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/aap/plugins/aap-backend/README.md#coordinated-dynamic-upgrade). The split default
 entry does not supply those JIT adapters; source hosts can register them explicitly.
 The user-provisioner module must register its callback, and the catalog must
 connect its provider before JIT requests can succeed. Registration order alone

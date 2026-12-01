@@ -1,5 +1,7 @@
 import {
   createBackendPlugin,
+  createBackendFeatureLoader,
+  createServiceFactory,
   type BackstageCredentials,
 } from '@backstage/backend-plugin-api';
 import {
@@ -7,7 +9,11 @@ import {
   ServiceFactoryTester,
   startTestBackend,
 } from '@backstage/backend-test-utils';
-import { AAPClient, RhaapOrganizationResolver } from '@ansible/aap-node';
+import {
+  AAPClient,
+  ansibleServiceRef,
+  RhaapOrganizationResolver,
+} from '@ansible/aap-node';
 import {
   portalActiveOrganizationServiceRef,
   type ActiveOrganizationResolver,
@@ -102,3 +108,59 @@ it('installs one shared membership resolver without a catalog plugin or source-a
     await backend.stop();
   }
 });
+
+it.each(['before', 'after'])(
+  'keeps the client with a custom resolver loader %s the AAP loader',
+  async order => {
+    const customResolver: ActiveOrganizationResolver = {
+      resolve: jest.fn(async () => 'host-verified-org'),
+    };
+    const hostLoader = createBackendFeatureLoader({
+      loader: function* () {
+        yield createServiceFactory({
+          service: portalActiveOrganizationServiceRef,
+          deps: {},
+          factory: () => customResolver,
+        });
+      },
+    });
+    const probe = createBackendPlugin({
+      pluginId: 'custom-membership-probe',
+      register(reg) {
+        reg.registerInit({
+          deps: {
+            resolver: portalActiveOrganizationServiceRef,
+            client: ansibleServiceRef,
+          },
+          async init({ resolver, client }) {
+            expect(client).toBeInstanceOf(AAPClient);
+            expect(resolver).toBe(customResolver);
+            await expect(resolver.resolve(credentials)).resolves.toBe(
+              'host-verified-org',
+            );
+          },
+        });
+      },
+    });
+    const backend = await startTestBackend({
+      features: [
+        ...(order === 'before'
+          ? [hostLoader, aapBackend]
+          : [aapBackend, hostLoader]),
+        probe,
+        mockServices.rootConfig.factory({
+          data: {
+            ...config,
+            ansible: {
+              rhaap: {
+                ...config.ansible.rhaap,
+                useHostOrganizationResolver: true,
+              },
+            },
+          },
+        }),
+      ],
+    });
+    await backend.stop();
+  },
+);

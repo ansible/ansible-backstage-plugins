@@ -65,7 +65,50 @@ installing the default loader. The legacy catalog `/organization` export remains
 a compatibility adapter, but its package loader no longer registers that factory.
 The source app follows the same package registration as dynamic hosts.
 
-Hosts providing their own trusted membership resolver can install the named
-`ansibleServiceFactory` with their custom organization service factory instead of
-the default loader. Do not install competing explicit factories for the same
-service. The named client factory retains its existing service ID and scope.
+### Coordinated dynamic upgrade
+
+Upgrade `@ansible/aap-backend` and the deprecated catalog shim
+`@ansible/backstage-plugin-catalog-backend-module-rhaap` together, including its
+alpha entry if used. Prepare both artifacts, replace both in the same deployment
+configuration, remove separate legacy resolver registrations, then roll out the
+host once. Keep the previous pair available for rollback. Do not roll out either
+artifact independently.
+
+The mixed versions are unsupported:
+
+- New catalog with old backend: neither loader installs the AAP membership
+  resolver. The generic SDK can fall back to `portal.organization.id`, which
+  does not verify the user's AAP membership. A successful startup is not evidence
+  of a safe upgrade.
+- Old catalog with new backend: both loaders install `portal.active-organization`,
+  and the backend rejects the duplicate service factories during startup.
+
+The same principle applies when replacing a custom resolver owner: change its
+registration and the AAP loader configuration in one rollout.
+
+### Custom resolver in source and dynamic hosts
+
+Source hosts may install the named `ansibleServiceFactory` with their own trusted
+organization service factory instead of the default loader. Stock RHDH dynamic
+loading selects the default export, so it cannot use that named-export example.
+
+For RHDH, keep the AAP backend dynamic artifact enabled and configure:
+
+```yaml
+ansible:
+  rhaap:
+    useHostOrganizationResolver: true
+```
+
+In the same rollout, install a separate backend artifact whose default feature
+loader supplies exactly one root-scoped `portalActiveOrganizationServiceRef`
+factory from `@ansible/portal-plugin-node`. The host implementation must verify
+membership and deny access when verification fails. With this option, the AAP
+backend still registers `ansibleServiceFactory` but does not register its own
+organization resolver, regardless of loader order. The default is `false` and
+installs the AAP membership resolver.
+
+Do not enable this option without the custom resolver artifact. The SDK's
+configured-organization fallback is not a substitute for trusted membership
+verification. Do not disable the whole AAP backend artifact: consumers still need
+its client factory. Embedding the host resolver's library does not register it.

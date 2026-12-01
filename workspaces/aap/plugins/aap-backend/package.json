@@ -43,6 +43,8 @@
     "dist",
     "dist-dynamic/*.*",
     "dist-dynamic/dist/**",
-    "src/**/*.d.ts"
-  ]
+    "src/**/*.d.ts",
+    "config.d.ts"
+  ],
+  "configSchema": "config.d.ts"
 }

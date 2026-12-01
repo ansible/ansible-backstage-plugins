@@ -1,4 +1,7 @@
-import { createBackendFeatureLoader } from '@backstage/backend-plugin-api';
+import {
+  coreServices,
+  createBackendFeatureLoader,
+} from '@backstage/backend-plugin-api';
 import { ansibleServiceFactory } from './service';
 import { rhaapOrganizationServiceFactory } from './organization';
 
@@ -7,8 +10,13 @@ export { rhaapOrganizationServiceFactory } from './organization';
 
 /** Install AAP client and trusted organization membership services together. */
 export default createBackendFeatureLoader({
-  loader: function* loadAapServices() {
+  deps: { config: coreServices.rootConfig },
+  loader: function* loadAapServices({ config }) {
     yield ansibleServiceFactory;
-    yield rhaapOrganizationServiceFactory;
+    if (
+      !config.getOptionalBoolean('ansible.rhaap.useHostOrganizationResolver')
+    ) {
+      yield rhaapOrganizationServiceFactory;
+    }
   },
 });
