@@ -11,6 +11,7 @@
   },
   "sideEffects": false,
   "dependencies": {
+    "@ansible/portal-extension-common": "workspace:^",
     "@ansible/portal-plugin-node": "workspace:^",
     "@backstage/backend-plugin-api": "1.10.0",
     "@backstage/catalog-model": "1.10.2",

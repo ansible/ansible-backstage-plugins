@@ -8,7 +8,6 @@ import {
   type CatalogModuleSlice,
 } from '@ansible/backstage-rhaap-common/catalog';
 import { catalogModuleRhaap } from './module';
-import { rhaapOrganizationServiceFactory } from './rhaapOrganizationResolver';
 
 /**
  * The rhaap backend module for the catalog plugin.
@@ -34,7 +33,6 @@ export function createRouter(
 /** Install @ansible/aap-backend explicitly; this loader keeps the catalog and JIT adapters. */
 const catalogFeatureLoader = createBackendFeatureLoader({
   loader: function* () {
-    yield rhaapOrganizationServiceFactory;
     yield createServiceFactory({
       service: userProvisionerRef,
       deps: {},

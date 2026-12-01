@@ -1,15 +1,14 @@
-export type SourceVersionDetail = {
+/** Collection data consumed by Content Development authoring flows. */
+export type AuthoringSourceVersion = {
   source?: string;
   ref: string;
   version: string | null;
   label: string;
-  name?: string;
 };
 
-export type Collections = {
+export type AuthoringCollection = {
   name: string;
-  id?: number;
-  versions?: SourceVersionDetail[];
+  versions?: AuthoringSourceVersion[];
   sources?: string[];
   sourceVersions?: Record<string, string[]>;
 };

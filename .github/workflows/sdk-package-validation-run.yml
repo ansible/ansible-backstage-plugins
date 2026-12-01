@@ -41,7 +41,7 @@ jobs:
       - name: Build, pack, audit, and exercise isolated consumers
         env:
           SDK_VALIDATION_DIR: ${{ runner.temp }}/sdk-package-validation
-        run: yarn validate:sdk-packages
+        run: yarn validate:sdk-packages --host-integration
       - name: Generate an SBOM for each archive
         env:
           SDK_VALIDATION_DIR: ${{ runner.temp }}/sdk-package-validation

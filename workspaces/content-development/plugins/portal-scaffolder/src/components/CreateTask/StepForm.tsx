@@ -13,6 +13,7 @@ import {
 import { useOutlet } from 'react-router-dom';
 import {
   mergeScaffolderFields,
+  rhAapAuthApiRef,
   useScaffolderFields,
 } from '@ansible/portal-extension-api';
 import { useApi, useApiHolder } from '@backstage/core-plugin-api';
@@ -35,7 +36,6 @@ import {
   TableRow,
   Typography,
 } from '@material-ui/core';
-import { rhAapAuthApiRef } from '@ansible/aap-app-auth';
 import { formExtraFields } from './formExtraFields';
 import { findUnavailableFields } from './findUnavailableFields';
 import {

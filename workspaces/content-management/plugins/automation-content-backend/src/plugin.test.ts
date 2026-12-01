@@ -21,6 +21,7 @@ import {
   startTestBackend,
 } from '@backstage/backend-test-utils';
 import { MockRegistry } from '@ansible/automation-content-common';
+import { automationContentPermissions } from '@ansible/automation-content-common/permissions';
 import { automationContentPlugin } from './plugin';
 
 /** Servers and backends started by a test, closed even when the test fails. */
@@ -83,6 +84,7 @@ async function startBackend(
   registryUrl: string,
   grantedPermissions: string[] = ['ansible.content.sync'],
   manualSyncEnabled?: boolean,
+  permissionsRegistry = mockServices.permissionsRegistry.mock(),
 ) {
   const permissions = mockServices.permissions.mock();
   permissions.authorize.mockImplementation(async queries =>
@@ -96,6 +98,7 @@ async function startBackend(
     features: [
       automationContentPlugin,
       permissions.factory,
+      permissionsRegistry.factory,
       // The mock httpAuth treats anonymous requests as the default mock user,
       // which would make the barrier invisible; `none` is the honest default
       // for a request that arrives carrying no credentials at all.
@@ -134,6 +137,21 @@ async function startBackend(
 }
 
 describe('the sign-in barrier at the plugin boundary', () => {
+  it('registers the permissions owned by Content Management', async () => {
+    const served = await serveRegistry();
+    const permissionsRegistry = mockServices.permissionsRegistry.mock();
+    await startBackend(
+      served.url,
+      ['ansible.content.sync'],
+      undefined,
+      permissionsRegistry,
+    );
+
+    expect(permissionsRegistry.addPermissions).toHaveBeenCalledWith(
+      automationContentPermissions,
+    );
+  });
+
   it('turns an anonymous global sync away before any registry work starts', async () => {
     const served = await serveRegistry();
     const backend = await startBackend(served.url);

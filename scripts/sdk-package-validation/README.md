@@ -28,6 +28,27 @@ ranges, and exercises backend health reporting and backend feature imports.
 Internal dependencies use local tarball resolutions because the packages are not
 published yet. This does not test registry availability or publication order.
 
+## External host checks
+
+Run the same host checks used by source CI with:
+
+```bash
+yarn validate:sdk-packages --host-integration
+```
+
+This mode checks that Portal runtime imports are declared even when a sibling
+tarball makes them available in the consumer. The external component fixture
+renders a Scaffolder field and runs a catalog action through the native host
+APIs. It checks absent and duplicate fields and permission denial. The backend
+fixture loads the clean operations export's generated alpha entry and checks
+shared provider registration, duplicate IDs and startup failure without the
+required factory. The Portal frontend export's federation manifest, alpha
+exposure and referenced assets are checked separately.
+
+The report records both dynamic export hashes and the Backstage and exporter
+versions. The component checks use jsdom and the backend uses Backstage's test
+host. RHDH deployment and browser federation are separate validation surfaces.
+
 ## Output
 
 The command prints the temporary directory containing archives, per-step logs,
