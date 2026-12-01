@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
 import OpenInNewIcon from '@material-ui/icons/OpenInNew';
 import { CatalogSyncHeader } from '../common';
 import type { SyncProgressEntry } from '../common';
@@ -27,6 +28,7 @@ export const TemplatesPageHeaderSection = ({
     title="Templates"
     tooltip={TEMPLATE_TOOLTIP}
     description={TEMPLATE_DESCRIPTION}
+    icon={<AddCircleOutlineIcon data-testid="templates-header-icon" />}
     onSyncClick={onSyncClick}
     syncDisabled={syncDisabled}
     syncDisabledReason={syncDisabledReason}

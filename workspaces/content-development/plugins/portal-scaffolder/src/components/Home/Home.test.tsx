@@ -235,12 +235,17 @@ describe('self-service', () => {
       facetsFromEntityRefs(entityRefs, tags),
     );
     await render(<HomeComponent />);
-    expect(screen.getByText('Templates', { exact: true })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Templates' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Templates' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Tasks' })).toBeInTheDocument();
     expect(screen.getByText('Add Template')).toBeInTheDocument();
     expect(screen.getByText('Personal')).toBeInTheDocument();
     expect(screen.getByText('Categories')).toBeInTheDocument();
     expect(screen.getByText('Tags')).toBeInTheDocument();
-    expect(screen.getByText('Owner')).toBeInTheDocument();
+    // Owner filter removed — no AAP ownership mapping (Deliverables Q3).
+    expect(screen.queryByText('Owner')).not.toBeInTheDocument();
     // load wizard card (wait for facets + queryEntities to settle)
     await waitFor(() => {
       expect(screen.getByText('service')).toBeInTheDocument();

@@ -22,6 +22,7 @@ import {
 } from '../../controllerTemplateSource';
 import { rootRouteRef } from '../../../routes';
 
+/** No Tech Docs / Author / Owners on card (Desired UI; L2 metadata drop). */
 export function WizardCard({
   template,
   controllerSource,

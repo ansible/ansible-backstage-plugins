@@ -14,7 +14,6 @@ import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/
 import {
   CatalogFilterLayout,
   EntityKindPicker,
-  EntityOwnerPicker,
   EntitySearchBar,
   UserListPicker,
 } from '@backstage/plugin-catalog-react';
@@ -52,6 +51,7 @@ import {
   invalidateTemplatesCatalog,
 } from './templatesCatalog';
 import { ControllerTemplateGuidance } from './ControllerTemplateGuidance';
+import { TemplatesChromeTabs } from './TemplatesChromeTabs';
 import { TemplatesPageHeaderSection } from './TemplatesPageHeaderSection';
 
 /** When the first post sync AAP list matches pre sync, a second fetch may still be stale, wait before retrying. */
@@ -125,6 +125,7 @@ function HomeCatalogPanel({
           </div>
           <EntityKindPicker initialFilter="template" hidden />
           <div data-testid="user-picker-container">
+            {/* Owned omitted: no AAP ownership mapping (Deliverables Q3 / Tanwi). */}
             <UserListPicker
               initialFilter="all"
               availableFilters={['all', 'starred']}
@@ -139,7 +140,6 @@ function HomeCatalogPanel({
             selectedSources={selectedSources}
             onSourceChange={onSourceChange}
           />
-          <EntityOwnerPicker />
         </CatalogFilterLayout.Filters>
         <CatalogFilterLayout.Content>
           <TemplateGrid
@@ -615,6 +615,7 @@ export const HomeComponent = () => {
             ) : undefined
           }
         />
+        <TemplatesChromeTabs />
         <Snackbar
           anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
           open={controllerSnackbar.status === 'error'}

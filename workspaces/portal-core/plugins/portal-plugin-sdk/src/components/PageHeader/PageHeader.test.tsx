@@ -37,6 +37,20 @@ describe('PageHeader', () => {
     expect(onConvert).toHaveBeenCalledTimes(1);
   });
 
+  it('renders an optional leading icon beside the title', () => {
+    render(
+      <PageHeader
+        title="Templates"
+        icon={<span data-testid="plugin-icon">icon</span>}
+      />,
+    );
+
+    expect(screen.getByTestId('plugin-icon')).toBeVisible();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Templates' }),
+    ).toBeVisible();
+  });
+
   it('makes optional help available to keyboard users', async () => {
     render(
       <PageHeader title="Conversions" tooltip="About source conversion" />,

@@ -45,6 +45,14 @@ describe('TemplatesPageHeaderSection', () => {
     expect(screen.getByText('Templates')).toBeInTheDocument();
   });
 
+  it('renders plugin header icon beside the title', () => {
+    renderWithTheme(
+      <TemplatesPageHeaderSection onSyncClick={mockOnSyncClick} />,
+    );
+
+    expect(screen.getByTestId('templates-header-icon')).toBeInTheDocument();
+  });
+
   it('renders description', () => {
     renderWithTheme(
       <TemplatesPageHeaderSection onSyncClick={mockOnSyncClick} />,
