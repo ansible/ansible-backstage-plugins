@@ -34,7 +34,12 @@ export {
   legacyRootPublishesAapIdentity,
 } from '@ansible/aap-node';
 
-import type { CatalogModuleSlice } from './sliceGuard';
+type CatalogModuleSlice =
+  | 'all'
+  | 'aap'
+  | 'content'
+  | 'content-contributor'
+  | 'ee';
 
 export const CATALOG_PROVIDERS_CONTENT = 'catalog.providers.content';
 

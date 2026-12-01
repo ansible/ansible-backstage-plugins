@@ -1,5 +1,5 @@
 import { Entity } from '@backstage/catalog-model';
-import { compareVersions } from '@ansible/aap-common/constants';
+import { compareVersions } from '@ansible/portal-extension-common';
 
 export { compareVersions };
 

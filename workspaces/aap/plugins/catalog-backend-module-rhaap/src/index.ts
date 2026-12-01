@@ -6,7 +6,7 @@ import { userProvisionerRef, UserProvisioner } from '@ansible/aap-node';
 import {
   createRouter as createSharedRouter,
   type CatalogModuleSlice,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from '@ansible/backstage-plugin-catalog-backend-module-aap';
 import { catalogModuleRhaap } from './module';
 
 /**
@@ -16,12 +16,12 @@ import { catalogModuleRhaap } from './module';
  */
 
 export { catalogModuleRhaap };
-export { createCatalogModule } from '@ansible/backstage-rhaap-common/catalog';
+export { createCatalogModule } from '@ansible/backstage-plugin-catalog-backend-module-aap';
 
 /** Backward-compatible wrapper: defaults `slice` to `'all'` for legacy callers. */
 export function createRouter(
   options: Omit<Parameters<typeof createSharedRouter>[0], 'slice'> & {
-    slice?: CatalogModuleSlice;
+    slice?: Extract<CatalogModuleSlice, 'aap' | 'all'>;
   },
 ): Promise<import('express').Router> {
   return createSharedRouter({

@@ -14,7 +14,7 @@ import {
   isAapMultiOrgEnabled,
   legacyRootPublishesAapIdentity,
   runWithCatalogProvidersConfigRoot,
-} from './catalogProviderConfig';
+} from '@ansible/backstage-rhaap-common/catalog';
 import { readAapApiEntityConfigs } from './providers/config';
 
 describe('catalogProviderConfig', () => {

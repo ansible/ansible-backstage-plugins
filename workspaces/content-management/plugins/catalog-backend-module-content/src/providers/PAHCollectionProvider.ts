@@ -10,13 +10,13 @@ import {
 } from '@backstage/plugin-catalog-node';
 import type { Config } from '@backstage/config';
 
+import { pahCollectionParser } from './ansible-collections/entityParser';
+import { stampLatestVersionAnnotations } from './versionUtils';
 import {
-  pahCollectionParser,
-  readAapApiEntityConfigs,
-  stampLatestVersionAnnotations,
-  type AapConfig,
+  readPahProviderConfigs,
+  type PAHProviderConfig,
   type PAHRepositoryConfig,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from '../pah/config';
 import { InputError, isError } from '@backstage/errors';
 import type { PAHService } from '../pah/PAHClient';
 import { Entity } from '@backstage/catalog-model';
@@ -51,7 +51,7 @@ export class PAHCollectionProvider implements EntityProvider {
     },
   ): PAHCollectionProvider[] {
     const { logger } = options;
-    const providerConfigs = readAapApiEntityConfigs(config, this.syncEntity);
+    const providerConfigs = readPahProviderConfigs(config);
 
     // Only use the first providerConfig (with unique authEnv/configId)
     // PAH collections are shared across environments, so we only need one provider per repository
@@ -102,7 +102,7 @@ export class PAHCollectionProvider implements EntityProvider {
   }
 
   private constructor(
-    config: AapConfig,
+    config: PAHProviderConfig,
     pahRepository: PAHRepositoryConfig,
     logger: LoggerService,
     taskRunner: SchedulerServiceTaskRunner,

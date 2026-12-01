@@ -8,7 +8,7 @@ import {
   aapJobTemplateParser,
   scmCollectionParser,
   repositoryParser,
-} from './entityParser';
+} from './__testUtils__/catalogOwnerTestSupport';
 import {
   ANNOTATION_LOCATION,
   ANNOTATION_ORIGIN_LOCATION,
@@ -20,11 +20,11 @@ import {
   IJobTemplate,
   ISurvey,
 } from '@ansible/aap-common';
-import type { RepositoryInfo } from '@ansible/backstage-rhaap-common';
+import type { RepositoryInfo } from '@ansible/portal-plugin-node';
 import type {
   DiscoveredGalaxyFile,
   AnsibleGitContentsSourceConfig,
-} from './types';
+} from './__testUtils__/catalogOwnerTestSupport';
 
 describe('entityParser', () => {
   beforeEach(() => {

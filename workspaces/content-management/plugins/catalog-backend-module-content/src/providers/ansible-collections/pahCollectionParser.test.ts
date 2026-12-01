@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import type { Collection } from '@ansible/content-model';
-import { pahCollectionParser } from '@ansible/backstage-rhaap-common/catalog';
+import { pahCollectionParser } from './entityParser';
 
 describe('pahCollectionParser', () => {
   const baseUrl = 'https://pah.example.com';

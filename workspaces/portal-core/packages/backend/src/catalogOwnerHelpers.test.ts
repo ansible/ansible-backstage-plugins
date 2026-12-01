@@ -5,8 +5,8 @@ const mockGetPipelines = jest.fn();
 const mockTriggerPipeline = jest.fn();
 const mockDispatchActionsWorkflow = jest.fn();
 
-jest.mock('@ansible/backstage-rhaap-common', () => {
-  const actual = jest.requireActual('@ansible/backstage-rhaap-common');
+jest.mock('@ansible/portal-plugin-node', () => {
+  const actual = jest.requireActual('@ansible/portal-plugin-node');
   return {
     ...actual,
     GitlabClient: jest.fn().mockImplementation(() => ({
@@ -67,10 +67,10 @@ import {
   validateGitLabHost,
   dispatchEeBuildGitlab,
   handleEeBuildDispatch,
-} from './helpers';
-import type { ResolvedEeEntity } from './helpers';
+} from './__testUtils__/catalogOwnerTestSupport';
+import type { ResolvedEeEntity } from './__testUtils__/catalogOwnerTestSupport';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
-import type { ContentAnsibleGitContentsProvider } from './contentProviderContracts';
+import type { ContentAnsibleGitContentsProvider } from './__testUtils__/catalogOwnerTestSupport';
 
 describe('helpers', () => {
   beforeEach(() => {

@@ -1,5 +1,7 @@
-jest.mock('@ansible/backstage-rhaap-common/catalog', () => {
-  const actual = jest.requireActual('@ansible/backstage-rhaap-common/catalog');
+jest.mock('@ansible/backstage-plugin-catalog-backend-module-aap', () => {
+  const actual = jest.requireActual(
+    '@ansible/backstage-plugin-catalog-backend-module-aap',
+  );
   return {
     ...actual,
     createRouter: jest.fn(async () => 'shared-router'),
@@ -8,7 +10,7 @@ jest.mock('@ansible/backstage-rhaap-common/catalog', () => {
 
 import aapBackend, { ansibleServiceFactory } from '@ansible/aap-backend';
 import { userProvisionerRef } from '@ansible/aap-node';
-import { createRouter as createSharedRouter } from '@ansible/backstage-rhaap-common/catalog';
+import { createRouter as createSharedRouter } from '@ansible/backstage-plugin-catalog-backend-module-aap';
 import { mockServices, startTestBackend } from '@backstage/backend-test-utils';
 import {
   type BackendFeature,
@@ -18,7 +20,7 @@ import {
 } from '@backstage/backend-plugin-api';
 import catalogPlugin from '@backstage/plugin-catalog-backend';
 import { signalsServiceRef } from '@backstage/plugin-signals-node';
-import { resetCatalogModuleSliceGuardForTests } from '@ansible/backstage-rhaap-common/catalog';
+import { resetCatalogModuleSliceGuardForTests } from '@ansible/backstage-plugin-catalog-backend-module-aap';
 
 import {
   ConfiguredOrganizationResolver,

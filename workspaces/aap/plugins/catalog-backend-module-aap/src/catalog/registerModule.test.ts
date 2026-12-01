@@ -17,7 +17,6 @@ import { AAPJobTemplateProvider } from './providers/AAPJobTemplateProvider';
 import { createCatalogModule } from './registerModule';
 import { MOCK_CONFIG } from './mock';
 import { resetCatalogModuleSliceGuardForTests } from './sliceGuard';
-import type { ContentCatalogRegistration } from './contentProviderContracts';
 
 const mockSignalsServiceFactory = createServiceFactory({
   service: signalsServiceRef,
@@ -60,20 +59,6 @@ jest.mock('./router', () => ({
   ),
 }));
 
-jest.mock('./EERegistrationLock', () => ({
-  createEERegistrationLock: jest.fn(
-    () => async (_ref: string, op: any) =>
-      op({
-        assertLockHeld: () => undefined,
-        beginMutation: async () => undefined,
-        beginRegistrationMutation: async () => undefined,
-        completeRegistration: async () => undefined,
-        clearRegistration: async () => undefined,
-        registrationState: 'none',
-      }),
-  ),
-}));
-
 const splitBackendConfig = mockServices.rootConfig.factory({
   data: {
     ansible: {
@@ -94,19 +79,6 @@ const splitBackendConfig = mockServices.rootConfig.factory({
     },
   },
 });
-
-const mockContentRegistration: ContentCatalogRegistration = {
-  createProviders: jest.fn(async () => ({
-    eeEntityProvider: {
-      getProviderName: () => 'EEEntityProvider',
-      connect: async () => undefined,
-      registerExecutionEnvironment: async () => undefined,
-      unregisterExecutionEnvironment: async () => undefined,
-    },
-    pahCollectionProviders: [],
-    ansibleGitContentsProviders: [],
-  })),
-};
 
 describe('createCatalogModule', () => {
   beforeEach(() => {
@@ -129,86 +101,6 @@ describe('createCatalogModule', () => {
       expect(backend.server.listening).toBe(true);
       expect(mockSetAapSignals).toHaveBeenCalled();
       expect(mockSetJobSignals).toHaveBeenCalled();
-    } finally {
-      await backend.stop();
-    }
-  });
-
-  it('starts a content slice when registration is provided', async () => {
-    const backend = await startTestBackend({
-      features: [
-        catalogPlugin,
-        createCatalogModule({
-          moduleId: 'content',
-          slice: 'content',
-          contentCatalogRegistration: mockContentRegistration,
-        }),
-        aapBackend,
-        mockSignalsServiceFactory,
-        splitBackendConfig,
-      ],
-    });
-
-    try {
-      expect(backend.server.listening).toBe(true);
-      expect(mockContentRegistration.createProviders).toHaveBeenCalled();
-    } finally {
-      await backend.stop();
-    }
-  });
-
-  it('throws when a content slice is missing registration', async () => {
-    await expect(
-      startTestBackend({
-        features: [
-          catalogPlugin,
-          createCatalogModule({ moduleId: 'content', slice: 'content' }),
-          aapBackend,
-          mockSignalsServiceFactory,
-          splitBackendConfig,
-        ],
-      }),
-    ).rejects.toThrow(/Content slice requires contentCatalogRegistration/);
-  });
-
-  it('starts an EE-only slice without content providers', async () => {
-    const backend = await startTestBackend({
-      features: [
-        catalogPlugin,
-        createCatalogModule({ moduleId: 'ee', slice: 'ee' }),
-        aapBackend,
-        mockSignalsServiceFactory,
-        splitBackendConfig,
-      ],
-    });
-
-    try {
-      expect(backend.server.listening).toBe(true);
-      expect(mockContentRegistration.createProviders).not.toHaveBeenCalled();
-    } finally {
-      await backend.stop();
-    }
-  });
-
-  it('starts the deprecated rhaap shim with content registration', async () => {
-    const backend = await startTestBackend({
-      features: [
-        catalogPlugin,
-        createCatalogModule({
-          moduleId: 'rhaap',
-          slice: 'all',
-          deprecated: true,
-          contentCatalogRegistration: mockContentRegistration,
-        }),
-        aapBackend,
-        mockSignalsServiceFactory,
-        splitBackendConfig,
-      ],
-    });
-
-    try {
-      expect(backend.server.listening).toBe(true);
-      expect(mockContentRegistration.createProviders).toHaveBeenCalled();
     } finally {
       await backend.stop();
     }
@@ -259,7 +151,6 @@ describe('createCatalogModule', () => {
             createCatalogModule({
               moduleId: 'rhaap',
               slice: 'all',
-              contentCatalogRegistration: mockContentRegistration,
             }),
             aapBackend,
             mockSignalsServiceFactory,
@@ -277,7 +168,6 @@ describe('createCatalogModule', () => {
           ],
         }),
       ).rejects.toThrow(/content requires catalog-backend-module-content/);
-      expect(mockContentRegistration.createProviders).not.toHaveBeenCalled();
     },
   );
 
@@ -289,7 +179,6 @@ describe('createCatalogModule', () => {
           createCatalogModule({
             moduleId: 'rhaap',
             slice: 'all',
-            contentCatalogRegistration: mockContentRegistration,
           }),
           aapBackend,
           mockSignalsServiceFactory,
@@ -313,42 +202,6 @@ describe('createCatalogModule', () => {
       }),
     ).rejects.toThrow(/shim cannot publish identity sync/);
     expect(AAPEntityProvider.fromConfig).not.toHaveBeenCalled();
-  });
-
-  it('allows the split content module with leftover legacy configuration', async () => {
-    const backend = await startTestBackend({
-      features: [
-        catalogPlugin,
-        createCatalogModule({
-          moduleId: 'content',
-          slice: 'content',
-          contentCatalogRegistration: mockContentRegistration,
-        }),
-        aapBackend,
-        mockSignalsServiceFactory,
-        mockServices.rootConfig.factory({
-          data: {
-            ansible: {
-              rhaap: {
-                baseUrl: 'https://aap.example.test',
-                token: 'test-token',
-              },
-            },
-            catalog: {
-              providers: {
-                content: { development: {} },
-                rhaap: { legacy: {} },
-              },
-            },
-          },
-        }),
-      ],
-    });
-    try {
-      expect(mockContentRegistration.createProviders).toHaveBeenCalled();
-    } finally {
-      await backend.stop();
-    }
   });
 
   it('registers AAP entity providers from catalog.providers.aap with rhaap fallback', async () => {

@@ -20,8 +20,8 @@
 const mockGetPipelines = jest.fn();
 const mockTriggerPipeline = jest.fn();
 
-jest.mock('@ansible/backstage-rhaap-common', () => {
-  const actual = jest.requireActual('@ansible/backstage-rhaap-common');
+jest.mock('@ansible/portal-plugin-node', () => {
+  const actual = jest.requireActual('@ansible/portal-plugin-node');
   const {
     ScmIntegrations,
     DefaultGithubCredentialsProvider,
@@ -62,16 +62,14 @@ jest.mock('@ansible/backstage-rhaap-common', () => {
 
 import express from 'express';
 import request from 'supertest';
-import { createRouter as createRouterImplementation } from './router';
-import type { EERegistrationLock } from './EERegistrationLock';
-import { clearCIActivityCache } from './helpers';
-import { AAPEntityProvider } from './providers/AAPEntityProvider';
-import { AAPJobTemplateProvider } from './providers/AAPJobTemplateProvider';
+import { createRouter } from './__testUtils__/catalogOwnerTestSupport';
+import { clearCIActivityCache } from './__testUtils__/catalogOwnerTestSupport';
+import { AAPEntityProvider } from './__testUtils__/catalogOwnerTestSupport';
+import { AAPJobTemplateProvider } from './__testUtils__/catalogOwnerTestSupport';
 import type {
   ContentAnsibleGitContentsProvider,
-  ContentEeEntityProvider,
   ContentPahCollectionProvider,
-} from './contentProviderContracts';
+} from './__testUtils__/catalogOwnerTestSupport';
 import {
   LoggerService,
   HttpAuthService,
@@ -85,27 +83,6 @@ import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { CatalogClient } from '@backstage/catalog-client';
 import { ConfigReader } from '@backstage/config';
 import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
-
-type TestRouterOptions = Omit<
-  Parameters<typeof createRouterImplementation>[0],
-  'withEERegistrationLock'
-> & { withEERegistrationLock?: EERegistrationLock };
-
-const createRouter = (options: TestRouterOptions) =>
-  createRouterImplementation({
-    ...options,
-    withEERegistrationLock:
-      options.withEERegistrationLock ??
-      ((_entityRef, operation) =>
-        operation({
-          assertLockHeld: () => {},
-          beginMutation: async () => {},
-          beginRegistrationMutation: async () => {},
-          completeRegistration: async () => {},
-          clearRegistration: async () => {},
-          registrationState: 'none',
-        })),
-  });
 
 function createMockGitContentsProvider(
   overrides: {
@@ -138,7 +115,6 @@ describe('createRouter', () => {
   let mockScheduler: jest.Mocked<SchedulerService>;
   let mockAAPEntityProvider: jest.Mocked<AAPEntityProvider>;
   let mockJobTemplateProvider: jest.Mocked<AAPJobTemplateProvider>;
-  let mockContentEeEntityProvider: jest.Mocked<ContentEeEntityProvider>;
   let mockPAHCollectionProvider: jest.Mocked<ContentPahCollectionProvider>;
   let mockHttpAuth: jest.Mocked<HttpAuthService>;
   let mockUserInfo: jest.Mocked<UserInfoService>;
@@ -202,13 +178,6 @@ describe('createRouter', () => {
       getIsSyncing: jest.fn().mockReturnValue(false),
       getTaskId: jest.fn().mockReturnValue('AAPJobTemplateProvider:test:run'),
     } as unknown as jest.Mocked<AAPJobTemplateProvider>;
-
-    mockContentEeEntityProvider = {
-      registerExecutionEnvironment: jest.fn(),
-      unregisterExecutionEnvironment: jest.fn(),
-      getProviderName: jest.fn().mockReturnValue('EEEntityProvider:test'),
-      connect: jest.fn(),
-    } as unknown as jest.Mocked<ContentEeEntityProvider>;
 
     mockPAHCollectionProvider = {
       run: jest.fn(),
@@ -287,7 +256,6 @@ describe('createRouter', () => {
       scheduler: mockScheduler,
       aapEntityProvider: mockAAPEntityProvider,
       jobTemplateProvider: mockJobTemplateProvider,
-      eeEntityProvider: mockContentEeEntityProvider,
       pahCollectionProviders: [mockPAHCollectionProvider],
       httpAuth: mockHttpAuth,
       userInfo: mockUserInfo,
@@ -304,6 +272,38 @@ describe('createRouter', () => {
     jest.clearAllMocks();
   });
 
+  it.each([
+    '',
+    '?aap_entities=true',
+    '?ansible_contents=true',
+    '?aap_entities=true&ansible_contents=true',
+  ])(
+    'preserves combined status with the split owner routers: %s',
+    async query => {
+      const router = await createRouter(
+        {
+          slice: 'split',
+          logger: mockLogger,
+          config: mockConfig,
+          scheduler: mockScheduler,
+          aapEntityProvider: mockAAPEntityProvider,
+          jobTemplateProvider: mockJobTemplateProvider,
+          pahCollectionProviders: [mockPAHCollectionProvider],
+          ansibleGitContentsProviders: [],
+          httpAuth: mockHttpAuth,
+          userInfo: mockUserInfo,
+          auth: mockAuth,
+          catalogClient: mockCatalogClient,
+          permissions: mockPermissions,
+        },
+        true,
+      );
+      const path = `/ansible/sync/status${query}`;
+      const { body } = await request(app).get(path).expect(200);
+      await request(express().use(router)).get(path).expect(200, body);
+    },
+  );
+
   describe('slice isolation', () => {
     /** Helper to build a router with the given slice. */
     async function buildSliceApp(slice: 'aap' | 'content' | 'ee') {
@@ -314,7 +314,6 @@ describe('createRouter', () => {
         scheduler: mockScheduler,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [mockPAHCollectionProvider],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -494,7 +493,6 @@ describe('createRouter', () => {
           config: mockConfig,
           aapEntityProvider: mockAAPEntityProvider,
           jobTemplateProvider: mockJobTemplateProvider,
-          eeEntityProvider: mockContentEeEntityProvider,
           pahCollectionProviders: [mockPAHCollectionProvider],
           httpAuth: mockHttpAuth,
           userInfo: mockUserInfo,
@@ -1234,7 +1232,6 @@ describe('createRouter', () => {
         config: configNoGitlab,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -1281,7 +1278,6 @@ describe('createRouter', () => {
         config: configWithoutToken,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -1563,7 +1559,6 @@ describe('createRouter', () => {
         config: configWithSkipTls,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -1581,7 +1576,7 @@ describe('createRouter', () => {
         data: [],
       });
 
-      const { GitlabClient } = require('@ansible/backstage-rhaap-common');
+      const { GitlabClient } = require('@ansible/portal-plugin-node');
 
       await request(appWithSkipTls)
         .post('/ansible/git/ci-activity')
@@ -1612,7 +1607,7 @@ describe('createRouter', () => {
         data: [],
       });
 
-      const { GitlabClient } = require('@ansible/backstage-rhaap-common');
+      const { GitlabClient } = require('@ansible/portal-plugin-node');
 
       await request(app)
         .post('/ansible/git/ci-activity')
@@ -1655,7 +1650,6 @@ describe('createRouter', () => {
         config: configWithApiBase,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -1673,7 +1667,7 @@ describe('createRouter', () => {
         data: [],
       });
 
-      const { GitlabClient } = require('@ansible/backstage-rhaap-common');
+      const { GitlabClient } = require('@ansible/portal-plugin-node');
 
       await request(appWithApiBase)
         .post('/ansible/git/ci-activity')
@@ -1704,7 +1698,7 @@ describe('createRouter', () => {
         data: [],
       });
 
-      const { GitlabClient } = require('@ansible/backstage-rhaap-common');
+      const { GitlabClient } = require('@ansible/portal-plugin-node');
 
       await request(app)
         .post('/ansible/git/ci-activity')
@@ -1921,7 +1915,6 @@ describe('createRouter', () => {
         config: configNoGithub,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -1958,7 +1951,6 @@ describe('createRouter', () => {
         config: configWithoutToken,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -2001,7 +1993,6 @@ describe('createRouter', () => {
         config: configWithGitHub,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -2062,7 +2053,6 @@ describe('createRouter', () => {
         config: configWithGitHub,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -2123,7 +2113,6 @@ describe('createRouter', () => {
         config: configWithGitHub,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -2173,7 +2162,6 @@ describe('createRouter', () => {
         config: configWithGitHub,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -2226,7 +2214,6 @@ describe('createRouter', () => {
         config: configWithGitHub,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -2285,7 +2272,6 @@ describe('createRouter', () => {
         config: configWithGHE,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -2638,7 +2624,6 @@ describe('createRouter', () => {
           config: mockConfig,
           aapEntityProvider: mockAAPEntityProvider,
           jobTemplateProvider: mockJobTemplateProvider,
-          eeEntityProvider: mockContentEeEntityProvider,
           pahCollectionProviders: [],
           httpAuth: mockHttpAuth,
           userInfo: mockUserInfo,
@@ -2681,7 +2666,6 @@ describe('createRouter', () => {
           config: mockConfig,
           aapEntityProvider: mockAAPEntityProvider,
           jobTemplateProvider: mockJobTemplateProvider,
-          eeEntityProvider: mockContentEeEntityProvider,
           pahCollectionProviders: [],
           httpAuth: mockHttpAuth,
           userInfo: mockUserInfo,
@@ -2718,7 +2702,6 @@ describe('createRouter', () => {
         scheduler: mockScheduler,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -2752,7 +2735,6 @@ describe('createRouter', () => {
         scheduler: mockScheduler,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [mockPAHCollectionProvider],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -2789,7 +2771,6 @@ describe('createRouter', () => {
       config: mockConfig,
       aapEntityProvider: mockAAPEntityProvider,
       jobTemplateProvider: mockJobTemplateProvider,
-      eeEntityProvider: mockContentEeEntityProvider,
       pahCollectionProviders: [],
       httpAuth: mockHttpAuth,
       userInfo: mockUserInfo,
@@ -3000,7 +2981,7 @@ describe('createRouter', () => {
     });
 
     it('should return 404 and log warn when getFileContent throws not found', async () => {
-      const { ScmClientFactory } = require('@ansible/backstage-rhaap-common');
+      const { ScmClientFactory } = require('@ansible/portal-plugin-node');
       ScmClientFactory.mockImplementationOnce(() => ({
         createClient: jest.fn().mockResolvedValue({
           getFileContent: jest.fn().mockRejectedValue(new Error('not found')),
@@ -3013,7 +2994,6 @@ describe('createRouter', () => {
         config: mockConfig,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -3037,7 +3017,7 @@ describe('createRouter', () => {
     });
 
     it('should return 401 with INTEGRATION_AUTH_FAILED when getFileContent throws auth error', async () => {
-      const { ScmClientFactory } = require('@ansible/backstage-rhaap-common');
+      const { ScmClientFactory } = require('@ansible/portal-plugin-node');
       ScmClientFactory.mockImplementationOnce(() => ({
         createClient: jest.fn().mockResolvedValue({
           getFileContent: jest
@@ -3052,7 +3032,6 @@ describe('createRouter', () => {
         config: mockConfig,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -3079,7 +3058,7 @@ describe('createRouter', () => {
     });
 
     it('should return 500 and log warn when getFileContent throws other error', async () => {
-      const { ScmClientFactory } = require('@ansible/backstage-rhaap-common');
+      const { ScmClientFactory } = require('@ansible/portal-plugin-node');
       ScmClientFactory.mockImplementationOnce(() => ({
         createClient: jest.fn().mockResolvedValue({
           getFileContent: jest
@@ -3094,7 +3073,6 @@ describe('createRouter', () => {
         config: mockConfig,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -3134,7 +3112,7 @@ describe('createRouter', () => {
     });
 
     it('should set content-type application/json for .json file', async () => {
-      const { ScmClientFactory } = require('@ansible/backstage-rhaap-common');
+      const { ScmClientFactory } = require('@ansible/portal-plugin-node');
       ScmClientFactory.mockImplementationOnce(() => ({
         createClient: jest.fn().mockResolvedValue({
           getFileContent: jest.fn().mockResolvedValue('{"key": "value"}'),
@@ -3146,7 +3124,6 @@ describe('createRouter', () => {
         config: mockConfig,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -3309,7 +3286,6 @@ describe('createRouter', () => {
         config: mockConfig,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [mockPAHCollectionProvider],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -3336,7 +3312,6 @@ describe('createRouter', () => {
         config: mockConfig,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [mockPAHCollectionProvider],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -3361,7 +3336,6 @@ describe('createRouter', () => {
         config: mockConfig,
         aapEntityProvider: undefined as any,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [mockPAHCollectionProvider],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -3387,7 +3361,6 @@ describe('createRouter', () => {
         config: mockConfig,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: undefined as any,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [mockPAHCollectionProvider],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -3586,7 +3559,6 @@ describe('createRouter', () => {
         config: mockConfig,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,
@@ -3683,7 +3655,6 @@ describe('createRouter', () => {
         config: mockConfig,
         aapEntityProvider: mockAAPEntityProvider,
         jobTemplateProvider: mockJobTemplateProvider,
-        eeEntityProvider: mockContentEeEntityProvider,
         pahCollectionProviders: [mockProvider1, mockProvider2],
         httpAuth: mockHttpAuth,
         userInfo: mockUserInfo,

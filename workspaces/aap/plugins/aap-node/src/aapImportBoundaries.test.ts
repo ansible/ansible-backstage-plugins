@@ -21,7 +21,6 @@ const temporaryCatalogExports = new Set([
   'CATALOG_PROVIDERS_RHAAP',
   'CATALOG_PROVIDERS_CONTENT',
   'CATALOG_PROVIDERS_AAP',
-  'generateTemplate', // Preparation bridge removed by the catalog handover.
   'createCatalogModule',
   'createRouter',
   'CatalogModuleSlice',

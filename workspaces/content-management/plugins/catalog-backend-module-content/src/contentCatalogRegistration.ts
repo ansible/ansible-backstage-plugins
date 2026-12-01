@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 import { PAHClient } from './pah/PAHClient';
+
 import type {
   ContentCatalogProviderInitContext,
   ContentCatalogProviders,
   ContentCatalogRegistration,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from './contentProviderContracts';
 
 import { PAHCollectionProvider } from './providers/PAHCollectionProvider';
 import { AnsibleGitContentsProvider } from './providers/AnsibleGitContentsProvider';

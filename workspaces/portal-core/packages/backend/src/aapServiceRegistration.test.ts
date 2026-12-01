@@ -1,5 +1,5 @@
 import { signalsServiceRef } from '@backstage/plugin-signals-node';
-import { resetCatalogModuleSliceGuardForTests } from '@ansible/backstage-rhaap-common/catalog';
+import { resetCatalogModuleSliceGuardForTests } from '@ansible/backstage-plugin-catalog-backend-module-aap';
 import {
   createBackendModule,
   createBackendPlugin,

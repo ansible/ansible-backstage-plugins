@@ -5,13 +5,13 @@ import { readSchedulerServiceTaskScheduleDefinitionFromConfig } from '@backstage
 import type { Config } from '@backstage/config';
 import { InputError } from '@backstage/errors';
 import { resolveActiveOrganizations } from '@ansible/aap-node';
-import type { AapConfig, PAHRepositoryConfig } from './types';
+import type { AapConfig } from './types';
 import {
   envPublishesAapIdentity,
   getResolvedAapProvidersConfig,
   getResolvedCatalogProvidersConfig,
   isAapMultiOrgEnabled,
-} from '../catalogProviderConfig';
+} from '@ansible/backstage-rhaap-common/catalog';
 
 /** An injected runner must not publish identities outside the auth/JIT scope. */
 function assertRunnerIdentityScope(config: Config, providers: Config): void {
@@ -136,24 +136,6 @@ function readAapApiEntityConfig(
     }
   }
 
-  let pahRepositories: PAHRepositoryConfig[] = [];
-  if (syncEntity === 'pahCollections') {
-    if (catalogConfig.has(`sync.${syncEntity}.repositories`)) {
-      const entries =
-        catalogConfig.getOptionalConfigArray(
-          `sync.${syncEntity}.repositories`,
-        ) ?? [];
-      pahRepositories = entries.map(entry => ({
-        name: entry.getString('name'),
-        schedule: entry.has('schedule')
-          ? readSchedulerServiceTaskScheduleDefinitionFromConfig(
-              entry.getConfig('schedule'),
-            )
-          : schedule,
-      }));
-    }
-  }
-
   return {
     id,
     baseUrl,
@@ -165,6 +147,5 @@ function readAapApiEntityConfig(
     surveyEnabled,
     jobTemplateLabels,
     jobTemplateExcludeLabels,
-    pahRepositories,
   };
 }

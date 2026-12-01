@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
-export type CatalogModuleSlice = 'all' | 'aap' | 'content' | 'ee';
+import type { AapCatalogSlice } from './router';
+
+export type CatalogModuleSlice = AapCatalogSlice;
 
 const SHIM_MODULE_ID = 'rhaap';
 
@@ -31,7 +33,8 @@ const activeSlices: Set<CatalogModuleSlice> = (guardStore[GUARD_KEY] ??=
   new Set<CatalogModuleSlice>());
 
 /**
- * §4.8 — fail fast when the deprecated shim loads together with any split module.
+ * Reject duplicate AAP owners or content entries after the deprecated facade
+ * delegates content registration to its separately installed owner.
  */
 export function assertCatalogModuleSliceAllowed(
   moduleId: string,
@@ -41,7 +44,7 @@ export function assertCatalogModuleSliceAllowed(
     if (activeSlices.has('all')) {
       return;
     }
-    const splitSlices = [...activeSlices].filter(s => s !== 'all');
+    const splitSlices = [...activeSlices].filter(s => s === 'aap');
     if (splitSlices.length > 0) {
       throw new Error(
         `[catalog] Cannot load deprecated catalog-backend-module-rhaap (moduleId: ${SHIM_MODULE_ID}) ` +
@@ -53,7 +56,7 @@ export function assertCatalogModuleSliceAllowed(
     return;
   }
 
-  if (activeSlices.has('all')) {
+  if (activeSlices.has('all') && slice === 'aap') {
     throw new Error(
       `[catalog] Cannot load catalog module "${moduleId}" (slice: ${slice}) while ` +
         `deprecated catalog-backend-module-rhaap (moduleId: ${SHIM_MODULE_ID}) is active.`,

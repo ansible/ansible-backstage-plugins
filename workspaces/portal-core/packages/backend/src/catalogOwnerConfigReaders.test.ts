@@ -1,13 +1,34 @@
 /**
  * @jest-environment node
  */
-import { ConfigReader } from '@backstage/config';
+import { ConfigReader, type Config } from '@backstage/config';
 import {
   CATALOG_PROVIDERS_AAP,
   CATALOG_PROVIDERS_CONTENT,
   runWithCatalogProvidersConfigRoot,
-} from '../catalogProviderConfig';
-import { readAapApiEntityConfigs } from './config';
+} from '@ansible/backstage-rhaap-common/catalog';
+import { readAapApiEntityConfigs as readAapConfigs } from '@ansible/backstage-plugin-catalog-backend-module-aap';
+import { readPahProviderConfigs } from '@ansible/backstage-plugin-catalog-backend-module-content';
+
+// Preserve the original mixed-reader cases against the real, separate owners.
+function readAapApiEntityConfigs(
+  config: Config,
+  source: 'pahCollections',
+): ReturnType<typeof readPahProviderConfigs>;
+function readAapApiEntityConfigs(
+  config: Config,
+  source: string,
+  options?: Parameters<typeof readAapConfigs>[2],
+): ReturnType<typeof readAapConfigs>;
+function readAapApiEntityConfigs(
+  config: Config,
+  source: string,
+  options?: Parameters<typeof readAapConfigs>[2],
+) {
+  return source === 'pahCollections'
+    ? readPahProviderConfigs(config)
+    : readAapConfigs(config, source, options);
+}
 
 const orgSync = {
   sync: {

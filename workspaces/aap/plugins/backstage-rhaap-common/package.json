@@ -19,7 +19,6 @@
     "./gitRepositoriesExtensions": "./src/gitRepositoriesExtensions.ts",
     "./gitRepositoriesCatalog": "./src/gitRepositoriesCatalog.ts",
     "./catalog": "./src/catalog/index.ts",
-    "./catalogMock": "./src/catalog/mock/mockIAAPService.ts",
     "./package.json": "./package.json"
   },
   "typesVersions": {
@@ -38,9 +37,6 @@
       ],
       "catalog": [
         "src/catalog/index.ts"
-      ],
-      "catalogMock": [
-        "src/catalog/mock/mockIAAPService.ts"
       ]
     }
   },
