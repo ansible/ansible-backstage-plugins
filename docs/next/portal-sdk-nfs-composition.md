@@ -122,18 +122,25 @@ destination.
 
 ### Stock Scaffolder host validation
 
-For the stock Backstage Templates/Tasks page, compose the Scaffolder plugin with
-`@ansible/portal-core/scaffolder`. That entry exports a frontend module targeting
-`api:scaffolder/form-fields`, so contributors receive the same duplicate-name and
-reserved-built-in validation in source apps and native dynamic hosts. Portal Core
-exports the module in its existing dynamic artifact. A host without Scaffolder
-ignores the module.
+For the stock Backstage Templates/Tasks page, source hosts can compose the
+Scaffolder plugin with `createPortalScaffolderModule()` from
+`@ansible/portal-extension-host/alpha`. It replaces `api:scaffolder/form-fields`
+with duplicate-name and reserved-built-in validation, preserving the stock page,
+routes, fields, values and validators.
+
+For native dynamic hosts, install the separate optional
+`@ansible/portal-scaffolder-module` artifact alongside Portal Core. Portal Core
+does not include this override, so hosts with their own form-fields API can keep
+Portal Core installed and omit the optional artifact. The module is ignored when
+Scaffolder is absent.
 
 The source convenience `createPortalScaffolderPlugin()` remains supported and
 shares the implementation. Use one integration style and one API override owner.
-A competing module can replace the validation API, so custom hosts must reconcile
-overrides explicitly. Neither integration adds a second Templates page or changes
-`/create`. See [host installation details](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/portal-core/plugins/portal-core/README.md#native-scaffolder-field-validation).
+Do not disable the shared API extension to opt out: this disables the selected API
+instead of restoring an earlier override. Omit the optional module artifact, or
+omit the source module from the host's features. Neither integration adds a second
+Templates page or changes `/create`. See the
+[installation and upgrade instructions](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/portal-core/plugins/portal-scaffolder-module/README.md).
 
 ### Migrating field attachments
 

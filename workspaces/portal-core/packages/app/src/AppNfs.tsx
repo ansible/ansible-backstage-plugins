@@ -14,7 +14,7 @@ import portalNavigation from '@ansible/portal-core/app-nav';
 import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import catalogImportPlugin from '@backstage/plugin-catalog-import/alpha';
 import scaffolderPlugin from '@backstage/plugin-scaffolder/alpha';
-import portalScaffolderModule from '@ansible/portal-core/scaffolder';
+import portalScaffolderModule from '@ansible/portal-scaffolder-module';
 import rbacPlugin from '@backstage-community/plugin-rbac/alpha';
 import userSettingsPlugin from '@backstage/plugin-user-settings/alpha';
 import searchPlugin from '@backstage/plugin-search/alpha';

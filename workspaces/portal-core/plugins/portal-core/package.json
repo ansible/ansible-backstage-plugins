@@ -14,8 +14,7 @@
     ".": "./src/index.ts",
     "./alpha": "./src/alpha.tsx",
     "./app-nav": "./src/appNav.tsx",
-    "./package.json": "./package.json",
-    "./scaffolder": "./src/scaffolder.ts"
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public",

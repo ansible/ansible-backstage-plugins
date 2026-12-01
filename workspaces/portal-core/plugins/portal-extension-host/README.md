@@ -303,8 +303,10 @@ if (!result.valid) {
 `createPortalScaffolderModule()` from `/alpha` returns a native frontend module
 for `pluginId: 'scaffolder'`. Install it with the stock Scaffolder plugin to apply
 the shared field-name validation API without replacing the Templates page.
-`@ansible/portal-core/scaffolder` exposes the same module for source and dynamic
-hosts. See the [Portal Core host setup](../portal-core/README.md#native-scaffolder-field-validation).
+`@ansible/portal-scaffolder-module` packages the same module as a separately
+installable dynamic artifact. Portal Core itself does not install the override.
+Hosts with a custom API keep Portal Core installed and omit this optional artifact.
+See the [module installation and upgrade guidance](../portal-scaffolder-module/README.md).
 
 `createPortalScaffolderPlugin()` remains available as a compatibility convenience
 for source hosts that already replace the plugin directly. It uses the same field

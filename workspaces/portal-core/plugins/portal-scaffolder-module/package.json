@@ -1,0 +1,56 @@
+{
+  "name": "@ansible/portal-scaffolder-module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Optional native Scaffolder field validation module for Portal hosts",
+  "license": "Apache-2.0",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "main": "dist/index.esm.js",
+    "types": "dist/index.d.ts"
+  },
+  "backstage": {
+    "role": "frontend-plugin-module",
+    "pluginId": "scaffolder",
+    "pluginPackage": "@backstage/plugin-scaffolder"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "backstage-cli package build",
+    "lint": "backstage-cli package lint",
+    "test": "backstage-cli package test",
+    "clean": "backstage-cli package clean",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack",
+    "export-dynamic": "yarn run -T rhdh-cli plugin export"
+  },
+  "dependencies": {
+    "@ansible/portal-extension-host": "workspace:^"
+  },
+  "devDependencies": {
+    "@ansible/portal-core": "workspace:^",
+    "@backstage/cli": "0.36.5",
+    "@backstage/frontend-plugin-api": "0.18.0",
+    "@backstage/frontend-test-utils": "0.6.3",
+    "@backstage/plugin-scaffolder": "1.38.2",
+    "@backstage/plugin-scaffolder-react": "2.0.3",
+    "@backstage/test-utils": "1.7.21",
+    "@testing-library/react": "^16.0.0",
+    "@types/react": "^18",
+    "react": "^18.3.1",
+    "typescript": "~5.8.0"
+  },
+  "peerDependencies": {
+    "@backstage/frontend-plugin-api": "^0.18.0",
+    "@backstage/plugin-scaffolder-react": "^2.0.3",
+    "react": "^18.3.1"
+  },
+  "files": [
+    "dist"
+  ]
+}
