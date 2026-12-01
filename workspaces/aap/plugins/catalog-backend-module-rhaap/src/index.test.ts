@@ -6,7 +6,7 @@ jest.mock('@ansible/backstage-rhaap-common/catalog', () => {
   };
 });
 
-import ansibleServiceFactory from '@ansible/aap-backend';
+import aapBackend, { ansibleServiceFactory } from '@ansible/aap-backend';
 import { userProvisionerRef } from '@ansible/aap-node';
 import { createRouter as createSharedRouter } from '@ansible/backstage-rhaap-common/catalog';
 import { mockServices, startTestBackend } from '@backstage/backend-test-utils';
@@ -19,7 +19,6 @@ import catalogFeatureLoader, {
   catalogModuleRhaap,
   createRouter,
 } from './index';
-import { rhaapOrganizationServiceFactory } from './rhaapOrganizationResolver';
 
 type BackendFeatureLoader = {
   featureType: string;
@@ -54,19 +53,14 @@ describe('catalog backend feature loader', () => {
     resetCatalogModuleSliceGuardForTests();
   });
 
-  it('yields the JIT adapters and catalog module without the AAP client factory', async () => {
+  it('yields the JIT adapter and catalog module without AAP service factories', async () => {
     const loader = catalogFeatureLoader as unknown as BackendFeatureLoader;
 
     expect(loader.featureType).toBe('loader');
 
     const features = await loader.loader({});
-    expect(features).toEqual(
-      expect.arrayContaining([
-        rhaapOrganizationServiceFactory,
-        catalogModuleRhaap,
-      ]),
-    );
-    expect(features).toHaveLength(3);
+    expect(features).toContain(catalogModuleRhaap);
+    expect(features).toHaveLength(2);
     expect(features).not.toContain(ansibleServiceFactory);
     expect(features).toContainEqual(
       expect.objectContaining({
@@ -80,7 +74,7 @@ describe('catalog backend feature loader', () => {
     const backend = await startTestBackend({
       features: [
         catalogPlugin,
-        ansibleServiceFactory,
+        aapBackend,
         catalogFeatureLoader,
         mockSignalsServiceFactory,
         splitBackendConfig,

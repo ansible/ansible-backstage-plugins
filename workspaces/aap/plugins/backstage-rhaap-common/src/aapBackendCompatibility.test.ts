@@ -23,5 +23,5 @@ it('keeps both factories on the existing service reference', () => {
   );
   expect(backend.ansibleServiceFactory.service).toBe(node.ansibleServiceRef);
   expect(legacyService.ansibleServiceRef).toBe(node.ansibleServiceRef);
-  expect(backend.default).toBe(backend.ansibleServiceFactory);
+  expect(backend.default).toHaveProperty('featureType', 'loader');
 });

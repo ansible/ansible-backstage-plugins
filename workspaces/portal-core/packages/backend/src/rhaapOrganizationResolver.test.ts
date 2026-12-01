@@ -1,5 +1,5 @@
 import { ConfigReader } from '@backstage/config';
-import { RhaapOrganizationResolver } from './rhaapOrganizationResolver';
+import { RhaapOrganizationResolver } from '@ansible/aap-node';
 
 describe('AAP membership organization adapter', () => {
   const client = {

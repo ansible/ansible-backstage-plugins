@@ -18,3 +18,14 @@ export {
   findMissingConfiguredOrganizations,
 } from './AAPClient/utils/config';
 export { assertAapScaffolderModuleIsUnique } from './scaffolderModuleOwnership';
+
+export { RhaapOrganizationResolver } from './rhaapOrganizationResolver';
+export {
+  CATALOG_PROVIDERS_AAP,
+  CATALOG_PROVIDERS_RHAAP,
+  envPublishesAapIdentity,
+  legacyRootPublishesAapIdentity,
+  assertNoConflictingAapIdentityMode,
+  getResolvedAapProvidersConfig,
+  isAapMultiOrgEnabled,
+} from './aapIdentityConfig';

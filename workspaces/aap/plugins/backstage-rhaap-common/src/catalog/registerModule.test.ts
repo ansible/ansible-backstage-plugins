@@ -11,7 +11,7 @@ import { catalogModelExtensionPoint } from '@backstage/plugin-catalog-node/alpha
 import { catalogProcessingExtensionPoint } from '@backstage/plugin-catalog-node';
 import { signalsServiceRef } from '@backstage/plugin-signals-node';
 
-import ansibleServiceFactory from '@ansible/aap-backend';
+import aapBackend from '@ansible/aap-backend';
 import { AAPEntityProvider } from './providers/AAPEntityProvider';
 import { AAPJobTemplateProvider } from './providers/AAPJobTemplateProvider';
 import { createCatalogModule } from './registerModule';
@@ -119,7 +119,7 @@ describe('createCatalogModule', () => {
       features: [
         catalogPlugin,
         createCatalogModule({ moduleId: 'aap', slice: 'aap' }),
-        ansibleServiceFactory,
+        aapBackend,
         mockSignalsServiceFactory,
         splitBackendConfig,
       ],
@@ -143,7 +143,7 @@ describe('createCatalogModule', () => {
           slice: 'content',
           contentCatalogRegistration: mockContentRegistration,
         }),
-        ansibleServiceFactory,
+        aapBackend,
         mockSignalsServiceFactory,
         splitBackendConfig,
       ],
@@ -163,7 +163,7 @@ describe('createCatalogModule', () => {
         features: [
           catalogPlugin,
           createCatalogModule({ moduleId: 'content', slice: 'content' }),
-          ansibleServiceFactory,
+          aapBackend,
           mockSignalsServiceFactory,
           splitBackendConfig,
         ],
@@ -176,7 +176,7 @@ describe('createCatalogModule', () => {
       features: [
         catalogPlugin,
         createCatalogModule({ moduleId: 'ee', slice: 'ee' }),
-        ansibleServiceFactory,
+        aapBackend,
         mockSignalsServiceFactory,
         splitBackendConfig,
       ],
@@ -200,7 +200,7 @@ describe('createCatalogModule', () => {
           deprecated: true,
           contentCatalogRegistration: mockContentRegistration,
         }),
-        ansibleServiceFactory,
+        aapBackend,
         mockSignalsServiceFactory,
         splitBackendConfig,
       ],
@@ -222,7 +222,7 @@ describe('createCatalogModule', () => {
           features: [
             catalogPlugin,
             createCatalogModule({ moduleId: 'aap', slice: 'aap' }),
-            ansibleServiceFactory,
+            aapBackend,
             mockSignalsServiceFactory,
             mockServices.rootConfig.factory({
               data: {
@@ -261,7 +261,7 @@ describe('createCatalogModule', () => {
               slice: 'all',
               contentCatalogRegistration: mockContentRegistration,
             }),
-            ansibleServiceFactory,
+            aapBackend,
             mockSignalsServiceFactory,
             mockServices.rootConfig.factory({
               data: {
@@ -291,7 +291,7 @@ describe('createCatalogModule', () => {
             slice: 'all',
             contentCatalogRegistration: mockContentRegistration,
           }),
-          ansibleServiceFactory,
+          aapBackend,
           mockSignalsServiceFactory,
           mockServices.rootConfig.factory({
             data: {
@@ -324,7 +324,7 @@ describe('createCatalogModule', () => {
           slice: 'content',
           contentCatalogRegistration: mockContentRegistration,
         }),
-        ansibleServiceFactory,
+        aapBackend,
         mockSignalsServiceFactory,
         mockServices.rootConfig.factory({
           data: {
@@ -390,7 +390,7 @@ describe('createCatalogModule', () => {
       ],
       features: [
         createCatalogModule({ moduleId: 'aap', slice: 'aap' }),
-        ansibleServiceFactory,
+        aapBackend,
         mockSignalsServiceFactory,
         mockServices.rootConfig.factory(MOCK_CONFIG),
         scheduler.factory,

@@ -1,0 +1,104 @@
+import {
+  createBackendPlugin,
+  type BackstageCredentials,
+} from '@backstage/backend-plugin-api';
+import {
+  mockServices,
+  ServiceFactoryTester,
+  startTestBackend,
+} from '@backstage/backend-test-utils';
+import { AAPClient, RhaapOrganizationResolver } from '@ansible/aap-node';
+import {
+  portalActiveOrganizationServiceRef,
+  type ActiveOrganizationResolver,
+} from '@ansible/portal-plugin-node';
+import aapBackend, { rhaapOrganizationServiceFactory } from './index';
+
+const credentials: BackstageCredentials = {
+  $$type: '@backstage/BackstageCredentials',
+  principal: { type: 'user', userEntityRef: 'user:default/aap-user-42' },
+};
+
+const config = {
+  ansible: {
+    rhaap: { baseUrl: 'https://aap.example.test', token: 'test-token' },
+  },
+  // This SDK fallback must not grant access once the AAP integration is installed.
+  portal: { organization: { id: 'unverified-organization' } },
+  catalog: {
+    providers: {
+      aap: {
+        development: {
+          orgs: ['Engineering', 'Finance'],
+          multiOrgEnabled: true,
+        },
+      },
+    },
+  },
+};
+
+afterEach(() => jest.restoreAllMocks());
+
+it('constructs the membership resolver through dependency injection', async () => {
+  const resolver = await ServiceFactoryTester.from(
+    rhaapOrganizationServiceFactory,
+    {
+      dependencies: [
+        mockServices.rootConfig.factory(),
+        mockServices.rootLogger.factory(),
+      ],
+    },
+  ).getSubject();
+  expect(resolver).toBeInstanceOf(RhaapOrganizationResolver);
+  await expect(resolver.resolveAll!(credentials)).resolves.toEqual([]);
+});
+
+it('installs one shared membership resolver without a catalog plugin or source-app registration', async () => {
+  jest.spyOn(AAPClient.prototype, 'getUserInfoById').mockResolvedValue({
+    id: 42,
+    username: 'alice',
+    is_superuser: false,
+  } as Awaited<ReturnType<AAPClient['getUserInfoById']>>);
+  const orgs = jest
+    .spyOn(AAPClient.prototype, 'getOrgsByUserId')
+    .mockResolvedValue([
+      { id: 1, name: 'Engineering', groupName: 'engineering' },
+    ]);
+  jest.spyOn(AAPClient.prototype, 'getTeamsByUserId').mockResolvedValue([]);
+
+  const resolved: ActiveOrganizationResolver[] = [];
+  const probes = ['membership-probe', 'operations-probe'].map(pluginId =>
+    createBackendPlugin({
+      pluginId,
+      register(reg) {
+        reg.registerInit({
+          deps: { resolver: portalActiveOrganizationServiceRef },
+          async init({ resolver }) {
+            resolved.push(resolver);
+          },
+        });
+      },
+    }),
+  );
+  const backend = await startTestBackend({
+    features: [
+      aapBackend,
+      ...probes,
+      mockServices.rootConfig.factory({ data: config }),
+    ],
+  });
+  try {
+    expect(resolved).toHaveLength(2);
+    expect(resolved[0]).toBe(resolved[1]);
+    expect(resolved[0]).toBeInstanceOf(RhaapOrganizationResolver);
+    await expect(resolved[0].resolveAll!(credentials)).resolves.toEqual([
+      'engineering',
+    ]);
+    expect(orgs).toHaveBeenCalledWith(42, ['engineering', 'finance']);
+
+    orgs.mockRejectedValueOnce(new Error('AAP unavailable'));
+    await expect(resolved[0].resolveAll!(credentials)).resolves.toEqual([]);
+  } finally {
+    await backend.stop();
+  }
+});
