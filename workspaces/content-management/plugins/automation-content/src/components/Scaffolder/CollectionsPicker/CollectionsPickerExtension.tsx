@@ -22,7 +22,11 @@ import Autocomplete from '@material-ui/lab/Autocomplete';
 import AddIcon from '@material-ui/icons/Add';
 import CloseIcon from '@material-ui/icons/Close';
 import { CollectionItem } from './types';
-import { identityApiRef, useApi } from '@backstage/core-plugin-api';
+import {
+  errorApiRef,
+  identityApiRef,
+  useApi,
+} from '@backstage/core-plugin-api';
 import { rhAapAuthApiRef } from '@ansible/portal-extension-api';
 import type { SourceVersionDetail } from '@ansible/automation-content-common';
 
@@ -35,6 +39,16 @@ function isSourceVersionDetail(v: unknown): v is SourceVersionDetail {
     'version' in v
   );
 }
+
+type Lookup = 'collections' | 'sources' | 'versions';
+const lookupErrorMessages: Record<Lookup, string> = {
+  collections:
+    'Unable to load collections. Check your sign-in and catalog access, then retry.',
+  sources:
+    'Unable to load collection sources. Check your sign-in and catalog access, then retry.',
+  versions:
+    'Unable to load collection versions. Check your sign-in and catalog access, then retry.',
+};
 
 type VersionOption = {
   name: string;
@@ -122,6 +136,23 @@ const CollectionsPickerContent = ({
   const [loadingSources, setLoadingSources] = useState(false);
   const [loadingVersions, setLoadingVersions] = useState(false);
 
+  const [loadErrors, setLoadErrors] = useState<Partial<Record<Lookup, string>>>(
+    {},
+  );
+  const errorApi = useApi(errorApiRef);
+  const clearLoadError = useCallback((lookup: Lookup) => {
+    setLoadErrors(previous => ({ ...previous, [lookup]: undefined }));
+  }, []);
+  const reportLoadError = useCallback(
+    (lookup: Lookup) => {
+      const message = lookupErrorMessages[lookup];
+      setLoadErrors(previous => ({ ...previous, [lookup]: message }));
+      // Report safe, actionable text rather than a response that could contain credentials.
+      errorApi.post(new Error(message));
+    },
+    [errorApi],
+  );
+
   // Form state
   const [selectedCollection, setSelectedCollection] = useState<string | null>(
     null,
@@ -142,35 +173,45 @@ const CollectionsPickerContent = ({
 
   // Fetch collections for autocomplete
   const fetchCollections = useCallback(async () => {
+    clearLoadError('collections');
     try {
       setLoadingCollections(true);
       const token = await aapAuth.getAccessToken();
       const backstageIdentityToken = await getBackstageIdentityToken();
-      if (scaffolderApi.autocomplete) {
-        const { results } = await scaffolderApi.autocomplete({
-          token,
-          resource: 'collections',
-          provider: 'portal-catalog',
-          context: {
-            searchQuery: 'spec.type=ansible-collection',
-            backstageIdentityToken,
-          },
-        });
-
-        // Process results to extract unique collections with their versions and sources
-        const processedCollections = results || [];
-        setAvailableCollections(processedCollections);
+      if (!scaffolderApi.autocomplete) {
+        throw new Error('Scaffolder autocomplete is unavailable');
       }
+      const { results } = await scaffolderApi.autocomplete({
+        token,
+        resource: 'collections',
+        provider: 'portal-catalog',
+        context: {
+          searchQuery: 'spec.type=ansible-collection',
+          backstageIdentityToken,
+        },
+      });
+
+      // Process results to extract unique collections with their versions and sources
+      const processedCollections = results || [];
+      setAvailableCollections(processedCollections);
     } catch {
       setAvailableCollections([]);
+      reportLoadError('collections');
     } finally {
       setLoadingCollections(false);
     }
-  }, [aapAuth, getBackstageIdentityToken, scaffolderApi]);
+  }, [
+    aapAuth,
+    getBackstageIdentityToken,
+    scaffolderApi,
+    clearLoadError,
+    reportLoadError,
+  ]);
 
   // Fetch sources when collection is selected
   const fetchSources = useCallback(
     async (collectionName: string) => {
+      clearLoadError('sources');
       if (!collectionName) {
         setAvailableSources([]);
         return;
@@ -195,28 +236,38 @@ const CollectionsPickerContent = ({
           setLoadingSources(true);
           const token = await aapAuth.getAccessToken();
           const backstageIdentityToken = await getBackstageIdentityToken();
-          if (scaffolderApi.autocomplete) {
-            const { results } = await scaffolderApi.autocomplete({
-              token,
-              resource: 'collection_sources',
-              provider: 'portal-catalog',
-              context: { collection: collectionName, backstageIdentityToken },
-            });
-            setAvailableSources(results || []);
+          if (!scaffolderApi.autocomplete) {
+            throw new Error('Scaffolder autocomplete is unavailable');
           }
+          const { results } = await scaffolderApi.autocomplete({
+            token,
+            resource: 'collection_sources',
+            provider: 'portal-catalog',
+            context: { collection: collectionName, backstageIdentityToken },
+          });
+          setAvailableSources(results || []);
         } catch {
           setAvailableSources([]);
+          reportLoadError('sources');
         } finally {
           setLoadingSources(false);
         }
       }
     },
-    [aapAuth, getBackstageIdentityToken, scaffolderApi, availableCollections],
+    [
+      aapAuth,
+      getBackstageIdentityToken,
+      scaffolderApi,
+      availableCollections,
+      clearLoadError,
+      reportLoadError,
+    ],
   );
 
   // Fetch versions when source is selected
   const fetchVersions = useCallback(
     async (collectionName: string, sourceId: string) => {
+      clearLoadError('versions');
       if (!collectionName || !sourceId) {
         setAvailableVersions([]);
         return;
@@ -297,35 +348,44 @@ const CollectionsPickerContent = ({
           setLoadingVersions(true);
           const token = await aapAuth.getAccessToken();
           const backstageIdentityToken = await getBackstageIdentityToken();
-          if (scaffolderApi.autocomplete) {
-            const { results } = await scaffolderApi.autocomplete({
-              token,
-              resource: 'collection_versions',
-              provider: 'portal-catalog',
-              context: {
-                collection: collectionName,
-                source: sourceId,
-                backstageIdentityToken,
-              },
-            });
-            setAvailableVersions(
-              (results || []).map((item: any) => {
-                const rawVersion = item?.version || item?.name || item?.label;
-                return {
-                  name: item?.name || item?.label || rawVersion || '',
-                  version: rawVersion || null,
-                };
-              }),
-            );
+          if (!scaffolderApi.autocomplete) {
+            throw new Error('Scaffolder autocomplete is unavailable');
           }
+          const { results } = await scaffolderApi.autocomplete({
+            token,
+            resource: 'collection_versions',
+            provider: 'portal-catalog',
+            context: {
+              collection: collectionName,
+              source: sourceId,
+              backstageIdentityToken,
+            },
+          });
+          setAvailableVersions(
+            (results || []).map((item: any) => {
+              const rawVersion = item?.version || item?.name || item?.label;
+              return {
+                name: item?.name || item?.label || rawVersion || '',
+                version: rawVersion || null,
+              };
+            }),
+          );
         } catch {
           setAvailableVersions([]);
+          reportLoadError('versions');
         } finally {
           setLoadingVersions(false);
         }
       }
     },
-    [aapAuth, getBackstageIdentityToken, scaffolderApi, availableCollections],
+    [
+      aapAuth,
+      getBackstageIdentityToken,
+      scaffolderApi,
+      availableCollections,
+      clearLoadError,
+      reportLoadError,
+    ],
   );
   useEffect(() => {
     if (formData !== undefined) {
@@ -430,6 +490,8 @@ const CollectionsPickerContent = ({
       typeof newValue === 'string'
         ? newValue
         : newValue?.name || newValue?.label || null;
+    clearLoadError('sources');
+    clearLoadError('versions');
     setSelectedCollection(value);
     setSelectedSource(null);
     setAvailableSources(newValue?.sources || []);
@@ -462,6 +524,8 @@ const CollectionsPickerContent = ({
               <TextField
                 {...params}
                 label="Collection"
+                error={Boolean(loadErrors.collections)}
+                helperText={loadErrors.collections}
                 placeholder="Search collection e.g., community.general"
                 variant="outlined"
                 className={classes.inputField}
@@ -480,6 +544,14 @@ const CollectionsPickerContent = ({
             )}
             noOptionsText="No collections found"
           />
+          {loadErrors.collections && (
+            <Button
+              onClick={() => void fetchCollections()}
+              disabled={disabled || loadingCollections}
+            >
+              Retry collections
+            </Button>
+          )}
 
           {/* Source Autocomplete */}
           <Autocomplete
@@ -495,6 +567,7 @@ const CollectionsPickerContent = ({
                 typeof newValue === 'string'
                   ? newValue
                   : newValue?.name || newValue?.label || newValue?.id || null;
+              clearLoadError('versions');
               setSelectedSource(value);
               setSelectedVersion(null);
             }}
@@ -505,6 +578,8 @@ const CollectionsPickerContent = ({
               <TextField
                 {...params}
                 label="Source"
+                error={Boolean(loadErrors.sources)}
+                helperText={loadErrors.sources}
                 placeholder="Select source"
                 variant="outlined"
                 required
@@ -522,6 +597,14 @@ const CollectionsPickerContent = ({
             )}
             noOptionsText="No sources found"
           />
+          {loadErrors.sources && (
+            <Button
+              onClick={() => void fetchSources(selectedCollection!)}
+              disabled={disabled || loadingSources}
+            >
+              Retry sources
+            </Button>
+          )}
 
           {/* Version Autocomplete */}
           <Autocomplete
@@ -566,6 +649,8 @@ const CollectionsPickerContent = ({
               <TextField
                 {...params}
                 label="Version"
+                error={Boolean(loadErrors.versions)}
+                helperText={loadErrors.versions}
                 placeholder="Select version"
                 variant="outlined"
                 className={classes.inputField}
@@ -582,6 +667,16 @@ const CollectionsPickerContent = ({
             )}
             noOptionsText="No versions found"
           />
+          {loadErrors.versions && (
+            <Button
+              onClick={() =>
+                void fetchVersions(selectedCollection!, selectedSource!)
+              }
+              disabled={disabled || loadingVersions}
+            >
+              Retry versions
+            </Button>
+          )}
 
           {/* Add Collection Button */}
           <Button
