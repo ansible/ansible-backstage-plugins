@@ -58,8 +58,16 @@ export function useEEBuildFlow() {
     null,
   );
   const [authBusy, setAuthBusy] = useState(false);
-  const [hasPendingResume] = useState(hasFreshPendingResume);
+  const [hasPendingResume, setHasPendingResume] = useState(
+    hasFreshPendingResume,
+  );
+  const [pendingResumeFailed, setPendingResumeFailed] = useState(false);
   const authInFlight = useRef(false);
+
+  const failPendingResume = useCallback(() => {
+    setHasPendingResume(false);
+    setPendingResumeFailed(true);
+  }, []);
 
   const closeDialog = useCallback(() => {
     setDialogOpen(false);
@@ -72,6 +80,7 @@ export function useEEBuildFlow() {
   useEffect(() => {
     if (loading) return undefined;
     if (!canBuild) {
+      if (hasPendingResume) failPendingResume();
       sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
       closeDialog();
       return undefined;
@@ -86,6 +95,7 @@ export function useEEBuildFlow() {
       payload = JSON.parse(raw) as EeBuildPendingPayload;
     } catch {
       sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
+      if (hasPendingResume) failPendingResume();
       return undefined;
     }
 
@@ -95,6 +105,7 @@ export function useEEBuildFlow() {
       Date.now() - payload.savedAt > EE_BUILD_PENDING_MAX_AGE_MS
     ) {
       sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
+      if (hasPendingResume) failPendingResume();
       return undefined;
     }
 
@@ -108,6 +119,7 @@ export function useEEBuildFlow() {
           return;
         }
         if (!resolved) {
+          failPendingResume();
           showNotification({
             title: 'Build',
             description:
@@ -118,6 +130,7 @@ export function useEEBuildFlow() {
         }
         const repoUrl = getScmRepoUrlForAuth(resolved);
         if (!repoUrl) {
+          failPendingResume();
           showNotification({
             title: 'Build',
             description:
@@ -136,6 +149,7 @@ export function useEEBuildFlow() {
           }
           const tok = creds.token?.trim();
           if (!tok) {
+            failPendingResume();
             showNotification({
               title: 'Build',
               description:
@@ -150,6 +164,7 @@ export function useEEBuildFlow() {
           setDialogOpen(true);
         } catch (e: unknown) {
           if (!cancelled) {
+            failPendingResume();
             showNotification({
               title: 'Sign-in failed',
               description: `Could not get Git credentials: ${messageFromUnknownError(
@@ -162,6 +177,7 @@ export function useEEBuildFlow() {
       })
       .catch(() => {
         if (!cancelled) {
+          failPendingResume();
           showNotification({
             title: 'Build',
             description:
@@ -181,6 +197,8 @@ export function useEEBuildFlow() {
     canBuild,
     loading,
     closeDialog,
+    failPendingResume,
+    hasPendingResume,
   ]);
 
   const startBuildFlow = useCallback(
@@ -258,6 +276,7 @@ export function useEEBuildFlow() {
     canBuild,
     permissionLoading: loading,
     hasPendingResume,
+    pendingResumeFailed,
     authBusy,
     dialogOpen: canBuild && dialogOpen,
     buildEntity,

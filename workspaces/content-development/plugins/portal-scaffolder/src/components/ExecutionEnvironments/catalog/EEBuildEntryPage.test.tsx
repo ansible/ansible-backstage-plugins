@@ -136,6 +136,48 @@ describe('EEBuildEntryPage', () => {
     });
   });
 
+  it('returns to the definition when resumed credentials are rejected', async () => {
+    sessionStorage.setItem(
+      EE_BUILD_PENDING_SESSION_KEY,
+      JSON.stringify({
+        entityRef: 'component:team-a/same-name',
+        savedAt: Date.now(),
+      }),
+    );
+    mockGetEntityByRef.mockResolvedValue(selectedEntity);
+    mockGetCredentials.mockRejectedValue(new Error('authentication failed'));
+
+    renderBuildEntry();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/content/ee/definitions/team-a/same-name',
+      );
+    });
+    expect(mockGetCredentials).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns to the definition when resumed credentials have no token', async () => {
+    sessionStorage.setItem(
+      EE_BUILD_PENDING_SESSION_KEY,
+      JSON.stringify({
+        entityRef: 'component:team-a/same-name',
+        savedAt: Date.now(),
+      }),
+    );
+    mockGetEntityByRef.mockResolvedValue(selectedEntity);
+    mockGetCredentials.mockResolvedValue({ token: '  ' });
+
+    renderBuildEntry();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/content/ee/definitions/team-a/same-name',
+      );
+    });
+    expect(mockGetCredentials).toHaveBeenCalledTimes(1);
+  });
+
   it('returns to the same namespace detail route when startup fails', async () => {
     mockGetEntityByRef.mockResolvedValue({
       ...selectedEntity,

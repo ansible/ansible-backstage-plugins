@@ -20,6 +20,7 @@ export function EEBuildEntryPage() {
     startBuildFlow,
     authBusy,
     hasPendingResume,
+    pendingResumeFailed,
     permissionLoading,
     dialogOpen,
     buildEntity,
@@ -72,6 +73,7 @@ export function EEBuildEntryPage() {
   useEffect(() => {
     if (
       !entity ||
+      pendingResumeFailed ||
       entity.metadata.name !== templateName ||
       (entity.metadata.namespace ?? 'default') !== (namespace ?? 'default') ||
       permissionLoading ||
@@ -93,12 +95,17 @@ export function EEBuildEntryPage() {
   }, [
     entity,
     hasPendingResume,
+    pendingResumeFailed,
     namespace,
     permissionLoading,
     returnToDefinition,
     startBuildFlow,
     templateName,
   ]);
+
+  useEffect(() => {
+    if (pendingResumeFailed) returnToDefinition();
+  }, [pendingResumeFailed, returnToDefinition]);
 
   const handleClose = () => {
     closeDialog();

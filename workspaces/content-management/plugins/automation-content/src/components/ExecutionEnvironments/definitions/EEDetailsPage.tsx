@@ -29,7 +29,11 @@ import { BreadcrumbsNavigation } from './BreadcrumbsNavigation';
 import { DefinedContentCard } from './DefinedContentCard';
 import { EntityNotFound } from './EntityNotFound';
 import { Header } from './Header';
-import { downloadEntityAsTarArchive } from './helpers';
+import {
+  downloadEntityAsTarArchive,
+  isEntityBuildable,
+  savedEeBuildPath,
+} from './helpers';
 import { LinksCard } from './LinksCard';
 import { ReadmeCard } from './ReadmeCard';
 import { ResourcesCard } from './ResourcesCard';
@@ -41,7 +45,6 @@ import {
   CONTENT_TYPES,
 } from '@ansible/portal-extension-api';
 import { ExtensionActionMenuItem } from '../../../extensions/ExtensionRenderer';
-import { isEntityBuildable, savedEeBuildPath } from './helpers';
 
 const usePageStyles = makeStyles(theme => ({
   root: {
