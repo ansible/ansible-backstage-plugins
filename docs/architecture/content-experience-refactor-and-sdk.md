@@ -1,8 +1,7 @@
 # Content Experience Architecture Refactoring — What Needs to Be Done
 
 > Phase 4 migration note: old-common package references below describe the earlier
-> architecture. Backend, client, and configuration exports are retired. The
-> package remains for deprecated frontend compatibility forwards. See the current
+> architecture. The package and its compatibility exports have been removed. See the current
 > [owner/import and installation map](../plugins/backstage-rhaap-common.md).
 
 > **Historical planning reference:** This document preserves an earlier proposed

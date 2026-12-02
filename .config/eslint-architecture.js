@@ -13,22 +13,15 @@
  */
 
 /**
- * Selectors that prevent frontend plugins from importing AAP/SCM clients
- * directly from the common barrel.
+ * Selectors that reject imports from the retired common package.
  * @type {Array<{selector: string, message: string}>}
  */
 const frontendBoundarySelectors = [
   {
     selector:
-      "ImportDeclaration[source.value='@ansible/backstage-rhaap-common'] ImportSpecifier[imported.name=/^(AAPClient|AAPService|ansibleServiceRef|ScmClient|ScmClientFactory)$/]",
+      'ImportDeclaration[source.value=/^@ansible\\u002fbackstage-rhaap-common(\\u002f|$)/]',
     message:
-      'Frontend plugins must not import AAP/SCM clients from the common package. Use Backstage proxy/API routes.',
-  },
-  {
-    selector:
-      "ImportDeclaration[source.value='@ansible/backstage-rhaap-common'] ImportNamespaceSpecifier",
-    message:
-      'Frontend plugins must not namespace-import the common package barrel. Use /permissions, /constants, or `import type`.',
+      'Use the owner package for this import. See the legacy common migration guide.',
   },
 ];
 
