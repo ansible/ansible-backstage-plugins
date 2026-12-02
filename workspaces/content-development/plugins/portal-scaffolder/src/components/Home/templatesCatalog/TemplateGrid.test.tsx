@@ -10,15 +10,37 @@ jest.mock('../TemplateCard', () => ({
   ),
 }));
 
-const makeTemplate = (name: string, type = 'service'): TemplateEntityV1beta3 =>
-  ({
-    apiVersion: 'scaffolder.backstage.io/v1beta3',
-    kind: 'Template',
-    metadata: { name, uid: name, title: name },
-    spec: { type, owner: 'team', parameters: [], steps: [] },
-  }) as TemplateEntityV1beta3;
+const makeTemplate = (
+  name: string,
+  type = 'service',
+): TemplateEntityV1beta3 => ({
+  apiVersion: 'scaffolder.backstage.io/v1beta3',
+  kind: 'Template',
+  metadata: { name, uid: name, title: name },
+  spec: { type, owner: 'team', parameters: [], steps: [] },
+});
 
 describe('TemplateGrid', () => {
+  it('shows loading cards while the first catalog page loads', () => {
+    render(
+      <MockEntityListContextProvider
+        value={{
+          entities: [],
+          totalItems: 0,
+          loading: true,
+          limit: 20,
+          offset: 0,
+        }}
+      >
+        <TemplateGrid externalLoading={false} />
+      </MockEntityListContextProvider>,
+    );
+
+    const placeholder = screen.getByTestId('loading-templates');
+    expect(placeholder).toBeVisible();
+    expect(placeholder.children).toHaveLength(3);
+  });
+
   it('shows the empty state when there are no templates', () => {
     render(
       <MockEntityListContextProvider

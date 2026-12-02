@@ -64,7 +64,7 @@ import {
   ExtensionTabContent,
   ExtensionCardContent,
   ExtensionActionMenuItem,
-} from '../../../extensions/ExtensionRenderer';
+} from '@ansible/portal-extension-host';
 
 const useActionsMenuStyles = makeStyles(theme => ({
   actionsButton: {

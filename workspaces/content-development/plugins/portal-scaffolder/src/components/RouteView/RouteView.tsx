@@ -27,7 +27,7 @@ import {
   useNotifications,
   syncPollingService,
 } from '../notifications';
-import { DynamicExtensionDiscovery } from '../../extensions';
+import { DynamicExtensionDiscovery } from '@ansible/portal-extension-host';
 import { selfServiceManifest } from '../../selfServiceManifest';
 
 const RouteViewContent = () => {

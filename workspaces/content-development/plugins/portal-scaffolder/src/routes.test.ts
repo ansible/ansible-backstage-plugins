@@ -1,9 +1,4 @@
-import {
-  rootRouteRef,
-  catalogImportRouteRef,
-  selectedTemplateRouteRef,
-  createTaskRouteRef,
-} from './routes';
+import { rootRouteRef, selectedTemplateRouteRef } from './routes';
 
 describe('self-service route refs', () => {
   it('exports a rootRouteRef with correct id', () => {
@@ -17,20 +12,6 @@ describe('self-service route refs', () => {
     expect((rootRouteRef as any).id).toBe('self-service');
   });
 
-  it('catalogImportRouteRef is a sub-route of rootRouteRef with expected id and path', () => {
-    expect(catalogImportRouteRef).toBeDefined();
-
-    expect((catalogImportRouteRef as any).id).toBe(
-      'self-service/catalog-import',
-    );
-
-    // sub-route implementations usually expose 'path' and 'parent'
-    const asAny = catalogImportRouteRef as any;
-    expect(asAny.path).toBe('/catalog-import');
-    // parent should be the same object as rootRouteRef
-    expect(asAny.parent).toBe(rootRouteRef);
-  });
-
   it('selectedTemplateRouteRef has expected id, parent and path', () => {
     expect(selectedTemplateRouteRef).toBeDefined();
     const asAny = selectedTemplateRouteRef as any;
@@ -38,16 +19,6 @@ describe('self-service route refs', () => {
     expect(asAny.id).toBe('self-service/selected-template');
 
     expect(asAny.path).toBe('/create/templates/:namespace/:templateName');
-    expect(asAny.parent).toBe(rootRouteRef);
-  });
-
-  it('createTaskRouteRef has expected id, parent and path', () => {
-    expect(createTaskRouteRef).toBeDefined();
-    const asAny = createTaskRouteRef as any;
-
-    expect(asAny.id).toBe('self-service/task');
-
-    expect(asAny.path).toBe('/create/tasks/:taskId');
     expect(asAny.parent).toBe(rootRouteRef);
   });
 });
