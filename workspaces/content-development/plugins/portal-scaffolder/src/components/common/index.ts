@@ -13,9 +13,6 @@ export type {
   SyncDialogProps,
 } from '@ansible/portal-plugin-sdk';
 
-export { CatalogSyncHeader } from './CatalogSyncHeader';
-export type { CatalogSyncHeaderProps } from './CatalogSyncHeader';
-
 // Icons
 export { GitLabIcon, RedHatIcon } from '@ansible/portal-plugin-sdk';
 

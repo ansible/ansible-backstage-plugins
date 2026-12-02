@@ -63,9 +63,13 @@ their existing props and behavior for preview compatibility. New plugins should
 use `PageHeader` and supply their own actions. Existing synchronization consumers
 can keep the legacy export until they migrate. No removal version is scheduled.
 
-Portal-scaffolder uses its local `CatalogSyncHeader` wrapper for the Sync Now
-button, superuser checks, progress, and last-sync timestamps. Other plugins must
-not depend on portal-scaffolder to reuse the generic header.
+### `CatalogSyncHeader` / `CatalogSyncButton`
+
+Templates, Collections, and Git Repositories use `CatalogSyncHeader` to show
+the Sync Now action, progress, and last-sync timestamps. Pass the page's
+permission state as `syncPermission` and its sync handler as `onSyncClick`.
+Use `CatalogSyncButton` for a standalone action, such as the Collections empty
+state. It keeps the disabled explanation available to keyboard users.
 
 ### `EmptyStateView`
 
@@ -107,7 +111,7 @@ Loading placeholder that matches the Portal's card and list layouts:
 ```tsx
 import { SkeletonLoader } from '@ansible/portal-plugin-sdk';
 
-if (loading) return <SkeletonLoader count={4} />;
+if (loading) return <SkeletonLoader />;
 ```
 
 ### `SyncDialog` / `SyncProgressPopover`

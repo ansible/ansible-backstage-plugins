@@ -9,15 +9,10 @@ const mockUseIsSuperuser = jest.fn().mockReturnValue({
   error: null,
 });
 
-// CatalogSyncHeader uses the SDK's public useIsSuperuser export.
-// Mock its underlying hooks module to control permission state through the barrel.
-jest.mock(
-  '../../../../../../portal-core/plugins/portal-plugin-sdk/src/hooks',
-  () => ({
-    useIsSuperuser: () => mockUseIsSuperuser(),
-    clearSuperuserCache: jest.fn(),
-  }),
-);
+jest.mock('@ansible/portal-plugin-sdk', () => ({
+  ...jest.requireActual('@ansible/portal-plugin-sdk'),
+  useIsSuperuser: () => mockUseIsSuperuser(),
+}));
 
 const theme = createTheme();
 

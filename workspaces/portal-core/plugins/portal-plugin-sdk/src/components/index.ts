@@ -1,3 +1,4 @@
+export * from './CatalogSyncHeader';
 export * from './EmptyState';
 export * from './EmptyStateView';
 export * from './EntityLinkButton';

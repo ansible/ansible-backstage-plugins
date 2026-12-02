@@ -1,9 +1,10 @@
-import { CatalogSyncHeader, CatalogSyncHeaderProps } from '../common';
+import { CatalogSyncHeader, useIsSuperuser } from '@ansible/portal-plugin-sdk';
+import type { CatalogSyncHeaderProps } from '@ansible/portal-plugin-sdk';
 import { COLLECTION_TOOLTIP, COLLECTION_DESCRIPTION } from './constants';
 
 export type PageHeaderSectionProps = Omit<
   CatalogSyncHeaderProps,
-  'title' | 'tooltip' | 'description'
+  'title' | 'tooltip' | 'description' | 'syncPermission'
 >;
 
 export const PageHeaderSection = ({
@@ -12,15 +13,20 @@ export const PageHeaderSection = ({
   syncDisabledReason,
   syncInProgress = false,
   syncProgress,
-}: PageHeaderSectionProps) => (
-  <CatalogSyncHeader
-    title="Collections"
-    tooltip={COLLECTION_TOOLTIP}
-    description={COLLECTION_DESCRIPTION}
-    onSyncClick={onSyncClick}
-    syncDisabled={syncDisabled}
-    syncDisabledReason={syncDisabledReason}
-    syncInProgress={syncInProgress}
-    syncProgress={syncProgress}
-  />
-);
+}: PageHeaderSectionProps) => {
+  const syncPermission = useIsSuperuser();
+
+  return (
+    <CatalogSyncHeader
+      title="Collections"
+      tooltip={COLLECTION_TOOLTIP}
+      description={COLLECTION_DESCRIPTION}
+      onSyncClick={onSyncClick}
+      syncPermission={syncPermission}
+      syncDisabled={syncDisabled}
+      syncDisabledReason={syncDisabledReason}
+      syncInProgress={syncInProgress}
+      syncProgress={syncProgress}
+    />
+  );
+};

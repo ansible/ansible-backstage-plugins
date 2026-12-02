@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { CatalogSyncHeader } from '../common';
-import type { SyncProgressEntry } from '../common';
+import { CatalogSyncHeader, useIsSuperuser } from '@ansible/portal-plugin-sdk';
+import type { SyncProgressEntry } from '@ansible/portal-plugin-sdk';
 import { REPO_TOOLTIP, REPO_DESCRIPTION } from './constants';
 
 interface RepositoriesPageHeaderSectionProps {
@@ -20,16 +20,21 @@ export const RepositoriesPageHeaderSection = ({
   syncInProgress = false,
   syncProgress,
   actions,
-}: RepositoriesPageHeaderSectionProps) => (
-  <CatalogSyncHeader
-    title="Git Repositories"
-    tooltip={REPO_TOOLTIP}
-    description={REPO_DESCRIPTION}
-    onSyncClick={onSyncClick}
-    syncDisabled={syncDisabled}
-    syncDisabledReason={syncDisabledReason}
-    syncInProgress={syncInProgress}
-    syncProgress={syncProgress}
-    actions={actions}
-  />
-);
+}: RepositoriesPageHeaderSectionProps) => {
+  const syncPermission = useIsSuperuser();
+
+  return (
+    <CatalogSyncHeader
+      title="Git Repositories"
+      tooltip={REPO_TOOLTIP}
+      description={REPO_DESCRIPTION}
+      onSyncClick={onSyncClick}
+      syncPermission={syncPermission}
+      syncDisabled={syncDisabled}
+      syncDisabledReason={syncDisabledReason}
+      syncInProgress={syncInProgress}
+      syncProgress={syncProgress}
+      actions={actions}
+    />
+  );
+};

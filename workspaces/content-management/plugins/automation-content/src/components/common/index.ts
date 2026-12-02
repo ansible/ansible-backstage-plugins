@@ -13,9 +13,6 @@ export type {
   SyncDialogProps,
 } from '@ansible/portal-plugin-sdk';
 
-export { CatalogSyncHeader } from './CatalogSyncHeader';
-export type { CatalogSyncHeaderProps } from './CatalogSyncHeader';
-
 export { CollectionsEmptyState } from './CollectionsEmptyState';
 export type { CollectionsEmptyStateProps } from './CollectionsEmptyState';
 
