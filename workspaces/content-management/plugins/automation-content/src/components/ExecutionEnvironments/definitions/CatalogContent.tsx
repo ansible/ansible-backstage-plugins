@@ -364,7 +364,10 @@ export const EEListPage = () => {
       highlight: true,
       render: (entity: any) => {
         const entityName = entity.metadata.name;
-        const linkPath = `/content/ee/definitions/${entityName}`;
+        const namespace = entity.metadata.namespace ?? 'default';
+        const linkPath = `/content/ee/definitions/${encodeURIComponent(
+          namespace,
+        )}/${encodeURIComponent(entityName)}`;
         return (
           <EntityLinkButton linkPath={linkPath} className={classes.entityLink}>
             {entityName}
@@ -580,7 +583,12 @@ export const EEListPage = () => {
                       onClick={() => {
                         const name = actionsMenuEntity.metadata.name;
                         handleActionsMenuClose();
-                        navigate(savedEeBuildPath(name));
+                        navigate(
+                          savedEeBuildPath(
+                            name,
+                            actionsMenuEntity.metadata.namespace ?? 'default',
+                          ),
+                        );
                       }}
                     >
                       Build

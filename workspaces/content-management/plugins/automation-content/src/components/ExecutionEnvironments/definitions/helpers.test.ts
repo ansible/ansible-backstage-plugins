@@ -33,7 +33,12 @@ describe('execution environment definition URLs', () => {
 
 describe('saved definition build routing', () => {
   it('links build flow to content development scaffolder', () => {
-    expect(savedEeBuildPath('my-ee')).toBe('/self-service/ee/build/my-ee');
+    expect(savedEeBuildPath('my-ee')).toBe(
+      '/self-service/ee/build/default/my-ee',
+    );
+    expect(savedEeBuildPath('same-name', 'team-a')).toBe(
+      '/self-service/ee/build/team-a/same-name',
+    );
   });
 
   it('treats git-backed definitions as buildable', () => {

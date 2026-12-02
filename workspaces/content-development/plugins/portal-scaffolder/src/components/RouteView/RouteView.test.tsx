@@ -115,7 +115,7 @@ describe('RouteView', () => {
 
   it('renders saved definition build entry under self-service', () => {
     render(
-      <MemoryRouter initialEntries={['/ee/build/my-ee']}>
+      <MemoryRouter initialEntries={['/ee/build/team-a/my-ee']}>
         <RouteView />
       </MemoryRouter>,
     );
@@ -156,6 +156,11 @@ describe('RouteView', () => {
         childTestId: 'ee-tabs',
         permissionName: 'ansible.execution-environments.view',
       },
+      {
+        path: '/ee/build/team-a/my-ee',
+        childTestId: 'ee-build-entry',
+        permissionName: 'ansible.execution-environments.build',
+      },
     ])(
       'renders $childTestId at $path with $permissionName',
       ({ path, childTestId, permissionName }) => {
@@ -184,6 +189,7 @@ describe('RouteView', () => {
     it.each([
       { path: '/catalog', childTestId: 'home' },
       { path: '/ee/catalog', childTestId: 'ee-tabs' },
+      { path: '/ee/build/team-a/my-ee', childTestId: 'ee-build-entry' },
     ])('blocks $childTestId at $path', ({ path, childTestId }) => {
       render(
         <MemoryRouter initialEntries={[path]}>

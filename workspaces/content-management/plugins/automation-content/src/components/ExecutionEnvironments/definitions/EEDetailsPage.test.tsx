@@ -11,6 +11,14 @@ import { ThemeProvider, createMuiTheme } from '@material-ui/core/styles';
 
 const mockUseNativeEntityPage = jest.fn();
 const mockNativeEntityActionMenu = jest.fn((_props: unknown) => null);
+const mockUseParams = jest.fn(
+  (): {
+    namespace?: string;
+    templateName: string;
+  } => ({
+    templateName: 'ee-saved',
+  }),
+);
 
 jest.mock('@ansible/portal-extension-host/alpha', () => ({
   ...jest.requireActual('@ansible/portal-extension-host/alpha'),
@@ -25,7 +33,7 @@ jest.mock('@backstage/plugin-catalog-react', () => ({
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
-  useParams: () => ({ templateName: 'ee-saved' }),
+  useParams: () => mockUseParams(),
   useNavigate: () => jest.fn(),
 }));
 
@@ -80,6 +88,7 @@ function renderPage(
 
 describe('EEDetailsPage', () => {
   beforeEach(() => {
+    mockUseParams.mockReturnValue({ templateName: 'ee-saved' });
     mockUseNativeEntityPage.mockReturnValue({
       tabs: [],
       cards: [],
@@ -98,7 +107,36 @@ describe('EEDetailsPage', () => {
     const build = screen.getByRole('button', { name: 'Build' });
     expect(build.closest('a')).toHaveAttribute(
       'href',
-      '/self-service/ee/build/ee-saved',
+      '/self-service/ee/build/default/ee-saved',
+    );
+  });
+
+  it('loads a namespaced definition by exact entity ref', async () => {
+    const namespacedEntity = {
+      ...buildableEntity,
+      metadata: { ...buildableEntity.metadata, namespace: 'team-a' },
+    };
+    const getEntityByRef = jest.fn((entityRef: string) =>
+      Promise.resolve(
+        entityRef === 'component:team-a/ee-saved'
+          ? namespacedEntity
+          : { metadata: { name: 'team', title: 'Team' } },
+      ),
+    );
+    mockUseParams.mockReturnValue({
+      namespace: 'team-a',
+      templateName: 'ee-saved',
+    });
+
+    renderPage(namespacedEntity, {
+      catalogApi: { getEntityByRef },
+    });
+
+    const build = await screen.findByRole('button', { name: 'Build' });
+    expect(getEntityByRef).toHaveBeenCalledWith('component:team-a/ee-saved');
+    expect(build.closest('a')).toHaveAttribute(
+      'href',
+      '/self-service/ee/build/team-a/ee-saved',
     );
   });
 

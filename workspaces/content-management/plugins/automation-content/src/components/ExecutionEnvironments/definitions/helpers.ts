@@ -125,6 +125,11 @@ export function isEntityBuildable(entity: Entity): boolean {
   return entityHasScmSource(entity);
 }
 
-export function savedEeBuildPath(entityName: string): string {
-  return `/self-service/ee/build/${encodeURIComponent(entityName)}`;
+export function savedEeBuildPath(
+  entityName: string,
+  namespace = 'default',
+): string {
+  return `/self-service/ee/build/${encodeURIComponent(
+    namespace,
+  )}/${encodeURIComponent(entityName)}`;
 }

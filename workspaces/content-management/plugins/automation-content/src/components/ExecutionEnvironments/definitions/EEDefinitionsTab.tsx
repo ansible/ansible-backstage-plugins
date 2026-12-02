@@ -9,6 +9,7 @@ export function EEDefinitionsTab() {
     <RequirePermission permission={executionEnvironmentsViewPermission}>
       <Routes>
         <Route index element={<EntityCatalogContent />} />
+        <Route path=":namespace/:templateName" element={<EEDetailsPage />} />
         <Route path=":templateName" element={<EEDetailsPage />} />
       </Routes>
     </RequirePermission>

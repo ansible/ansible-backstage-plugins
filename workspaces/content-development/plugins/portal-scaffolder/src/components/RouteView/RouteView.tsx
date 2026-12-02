@@ -53,6 +53,16 @@ function LegacyEEDetailRedirect() {
   );
 }
 
+function LegacyEEBuildRedirect() {
+  const { templateName } = useParams<{ templateName: string }>();
+  return (
+    <Navigate
+      to={`../build/default/${encodeURIComponent(templateName ?? '')}`}
+      replace
+    />
+  );
+}
+
 const RouteViewContent = () => {
   const { notifications, removeNotification } = useNotifications();
   const location = useLocation();
@@ -116,7 +126,7 @@ const RouteViewContent = () => {
           <Route index element={<Navigate to="catalog" replace />} />
           <Route path="catalog" element={<EETabs />} />
           <Route
-            path="build/:templateName"
+            path="build/:namespace/:templateName"
             element={
               <RequirePermission
                 permission={executionEnvironmentsBuildPermission}
@@ -124,6 +134,10 @@ const RouteViewContent = () => {
                 <EEBuildEntryPage />
               </RequirePermission>
             }
+          />
+          <Route
+            path="build/:templateName"
+            element={<LegacyEEBuildRedirect />}
           />
           <Route path="create" element={<Navigate to="/create" replace />} />
           <Route path="*" element={<Navigate to="catalog" replace />} />

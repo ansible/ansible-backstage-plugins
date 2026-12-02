@@ -6,7 +6,7 @@ import {
   ExtensionTabContent,
   ExtensionCardContent,
 } from '@ansible/portal-extension-host';
-import type { Entity } from '@backstage/catalog-model';
+import { stringifyEntityRef, type Entity } from '@backstage/catalog-model';
 import {
   discoveryApiRef,
   fetchApiRef,
@@ -120,7 +120,10 @@ function applyParallelGitFileOutcomes(
 
 export const EEDetailsPage: React.FC = () => {
   const pageClasses = usePageStyles();
-  const { templateName } = useParams<{ templateName: string }>();
+  const { namespace, templateName } = useParams<{
+    namespace?: string;
+    templateName: string;
+  }>();
   const navigate = useNavigate();
   const [tab, setTab] = useState(0);
   const catalogApi = useApi(catalogApiRef);
@@ -184,6 +187,18 @@ export const EEDetailsPage: React.FC = () => {
   }, [getOwnerName]);
 
   const callApi = useCallback(() => {
+    if (namespace) {
+      return catalogApi
+        .getEntityByRef(
+          stringifyEntityRef({
+            kind: 'Component',
+            namespace,
+            name: templateName ?? '',
+          }),
+        )
+        .then(found => setEntity(found ?? null))
+        .catch(() => setEntity(null));
+    }
     return catalogApi
       .getEntities({
         filter: [
@@ -204,7 +219,7 @@ export const EEDetailsPage: React.FC = () => {
       .catch(() => {
         setEntity(null);
       });
-  }, [catalogApi, templateName]);
+  }, [catalogApi, namespace, templateName]);
 
   useEffect(() => {
     void callApi();
@@ -412,7 +427,10 @@ export const EEDetailsPage: React.FC = () => {
                   variant="contained"
                   color="primary"
                   component={Link}
-                  to={savedEeBuildPath(entity.metadata.name)}
+                  to={savedEeBuildPath(
+                    entity.metadata.name,
+                    entity.metadata.namespace ?? 'default',
+                  )}
                 >
                   Build
                 </Button>

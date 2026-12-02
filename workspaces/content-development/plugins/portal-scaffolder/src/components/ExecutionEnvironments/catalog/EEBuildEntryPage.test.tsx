@@ -1,0 +1,177 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { TestApiProvider } from '@backstage/test-utils';
+import { catalogApiRef } from '@backstage/plugin-catalog-react';
+import { scmAuthApiRef } from '@backstage/integration-react';
+import {
+  Route,
+  Routes,
+  MemoryRouter,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+import { usePermission } from '@backstage/plugin-permission-react';
+import type { Entity } from '@backstage/catalog-model';
+import { NotificationProvider, notificationStore } from '../../notifications';
+import { EE_BUILD_PENDING_SESSION_KEY } from './eeBuildSession';
+
+jest.mock('@backstage/plugin-permission-react', () => ({
+  ...jest.requireActual('@backstage/plugin-permission-react'),
+  usePermission: jest.fn(() => ({ allowed: true, loading: false })),
+}));
+
+jest.mock('./EEBuildDialog', () => ({
+  EEBuildDialog: ({ open }: { open: boolean }) => (
+    <div data-testid="build-dialog">{open ? 'open' : 'closed'}</div>
+  ),
+}));
+
+import { EEBuildEntryPage } from './EEBuildEntryPage';
+
+const mockGetCredentials = jest.fn();
+const mockGetEntityByRef = jest.fn();
+
+const selectedEntity: Entity = {
+  apiVersion: 'backstage.io/v1alpha1',
+  kind: 'Component',
+  metadata: {
+    name: 'same-name',
+    namespace: 'team-a',
+    annotations: {
+      'backstage.io/source-location':
+        'url:https://github.com/team-a/selected-repo/tree/main/ee',
+      'ansible.io/scm-provider': 'github',
+    },
+  },
+  spec: { type: 'execution-environment' },
+};
+
+function TestLocation() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname}</div>;
+}
+
+function LeaveBuildRoute() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate('/outside')}>Leave build</button>;
+}
+
+function renderBuildEntry() {
+  const catalogApi = { getEntityByRef: mockGetEntityByRef };
+  const scmAuthApi = { getCredentials: mockGetCredentials };
+
+  return render(
+    <TestApiProvider
+      apis={[
+        [catalogApiRef, catalogApi as never],
+        [scmAuthApiRef, scmAuthApi as never],
+      ]}
+    >
+      <NotificationProvider>
+        <MemoryRouter
+          initialEntries={['/self-service/ee/build/team-a/same-name']}
+        >
+          <Routes>
+            <Route
+              path="/self-service/ee/build/:namespace/:templateName"
+              element={
+                <>
+                  <EEBuildEntryPage />
+                  <LeaveBuildRoute />
+                </>
+              }
+            />
+            <Route path="/outside" element={<TestLocation />} />
+            <Route
+              path="/content/ee/definitions/:namespace/:templateName"
+              element={<TestLocation />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </NotificationProvider>
+    </TestApiProvider>,
+  );
+}
+
+describe('EEBuildEntryPage', () => {
+  beforeEach(() => {
+    jest.mocked(usePermission).mockReturnValue({
+      allowed: true,
+      loading: false,
+    });
+    sessionStorage.clear();
+    notificationStore.clearAll();
+    mockGetEntityByRef.mockReset();
+    mockGetCredentials.mockReset().mockResolvedValue({ token: 'git-token' });
+  });
+
+  it('starts the selected namespace entity and resumes pending OAuth once', async () => {
+    sessionStorage.setItem(
+      EE_BUILD_PENDING_SESSION_KEY,
+      JSON.stringify({
+        entityRef: 'component:team-a/same-name',
+        savedAt: Date.now(),
+      }),
+    );
+    mockGetEntityByRef.mockImplementation(async (entityRef: string) =>
+      entityRef === 'component:team-a/same-name' ? selectedEntity : undefined,
+    );
+
+    renderBuildEntry();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('build-dialog')).toHaveTextContent('open');
+    });
+    expect(mockGetEntityByRef).toHaveBeenCalledWith(
+      'component:team-a/same-name',
+    );
+    expect(mockGetCredentials).toHaveBeenCalledTimes(1);
+    expect(mockGetCredentials).toHaveBeenCalledWith({
+      url: 'https://github.com/team-a/selected-repo',
+    });
+  });
+
+  it('returns to the same namespace detail route when startup fails', async () => {
+    mockGetEntityByRef.mockResolvedValue({
+      ...selectedEntity,
+      metadata: { ...selectedEntity.metadata, annotations: {} },
+    });
+
+    renderBuildEntry();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/content/ee/definitions/team-a/same-name',
+      );
+    });
+  });
+
+  it('does not redirect after the build page is left during startup', async () => {
+    let rejectCredentials: (error: Error) => void = () => {};
+    mockGetEntityByRef.mockResolvedValue(selectedEntity);
+    mockGetCredentials.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectCredentials = reject;
+        }),
+    );
+
+    renderBuildEntry();
+
+    await waitFor(() => {
+      expect(mockGetCredentials).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Leave build' }));
+    expect(await screen.findByTestId('location')).toHaveTextContent('/outside');
+
+    await act(async () => {
+      rejectCredentials(new Error('authentication failed'));
+    });
+    expect(screen.getByTestId('location')).toHaveTextContent('/outside');
+  });
+});

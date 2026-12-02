@@ -27,6 +27,21 @@ function buildScmCredentialOptions(
   return { url };
 }
 
+function hasFreshPendingResume(): boolean {
+  try {
+    const raw = sessionStorage.getItem(EE_BUILD_PENDING_SESSION_KEY);
+    if (!raw) return false;
+    const payload = JSON.parse(raw) as EeBuildPendingPayload;
+    return (
+      Boolean(payload.entityRef) &&
+      typeof payload.savedAt === 'number' &&
+      Date.now() - payload.savedAt <= EE_BUILD_PENDING_MAX_AGE_MS
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function useEEBuildFlow() {
   const { allowed, loading, error } = usePermission({
     permission: executionEnvironmentsBuildPermission,
@@ -43,6 +58,7 @@ export function useEEBuildFlow() {
     null,
   );
   const [authBusy, setAuthBusy] = useState(false);
+  const [hasPendingResume] = useState(hasFreshPendingResume);
   const authInFlight = useRef(false);
 
   const closeDialog = useCallback(() => {
@@ -241,6 +257,7 @@ export function useEEBuildFlow() {
     startBuildFlow,
     canBuild,
     permissionLoading: loading,
+    hasPendingResume,
     authBusy,
     dialogOpen: canBuild && dialogOpen,
     buildEntity,

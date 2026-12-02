@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { Entity } from '@backstage/catalog-model';
+import { stringifyEntityRef, type Entity } from '@backstage/catalog-model';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { useApi } from '@backstage/core-plugin-api';
 import { Backdrop, Box, CircularProgress } from '@material-ui/core';
@@ -9,13 +9,17 @@ import { useEEBuildFlow } from './useEEBuildFlow';
 
 /** Content Development-owned entry for building a saved EE definition from browsing. */
 export function EEBuildEntryPage() {
-  const { templateName } = useParams<{ templateName: string }>();
+  const { namespace, templateName } = useParams<{
+    namespace: string;
+    templateName: string;
+  }>();
   const navigate = useNavigate();
   const catalogApi = useApi(catalogApiRef);
   const [entity, setEntity] = useState<Entity | null | undefined>(undefined);
   const {
     startBuildFlow,
     authBusy,
+    hasPendingResume,
     permissionLoading,
     dialogOpen,
     buildEntity,
@@ -26,11 +30,16 @@ export function EEBuildEntryPage() {
 
   const returnToDefinition = useCallback(() => {
     if (templateName) {
-      navigate(`/content/ee/definitions/${templateName}`, { replace: true });
+      navigate(
+        `/content/ee/definitions/${encodeURIComponent(
+          namespace ?? 'default',
+        )}/${encodeURIComponent(templateName)}`,
+        { replace: true },
+      );
       return;
     }
     navigate('/content/ee/definitions', { replace: true });
-  }, [navigate, templateName]);
+  }, [namespace, navigate, templateName]);
 
   useEffect(() => {
     let active = true;
@@ -41,20 +50,16 @@ export function EEBuildEntryPage() {
       };
     }
     setEntity(undefined);
+    const entityRef = stringifyEntityRef({
+      kind: 'Component',
+      namespace: namespace ?? 'default',
+      name: templateName,
+    });
     void catalogApi
-      .getEntities({
-        filter: [
-          {
-            'metadata.name': templateName,
-            kind: 'Component',
-            'spec.type': 'execution-environment',
-          },
-        ],
-      })
+      .getEntityByRef(entityRef)
       .then(response => {
         if (!active) return;
-        const items = Array.isArray(response) ? response : response.items || [];
-        setEntity(items[0] ?? null);
+        setEntity(response ?? null);
       })
       .catch(() => {
         if (active) setEntity(null);
@@ -62,19 +67,33 @@ export function EEBuildEntryPage() {
     return () => {
       active = false;
     };
-  }, [catalogApi, templateName]);
+  }, [catalogApi, namespace, templateName]);
 
   useEffect(() => {
-    if (!entity || entity.metadata.name !== templateName || permissionLoading) {
-      return;
+    if (
+      !entity ||
+      entity.metadata.name !== templateName ||
+      (entity.metadata.namespace ?? 'default') !== (namespace ?? 'default') ||
+      permissionLoading ||
+      hasPendingResume
+    ) {
+      return undefined;
     }
+    let active = true;
     void startBuildFlow(entity)
       .then(started => {
-        if (!started) returnToDefinition();
+        if (active && !started) returnToDefinition();
       })
-      .catch(() => returnToDefinition());
+      .catch(() => {
+        if (active) returnToDefinition();
+      });
+    return () => {
+      active = false;
+    };
   }, [
     entity,
+    hasPendingResume,
+    namespace,
     permissionLoading,
     returnToDefinition,
     startBuildFlow,
@@ -99,7 +118,9 @@ export function EEBuildEntryPage() {
       <Navigate
         to={
           templateName
-            ? `/content/ee/definitions/${encodeURIComponent(templateName)}`
+            ? `/content/ee/definitions/${encodeURIComponent(
+                namespace ?? 'default',
+              )}/${encodeURIComponent(templateName)}`
             : '/content/ee/definitions'
         }
         replace
