@@ -1,5 +1,5 @@
 import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
-import { fetchGitFileContentFromBackend } from './fetchGitFileContent';
+import { fetchGitFileContentFromBackend } from './fetchReadme';
 
 describe('fetchGitFileContentFromBackend', () => {
   const mockDiscoveryApi = {

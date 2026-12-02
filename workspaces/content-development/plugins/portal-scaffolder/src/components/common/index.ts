@@ -52,7 +52,7 @@ export {
 export * from './cache';
 
 // ─── Self-service–specific (not in backstage-rhaap-react) ─────────────────────
-export { fetchGitFileContentFromBackend } from './fetchGitFileContent';
-export type { FetchGitFileOutcome } from './fetchGitFileContent';
+export { fetchGitFileContentFromBackend } from './fetchReadme';
+export type { FetchGitFileOutcome } from './fetchReadme';
 export { CONFIGURATION_DOCS_URL } from './constants';
 export type { SourcesTree } from './types';

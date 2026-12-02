@@ -1,7 +1,7 @@
 import { DiscoveryApi, FetchApi } from '@backstage/core-plugin-api';
 import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
 
-interface FetchGitFileParams {
+interface FetchReadmeParams {
   scmProvider: string;
   scmHost: string;
   scmOrg: string;
@@ -41,7 +41,7 @@ async function parseGitFileContentResponse(
 export async function fetchGitFileContentFromBackend(
   discoveryApi: DiscoveryApi,
   fetchApi: FetchApi,
-  params: FetchGitFileParams,
+  params: FetchReadmeParams,
 ): Promise<FetchGitFileOutcome> {
   const baseUrl = await discoveryApi.getBaseUrl('catalog');
   const urlParams = new URLSearchParams({
