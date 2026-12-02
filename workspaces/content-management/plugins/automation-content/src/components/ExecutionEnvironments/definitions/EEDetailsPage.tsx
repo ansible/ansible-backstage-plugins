@@ -199,7 +199,11 @@ export const EEDetailsPage: React.FC = () => {
             name: templateName ?? '',
           }),
         )
-        .then(found => setEntity(found ?? null))
+        .then(found =>
+          setEntity(
+            found?.spec?.type === 'execution-environment' ? found : null,
+          ),
+        )
         .catch(() => setEntity(null));
     }
     return catalogApi

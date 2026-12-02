@@ -42,6 +42,8 @@ function hasFreshPendingResume(): boolean {
   }
 }
 
+export type PendingResumeStatus = 'none' | 'pending' | 'succeeded' | 'failed';
+
 export function useEEBuildFlow() {
   const { allowed, loading, error } = usePermission({
     permission: executionEnvironmentsBuildPermission,
@@ -58,15 +60,14 @@ export function useEEBuildFlow() {
     null,
   );
   const [authBusy, setAuthBusy] = useState(false);
-  const [hasPendingResume, setHasPendingResume] = useState(
-    hasFreshPendingResume,
-  );
-  const [pendingResumeFailed, setPendingResumeFailed] = useState(false);
+  const [pendingResumeStatus, setPendingResumeStatus] =
+    useState<PendingResumeStatus>(() =>
+      hasFreshPendingResume() ? 'pending' : 'none',
+    );
   const authInFlight = useRef(false);
 
   const failPendingResume = useCallback(() => {
-    setHasPendingResume(false);
-    setPendingResumeFailed(true);
+    setPendingResumeStatus('failed');
   }, []);
 
   const closeDialog = useCallback(() => {
@@ -80,7 +81,7 @@ export function useEEBuildFlow() {
   useEffect(() => {
     if (loading) return undefined;
     if (!canBuild) {
-      if (hasPendingResume) failPendingResume();
+      if (pendingResumeStatus === 'pending') failPendingResume();
       sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
       closeDialog();
       return undefined;
@@ -95,7 +96,7 @@ export function useEEBuildFlow() {
       payload = JSON.parse(raw) as EeBuildPendingPayload;
     } catch {
       sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
-      if (hasPendingResume) failPendingResume();
+      if (pendingResumeStatus === 'pending') failPendingResume();
       return undefined;
     }
 
@@ -105,7 +106,7 @@ export function useEEBuildFlow() {
       Date.now() - payload.savedAt > EE_BUILD_PENDING_MAX_AGE_MS
     ) {
       sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
-      if (hasPendingResume) failPendingResume();
+      if (pendingResumeStatus === 'pending') failPendingResume();
       return undefined;
     }
 
@@ -162,6 +163,7 @@ export function useEEBuildFlow() {
           setScmProvider(provider);
           setBuildEntity(resolved);
           setDialogOpen(true);
+          setPendingResumeStatus('succeeded');
         } catch (e: unknown) {
           if (!cancelled) {
             failPendingResume();
@@ -198,7 +200,7 @@ export function useEEBuildFlow() {
     loading,
     closeDialog,
     failPendingResume,
-    hasPendingResume,
+    pendingResumeStatus,
   ]);
 
   const startBuildFlow = useCallback(
@@ -275,8 +277,7 @@ export function useEEBuildFlow() {
     startBuildFlow,
     canBuild,
     permissionLoading: loading,
-    hasPendingResume,
-    pendingResumeFailed,
+    pendingResumeStatus,
     authBusy,
     dialogOpen: canBuild && dialogOpen,
     buildEntity,

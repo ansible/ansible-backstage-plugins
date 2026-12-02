@@ -186,6 +186,7 @@ describe('useEEBuildFlow', () => {
 
     const { result } = renderHook(() => useEEBuildFlow(), { wrapper });
 
+    expect(result.current.pendingResumeStatus).toBe('pending');
     await waitFor(() => {
       expect(result.current.dialogOpen).toBe(true);
     });
@@ -196,6 +197,7 @@ describe('useEEBuildFlow', () => {
     });
     expect(result.current.buildEntity).toEqual(resolvedEntity);
     expect(result.current.scmToken).toBe('t');
+    expect(result.current.pendingResumeStatus).toBe('succeeded');
     expect(sessionStorage.getItem(EE_BUILD_PENDING_SESSION_KEY)).toBeNull();
   });
 
@@ -254,6 +256,7 @@ describe('useEEBuildFlow', () => {
     });
 
     expect(result.current.dialogOpen).toBe(false);
+    expect(result.current.pendingResumeStatus).toBe('failed');
     showSpy.mockRestore();
   });
 
@@ -330,6 +333,7 @@ describe('useEEBuildFlow', () => {
     });
 
     expect(result.current.dialogOpen).toBe(false);
+    expect(result.current.pendingResumeStatus).toBe('failed');
     showSpy.mockRestore();
   });
 

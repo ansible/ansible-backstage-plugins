@@ -162,6 +162,33 @@ describe('EEDetailsPage', () => {
     );
   });
 
+  it('does not render a namespaced entity with a different type', async () => {
+    const wrongTypeEntity = {
+      ...buildableEntity,
+      spec: { type: 'website' },
+    };
+    const getEntityByRef = jest.fn((entityRef: string) =>
+      Promise.resolve(
+        entityRef === 'component:team-a/ee-saved'
+          ? wrongTypeEntity
+          : { metadata: { name: 'team', title: 'Team' } },
+      ),
+    );
+    mockUseParams.mockReturnValue({
+      namespace: 'team-a',
+      templateName: 'ee-saved',
+    });
+
+    renderPage({ catalogApi: { getEntityByRef } });
+
+    expect(
+      await screen.findByText(
+        'There is no entity with the requested kind, namespace, and name.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Build' })).toBeNull();
+  });
+
   it('renders native entity actions from the extension host', async () => {
     mockUseNativeEntityPage.mockReturnValue({
       tabs: [],
