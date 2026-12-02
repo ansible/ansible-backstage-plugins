@@ -20,8 +20,8 @@ import {
 import { makeStyles } from '@material-ui/core/styles';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { configApiRef, useApi } from '@backstage/core-plugin-api';
-import { useNotifications } from '../../notifications';
-import { eeBuildApiRef, type EEBuildRegistryType } from '../../../apis';
+import { useNotifications } from '../notifications';
+import { eeBuildApiRef, type EEBuildRegistryType } from './api';
 import {
   messageFromUnknownError,
   normalizePahRegistryUrlForBuild,
@@ -199,7 +199,15 @@ export function EEBuildDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog
+      open={open}
+      onClose={() => {
+        if (!submitting) onClose();
+      }}
+      disableEscapeKeyDown={submitting}
+      maxWidth="sm"
+      fullWidth
+    >
       <DialogTitle>Build execution environment image</DialogTitle>
       <DialogContent>
         <Typography

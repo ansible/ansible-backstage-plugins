@@ -25,6 +25,9 @@ import { optionalContributorLoader } from './composition';
 
 // These mocks fail if the reduced profile evaluates optional native entries.
 // Legacy package roots are never imported by this test or its source loader.
+jest.mock('@ansible/plugin-content-development/alpha', () => {
+  throw new Error('Core profile must not evaluate Content Development');
+});
 jest.mock('@ansible/portal-scaffolder/alpha', () => {
   throw new Error('Core profile must not evaluate portal-scaffolder');
 });

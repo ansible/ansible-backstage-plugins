@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { useApi } from '@backstage/core-plugin-api';
 import { usePermission } from '@backstage/plugin-permission-react';
-import { executionEnvironmentsBuildPermission } from '../../permissionRequests';
+import { executionEnvironmentsBuildPermission } from './permissions';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { scmAuthApiRef } from '@backstage/integration-react';
-import { useNotifications } from '../../notifications';
+import { useNotifications } from '../notifications';
 import {
   getEntityScmProvider,
+  isSavedEEDefinition,
   getScmRepoUrlForAuth,
   messageFromUnknownError,
 } from './helpers';
@@ -27,13 +28,14 @@ function buildScmCredentialOptions(
   return { url };
 }
 
-function hasFreshPendingResume(): boolean {
+function hasFreshPendingResume(expectedEntityRef?: string): boolean {
   try {
     const raw = sessionStorage.getItem(EE_BUILD_PENDING_SESSION_KEY);
     if (!raw) return false;
     const payload = JSON.parse(raw) as EeBuildPendingPayload;
     return (
       Boolean(payload.entityRef) &&
+      (!expectedEntityRef || payload.entityRef === expectedEntityRef) &&
       typeof payload.savedAt === 'number' &&
       Date.now() - payload.savedAt <= EE_BUILD_PENDING_MAX_AGE_MS
     );
@@ -44,7 +46,7 @@ function hasFreshPendingResume(): boolean {
 
 export type PendingResumeStatus = 'none' | 'pending' | 'succeeded' | 'failed';
 
-export function useEEBuildFlow() {
+export function useEEBuildFlow(expectedEntityRef?: string) {
   const { allowed, loading, error } = usePermission({
     permission: executionEnvironmentsBuildPermission,
   });
@@ -62,11 +64,19 @@ export function useEEBuildFlow() {
   const [authBusy, setAuthBusy] = useState(false);
   const [pendingResumeStatus, setPendingResumeStatus] =
     useState<PendingResumeStatus>(() =>
-      hasFreshPendingResume() ? 'pending' : 'none',
+      hasFreshPendingResume(expectedEntityRef) ? 'pending' : 'none',
     );
   const authInFlight = useRef(false);
+  const generation = useRef(0);
+  useEffect(
+    () => () => {
+      generation.current += 1;
+    },
+    [],
+  );
 
   const failPendingResume = useCallback(() => {
+    sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
     setPendingResumeStatus('failed');
   }, []);
 
@@ -102,6 +112,7 @@ export function useEEBuildFlow() {
 
     if (
       !payload.entityRef ||
+      (expectedEntityRef && payload.entityRef !== expectedEntityRef) ||
       typeof payload.savedAt !== 'number' ||
       Date.now() - payload.savedAt > EE_BUILD_PENDING_MAX_AGE_MS
     ) {
@@ -110,8 +121,6 @@ export function useEEBuildFlow() {
       return undefined;
     }
 
-    sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
-
     let cancelled = false;
     catalogApi
       .getEntityByRef(payload.entityRef)
@@ -119,7 +128,11 @@ export function useEEBuildFlow() {
         if (cancelled) {
           return;
         }
-        if (!resolved) {
+        if (
+          !resolved ||
+          !isSavedEEDefinition(resolved) ||
+          stringifyEntityRef(resolved) !== payload.entityRef
+        ) {
           failPendingResume();
           showNotification({
             title: 'Build',
@@ -148,6 +161,7 @@ export function useEEBuildFlow() {
           if (cancelled) {
             return;
           }
+          sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
           const tok = creds.token?.trim();
           if (!tok) {
             failPendingResume();
@@ -201,11 +215,12 @@ export function useEEBuildFlow() {
     closeDialog,
     failPendingResume,
     pendingResumeStatus,
+    expectedEntityRef,
   ]);
 
   const startBuildFlow = useCallback(
     async (entity: Entity) => {
-      if (!canBuild || authInFlight.current) {
+      if (!canBuild || !isSavedEEDefinition(entity) || authInFlight.current) {
         return false;
       }
       const repoUrl = getScmRepoUrlForAuth(entity);
@@ -225,6 +240,7 @@ export function useEEBuildFlow() {
         name: entity.metadata.name,
       });
 
+      const started = generation.current;
       authInFlight.current = true;
       setAuthBusy(true);
       try {
@@ -239,6 +255,7 @@ export function useEEBuildFlow() {
         const creds = await scmAuthApi.getCredentials(
           buildScmCredentialOptions(repoUrl, provider),
         );
+        if (started !== generation.current) return false;
         sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
         const tok = creds.token?.trim();
         if (!tok) {
@@ -256,6 +273,7 @@ export function useEEBuildFlow() {
         setDialogOpen(true);
         return true;
       } catch (e: unknown) {
+        if (started !== generation.current) return false;
         sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
         showNotification({
           title: 'Sign-in failed',
@@ -267,7 +285,7 @@ export function useEEBuildFlow() {
         return false;
       } finally {
         authInFlight.current = false;
-        setAuthBusy(false);
+        if (started === generation.current) setAuthBusy(false);
       }
     },
     [scmAuthApi, showNotification, canBuild],

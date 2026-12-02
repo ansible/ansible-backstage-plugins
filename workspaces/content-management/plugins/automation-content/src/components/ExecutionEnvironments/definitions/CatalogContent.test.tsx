@@ -3,6 +3,12 @@ import type { PropsWithChildren } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { notificationStore } from '../../notifications/notificationStore';
 
+const mockNativeCatalogItemActions = jest.fn((_props: unknown) => null);
+jest.mock('@ansible/portal-extension-host/alpha', () => ({
+  ...jest.requireActual('@ansible/portal-extension-host/alpha'),
+  NativeCatalogItemActions: (props: unknown) =>
+    mockNativeCatalogItemActions(props),
+}));
 const mockNavigate = jest.fn();
 const mockUpdateFilters = jest.fn();
 const mockSetLimit = jest.fn();
@@ -167,20 +173,27 @@ describe('EntityCatalogContent', () => {
     expect(mockUpdateFilters).toHaveBeenCalled();
   });
 
-  it('offers source and build actions for a buildable definition', async () => {
+  it('renders the generic SDK action slot alongside source browsing', async () => {
     const open = jest.spyOn(window, 'open').mockImplementation();
     renderCatalog();
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
-    expect(
-      await screen.findByRole('menuitem', { name: 'Build' }),
-    ).toBeVisible();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Build' }));
-    expect(mockNavigate).toHaveBeenCalledWith(
-      '/self-service/ee/build/team-a/ee-saved',
+    await waitFor(() =>
+      expect(mockNativeCatalogItemActions).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entity: expect.objectContaining({
+            metadata: expect.objectContaining({
+              namespace: 'team-a',
+              name: 'ee-saved',
+            }),
+          }),
+          contentType: 'execution-environment-definition',
+        }),
+      ),
     );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(
+      screen.queryByRole('menuitem', { name: 'Build' }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('menuitem', { name: /View in source/ }));
     expect(open).toHaveBeenCalledWith(
       'https://github.com/org/repo',

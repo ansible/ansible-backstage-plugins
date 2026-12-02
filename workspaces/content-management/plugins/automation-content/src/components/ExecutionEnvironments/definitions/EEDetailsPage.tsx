@@ -17,7 +17,7 @@ import { Box, Button, Menu, Tab, Tabs } from '@material-ui/core';
 import ArrowDropDownIcon from '@material-ui/icons/ArrowDropDown';
 import { makeStyles } from '@material-ui/core/styles';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { parseEEDefinition } from '../../../utils/eeDefinitionUtils';
 import {
   fetchGitFileContentFromBackend,
@@ -29,11 +29,7 @@ import { BreadcrumbsNavigation } from './BreadcrumbsNavigation';
 import { DefinedContentCard } from './DefinedContentCard';
 import { EntityNotFound } from './EntityNotFound';
 import { Header } from './Header';
-import {
-  downloadEntityAsTarArchive,
-  isEntityBuildable,
-  savedEeBuildPath,
-} from './helpers';
+import { downloadEntityAsTarArchive } from './helpers';
 import { LinksCard } from './LinksCard';
 import { ReadmeCard } from './ReadmeCard';
 import { ResourcesCard } from './ResourcesCard';
@@ -429,19 +425,6 @@ export const EEDetailsPage: React.FC = () => {
               entity={entity || undefined}
             />
             <Box display="flex" alignItems="center" gridGap={8}>
-              {entity && isEntityBuildable(entity) && (
-                <Button
-                  variant="contained"
-                  color="primary"
-                  component={Link}
-                  to={savedEeBuildPath(
-                    entity.metadata.name,
-                    entity.metadata.namespace ?? 'default',
-                  )}
-                >
-                  Build
-                </Button>
-              )}
               {native && <NativeEntityActionMenu contributions={native} />}
               {extensionActions.length > 0 && entity && (
                 <>

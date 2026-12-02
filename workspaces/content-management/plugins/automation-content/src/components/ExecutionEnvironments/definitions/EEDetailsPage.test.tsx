@@ -126,11 +126,7 @@ describe('EEDetailsPage', () => {
       await screen.findByText('A saved execution environment'),
     ).toBeInTheDocument();
     expect(screen.getByText('Team')).toBeInTheDocument();
-    const build = screen.getByRole('button', { name: 'Build' });
-    expect(build.closest('a')).toHaveAttribute(
-      'href',
-      '/self-service/ee/build/default/ee-saved',
-    );
+    expect(screen.queryByText('Build')).not.toBeInTheDocument();
   });
 
   it('loads a namespaced definition by exact entity ref', async () => {
@@ -154,12 +150,9 @@ describe('EEDetailsPage', () => {
       catalogApi: { getEntityByRef },
     });
 
-    const build = await screen.findByRole('button', { name: 'Build' });
+    await screen.findByText('A saved execution environment');
     expect(getEntityByRef).toHaveBeenCalledWith('component:team-a/ee-saved');
-    expect(build.closest('a')).toHaveAttribute(
-      'href',
-      '/self-service/ee/build/team-a/ee-saved',
-    );
+    expect(screen.queryByText('Build')).not.toBeInTheDocument();
   });
 
   it('does not render a namespaced entity with a different type', async () => {

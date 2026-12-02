@@ -1,11 +1,6 @@
 import type { ApiFactory } from '@backstage/core-plugin-api';
 
 const mockAAPApis = { api: 'AAPApis' } as unknown as ApiFactory<any, any, any>;
-const mockEEBuildApis = { api: 'EEBuildApis' } as unknown as ApiFactory<
-  any,
-  any,
-  any
->;
 const mockRootRouteRef = { id: 'root-route-ref' };
 const mockEeRouteRef = { id: 'ee-route-ref' };
 const mockTemplatesRouteRef = { id: 'templates-route-ref' };
@@ -13,7 +8,6 @@ const mockTemplatesRouteRef = { id: 'templates-route-ref' };
 // Mocks for local files (applied before module import)
 jest.mock('./apis', () => ({
   AAPApis: mockAAPApis,
-  EEBuildApis: mockEEBuildApis,
 }));
 jest.mock('./routes', () => ({
   rootRouteRef: mockRootRouteRef,
@@ -80,8 +74,7 @@ describe('self-service plugin module', () => {
     expect(callArg).toHaveProperty('apis');
     expect(Array.isArray(callArg.apis)).toBe(true);
     expect(callArg.apis).toContain(mockAAPApis);
-    expect(callArg.apis).toHaveLength(2);
-    expect(callArg.apis).toContain(mockEEBuildApis);
+    expect(callArg.apis).toHaveLength(1);
     expect(callArg).toHaveProperty('routes');
     expect(callArg.routes).toHaveProperty('root', mockRootRouteRef);
     expect(callArg.routes).toHaveProperty('ee', mockEeRouteRef);

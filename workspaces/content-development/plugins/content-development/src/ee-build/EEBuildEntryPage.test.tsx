@@ -16,8 +16,13 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import { usePermission } from '@backstage/plugin-permission-react';
+
+jest.mock('@backstage/frontend-plugin-api', () => ({
+  ...jest.requireActual('@backstage/frontend-plugin-api'),
+  useRouteRef: () => () => '/catalog/component/team-a/same-name',
+}));
 import type { Entity } from '@backstage/catalog-model';
-import { NotificationProvider, notificationStore } from '../../notifications';
+import { NotificationProvider, notificationStore } from '../notifications';
 import { EE_BUILD_PENDING_SESSION_KEY } from './eeBuildSession';
 
 jest.mock('@backstage/plugin-permission-react', () => ({
@@ -74,11 +79,13 @@ function renderBuildEntry() {
     >
       <NotificationProvider>
         <MemoryRouter
-          initialEntries={['/self-service/ee/build/team-a/same-name']}
+          initialEntries={[
+            '/develop/ee/build/component:team-a%2Fsame-name?returnTo=%2Fcontent%2Fee%2Fdefinitions%2Fteam-a%2Fsame-name',
+          ]}
         >
           <Routes>
             <Route
-              path="/self-service/ee/build/:namespace/:templateName"
+              path="/develop/ee/build/:entityRef"
               element={
                 <>
                   <EEBuildEntryPage />
@@ -134,6 +141,26 @@ describe('EEBuildEntryPage', () => {
     expect(mockGetCredentials).toHaveBeenCalledWith({
       url: 'https://github.com/team-a/selected-repo',
     });
+  });
+
+  it('does not resume credentials for a different namespace entity', async () => {
+    sessionStorage.setItem(
+      EE_BUILD_PENDING_SESSION_KEY,
+      JSON.stringify({
+        entityRef: 'component:team-b/same-name',
+        savedAt: Date.now(),
+      }),
+    );
+    mockGetEntityByRef.mockResolvedValue(selectedEntity);
+    renderBuildEntry();
+    await waitFor(() =>
+      expect(screen.getByTestId('build-dialog')).toHaveTextContent('open'),
+    );
+    expect(mockGetEntityByRef).not.toHaveBeenCalledWith(
+      'component:team-b/same-name',
+    );
+    expect(mockGetCredentials).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(EE_BUILD_PENDING_SESSION_KEY)).toBeNull();
   });
 
   it('returns to the definition when resumed credentials are rejected', async () => {

@@ -15,7 +15,6 @@ import {
   fetchApiRef,
 } from '@backstage/core-plugin-api';
 import {
-  executionEnvironmentsBuildPermission,
   executionEnvironmentsViewPermission,
   templatesViewPermission,
 } from '../permissionRequests';
@@ -28,7 +27,6 @@ import { CreateTask } from '../CreateTask';
 import { FeedbackFooter } from '../feedback/FeedbackFooter';
 import { CatalogItemsDetails } from '../CatalogItemDetails';
 import { EETabs } from '../ExecutionEnvironments';
-import { EEBuildEntryPage } from '../ExecutionEnvironments/catalog/EEBuildEntryPage';
 import {
   NotificationProvider,
   NotificationStack,
@@ -48,16 +46,6 @@ function LegacyEEDetailRedirect() {
         search,
         hash,
       }}
-      replace
-    />
-  );
-}
-
-function LegacyEEBuildRedirect() {
-  const { templateName } = useParams<{ templateName: string }>();
-  return (
-    <Navigate
-      to={`../build/default/${encodeURIComponent(templateName ?? '')}`}
       replace
     />
   );
@@ -125,20 +113,6 @@ const RouteViewContent = () => {
         >
           <Route index element={<Navigate to="catalog" replace />} />
           <Route path="catalog" element={<EETabs />} />
-          <Route
-            path="build/:namespace/:templateName"
-            element={
-              <RequirePermission
-                permission={executionEnvironmentsBuildPermission}
-              >
-                <EEBuildEntryPage />
-              </RequirePermission>
-            }
-          />
-          <Route
-            path="build/:templateName"
-            element={<LegacyEEBuildRedirect />}
-          />
           <Route path="create" element={<Navigate to="/create" replace />} />
           <Route path="*" element={<Navigate to="catalog" replace />} />
         </Route>

@@ -5,13 +5,13 @@ import { TestApiProvider } from '@backstage/test-utils';
 import { configApiRef } from '@backstage/core-plugin-api';
 import { ThemeProvider, createMuiTheme } from '@material-ui/core/styles';
 import type { Entity } from '@backstage/catalog-model';
-import { eeBuildApiRef } from '../../../apis';
+import { eeBuildApiRef } from './api';
 import {
   NotificationProvider,
   NotificationStack,
   notificationStore,
   useNotifications,
-} from '../../notifications';
+} from '../notifications';
 import { EEBuildDialog } from './EEBuildDialog';
 
 function EeBuildNotificationShell({ children }: { children: ReactNode }) {

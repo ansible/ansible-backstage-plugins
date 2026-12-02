@@ -23,9 +23,6 @@ jest.mock('../feedback/FeedbackFooter', () => ({
 jest.mock('../ExecutionEnvironments', () => ({
   EETabs: () => <div data-testid="ee-tabs">EETabs</div>,
 }));
-jest.mock('../ExecutionEnvironments/catalog/EEBuildEntryPage', () => ({
-  EEBuildEntryPage: () => <div data-testid="ee-build-entry">EEBuildEntry</div>,
-}));
 // Track every permission passed to RequirePermission.
 // Default behaviour: render children (allowed).
 // Tests can override via mockImplementation to simulate denial.
@@ -113,16 +110,6 @@ describe('RouteView', () => {
     expect(screen.getByTestId('create-task')).toBeInTheDocument();
   });
 
-  it('renders saved definition build entry under self-service', () => {
-    render(
-      <MemoryRouter initialEntries={['/ee/build/team-a/my-ee']}>
-        <RouteView />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByTestId('ee-build-entry')).toBeInTheDocument();
-  });
-
   it('redirects old EE detail links to Content Management', async () => {
     const Location = () => <div>{useLocation().pathname}</div>;
     render(
@@ -156,11 +143,6 @@ describe('RouteView', () => {
         childTestId: 'ee-tabs',
         permissionName: 'ansible.execution-environments.view',
       },
-      {
-        path: '/ee/build/team-a/my-ee',
-        childTestId: 'ee-build-entry',
-        permissionName: 'ansible.execution-environments.build',
-      },
     ])(
       'renders $childTestId at $path with $permissionName',
       ({ path, childTestId, permissionName }) => {
@@ -189,7 +171,6 @@ describe('RouteView', () => {
     it.each([
       { path: '/catalog', childTestId: 'home' },
       { path: '/ee/catalog', childTestId: 'ee-tabs' },
-      { path: '/ee/build/team-a/my-ee', childTestId: 'ee-build-entry' },
     ])('blocks $childTestId at $path', ({ path, childTestId }) => {
       render(
         <MemoryRouter initialEntries={[path]}>

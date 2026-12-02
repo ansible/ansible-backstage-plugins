@@ -4,9 +4,7 @@ import type { Entity } from '@backstage/catalog-model';
 import { TextDecoder, TextEncoder } from 'util';
 import {
   getEntityEEDefinitionUrl,
-  isEntityBuildable,
   safeEEDefinitionUrl,
-  savedEeBuildPath,
   toEEDefinitionUrl,
   downloadEntityAsTarArchive,
 } from './helpers';
@@ -56,62 +54,6 @@ describe('execution environment definition URLs', () => {
     ).toBe('https://git.example/ee.yml');
     expect(safeEEDefinitionUrl('ftp://git.example/ee.yml', 'ee')).toBeNull();
     expect(safeEEDefinitionUrl('not a URL', 'ee')).toBeNull();
-  });
-});
-
-describe('saved definition build routing', () => {
-  it('links build flow to content development scaffolder', () => {
-    expect(savedEeBuildPath('my-ee')).toBe(
-      '/self-service/ee/build/default/my-ee',
-    );
-    expect(savedEeBuildPath('same-name', 'team-a')).toBe(
-      '/self-service/ee/build/team-a/same-name',
-    );
-  });
-
-  it('treats git-backed definitions as buildable', () => {
-    expect(
-      isEntityBuildable({
-        metadata: {
-          name: 'ee',
-          annotations: {
-            'ansible.io/scm-provider': 'github',
-            'backstage.io/source-location': 'url:https://github.com/a/b',
-          },
-        },
-      } as never),
-    ).toBe(true);
-    expect(
-      isEntityBuildable({
-        metadata: { name: 'ee', annotations: {} },
-      } as never),
-    ).toBe(false);
-  });
-
-  it('accepts valid GitHub and GitLab sources only', () => {
-    const entity = (scm: string, location: string) =>
-      ({
-        metadata: {
-          name: 'ee',
-          annotations: {
-            'ansible.io/scm-provider': scm,
-            'backstage.io/source-location': location,
-          },
-        },
-      } as never);
-
-    expect(
-      isEntityBuildable(entity('gitlab', 'https://gitlab.com/a/b/-/tree/main')),
-    ).toBe(true);
-    expect(isEntityBuildable(entity('github', 'https://github.com/a'))).toBe(
-      false,
-    );
-    expect(
-      isEntityBuildable(entity('bitbucket', 'https://bitbucket.org/a/b')),
-    ).toBe(false);
-    expect(isEntityBuildable(entity('github', 'ftp://github.com/a/b'))).toBe(
-      false,
-    );
   });
 });
 

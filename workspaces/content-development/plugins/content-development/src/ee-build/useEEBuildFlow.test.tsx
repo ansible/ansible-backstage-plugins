@@ -10,7 +10,7 @@ import { TestApiProvider } from '@backstage/test-utils';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { scmAuthApiRef } from '@backstage/integration-react';
 import type { Entity } from '@backstage/catalog-model';
-import { NotificationProvider, notificationStore } from '../../notifications';
+import { NotificationProvider, notificationStore } from '../notifications';
 import {
   EE_BUILD_PENDING_MAX_AGE_MS,
   EE_BUILD_PENDING_SESSION_KEY,
@@ -524,5 +524,28 @@ describe('useEEBuildFlow', () => {
     expect(result.current.dialogOpen).toBe(false);
     expect(result.current.scmToken).toBeNull();
     showSpy.mockRestore();
+  });
+  it('does not retain credentials or emit feedback after leaving during sign-in', async () => {
+    let rejectCredentials!: (reason: Error) => void;
+    mockGetCredentials.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectCredentials = reject;
+        }),
+    );
+    const show = jest.spyOn(notificationStore, 'showNotification');
+    const { result, unmount } = renderHook(() => useEEBuildFlow(), { wrapper });
+    let pending!: Promise<boolean>;
+    act(() => {
+      pending = result.current.startBuildFlow(entityWithGithub);
+    });
+    unmount();
+    await act(async () => {
+      rejectCredentials(new Error('popup closed'));
+      await pending;
+    });
+    expect(show).not.toHaveBeenCalled();
+    expect(result.current.scmToken).toBeNull();
+    show.mockRestore();
   });
 });

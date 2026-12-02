@@ -1,3 +1,5 @@
+import { CONTENT_TYPES } from '@ansible/portal-extension-api';
+import { NativeCatalogItemActions } from '@ansible/portal-extension-host/alpha';
 import { ANNOTATION_EDIT_URL, Entity } from '@backstage/catalog-model';
 import { Progress, Table, TableColumn } from '@backstage/core-components';
 import { useApi } from '@backstage/core-plugin-api';
@@ -33,16 +35,10 @@ import { makeStyles } from '@material-ui/core/styles';
 import MoreVert from '@material-ui/icons/MoreVert';
 import OpenInNew from '@material-ui/icons/OpenInNew';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { EntityLinkButton } from '@ansible/portal-plugin-sdk';
 import { PAGE_SIZE } from './constants';
 import { notificationStore } from '../../notifications/notificationStore';
-import {
-  downloadEntityAsTarArchive,
-  isEntityBuildable,
-  safeEEDefinitionUrl,
-  savedEeBuildPath,
-} from './helpers';
+import { downloadEntityAsTarArchive, safeEEDefinitionUrl } from './helpers';
 
 const notifyDownloadFailed = () => {
   notificationStore.showNotification({
@@ -164,7 +160,6 @@ const ExecutionEnvironmentTypeFilter = () => {
 
 export const EEListPage = () => {
   const classes = useStyles();
-  const navigate = useNavigate();
   const catalogApi = useApi(catalogApiRef);
   const {
     filters,
@@ -578,22 +573,10 @@ export const EEListPage = () => {
             >
               {actionsMenuEntity && (
                 <>
-                  {isEntityBuildable(actionsMenuEntity) && (
-                    <MenuItem
-                      onClick={() => {
-                        const name = actionsMenuEntity.metadata.name;
-                        handleActionsMenuClose();
-                        navigate(
-                          savedEeBuildPath(
-                            name,
-                            actionsMenuEntity.metadata.namespace ?? 'default',
-                          ),
-                        );
-                      }}
-                    >
-                      Build
-                    </MenuItem>
-                  )}
+                  <NativeCatalogItemActions
+                    entity={actionsMenuEntity}
+                    contentType={CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION}
+                  />
 
                   {actionsMenuEntity.metadata.annotations?.[
                     'ansible.io/download-experience'

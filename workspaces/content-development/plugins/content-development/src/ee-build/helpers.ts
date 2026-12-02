@@ -1,5 +1,4 @@
-import { Entity, ANNOTATION_EDIT_URL } from '@backstage/catalog-model';
-import { createTarArchive } from '../../utils/tarArchiveUtils';
+import type { Entity } from '@backstage/catalog-model';
 
 const SCM_PROVIDER_ANNOTATION = 'ansible.io/scm-provider';
 const SOURCE_LOCATION_ANNOTATION = 'backstage.io/source-location';
@@ -76,7 +75,12 @@ export function getScmRepoUrlForAuth(entity: Entity): string | null {
   }
 
   const parsed = parseAnnotatedSourceLocation(rawLocation);
-  if (!parsed) {
+  if (
+    !parsed ||
+    !['http:', 'https:'].includes(parsed.protocol) ||
+    parsed.username ||
+    parsed.password
+  ) {
     return null;
   }
 
@@ -111,8 +115,17 @@ export function isEntityPublishedToGitlab(entity: Entity): boolean {
   return getScmRepoUrlForAuth(entity) !== null;
 }
 
+export function isSavedEEDefinition(entity: Entity): boolean {
+  return (
+    entity.kind.toLowerCase() === 'component' &&
+    entity.spec?.type === 'execution-environment'
+  );
+}
 export function isEntityBuildable(entity: Entity): boolean {
-  return isEntityPublishedToGithub(entity) || isEntityPublishedToGitlab(entity);
+  return (
+    isSavedEEDefinition(entity) &&
+    (isEntityPublishedToGithub(entity) || isEntityPublishedToGitlab(entity))
+  );
 }
 
 export function getEntityScmProvider(
@@ -124,92 +137,6 @@ export function getEntityScmProvider(
   if (lower.includes('github')) return 'github';
   if (lower.includes('gitlab')) return 'gitlab';
   return null;
-}
-
-/**
- * Resolve Edit/View URL to the EE definition file when it points at catalog-info.yaml.
- */
-export function toEEDefinitionUrl(url: string, eeName: string): string {
-  if (!url?.trim() || !eeName) return url ?? '';
-  const t = url.replace(/^url:/i, '').trim();
-  return t.includes('catalog-info.yaml')
-    ? t.replace(/catalog-info\.yaml$/, `${eeName}.yml`)
-    : t;
-}
-
-/**
- * Returns the EE definition URL for an entity using its edit URL or source location annotation.
- * Prefers ANNOTATION_EDIT_URL, falls back to backstage.io/source-location (with url: prefix stripped).
- */
-export function getEntityEEDefinitionUrl(entity: Entity): string {
-  const raw =
-    entity?.metadata?.annotations?.[ANNOTATION_EDIT_URL] ??
-    entity?.metadata?.annotations?.['backstage.io/source-location'] ??
-    '';
-  const normalized = raw.replace(/^url:/i, '').trim();
-  return toEEDefinitionUrl(normalized, entity?.metadata?.name ?? '');
-}
-
-/**
- * Builds a tar archive from an EE entity's spec and triggers a browser download.
- * Returns true if the download was started, false if validation failed or an error occurred.
- */
-export function downloadEntityAsTarArchive(entity: Entity): boolean {
-  if (
-    !entity?.spec?.definition ||
-    !entity?.spec?.readme ||
-    !entity?.spec?.template
-  ) {
-    return false;
-  }
-
-  try {
-    const name = entity.metadata?.name ?? 'execution-environment';
-    const eeFileName = `${name}.yml`;
-    const readmeFileName = `README-${name}.md`;
-    const archiveName = `${name}.tar`;
-    const templateFileName = `${name}-template.yml`;
-
-    const specString = (val: unknown): string =>
-      typeof val === 'string' ? val : '';
-
-    const rawdata: Array<{ name: string; content: string }> = [
-      { name: eeFileName, content: specString(entity.spec.definition) },
-      { name: readmeFileName, content: specString(entity.spec.readme) },
-      { name: templateFileName, content: specString(entity.spec.template) },
-    ];
-
-    if (entity.spec.ansible_cfg) {
-      rawdata.push({
-        name: 'ansible.cfg',
-        content: specString(entity.spec.ansible_cfg),
-      });
-    }
-
-    if (entity.spec.mcp_vars) {
-      rawdata.push({
-        name: 'mcp-vars.yaml',
-        content: specString(entity.spec.mcp_vars),
-      });
-    }
-
-    const tarData = createTarArchive(rawdata);
-    const blob = new Blob([tarData as BlobPart], {
-      type: 'application/x-tar',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = archiveName;
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function stripTrailingSlashes(value: string): string {
