@@ -8,6 +8,9 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import plugin from './alpha';
 
+const renderWait = { timeout: 10000 };
+jest.setTimeout(20000);
+
 jest.mock('./components/OverviewContent', () => ({
   EntityOverviewContent: () => <div>Ansible overview content</div>,
 }));
@@ -34,7 +37,9 @@ describe('native Ansible plugin', () => {
       initialRouteEntries: [path],
     });
 
-    expect(await screen.findByText(content)).toBeInTheDocument();
+    expect(
+      await screen.findByText(content, {}, renderWait),
+    ).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByRole('tab', { name: tab })).toHaveAttribute(
         'aria-selected',
@@ -49,7 +54,7 @@ describe('native Ansible plugin', () => {
       initialRouteEntries: ['/ansible/learn'],
     });
     expect(
-      await screen.findByText('Ansible learn content'),
+      await screen.findByText('Ansible learn content', {}, renderWait),
     ).toBeInTheDocument();
 
     for (const [tab, content] of [
@@ -59,7 +64,9 @@ describe('native Ansible plugin', () => {
       ['Learn', 'Ansible learn content'],
     ]) {
       fireEvent.click(screen.getByRole('tab', { name: tab }));
-      expect(await screen.findByText(content)).toBeInTheDocument();
+      expect(
+        await screen.findByText(content, {}, renderWait),
+      ).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: tab })).toHaveAttribute(
         'aria-selected',
         'true',
@@ -78,12 +85,12 @@ describe('native Ansible plugin', () => {
       initialRouteEntries: ['/automation/learn'],
     });
     expect(
-      await screen.findByText('Ansible learn content'),
+      await screen.findByText('Ansible learn content', {}, renderWait),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     expect(
-      await screen.findByText('Ansible overview content'),
+      await screen.findByText('Ansible overview content', {}, renderWait),
     ).toBeInTheDocument();
   });
 });

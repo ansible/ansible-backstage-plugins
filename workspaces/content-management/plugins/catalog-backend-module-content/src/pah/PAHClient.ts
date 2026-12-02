@@ -133,10 +133,9 @@ export class PAHClient implements PAHService {
     const { validRepos, urlSearchParams } = validationResult;
     urlSearchParams.set('limit', sanitizedLimit.toString());
 
-    let nextUrl: string | null =
-      `/api/galaxy/v3/plugin/ansible/search/collection-versions/?${urlSearchParams.toString()}`;
+    const firstPage = `/api/galaxy/v3/plugin/ansible/search/collection-versions/?${urlSearchParams.toString()}`;
 
-    while (nextUrl) {
+    const appendPage = async (url: string): Promise<void> => {
       if (signal?.aborted) {
         this.logger.info(
           `[${this.pluginLogName}]: Sync aborted, stopping pagination after ${collections.length} collections`,
@@ -146,10 +145,10 @@ export class PAHClient implements PAHService {
         );
       }
 
-      const pageResult = await fetchCollectionsPage(nextUrl, token, context);
+      const pageResult = await fetchCollectionsPage(url, token, context);
 
       if (!pageResult) {
-        break;
+        return;
       }
 
       await appendCollectionsFromPage(
@@ -158,8 +157,12 @@ export class PAHClient implements PAHService {
         token,
         context,
       );
-      nextUrl = extractNextUrl(pageResult.collectionsData);
-    }
+      const nextUrl = extractNextUrl(pageResult.collectionsData);
+      if (nextUrl) {
+        await appendPage(nextUrl);
+      }
+    };
+    await appendPage(firstPage);
 
     this.logger.info(
       `[${this.pluginLogName}]: Successfully retrieved ${collections.length} collections from ${validRepos.length} repositories.`,
