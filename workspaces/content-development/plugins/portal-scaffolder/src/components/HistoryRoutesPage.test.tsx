@@ -7,6 +7,7 @@ import {
   Routes,
   useLocation,
   useNavigationType,
+  useParams,
 } from 'react-router-dom';
 import { historyViewPermission } from './permissionRequests';
 import { HistoryRoutesPage } from './HistoryRoutesPage';
@@ -14,6 +15,12 @@ import { HistoryRoutesPage } from './HistoryRoutesPage';
 jest.mock('@backstage/plugin-permission-react', () => ({
   RequirePermission: jest.fn(),
 }));
+
+jest.mock('react-router-dom', () => {
+  const router =
+    jest.requireActual<typeof import('react-router-dom')>('react-router-dom');
+  return { ...router, useParams: jest.fn(router.useParams) };
+});
 
 const requirePermission = jest.mocked(RequirePermission);
 
@@ -29,13 +36,14 @@ function renderHistory(path: string) {
       initialEntries={[`/self-service/create/tasks${path}`]}
       future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
+      <CurrentRoute />
       <Routes>
         <Route
           path="/self-service/create/tasks/*"
           element={<HistoryRoutesPage />}
         />
-        <Route path="/create/tasks/:taskId" element={<CurrentRoute />} />
-        <Route path="/self-service/catalog" element={<CurrentRoute />} />
+        <Route path="/create/tasks/:taskId" element={null} />
+        <Route path="/self-service/catalog" element={null} />
       </Routes>
     </MemoryRouter>,
   );
@@ -64,6 +72,16 @@ describe('HistoryRoutesPage', () => {
 
     expect(
       screen.getByText('REPLACE /self-service/catalog'),
+    ).toBeInTheDocument();
+  });
+
+  it('stays on the legacy URL if the router supplies no task ID', () => {
+    jest.mocked(useParams).mockReturnValueOnce({});
+
+    renderHistory('/task-123');
+
+    expect(
+      screen.getByText('POP /self-service/create/tasks/task-123'),
     ).toBeInTheDocument();
   });
 
