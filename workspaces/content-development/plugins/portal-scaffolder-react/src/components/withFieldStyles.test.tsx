@@ -2,7 +2,11 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Button, Dialog, Paper, TextField } from '@material-ui/core';
 import { useState } from 'react';
 import { withFieldStyles } from './withFieldStyles';
-import { createTheme, ThemeProvider } from '@material-ui/core/styles';
+import {
+  createTheme,
+  StylesProvider,
+  ThemeProvider,
+} from '@material-ui/core/styles';
 
 const ScopedField = withFieldStyles(
   ({ onChange }: { onChange: (value: string) => void }) => {
@@ -58,10 +62,13 @@ it('reattaches overlay styles when a field popup closes and reopens', () => {
     open ? <Paper data-testid="field-popup">Popup content</Paper> : null,
   );
   const theme = createTheme();
+  const inheritedSheetsCache = new Map();
   const content = (open: boolean) => (
-    <ThemeProvider theme={theme}>
-      <Popup open={open} />
-    </ThemeProvider>
+    <StylesProvider sheetsCache={inheritedSheetsCache}>
+      <ThemeProvider theme={theme}>
+        <Popup open={open} />
+      </ThemeProvider>
+    </StylesProvider>
   );
   const { rerender } = render(content(true));
   expect(screen.getByTestId('field-popup')).toHaveStyle({

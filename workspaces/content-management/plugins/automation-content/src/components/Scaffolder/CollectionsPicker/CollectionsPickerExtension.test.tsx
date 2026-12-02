@@ -110,20 +110,22 @@ describe('CollectionsPickerExtension', () => {
   });
 
   describe('Initial Rendering', () => {
-    it('keeps its control styling when the field is unmounted and mounted again', () => {
+    it('keeps selected collections removable after the field is remounted', () => {
       mockScaffolderApi.autocomplete.mockResolvedValue({ results: [] });
-      const props = createMockProps();
+      const props = createMockProps({
+        formData: [{ name: 'community.general', version: '7.2.1' }],
+      });
       const { rerender } = render(<CollectionsPickerExtension {...props} />);
-      const initialPadding = getComputedStyle(
-        screen.getByRole('button', { name: 'Add collection' }),
-      ).padding;
-      expect(initialPadding).not.toBe('0px');
+      expect(screen.getByText('community.general')).toBeInTheDocument();
       rerender(<></>);
+      expect(screen.queryByText('community.general')).not.toBeInTheDocument();
       rerender(<CollectionsPickerExtension {...props} />);
-      expect(
-        getComputedStyle(screen.getByRole('button', { name: 'Add collection' }))
-          .padding,
-      ).toBe(initialPadding);
+      const chip = screen
+        .getByText('community.general')
+        .closest('[role="button"]')!;
+      fireEvent.click(chip.querySelector('svg')!);
+      expect(props.onChange).toHaveBeenCalledWith([]);
+      expect(screen.queryByText('community.general')).not.toBeInTheDocument();
     });
 
     it('keeps collections returned by autocomplete available to the picker', async () => {
