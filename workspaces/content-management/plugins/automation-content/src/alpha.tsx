@@ -36,6 +36,7 @@ import {
 
 import {
   eeRouteRef,
+  eeDefinitionsRouteRef,
   collectionsRouteRef,
   gitRepositoriesRouteRef,
   COLLECTIONS_ROUTE_PATH,
@@ -81,6 +82,7 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
   pluginId: 'automation-content',
   routes: {
     ee: eeRouteRef,
+    eeDefinitions: eeDefinitionsRouteRef,
     collections: nativeCollectionsRouteRef,
     gitRepositories: nativeGitRepositoriesRouteRef,
   },
@@ -159,6 +161,28 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
             './components/ExecutionEnvironments/EEImagesPage'
           );
           return <EEImagesPage />;
+        },
+      },
+    }),
+    SubPageBlueprint.make({
+      name: 'ee-definitions',
+      attachTo: { id: 'page:automation-content/ee', input: 'pages' },
+      params: {
+        path: 'definitions',
+        routeRef: eeDefinitionsRouteRef,
+        title: 'Definitions',
+        loader: async () => {
+          const { ContentCatalogBoundary } = await import(
+            './components/ContentCatalogBoundary'
+          );
+          const { EEDefinitionsTab } = await import(
+            './components/ExecutionEnvironments/definitions/EEDefinitionsTab'
+          );
+          return (
+            <ContentCatalogBoundary>
+              <EEDefinitionsTab />
+            </ContentCatalogBoundary>
+          );
         },
       },
     }),

@@ -9,7 +9,7 @@ workspaces/
 │   ├── packages/app/           Native development app and legacy fallback
 │   ├── packages/backend/       Development backend composition
 │   └── plugins/                Contracts, host, SDKs, operations, health
-├── content-development/plugins/  Portal scaffolder and current content pages
+├── content-development/plugins/  Portal scaffolder and authoring surfaces
 ├── aap/plugins/                AAP clients, auth, catalog, provisioning, actions
 ├── apme/plugins/               Third-party contribution example and backend modules
 └── content-management/plugins/ Automation content over OCI registries (PoC)
@@ -74,8 +74,8 @@ singleton. Library packages are not standalone page plugins.
 ### Content development
 
 - `@ansible/portal-scaffolder` owns templates, tasks, authoring and picker
-  integration. It also hosts collection, repository and execution-environment
-  browsing/detail pages.
+  integration, including EE definition creation and build workflows. EE
+  definition catalog browsing and detail pages belong to Content Management.
 - `@ansible/content-development-common` owns the Scaffolder-facing EE lifecycle
   service contract and keeps compatibility exports for the SCM clients now
   provided by `@ansible/portal-plugin-node`.
@@ -111,9 +111,8 @@ through platform APIs rather than directly contacting AAP.
 ### Content management
 
 - `automation-content`: `@ansible/plugin-automation-content` frontend mounted
-  at `/automation-content`; a drill-down content browser (execution
-  environment → collection → content item → documentation) built on the Portal
-  SDK.
+  at `/automation-content`; it owns saved EE definition browsing and detail
+  pages, built-image browsing, collections, repositories and content docs.
 - `automation-content-backend`: content API — discovery, documentation and
   requirements resolution over OCI registries.
 - `automation-content-common`: OCI client, capability probe, digest cache and

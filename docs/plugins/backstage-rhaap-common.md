@@ -188,6 +188,11 @@ repository helpers and frontend compatibility imports, then remove the old
 package from its manifests and adoption script before moving to the new source
 revision.
 
+Saved EE definition browsing and detail pages belong to Content Management.
+EE definition creation and build workflows remain in Content Development;
+the move preserves the existing catalog API and
+`executionEnvironmentsViewPermission`.
+
 ## Related modules
 
 - [AAP catalog module](catalog.md): scheduled catalog synchronization.

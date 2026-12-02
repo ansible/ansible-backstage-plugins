@@ -1,3 +1,4 @@
+import type { IconComponent } from '@backstage/core-plugin-api';
 import {
   createExtensionBlueprint,
   createExtensionDataRef,
@@ -5,10 +6,12 @@ import {
 import type { EntityDetailTabDescriptor } from './EntityDetailTabBlueprint';
 import { PORTAL_CONTRIBUTIONS_ATTACHMENT } from './contributions';
 
-/** Declarative operation action. No endpoint, component loader, or mutation callback. */
+/** Declarative operation or registered entity-workflow action. No endpoint, component loader, or mutation callback. */
 export interface EntityActionDescriptor
   extends Omit<EntityDetailTabDescriptor, 'attachment' | 'loader'> {
   attachment: 'entity.actions';
+  /** Optional runtime icon, owned by the contributor rather than the host. */
+  icon?: IconComponent;
   /** Registered entity-tab entry to select after an accepted operation. */
   followOnEntryPointId?: string;
   confirmation?: { title: string; description: string; confirmLabel: string };

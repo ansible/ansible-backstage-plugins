@@ -5,11 +5,11 @@ import {
 } from '@backstage/core-plugin-api';
 
 import { rootRouteRef, eeRouteRef, templatesRouteRef } from './routes';
-import { AAPApis, EEBuildApis } from './apis';
+import { AAPApis } from './apis';
 
 export const selfServicePlugin = createPlugin({
   id: 'portal-scaffolder',
-  apis: [AAPApis, EEBuildApis],
+  apis: [AAPApis],
   routes: {
     root: rootRouteRef,
     ee: eeRouteRef,

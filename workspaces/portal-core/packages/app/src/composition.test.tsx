@@ -50,6 +50,12 @@ jest.mock('@ansible/plugin-backstage-rhaap/alpha', () => {
       .createFrontendPlugin({ pluginId: 'ansible', extensions: [] }),
   };
 });
+jest.mock('@ansible/plugin-content-development/alpha', () => ({
+  __esModule: true,
+  default: jest
+    .requireActual('@backstage/frontend-plugin-api')
+    .createFrontendPlugin({ pluginId: 'content-development', extensions: [] }),
+}));
 jest.mock('@ansible/plugin-aap-module-automation/alpha', () => ({
   __esModule: true,
   default: jest
@@ -87,19 +93,39 @@ describe('development contributor selection', () => {
   it.each([
     [
       undefined,
-      ['portal-scaffolder', 'scaffolder', 'apme', 'ansible', 'compliance'],
+      [
+        'portal-scaffolder',
+        'content-development',
+        'scaffolder',
+        'apme',
+        'ansible',
+        'compliance',
+      ],
       1,
       1,
       1,
     ],
     [
       'full',
-      ['portal-scaffolder', 'scaffolder', 'apme', 'ansible', 'compliance'],
+      [
+        'portal-scaffolder',
+        'content-development',
+        'scaffolder',
+        'apme',
+        'ansible',
+        'compliance',
+      ],
       1,
       1,
       1,
     ],
-    ['scaffolder', ['portal-scaffolder', 'scaffolder'], 1, 0, 0],
+    [
+      'scaffolder',
+      ['portal-scaffolder', 'content-development', 'scaffolder'],
+      1,
+      0,
+      0,
+    ],
     ['core', [], 0, 0, 0],
   ] as const)(
     'loads only selected contributor modules for %s',

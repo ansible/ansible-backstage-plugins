@@ -12,6 +12,7 @@ import {
   catalogItemActionDataRef,
   catalogHeaderActionDataRef,
   scaffolderWorkflowDataRef,
+  entityWorkflowDataRef,
   catalogTabDataRef,
   catalogTableColumnDataRef,
   scaffolderFieldDataRef,
@@ -20,6 +21,7 @@ import { collectAppProfileMenuItems } from './appProfileMenuItems';
 import { collectEntityTabs } from './validateEntityTab';
 import { collectCatalogTabs } from './catalogTabs';
 import { collectCatalogColumns } from './catalogColumns';
+import { collectEntityWorkflows } from './entityWorkflows';
 import { collectEntityActions } from './validateEntityAction';
 import { collectEntityOverviewCards } from './validateEntityOverviewCard';
 import { collectCatalogItemActions } from './validateCatalogItemAction';
@@ -34,6 +36,7 @@ export function createPortalContributionProvider(hostApiVersion = '0.1.0') {
   return ApiBlueprint.makeWithOverrides({
     name: 'contributions',
     inputs: {
+      entityWorkflows: createExtensionInput([entityWorkflowDataRef]),
       appProfileMenuItems: createExtensionInput([appProfileMenuItemDataRef]),
       entityTabs: createExtensionInput([entityDetailTabDataRef]),
       entityActions: createExtensionInput([entityActionDataRef]),
@@ -54,7 +57,16 @@ export function createPortalContributionProvider(hostApiVersion = '0.1.0') {
           })),
         ),
       );
+      const entityWorkflows = Object.freeze(
+        collectEntityWorkflows(
+          inputs.entityWorkflows.map(input => ({
+            ...input.get(entityWorkflowDataRef),
+            ownerPlugin: input.node.spec.plugin.id,
+          })),
+        ),
+      );
       const contributions = Object.freeze({
+        entityWorkflows,
         appProfileMenuItems: Object.freeze(
           collectAppProfileMenuItems(
             inputs.appProfileMenuItems.map(input => ({
@@ -132,6 +144,7 @@ export function createPortalContributionProvider(hostApiVersion = '0.1.0') {
               };
             }),
             hostApiVersion,
+            entityWorkflows,
           ),
         ),
         cards: Object.freeze(
@@ -156,6 +169,7 @@ export function createPortalContributionProvider(hostApiVersion = '0.1.0') {
               };
             }),
             hostApiVersion,
+            entityWorkflows,
           ),
         ),
       });

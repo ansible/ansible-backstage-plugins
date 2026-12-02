@@ -62,7 +62,7 @@ deployment.
   catalog discovery and automation actions. AAP frontend token consumers require
   the configured backend auth provider on their host.
 - **Content Management:** owns content discovery and browsing, including Git
-  repositories, collections and execution environment catalog content.
+  repositories, collections, saved EE definitions and built images.
 - **Content Development:** owns authoring and build tools, including execution
   environment definition workflows and their custom Scaffolder fields.
 - **Third-party plugins:** own their pages, integrations, operation handlers and

@@ -239,6 +239,7 @@ test('requires native alpha and a direct app dependency', t => {
 for (const name of [
   '@ansible/portal-core',
   '@ansible/portal-scaffolder',
+  '@ansible/plugin-content-development',
   '@ansible/plugin-backstage-apme',
   '@ansible/plugin-backstage-rhaap',
   '@ansible/aap-app-auth',

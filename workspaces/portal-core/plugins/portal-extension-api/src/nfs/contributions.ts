@@ -1,3 +1,4 @@
+import type { EntityWorkflowDescriptor } from './EntityWorkflowBlueprint';
 import { createApiRef } from '@backstage/core-plugin-api';
 import type { EntityDetailTabDescriptor } from './EntityDetailTabBlueprint';
 import type { EntityActionDescriptor } from './EntityActionBlueprint';
@@ -14,6 +15,7 @@ import type {
 
 /** Immutable NFS inputs, scoped to one app's API holder, not a registration singleton. */
 export interface PortalContributionsApi {
+  readonly entityWorkflows?: readonly EntityWorkflowDescriptor[];
   readonly appProfileMenuItems?: readonly AppProfileMenuItemDescriptor[];
   readonly tabs: readonly EntityDetailTabDescriptor[];
   readonly actions: readonly EntityActionDescriptor[];

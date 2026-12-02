@@ -13,6 +13,9 @@ export const eeCapabilityId = 'automation-content.ee-images';
 export const eeVersionFieldEntryId =
   'automation-content.ee-images.version-picker';
 export const eeDetailsEntryId = 'automation-content.ee-images.details';
+export const eeDefinitionsCapabilityId = 'automation-content.ee-definitions';
+export const eeDefinitionDetailsEntryId =
+  'automation-content.ee-definitions.detail';
 
 export const collectionsCapabilityId = 'automation-content.collections';
 export const collectionsListEntryId = 'automation-content.collections.list';
@@ -36,6 +39,27 @@ export const automationContentManifest: PluginManifest = {
   apiVersion: '0.1.0',
   entitlements: [],
   capabilities: [
+    {
+      id: eeDefinitionsCapabilityId,
+      ownerPlugin: 'automation-content',
+      displayName: 'Execution Environment Definition Detail',
+      description: 'Saved execution environment definition detail view.',
+      minimumHostApiVersion: '0.1.0',
+      appliesToContentTypes: [CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION],
+      entryPoints: [
+        {
+          id: eeDefinitionDetailsEntryId,
+          kind: 'entity-tab',
+          surface: 'entity-page',
+          label: 'Overview',
+          appliesToContentTypes: [
+            CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION,
+          ],
+          requiredPermission: executionEnvironmentsViewPermission,
+          launches: { type: 'slot', targetSlot: 'ee-definition-detail-main' },
+        },
+      ],
+    },
     {
       id: eeCapabilityId,
       ownerPlugin: 'automation-content',

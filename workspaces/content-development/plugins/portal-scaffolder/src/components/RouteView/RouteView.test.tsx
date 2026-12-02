@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { RouteView } from './RouteView';
 
 // Mock page components
@@ -22,9 +22,6 @@ jest.mock('../feedback/FeedbackFooter', () => ({
 }));
 jest.mock('../ExecutionEnvironments', () => ({
   EETabs: () => <div data-testid="ee-tabs">EETabs</div>,
-}));
-jest.mock('../ExecutionEnvironments/catalog/EEDetailsPage', () => ({
-  EEDetailsPage: () => <div data-testid="ee-details">EEDetails</div>,
 }));
 // Track every permission passed to RequirePermission.
 // Default behaviour: render children (allowed).
@@ -113,6 +110,22 @@ describe('RouteView', () => {
     expect(screen.getByTestId('create-task')).toBeInTheDocument();
   });
 
+  it('redirects old EE detail links to Content Management', async () => {
+    const Location = () => <div>{useLocation().pathname}</div>;
+    render(
+      <MemoryRouter initialEntries={['/self-service/catalog/ee-one']}>
+        <Routes>
+          <Route path="/self-service/*" element={<RouteView />} />
+          <Route path="/content/ee/definitions/:name" element={<Location />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText('/content/ee/definitions/ee-one'),
+    ).toBeInTheDocument();
+  });
+
   describe('when permission is allowed', () => {
     it.each([
       {
@@ -128,11 +141,6 @@ describe('RouteView', () => {
       {
         path: '/ee/catalog',
         childTestId: 'ee-tabs',
-        permissionName: 'ansible.execution-environments.view',
-      },
-      {
-        path: '/catalog/my-ee',
-        childTestId: 'ee-details',
         permissionName: 'ansible.execution-environments.view',
       },
     ])(

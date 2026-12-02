@@ -71,3 +71,9 @@ export type {
   EntityContributionContext,
   EntityDetailTabDescriptor,
 } from './nfs/EntityDetailTabBlueprint';
+
+export {
+  EntityWorkflowBlueprint,
+  entityWorkflowDataRef,
+} from './nfs/EntityWorkflowBlueprint';
+export type { EntityWorkflowDescriptor } from './nfs/EntityWorkflowBlueprint';

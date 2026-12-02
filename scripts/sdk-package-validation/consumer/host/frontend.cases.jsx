@@ -257,3 +257,92 @@ test('passes a registered catalog action to the host at its configured route', a
   );
   expect(execute).toHaveBeenCalledTimes(1);
 });
+
+// Exercise the public route contract from packed libraries, with no workspace imports.
+it('launches an external entity workflow using the packed route descriptor', async () => {
+  const { createRouteRef, PageBlueprint } = await import(
+    '@backstage/frontend-plugin-api'
+  );
+  const { EntityWorkflowBlueprint } = await import(
+    '@ansible/portal-extension-api/alpha'
+  );
+  const { useParams, useLocation } = await import('react-router-dom');
+  const routeRef = createRouteRef({ params: ['entityRef'] });
+  const action = descriptor(
+    'external-author',
+    {
+      label: 'Configure',
+      kind: 'catalog-item-action',
+      surface: 'catalog-item',
+      requiredPermission: permission,
+      launches: { type: 'workflow', workflowId: 'external-author.configure' },
+    },
+    'catalog.item.actions',
+  );
+  function Destination() {
+    const { entityRef } = useParams();
+    const { search } = useLocation();
+    return (
+      <div>
+        Configure {entityRef}, return{' '}
+        {new URLSearchParams(search).get('returnTo')}
+      </div>
+    );
+  }
+  const context = {
+    entity: {
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Component',
+      metadata: { name: 'repo', namespace: 'team-a' },
+    },
+    contentType: contentTypes[0],
+  };
+  await renderTestApp({
+    features: [
+      createFrontendPlugin({
+        pluginId: 'portal',
+        extensions: [
+          createPortalContributionProvider(),
+          PageBlueprint.make({
+            params: {
+              path: '/external-repos',
+              loader: async () =>
+                compatWrapper(
+                  <PortalCatalogItemActions
+                    actions={[action]}
+                    context={context}
+                    presentation="menu-item"
+                  />,
+                ),
+            },
+          }),
+        ],
+      }),
+      createFrontendPlugin({
+        pluginId: 'external-author',
+        routes: { configure: routeRef },
+        extensions: [
+          EntityWorkflowBlueprint.make({
+            params: { workflowId: 'external-author.configure', routeRef },
+          }),
+          CatalogItemActionBlueprint.make({ params: action }),
+          PageBlueprint.make({
+            params: {
+              path: '/external-author/:entityRef',
+              routeRef,
+              loader: async () => compatWrapper(<Destination />),
+            },
+          }),
+        ],
+      }),
+    ],
+    apis: [mockApis.permission({ authorize: () => AuthorizeResult.ALLOW })],
+    initialRouteEntries: ['/external-repos?owned=true'],
+  });
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Configure' }));
+  expect(
+    await screen.findByText(
+      'Configure component:team-a/repo, return /external-repos?owned=true',
+    ),
+  ).toBeTruthy();
+});
