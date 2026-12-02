@@ -26,9 +26,10 @@ that default loader. Catalog-only static hosts add its `/ee-build` entry instead
 Use one installation path and replace the old catalog artifact in the same
 update, before restart, so only one build route is registered.
 
-This catalog module supplies the URL namespace and EE provider; it does not
-dispatch build pipelines. Its `/ee-build` entry is for direct static host
-composition. The current RHDH dynamic installer loads the full Content
+The catalog backend plugin supplies the URL namespace, while this Content
+Management module supplies the EE provider and does not dispatch build pipelines.
+The `@ansible/plugin-scaffolder-backend-module-content-development/ee-build`
+entry is for direct static host composition. The current RHDH dynamic installer loads the full Content
 Development module; installation options are documented in the
 [Content Development module README](../../../content-development/plugins/scaffolder-backend-module-content-development/README.md).
 

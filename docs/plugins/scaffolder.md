@@ -21,7 +21,7 @@ owns EE build orchestration and registers the backend module
 `POST /api/catalog/ansible/ee/build` under the catalog HTTP namespace; the
 Content Management catalog module provides the EE catalog provider and does not
 dispatch GitHub Actions or GitLab pipelines. See the
-[Content Development module README](../../workspaces/content-development/plugins/scaffolder-backend-module-content-development/README.md)
+[Content Development module README](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/content-development/plugins/scaffolder-backend-module-content-development/README.md)
 for installation details.
 
 The portal backend loads the full Content Development default loader, which
