@@ -2,6 +2,7 @@ import {
   LoggerService,
   SchedulerServiceTaskRunner,
 } from '@backstage/backend-plugin-api';
+import { SyncOperations } from './SyncOperations';
 import { isError } from '@backstage/errors';
 import type { SignalsService } from '@backstage/plugin-signals-node';
 
@@ -15,6 +16,7 @@ export type SyncSuccessDetails = {
 };
 
 export class SyncStateTracker {
+  readonly operations = new SyncOperations();
   private lastSyncTime: string | null = null;
   private lastFailedSyncTime: string | null = null;
   private lastSyncStatus: SyncStatus = null;
@@ -79,6 +81,7 @@ export class SyncStateTracker {
   }
 
   markSyncStarted(): void {
+    this.operations.started();
     this.lastDuplicateEntityCount = 0;
     this.lastMissingOrganizations = [];
     this.isSyncing = true;
@@ -93,6 +96,7 @@ export class SyncStateTracker {
     this.lastMissingOrganizations = [...(options.missingOrganizations ?? [])];
     this.lastSyncTime = new Date().toISOString();
     this.lastSyncStatus = 'success';
+    this.operations.completed('success');
     this.isSyncing = false;
     this.publishSyncSignal(false);
   }
@@ -100,6 +104,7 @@ export class SyncStateTracker {
   markSyncFailed(): void {
     this.lastFailedSyncTime = new Date().toISOString();
     this.lastSyncStatus = 'failure';
+    this.operations.completed('failure');
     this.isSyncing = false;
     this.publishSyncSignal(false);
   }

@@ -521,6 +521,38 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@ansible/plugin-aap-module-automation@workspace:^, @ansible/plugin-aap-module-automation@workspace:workspaces/aap/plugins/aap-module-automation":
+  version: 0.0.0-use.local
+  resolution: "@ansible/plugin-aap-module-automation@workspace:workspaces/aap/plugins/aap-module-automation"
+  dependencies:
+    "@ansible/portal-plugin-sdk": "workspace:^"
+    "@backstage/cli": "npm:0.36.5"
+    "@backstage/core-plugin-api": "npm:1.12.9"
+    "@backstage/frontend-plugin-api": "npm:0.18.0"
+    "@backstage/frontend-test-utils": "npm:0.6.3"
+    "@mui/icons-material": "npm:5.18.0"
+    "@mui/material": "npm:5.18.0"
+    "@testing-library/dom": "npm:10.4.2"
+    "@testing-library/jest-dom": "npm:6.6.4"
+    "@testing-library/react": "npm:16.3.0"
+    "@types/jest": "npm:29.5.14"
+    "@types/react": "npm:18.3.23"
+    jest: "npm:^29.7.0"
+    react: "npm:^18.3.1"
+    react-dom: "npm:^18.3.1"
+    react-router: "npm:^6.30.4"
+    react-router-dom: "npm:^6.30.5"
+  peerDependencies:
+    "@backstage/plugin-catalog-react": ^3.2.2
+    "@mui/icons-material": ^5.18.0
+    "@mui/material": ^5.18.0
+    react: ^18.3.1
+    react-dom: ^18.3.1
+    react-router: ^6.30.4
+    react-router-dom: ^6.30.5
+  languageName: unknown
+  linkType: soft
+
 "@ansible/plugin-automation-content-backend@workspace:^, @ansible/plugin-automation-content-backend@workspace:workspaces/content-management/plugins/automation-content-backend":
   version: 0.0.0-use.local
   resolution: "@ansible/plugin-automation-content-backend@workspace:workspaces/content-management/plugins/automation-content-backend"
@@ -1090,17 +1122,28 @@ __metadata:
     "@backstage/cli": "npm:0.36.5"
     "@backstage/frontend-plugin-api": "npm:0.18.0"
     "@backstage/frontend-test-utils": "npm:0.6.3"
+    "@backstage/plugin-catalog": "npm:2.0.8"
+    "@backstage/plugin-catalog-common": "npm:1.1.10"
+    "@backstage/plugin-catalog-import": "npm:0.13.17"
+    "@backstage/plugin-catalog-react": "npm:3.2.2"
+    "@backstage/plugin-permission-react": "npm:0.5.4"
     "@backstage/plugin-scaffolder": "npm:1.38.2"
     "@backstage/plugin-scaffolder-react": "npm:2.0.3"
     "@backstage/test-utils": "npm:1.7.21"
+    "@mui/material": "npm:5.18.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18"
     react: "npm:^18.3.1"
+    react-router-dom: "npm:^6.30.5"
     typescript: "npm:~5.8.0"
   peerDependencies:
     "@backstage/frontend-plugin-api": ^0.18.0
+    "@backstage/plugin-catalog-common": ^1.1.10
+    "@backstage/plugin-permission-react": ^0.5.4
     "@backstage/plugin-scaffolder-react": ^2.0.3
+    "@mui/material": ^5.18.0
     react: ^18.3.1
+    react-router-dom: ^6.30.5
   languageName: unknown
   linkType: soft
 
@@ -22753,7 +22796,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@testing-library/dom@npm:^10.0.0, @testing-library/dom@npm:^10.4.1":
+"@testing-library/dom@npm:10.4.2, @testing-library/dom@npm:^10.0.0, @testing-library/dom@npm:^10.4.1":
   version: 10.4.2
   resolution: "@testing-library/dom@npm:10.4.2"
   dependencies:
@@ -25970,6 +26013,7 @@ __metadata:
   resolution: "app@workspace:workspaces/portal-core/packages/app"
   dependencies:
     "@ansible/aap-app-auth": "workspace:^"
+    "@ansible/plugin-aap-module-automation": "workspace:^"
     "@ansible/plugin-automation-content": "workspace:^"
     "@ansible/plugin-backstage-apme": "workspace:^"
     "@ansible/plugin-backstage-rhaap": "workspace:^"
@@ -26017,6 +26061,8 @@ __metadata:
     "@backstage/ui": "npm:0.17.1"
     "@material-ui/core": "npm:^4.12.2"
     "@material-ui/icons": "npm:^4.9.1"
+    "@mui/icons-material": "npm:5.18.0"
+    "@mui/material": "npm:5.18.0"
     "@playwright/test": "npm:^1.32.3"
     "@red-hat-developer-hub/backstage-plugin-global-header": "npm:3.2.1"
     "@red-hat-developer-hub/backstage-plugin-theme": "npm:0.15.0"

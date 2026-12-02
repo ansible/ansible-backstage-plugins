@@ -137,6 +137,10 @@ export class AAPJobTemplateProvider implements EntityProvider {
     return this.syncState.getIsSyncing();
   }
 
+  getSyncOperations() {
+    return this.syncState.operations;
+  }
+
   getTaskId(): string | undefined {
     return this.syncState.getTaskId();
   }

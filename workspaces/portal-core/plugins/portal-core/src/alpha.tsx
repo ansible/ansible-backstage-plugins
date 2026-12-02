@@ -1,5 +1,6 @@
 import {
   createFrontendPlugin,
+  createRouteRef,
   ApiBlueprint,
   PageBlueprint,
   AppRootElementBlueprint,
@@ -15,6 +16,11 @@ import {
 /** NFS host: contribution ownership belongs to `portal`, not a contributor. */
 export default createFrontendPlugin({
   pluginId: 'portal',
+  routes: {
+    // Intentionally unmounted. This binding prevents Scaffolder from falling
+    // back to Catalog Import when a host moves its stock registration button.
+    disabledScaffolderRegistration: createRouteRef(),
+  },
   extensions: [
     // The active theme owns font faces and body styles in both app shells.
     AppRootElementBlueprint.make({
