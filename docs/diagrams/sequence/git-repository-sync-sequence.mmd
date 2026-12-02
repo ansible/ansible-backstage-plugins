@@ -3,7 +3,7 @@ sequenceDiagram
   actor Sched as Scheduler<br/>(SchedulerServiceTaskRunner)
   participant Provider as AnsibleGitContentsProvider
   participant Crawler as ScmCrawler<br/>(Github/GitlabCrawler)
-  participant Client as ScmClient<br/>(backstage-rhaap-common)
+  participant Client as ScmClient<br/>(portal-plugin-node)
   participant SCM as GitHub / GitLab API
   participant Catalog as Backstage Catalog<br/>(EntityProviderConnection)
 

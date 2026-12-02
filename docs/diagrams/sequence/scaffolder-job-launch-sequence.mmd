@@ -4,7 +4,7 @@ sequenceDiagram
   participant UI as self-service UI<br/>(Scaffolder form / AAResourcePicker)
   participant Scaffolder as Backstage Scaffolder<br/>(backend)
   participant Action as scaffolder-backend-module<br/>aapCreateJobTemplate / aapLaunchJobTemplate
-  participant Client as AAPClient<br/>(backstage-rhaap-common)
+  participant Client as AAPClient<br/>(aap-node)
   participant AAP as Ansible Automation Platform
 
   Dev->>UI: Fill template form<br/>(project, EE, inventory, credentials)

@@ -222,3 +222,11 @@ Add to `dynamic-plugins.yaml`:
 ```
 
 See `docs/next/portal-sdk-rhdh-dynamic-plugin.md` for the full configuration guide.
+
+## Git Repository contracts
+
+Content Management owns the Git Repository frontend API contracts at
+`@ansible/plugin-automation-content/gitRepositoriesExtensions` and
+`@ansible/plugin-automation-content/gitRepositoriesCatalog`. These exports
+preserve the existing API IDs and defaults. The old common subpaths remain as
+deprecated compatibility forwards.

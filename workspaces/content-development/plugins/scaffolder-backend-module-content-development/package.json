@@ -30,6 +30,7 @@
     "@backstage/plugin-scaffolder-node": "0.13.6",
     "@backstage/types": "1.2.2",
     "express": "5.1.0",
+    "express-promise-router": "^4.1.1",
     "js-yaml": "4.3.2",
     "node-fetch": "2.7.0",
     "semver": "7.7.3",
@@ -39,12 +40,15 @@
     "@backstage/backend-test-utils": "1.11.1",
     "@backstage/cli": "0.36.2",
     "@backstage/plugin-scaffolder-node-test-utils": "0.3.11",
+    "@types/express": "^5.0.3",
     "@types/jest": "29.5.14",
     "@types/js-yaml": "^4",
     "@types/node-fetch": "2.6.11",
     "@types/semver": "^7",
+    "@types/supertest": "^6.0.3",
     "dedent": "^1.7.0",
-    "msw": "2.4.9"
+    "msw": "2.4.9",
+    "supertest": "^7.1.1"
   },
   "configSchema": "config.d.ts",
   "publishConfig": {
@@ -63,5 +67,17 @@
     "build",
     "config.d.ts",
     "src/**/*.d.ts"
-  ]
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./ee-build": "./src/ee-build.ts",
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "ee-build": [
+        "src/ee-build.ts"
+      ]
+    }
+  }
 }

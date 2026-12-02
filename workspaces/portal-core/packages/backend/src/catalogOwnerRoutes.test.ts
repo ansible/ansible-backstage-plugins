@@ -33,6 +33,7 @@ import {
   type ContentPahCollectionProvider,
 } from '@ansible/backstage-plugin-catalog-backend-module-content';
 import { PortalCatalogStatusSources } from '@ansible/portal-plugin-node';
+import { createEeBuildRouter } from '@ansible/plugin-scaffolder-backend-module-content-development/ee-build';
 import {
   LoggerService,
   HttpAuthService,
@@ -80,6 +81,9 @@ async function createRouter(
         statusSources,
       })) as any,
     );
+  }
+  if (options.slice !== 'aap') {
+    ownerRouters.push(createEeBuildRouter(options));
   }
   if (contentFirst) ownerRouters.reverse();
   ownerRouters.forEach(owner => router.use(owner));

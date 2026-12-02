@@ -4,31 +4,8 @@ import * as ts from 'typescript';
 
 const plugins = path.resolve(__dirname, '../..');
 const legacy = '@ansible/backstage-rhaap-common';
-// Catalog slices plus identity consumers that must share provider-root resolution.
-const temporaryCatalogConsumers = new Set([
-  'catalog-backend-module-rhaap',
-  'catalog-backend-module-aap',
-  'catalog-backend-module-rhaap-user-provisioner',
-  'auth-backend-module-rhaap-provider',
-]);
-const temporaryCatalogExports = new Set([
-  'resolveCatalogProvidersConfig',
-  'legacyRootPublishesAapIdentity',
-  'runWithCatalogProvidersConfigRoot',
-  'getResolvedCatalogProvidersConfig',
-  'getCatalogProvidersConfigRoot',
-  'catalogProvidersConfigRootForSlice',
-  'CATALOG_PROVIDERS_RHAAP',
-  'CATALOG_PROVIDERS_CONTENT',
-  'CATALOG_PROVIDERS_AAP',
-  'createCatalogModule',
-  'createRouter',
-  'CatalogModuleSlice',
-  'resetCatalogModuleSliceGuardForTests',
-  'envPublishesAapIdentity',
-  'getResolvedAapProvidersConfig',
-  'isAapMultiOrgEnabled',
-]);
+const temporaryCatalogConsumers = new Set<string>();
+const temporaryCatalogExports = new Set<string>();
 const ignored = new Set([
   'node_modules',
   'dist',
@@ -47,11 +24,10 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
-it('keeps AAP clients and contracts on split packages and limits legacy edges to catalog compatibility', () => {
+it('keeps AAP consumers on canonical packages with no legacy-common dependency', () => {
   const violations: string[] = [];
   for (const entry of fs.readdirSync(plugins, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name === 'backstage-rhaap-common')
-      continue;
+    if (!entry.isDirectory()) continue;
     const folder = path.join(plugins, entry.name);
     if (!fs.existsSync(path.join(folder, 'package.json'))) continue;
     const manifest = JSON.parse(

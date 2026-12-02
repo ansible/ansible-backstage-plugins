@@ -1,5 +1,10 @@
 # Self-Service Extension SDK — Architecture & Implementation Plan
 
+> Phase 4 migration note: old-common package references below describe the earlier
+> architecture. Backend, client, and configuration exports are retired. The
+> package remains for deprecated frontend compatibility forwards. See the current
+> [owner/import and installation map](../plugins/backstage-rhaap-common.md).
+
 > **Historical planning reference:** The registry, Scalprum wiring and package
 > proposals below preserve an earlier design; they are not native integration
 > instructions. Use [SDK architecture](../next/portal-sdk-architecture.md) and the

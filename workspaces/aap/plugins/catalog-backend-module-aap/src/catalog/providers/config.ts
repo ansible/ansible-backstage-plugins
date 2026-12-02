@@ -11,7 +11,7 @@ import {
   getResolvedAapProvidersConfig,
   getResolvedCatalogProvidersConfig,
   isAapMultiOrgEnabled,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from '../catalogProviderConfig';
 
 /** An injected runner must not publish identities outside the auth/JIT scope. */
 function assertRunnerIdentityScope(config: Config, providers: Config): void {

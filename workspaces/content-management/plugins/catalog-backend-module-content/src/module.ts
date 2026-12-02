@@ -1,7 +1,7 @@
 import {
   CATALOG_PROVIDERS_CONTENT,
   runWithCatalogProvidersConfigRoot,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from './catalogProviderConfig';
 import { assertContentCatalogEntryAllowed } from './catalogEntryGuard';
 import {
   coreServices,

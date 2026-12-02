@@ -1,3 +1,4 @@
+import { runWithCatalogProvidersConfigRoot as withContentRoot } from '@ansible/backstage-plugin-catalog-backend-module-content/catalogConfiguration';
 /**
  * @jest-environment node
  */
@@ -5,10 +6,14 @@ import { ConfigReader, type Config } from '@backstage/config';
 import {
   CATALOG_PROVIDERS_AAP,
   CATALOG_PROVIDERS_CONTENT,
-  runWithCatalogProvidersConfigRoot,
-} from '@ansible/backstage-rhaap-common/catalog';
+  runWithCatalogProvidersConfigRoot as withAapRoot,
+} from '@ansible/backstage-plugin-catalog-backend-module-aap/catalogConfiguration';
 import { readAapApiEntityConfigs as readAapConfigs } from '@ansible/backstage-plugin-catalog-backend-module-aap';
 import { readPahProviderConfigs } from '@ansible/backstage-plugin-catalog-backend-module-content';
+
+function runWithCatalogProvidersConfigRoot<T>(root: string, fn: () => T): T {
+  return withAapRoot(root, () => withContentRoot(root, fn));
+}
 
 // Preserve the original mixed-reader cases against the real, separate owners.
 function readAapApiEntityConfigs(

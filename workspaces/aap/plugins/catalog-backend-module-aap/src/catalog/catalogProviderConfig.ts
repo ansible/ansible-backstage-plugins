@@ -14,24 +14,22 @@
  * limitations under the License.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-
 import type { Config } from '@backstage/config';
 import {
-  CATALOG_PROVIDERS_AAP,
-  CATALOG_PROVIDERS_RHAAP,
   assertNoConflictingAapIdentityMode,
   getResolvedAapProvidersConfig,
+  CATALOG_PROVIDERS_AAP,
+  CATALOG_PROVIDERS_RHAAP,
 } from '@ansible/aap-node';
 
-// Compatibility exports: identity policy is owned by AAP, independently of catalog.
 export {
   CATALOG_PROVIDERS_AAP,
   CATALOG_PROVIDERS_RHAAP,
-  assertNoConflictingAapIdentityMode,
   envPublishesAapIdentity,
+  legacyRootPublishesAapIdentity,
+  assertNoConflictingAapIdentityMode,
   getResolvedAapProvidersConfig,
   isAapMultiOrgEnabled,
-  legacyRootPublishesAapIdentity,
 } from '@ansible/aap-node';
 
 type CatalogModuleSlice =
@@ -40,7 +38,6 @@ type CatalogModuleSlice =
   | 'content'
   | 'content-contributor'
   | 'ee';
-
 export const CATALOG_PROVIDERS_CONTENT = 'catalog.providers.content';
 
 const catalogProvidersRootStorage = new AsyncLocalStorage<string>();

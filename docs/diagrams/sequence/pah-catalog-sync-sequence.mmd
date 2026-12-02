@@ -2,7 +2,7 @@
 sequenceDiagram
   actor Sched as Scheduler<br/>(SchedulerServiceTaskRunner)
   participant Provider as PAHCollectionProvider
-  participant Client as AAPClient<br/>(backstage-rhaap-common)
+  participant Client as PAHClient<br/>(content-management)
   participant PAH as Private Automation Hub<br/>(Galaxy API)
   participant Catalog as Backstage Catalog<br/>(EntityProviderConnection)
 

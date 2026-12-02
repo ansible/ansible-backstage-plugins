@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 import express from 'express';
-import { createLegacyEeBuildRouter } from '@ansible/backstage-rhaap-common/catalog';
 import Router from 'express-promise-router';
 import type { Config } from '@backstage/config';
 import type {
@@ -272,20 +271,6 @@ export function createRouter(
           },
         });
       },
-    );
-  }
-
-  if (includeEe) {
-    router.use(
-      createLegacyEeBuildRouter({
-        logger,
-        config,
-        httpAuth,
-        auth,
-        catalogClient,
-        permissions,
-        allowedExternalAccessSubjects,
-      }),
     );
   }
 

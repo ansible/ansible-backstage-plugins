@@ -6,7 +6,7 @@ import { mockServices } from '@backstage/backend-test-utils';
 import {
   CATALOG_PROVIDERS_CONTENT,
   runWithCatalogProvidersConfigRoot,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from './catalogProviderConfig';
 
 import { contentCatalogRegistration } from './contentCatalogRegistration';
 

@@ -92,7 +92,7 @@ Ensure internal dependencies reference the correct versions:
 ```json
 {
   "dependencies": {
-    "@ansible/plugin-backstage-rhaap-common": "^1.2.0"
+    "@ansible/aap-common": "^1.2.0"
   }
 }
 ```

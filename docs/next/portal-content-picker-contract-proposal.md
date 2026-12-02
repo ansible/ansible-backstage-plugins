@@ -104,7 +104,7 @@ interface CollectionItem {
 }
 ```
 
-**Authorization:** `ansible.collections.view` (already declared in `backstage-rhaap-common`)
+**Authorization:** `ansible.collections.view` (declared in `portal-extension-common`)
 
 ---
 

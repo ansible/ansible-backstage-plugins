@@ -24,7 +24,7 @@ backend.add(
 );
 ```
 
-Install with the [AAP shared library](backstage-rhaap-common.md) and
+Install with the [AAP client service](backstage-rhaap-common.md) and
 [AAP authentication module](auth.md). User provisioning is separate from the
 periodic [AAP catalog synchronization](catalog.md).
 
