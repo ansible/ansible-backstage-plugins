@@ -116,8 +116,6 @@ export function createRouter(
       'Combined status requires the SDK catalog status service. Custom callers must pass statusSources or use the AAP-only slice.',
     );
   }
-  const includeAap = slice === 'all' || slice === 'aap';
-
   // eslint-disable-next-line new-cap
   const router = Router();
 
@@ -163,7 +161,7 @@ export function createRouter(
     };
   };
 
-  if (includeAap && aapEntityProvider) {
+  if (aapEntityProvider) {
     router.post(
       '/ansible/sync/from-aap/orgs_users_teams',
       express.json(),
@@ -172,7 +170,7 @@ export function createRouter(
     );
   }
 
-  if (includeAap && jobTemplateProvider) {
+  if (jobTemplateProvider) {
     router.post(
       '/ansible/sync/from-aap/job_templates',
       express.json(),
@@ -224,7 +222,7 @@ export function createRouter(
     },
   });
 
-  if (slice === 'all') {
+  if (slice === 'all' && statusSources) {
     router.get(
       '/ansible/sync/status',
       createPermissionCheckMiddleware({ httpAuth, permissions }, [
@@ -259,10 +257,6 @@ export function createRouter(
           }
 
           if (ansibleContents || noQueryParams) {
-            if (!statusSources)
-              throw new Error(
-                'The combined catalog requires the shared catalog status service and an installed content contributor.',
-              );
             result.content = statusSources
               .get('content.catalog-sync')
               .getStatus();
@@ -287,7 +281,7 @@ export function createRouter(
     );
   }
 
-  if (includeAap && (aapEntityProvider || jobTemplateProvider)) {
+  if (aapEntityProvider || jobTemplateProvider) {
     router.get(
       '/ansible/sync/status/aap',
       syncStatusPermissionMiddleware,

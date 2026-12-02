@@ -31,6 +31,8 @@ import {
   createRequireSuperuserMiddleware,
   RequireSuperuserDeps,
   CIActivityDeps,
+  clearCIActivityCache,
+  fetchGitHubCIActivityData,
   getSkipTlsVerifyHosts,
   handleGitHubCIActivity,
   handleGitLabCIActivity,
@@ -1100,6 +1102,33 @@ describe('helpers', () => {
       jest.restoreAllMocks();
     });
 
+    it('refreshes cached workflow activity after its expiry', async () => {
+      clearCIActivityCache();
+      const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+      const fetchActivity = jest
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(
+          async () => new Response(JSON.stringify({ workflow_runs: [] })),
+        );
+      try {
+        const args = {
+          owner: 'org',
+          repo: 'repo',
+          host: 'github.com',
+          perPage: 10,
+        };
+        await fetchGitHubCIActivityData(mockDeps, args);
+        await fetchGitHubCIActivityData(mockDeps, args);
+        expect(fetchActivity).toHaveBeenCalledTimes(1);
+
+        now.mockReturnValue(62000);
+        await fetchGitHubCIActivityData(mockDeps, args);
+        expect(fetchActivity).toHaveBeenCalledTimes(2);
+      } finally {
+        clearCIActivityCache();
+      }
+    });
+
     it('returns 400 when owner is missing', async () => {
       const req = createMockRequest({ provider: 'github', repo: 'my-repo' });
       const res = createMockResponse();
@@ -1434,6 +1463,22 @@ describe('helpers', () => {
       const res = createMockResponse();
       await handleGitLabCIActivity(mockDeps, req, res, 10);
       expect(res.statusCode).toBe(200);
+    });
+
+    it('preserves an upstream rejection status and body', async () => {
+      const data = { message: 'Unavailable' };
+      mockGetPipelines.mockResolvedValueOnce({ ok: false, status: 503, data });
+      const res = createMockResponse();
+
+      await handleGitLabCIActivity(
+        mockDeps,
+        createMockRequest({ projectPath: 'group/project' }),
+        res,
+        10,
+      );
+
+      expect(res.statusCode).toBe(503);
+      expect(res.body).toEqual(data);
     });
   });
 

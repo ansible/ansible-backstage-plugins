@@ -19,7 +19,7 @@
 
 import express from 'express';
 import request from 'supertest';
-import { createRouter } from './router';
+import { createRouter, type AapRouterOptions } from './router';
 import { PortalCatalogStatusSources } from '@ansible/portal-plugin-node';
 import type { AAPEntityProvider } from './providers/AAPEntityProvider';
 import type { AAPJobTemplateProvider } from './providers/AAPJobTemplateProvider';
@@ -278,23 +278,45 @@ describe('createRouter', () => {
   });
 
   describe('combined status', () => {
-    async function combinedRouter() {
-      return express().use(
-        await createRouter({
-          slice: 'all',
-          logger: mockLogger,
-          config: mockConfig,
-          scheduler: mockScheduler,
-          aapEntityProvider: mockAAPEntityProvider,
-          httpAuth: mockHttpAuth,
-          userInfo: mockUserInfo,
-          auth: mockAuth,
-          catalogClient: mockCatalogClient,
-          permissions: mockPermissions,
-          statusSources: new PortalCatalogStatusSources(),
-        }),
-      );
+    function combinedOptions(): AapRouterOptions {
+      return {
+        slice: 'all',
+        logger: mockLogger,
+        config: mockConfig,
+        scheduler: mockScheduler,
+        aapEntityProvider: mockAAPEntityProvider,
+        httpAuth: mockHttpAuth,
+        userInfo: mockUserInfo,
+        auth: mockAuth,
+        catalogClient: mockCatalogClient,
+        permissions: mockPermissions,
+        statusSources: new PortalCatalogStatusSources(),
+      };
     }
+
+    async function combinedRouter() {
+      return express().use(await createRouter(combinedOptions()));
+    }
+
+    it('rejects a combined router without the shared status registry', () => {
+      expect(() =>
+        createRouter({ ...combinedOptions(), statusSources: undefined }),
+      ).toThrow(/combined status requires the SDK catalog status service/i);
+    });
+
+    it('rejects a content profile at the AAP router entry point', () => {
+      expect(() =>
+        createRouter({
+          ...combinedOptions(),
+          slice: 'content' as AapRouterOptions['slice'],
+        }),
+      ).toThrow(/use the content owner router/i);
+    });
+
+    it('provides the catalog health endpoint', async () => {
+      const combined = await combinedRouter();
+      await request(combined).get('/health').expect(200, { status: 'ok' });
+    });
 
     it('reports an unavailable content source with the legacy error shape', async () => {
       const combined = await combinedRouter();
