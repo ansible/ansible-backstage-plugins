@@ -67,7 +67,9 @@ jest.mock('@backstage/core-components', () => ({
 }));
 
 jest.mock('@ansible/portal-plugin-sdk', () => ({
-  EntityLinkButton: ({ children }: PropsWithChildren) => <a>{children}</a>,
+  EntityLinkButton: ({ children }: PropsWithChildren) => (
+    <a href="/">{children}</a>
+  ),
 }));
 
 import { EntityCatalogContent } from './CatalogContent';
