@@ -242,13 +242,30 @@ a release that still uses the AAP service for PAH.
 
 ## Phase 4: catalog owner handover
 
-Replace the old combined catalog artifact with the updated RHAAP facade and
-enable `@ansible/backstage-plugin-catalog-backend-module-content` in the same rollout.
-Keep one explicit `@ansible/aap-backend` and the existing EE module.
-Use `@ansible/portal-operations-backend/alpha` for the shared root factories.
-Never load the old combined artifact or both content entries alongside this setup.
-The facade retains organization/JIT adapters and combined status; no `contentContributor` setting is needed.
-Custom helpers use their owner packages; manual combined AAP routers must receive `statusSources`.
+Choose one Controller catalog entry in the sections below. In the same rollout,
+replace the previous catalog artifacts and enable the default loader of
+`@ansible/backstage-plugin-catalog-backend-module-content` for Content and EE
+catalog providers. Enable one `@ansible/aap-backend` and use
+`@ansible/portal-operations-backend/alpha` for the shared root services.
+
+### Split AAP catalog
+
+Enable `@ansible/backstage-plugin-catalog-backend-module-aap` for AAP
+organization, user, team, and job-template providers. Select its `/alpha`
+entry when RHDH uses JIT provisioning because that entry registers the shared
+`userProvisionerRef` factory. Use the default entry for installations without
+JIT. Select one of the two entries for this artifact.
+
+### RHAAP catalog facade
+
+Enable the updated `@ansible/backstage-plugin-catalog-backend-module-rhaap`
+to keep existing RHAAP catalog integrations and combined sync status. Both
+its default and `/alpha` entries supply the JIT provisioner. The Content
+Management catalog default loader supplies the content providers without a
+separate `contentContributor` setting.
+
+Custom helpers use their owner packages. Manual combined AAP routers must
+receive `statusSources`.
 
 ## EE build ownership handover
 
