@@ -27,9 +27,7 @@ it('keeps workspace plugins independent of legacy common', () => {
     const source = fs.readFileSync(file, 'utf8');
     const relative = path.relative(root, file);
     if (path.basename(file) === 'package.json') {
-      const manifest = JSON.parse(source);
-      if (manifest.name !== legacy && source.includes(legacy))
-        violations.push(relative);
+      if (source.includes(legacy)) violations.push(relative);
       continue;
     }
     const parsed = ts.createSourceFile(

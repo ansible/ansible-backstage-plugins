@@ -478,23 +478,6 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@ansible/backstage-rhaap-common@workspace:workspaces/aap/plugins/backstage-rhaap-common":
-  version: 0.0.0-use.local
-  resolution: "@ansible/backstage-rhaap-common@workspace:workspaces/aap/plugins/backstage-rhaap-common"
-  dependencies:
-    "@ansible/aap-common": "workspace:^"
-    "@ansible/plugin-automation-content": "workspace:^"
-    "@ansible/portal-extension-common": "workspace:^"
-    "@backstage/cli": "npm:0.36.5"
-    "@types/jest": "npm:^29.5.14"
-  peerDependencies:
-    "@ansible/plugin-automation-content": "workspace:^"
-  peerDependenciesMeta:
-    "@ansible/plugin-automation-content":
-      optional: true
-  languageName: unknown
-  linkType: soft
-
 "@ansible/compliance-common@workspace:^, @ansible/compliance-common@workspace:workspaces/compliance/plugins/compliance-common":
   version: 0.0.0-use.local
   resolution: "@ansible/compliance-common@workspace:workspaces/compliance/plugins/compliance-common"

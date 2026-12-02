@@ -29,7 +29,8 @@ organization resolver and deliberately customized host implementations.
 
 PAH collection methods moved out of `AAPClient` and into the content-management
 catalog client. Use `@ansible/aap-node` directly for Controller capabilities.
-`@ansible/backstage-rhaap-common` remains available during the catalog transition.
+See the [migration guide](../../../../docs/plugins/backstage-rhaap-common.md)
+for replacements for the removed legacy exports.
 
 ## Trusted AAP organization membership
 

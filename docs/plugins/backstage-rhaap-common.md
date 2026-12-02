@@ -1,16 +1,8 @@
-# @ansible/backstage-rhaap-common
+# Migrate from @ansible/backstage-rhaap-common
 
-Compatibility library for existing consumers and remaining shared Git utilities. Source:
-`workspaces/aap/plugins/backstage-rhaap-common`.
-
-## Responsibilities
-
-AAP exports forward to their new owners. SCM utilities and other not-yet-moved
-shared exports remain here temporarily.
-
-Backend modules consume `ansibleServiceRef` to access the AAP service through
-dependency injection. Frontend consumers use browser-safe exports and the
-Portal/backend API seams rather than transporting AAP credentials directly.
+The legacy package has been removed from this repository. Use the packages
+that own the features below. Update any source imports, dependencies, and
+dynamic plugin embed lists before upgrading to a revision that removes it.
 
 ## AAP service registration
 
@@ -80,10 +72,13 @@ remain unchanged.
    catalog loader registers the client factory automatically, even when the host
    has no explicit factory registration, and must not remain loaded alongside
    the new backend.
-4. Remove any explicit legacy client factory registration if the deployment has
-   one. Keep exactly one AAP service owner and choose either the split catalog
-   modules or the deprecated combined catalog shim, never both.
+4. Remove any explicit legacy client factory registration. Keep exactly one AAP
+   service owner. Choose either the split AAP catalog module or the updated
+   RHAAP catalog facade for Controller providers. Pair the selected entry with
+   the Content Management catalog module for Content and EE catalog providers.
 5. Apply the combined configuration and restart or roll out the deployment.
+   See [RHDH runtime and upgrade](#rhdh-runtime-and-upgrade) for the artifact
+   roles and the link to downstream packaging.
 
 Both the split AAP catalog and deprecated shim loaders require this explicit
 client service installation. Their default and alpha entries do not supply the
@@ -100,68 +95,26 @@ The user-provisioner module must register its callback, and the catalog must
 connect its provider before JIT requests can succeed. Registration order alone
 does not establish readiness; module initialization does not wait for connection.
 
-`backstage-rhaap-common` keeps compatibility exports for external consumers.
-Its deprecated factory adapter uses `AAPClient` and `ansibleServiceRef` from
-`@ansible/aap-node` directly, without a production dependency on the backend.
-Catalog/helper artifacts therefore embed shared libraries without embedding
-`@ansible/aap-backend`; the host installs the backend artifact separately.
-New client/helper consumers import node directly. Existing callers can retain
-the old factory import until the common-package cleanup, but must not register
-it alongside the explicitly installed backend factory.
-
 ## AAP import migration
 
-`@ansible/backstage-rhaap-common` is deprecated for AAP usage inside
-`workspaces/aap`. Import AAP types, permissions, constants and naming helpers
-from `@ansible/aap-common`; the reusable client, configuration/organization
-helpers, service contracts, references, user provisioning and shared scaffolder
-ownership guard from `@ansible/aap-node`; and the installation factory from
-`@ansible/aap-backend`.
+Import AAP types, permissions, constants and naming helpers from
+`@ansible/aap-common`. Import the reusable client, configuration and organization
+helpers, service contracts and references, user provisioning, and scaffolder
+ownership guard from `@ansible/aap-node`. Import the service factory from
+`@ansible/aap-backend` and install it once as described above.
 
-Auth, the AAP-only scaffolder and the JIT provisioner have no direct dependency
-on the legacy package, including their tests, development harnesses and dynamic
-build configuration. The retired combined scaffolder package is not restored.
-The standalone AAP module keeps its current `aap-api` autocomplete registration.
+Controller catalog providers use the AAP catalog package. Git and Collection
+catalog helpers use the Content Management catalog package. Hosts that supplied
+a custom combined catalog registration should use the owner packages and shared
+status registry described in the catalog handover below.
 
-### Temporary catalog compatibility imports
-
-The catalog split merged under AAP-98845 places its shared implementation in
-`@ansible/backstage-rhaap-common/catalog`. Preserve that upstream ownership in
-this stack. The remaining direct imports inside `workspaces/aap` are limited to:
-
-- `catalog-backend-module-aap/src/module.ts`: `createCatalogModule`.
-- `catalog-backend-module-aap/src/index.test.ts`:
-  `resetCatalogModuleSliceGuardForTests`.
-- `catalog-backend-module-rhaap/src/index.ts` and `src/module.ts`:
-  `createRouter`, `CatalogModuleSlice` and `createCatalogModule`.
-- `catalog-backend-module-rhaap/src/index.test.ts`: the router and slice-guard
-  test helper, plus the matching catalog-subpath mock.
-
-Both catalog packages retain the dependency and dynamic embedding needed for
-that temporary catalog implementation. AAP clients, contracts, service refs,
-permissions and organization helpers use the new libraries. Catalog-specific
-compatibility cleanup should be coordinated with AAP-98845; the shared catalog
-implementation is not relocated again by this client/service refactor.
-
-SCM provider implementation now belongs to content-management, with shared
-catalog adapters retained in the legacy package. The deprecated factory adapter
-has no production dependency on backend. Retire it with the remaining legacy
-common-package exports during follow-on cleanup.
-
-Unmigrated AAP and catalog compatibility exports remain available during the
-transition. The Phase 4 APME migration below retires its old entry points rather
-than introducing a legacy-common dependency on an APME implementation. Complete
-the catalog and SCM follow-on cleanup before removing the legacy package.
-
-The old guard `Symbol.for` key and client log name remain unchanged for
-compatibility. The node import-boundary regression check permits only the
-listed catalog exports and rejects legacy AAP client/contract imports and
-node-to-backend coupling.
+The scaffolder guard keeps its existing global key. The client log label
+`backstage-rhaap-common` is still used by task log filtering.
 
 ## Phase 4: APME import migration
 
-APME no longer imports, depends on or embeds this package. Use these existing
-owner/SDK packages instead:
+The APME plugin in this repository already uses the following owner and SDK
+packages:
 
 - Repository identity: `@ansible/backstage-apme-common/catalogEntity` and
   `@ansible/backstage-apme-common/normalizeRepoUrl`.
@@ -186,12 +139,54 @@ The unused legacy config-reading Dev Spaces helper is not moved; the content
 scaffolder's separate helper remains unchanged. Permission IDs/resource types,
 repository keys, API IDs and URL/token behavior are preserved.
 
-## Transitional frontend exports
+## Replacements for the last frontend exports
 
-The repository's browsing pages use their Content Management owners. The old
-Git API, AAP permission and SCM error subpaths remain for compatibility with
-older consumers. AAP's reusable common library has no dependency on the
-Content Management workspace.
+- `@ansible/backstage-rhaap-common/permissions`: import AAP Templates and History
+  permissions from `@ansible/aap-common`. Other permission owners are listed above.
+- `@ansible/backstage-rhaap-common/constants`: import
+  `SCM_INTEGRATION_AUTH_FAILED_CODE` from `@ansible/portal-extension-common`.
+- `@ansible/backstage-rhaap-common/gitRepositoriesExtensions`: use
+  `@ansible/plugin-automation-content/gitRepositoriesExtensions`.
+- `@ansible/backstage-rhaap-common/gitRepositoriesCatalog`: use
+  `@ansible/plugin-automation-content/gitRepositoriesCatalog`.
+
+The replacement Git APIs keep their existing API IDs and default implementations.
+Consumers contributing to another workspace can use the generic Portal SDK
+contribution APIs, as the in-repository APME plugin does.
+
+## Downstream source adoption
+
+Before updating a downstream source pin, switch any remaining legacy imports and
+remove legacy dependencies and embed entries.
+
+### RHDH runtime and upgrade
+
+- `@ansible/aap-common` provides shared AAP types and permissions. Bundle it in
+  the artifacts that use it.
+- `@ansible/aap-node` provides the reusable AAP client and service references.
+  Bundle it in the backend artifacts that use it.
+- Enable one `@ansible/aap-backend` artifact in the host. Its default loader
+  registers the AAP service and supplies the trusted organization resolver
+  unless the host is configured to provide its own. Bundling a library makes
+  its code available to an artifact. Enabling the backend installs its service.
+
+Use compatible artifacts from the same source revision and replace older
+artifacts together in one rollout. Follow the
+[catalog owner handover](#phase-4-catalog-owner-handover) for the Controller and
+Content catalog entries and the [EE build handover](#ee-build-ownership-handover)
+for hosts that use the build route.
+
+The RHDH maintainers' procedure covers advancing the downstream source pin,
+updating the release manifest and profiles, and building and verifying release
+artifacts. See the [RHDH release packaging procedure](https://github.com/ansible/ansible-rhdh-plugins/blob/main/docs/guides/portal-delivery-manifest.md#upgrading-the-legacy-common-packaging).
+
+### External APME adoption
+
+The [standalone APME repository](https://github.com/ansible/apme/tree/main/frontend/portal)
+has its own adoption script and plugin manifests. Migrate its SCM clients,
+repository helpers and frontend compatibility imports, then remove the old
+package from its manifests and adoption script before moving to the new source
+revision.
 
 ## Related modules
 
@@ -241,21 +236,36 @@ full Controller interface. Both the provider and service type are exported from
 `@ansible/backstage-plugin-catalog-backend-module-content` for host composition;
 feature plugins should not import another workspace’s backend implementation.
 
-This client extraction does not change catalog loaders, organization lookup,
-combined sync routes, or EE ownership. The following catalog handover handles
-owner installation and helper migration. Legacy common remains during that
-transition. After the backend and EE build moves, only the documented frontend
-compatibility forwards remain.
+The catalog handover below covers loader installation and helper migration.
+Update the PAH client and the catalog modules together when upgrading from
+a release that still uses the AAP service for PAH.
 
 ## Phase 4: catalog owner handover
 
-Replace the old combined catalog artifact with the updated RHAAP facade and
-enable `@ansible/backstage-plugin-catalog-backend-module-content` in the same rollout.
-Keep one explicit `@ansible/aap-backend` and the existing EE module.
-Use `@ansible/portal-operations-backend/alpha` for the shared root factories.
-Never load the old combined artifact or both content entries alongside this setup.
-The facade retains organization/JIT adapters and combined status; no `contentContributor` setting is needed.
-Custom helpers use their owner packages; manual combined AAP routers must receive `statusSources`.
+Choose one Controller catalog entry in the sections below. In the same rollout,
+replace the previous catalog artifacts and enable the default loader of
+`@ansible/backstage-plugin-catalog-backend-module-content` for Content and EE
+catalog providers. Enable one `@ansible/aap-backend` and use
+`@ansible/portal-operations-backend/alpha` for the shared root services.
+
+### Split AAP catalog
+
+Enable `@ansible/backstage-plugin-catalog-backend-module-aap` for AAP
+organization, user, team, and job-template providers. Select its `/alpha`
+entry when RHDH uses JIT provisioning because that entry registers the shared
+`userProvisionerRef` factory. Use the default entry for installations without
+JIT. Select one of the two entries for this artifact.
+
+### RHAAP catalog facade
+
+Enable the updated `@ansible/backstage-plugin-catalog-backend-module-rhaap`
+to keep existing RHAAP catalog integrations and combined sync status. Both
+its default and `/alpha` entries supply the JIT provisioner. The Content
+Management catalog default loader supplies the content providers without a
+separate `contentContributor` setting.
+
+Custom helpers use their owner packages. Manual combined AAP routers must
+receive `statusSources`.
 
 ## EE build ownership handover
 
@@ -273,12 +283,7 @@ provider migration remain unchanged. This build move does not relocate browsing
 pages or change authorization, credential handling, configuration or dispatch
 behavior.
 
-## Current legacy remainder after backend migration
-
-The old package retains only frontend compatibility forwards for the Git
-repository APIs, AAP permissions and the SCM authentication error code.
-No workspace imports or embeds it. Complete deletion is a separate
-compatibility decision for any consumers of those remaining exports.
+## Catalog configuration ownership
 
 AAP identity configuration validation now belongs to aap-node. Owner-local
 catalog configuration readers preserve the merged aap/content roots, legacy
