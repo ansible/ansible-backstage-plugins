@@ -2,6 +2,7 @@ import { useNativeEntityPage } from '@ansible/portal-extension-host/alpha';
 import {
   ExtensionTabContent,
   ExtensionCardContent,
+  ExtensionActionMenuItem,
 } from '@ansible/portal-extension-host';
 import { useRouteRef } from '@backstage/frontend-plugin-api';
 import { eeDefinitionsRouteRef } from '../../../routes';
@@ -39,7 +40,6 @@ import {
   EXTENSION_POINTS,
   CONTENT_TYPES,
 } from '@ansible/portal-extension-api';
-import { ExtensionActionMenuItem } from '@ansible/portal-extension-host';
 
 const usePageStyles = makeStyles(theme => ({
   root: {

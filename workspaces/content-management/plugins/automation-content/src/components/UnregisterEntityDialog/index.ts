@@ -1,2 +1,2 @@
-export { UnregisterEntityDialog } from './UnregisterEntityDialog';
-export type { UnregisterEntityDialogProps } from './UnregisterEntityDialog';
+export { UnregisterEntityDialog } from '@ansible/portal-plugin-sdk';
+export type { UnregisterEntityDialogProps } from '@ansible/portal-plugin-sdk';

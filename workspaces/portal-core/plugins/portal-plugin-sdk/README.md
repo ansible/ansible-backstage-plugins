@@ -323,3 +323,11 @@ import {
 - `@backstage/core-plugin-api`
 - `@backstage/plugin-catalog-react`
 - `@backstage/catalog-model`
+
+### `UnregisterEntityDialog`
+
+A generic catalog-removal confirmation dialog using the host's catalog API. It
+shows the affected entities, preserves protected-location handling, and exposes
+explicit unregister/delete confirmation. Supply `entity`, `open`, `onClose` and
+`onConfirm`. The owning feature decides where to navigate after confirmation.
+No feature routes, EE types or AAP integration are registered by this component.

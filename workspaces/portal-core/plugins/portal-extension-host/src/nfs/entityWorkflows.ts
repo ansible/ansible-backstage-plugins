@@ -26,12 +26,10 @@ export function resolveEntityWorkflowReturnPath(
     !value ||
     !value.startsWith('/') ||
     value.startsWith('//') ||
-    Array.from(value).some(
-      character =>
-        character === '\\' ||
-        character.charCodeAt(0) <= 32 ||
-        character.charCodeAt(0) === 127,
-    )
+    Array.from(value).some(character => {
+      const codePoint = character.codePointAt(0) ?? 0;
+      return character === '\\' || codePoint <= 32 || codePoint === 127;
+    })
   )
     return undefined;
   try {
@@ -40,12 +38,10 @@ export function resolveEntityWorkflowReturnPath(
     const decoded = decodeURIComponent(url.pathname);
     if (
       decoded.startsWith('//') ||
-      Array.from(decoded).some(
-        character =>
-          character === '\\' ||
-          character.charCodeAt(0) < 32 ||
-          character.charCodeAt(0) === 127,
-      )
+      Array.from(decoded).some(character => {
+        const codePoint = character.codePointAt(0) ?? 0;
+        return character === '\\' || codePoint < 32 || codePoint === 127;
+      })
     )
       return undefined;
     if (url.origin !== origin || url.pathname.startsWith('//'))

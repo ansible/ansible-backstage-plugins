@@ -35,7 +35,7 @@ export function EEBuildEntryPage() {
   return <BuildEntry key={canonicalRef} entityRef={canonicalRef} />;
 }
 
-function BuildEntry({ entityRef }: { entityRef: string }) {
+function BuildEntry({ entityRef }: Readonly<{ entityRef: string }>) {
   const navigate = useNavigate();
   const workflowActive = useRef(false);
   useEffect(() => {

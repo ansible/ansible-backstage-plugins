@@ -5,7 +5,7 @@ import {
   useNotifications,
 } from '../../notifications';
 
-function Content({ children }: { children: ReactNode }) {
+function Content({ children }: Readonly<{ children: ReactNode }>) {
   const { notifications, removeNotification } = useNotifications();
   return (
     <>
@@ -19,7 +19,9 @@ function Content({ children }: { children: ReactNode }) {
 }
 
 /** Read from the same feature-owned store used by definition download actions. */
-export function EEDefinitionsBoundary({ children }: { children: ReactNode }) {
+export function EEDefinitionsBoundary({
+  children,
+}: Readonly<{ children: ReactNode }>) {
   return (
     <NotificationProvider>
       <Content>{children}</Content>

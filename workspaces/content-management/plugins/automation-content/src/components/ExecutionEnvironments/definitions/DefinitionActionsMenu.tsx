@@ -32,14 +32,14 @@ export function DefinitionActionsMenu({
   native,
   children,
   onRemoved,
-}: {
+}: Readonly<{
   entity: Entity;
   native?:
     | ComponentProps<typeof NativeEntityActionItems>['contributions']
     | null;
   children?: (close: () => void) => ReactNode;
   onRemoved: () => void;
-}) {
+}>) {
   const classes = useStyles();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
