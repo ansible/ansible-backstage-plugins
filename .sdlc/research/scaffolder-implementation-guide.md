@@ -136,7 +136,12 @@ PR #999 replaces the action's EE HTTP calls with lifecycle-service calls and rem
 
 Implementation lives in `workspaces/content-development/plugins/content-development-common/src/EEEntityLifecycle.ts`, `workspaces/content-development/plugins/scaffolder-backend-module-content-development/src/eeEntityLifecycleAdapter.ts`, and `workspaces/content-management/plugins/catalog-backend-module-content/src/ee-provider/`.
 
-**Catalog HTTP routes after PR #999.** The registration and deletion routes are removed; the AAP catalog router retains only the EE build route.
+**EE build route after PR #1169.** The registration and deletion routes remain
+retired. Content Development's `content-development-ee-build` module owns
+pipeline dispatch at the unchanged `POST /api/catalog/ansible/ee/build` URL;
+the catalog path remains for compatibility. Catalog-only static hosts install
+the package's `/ee-build` entry, or load its full default module. The Content
+Management catalog module supplies the EE provider but does not dispatch builds.
 
 The lifecycle adapter forwards the initiating user's credentials for catalog authorization. Service credentials are used only to detect an entity hidden from the caller before replacement, preserving the create/delete permission check for that caller.
 

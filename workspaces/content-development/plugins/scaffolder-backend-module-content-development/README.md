@@ -25,8 +25,8 @@ the implementation and build credentials belong to Content Development.
 The EE catalog provider and its durable lock remain in Content Management.
 
 The portal already installs this package's default loader, so its backend entry
-point needs no extra installation. Hosts that need only the build endpoint can
-install the same package's dedicated entry instead:
+point needs no extra installation. A catalog-only static host can install only
+the build endpoint with the package's dedicated entry:
 
 ```ts
 backend.add(
@@ -43,10 +43,16 @@ Automation Content backend registers this permission when installed.
 
 Use either the default loader or the dedicated entry, not both. A catalog-only
 host that previously obtained the build route from the combined catalog must add
-this entry when upgrading its catalog artifact. Replace that old artifact and
-enable the new build entry in the same deployment update, before restart, so the
-route has exactly one owner. Export this existing Content Development package as
-a dynamic plugin for RHDH; embedding a library alone does not install the module.
+the Content Development module when upgrading its catalog artifact. Replace
+that old artifact and enable the new build entry in the same deployment update,
+before restart, so the route has exactly one owner.
+
+The package's current RHDH dynamic installer returns its full default feature
+loader, including the scaffolder actions, lifecycle adapter, and EE build
+module. There is no build-only dynamic installer. A catalog-only RHDH deployment
+can install this full dynamic plugin, or a custom static host can use the
+`backend.add` entry above. Embedding this package as a library alone does not
+install the module.
 
 The request body, response shapes, user/service-token checks, external-subject
 allowlist, catalog credentials, permission checks, Git host checks, workflow and

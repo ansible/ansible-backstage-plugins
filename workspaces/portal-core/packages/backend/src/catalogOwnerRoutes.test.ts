@@ -388,6 +388,14 @@ describe('createRouter', () => {
         }).toEqual(legacy);
       },
     );
+
+    it('exposes EE build with the content-only catalog slice', async () => {
+      const contentApp = await buildSliceApp('content');
+      await request(contentApp).post('/ansible/ee/build').send({}).expect(400);
+
+      const aapApp = await buildSliceApp('aap');
+      await request(aapApp).post('/ansible/ee/build').send({}).expect(404);
+    });
   });
 
   describe('GET /health', () => {
