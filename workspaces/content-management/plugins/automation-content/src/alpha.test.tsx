@@ -2,7 +2,6 @@ import '@testing-library/jest-dom';
 import type { Entity } from '@backstage/catalog-model';
 import {
   createFrontendPlugin,
-  SubPageBlueprint,
   type FrontendFeature,
 } from '@backstage/frontend-plugin-api';
 import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
@@ -73,21 +72,6 @@ const cards = createFrontendPlugin({
 
 beforeEach(() => window.localStorage.clear());
 
-const definitionsPlugin = createFrontendPlugin({
-  pluginId: 'portal-scaffolder',
-  extensions: [
-    SubPageBlueprint.make({
-      name: 'ee-definitions',
-      attachTo: { id: 'page:automation-content/ee', input: 'pages' },
-      params: {
-        path: 'definitions',
-        title: 'Definitions',
-        loader: async () => <p>Definition files</p>,
-      },
-    }),
-  ],
-});
-
 function renderExecutionEnvironments(path: string, enabled: 'true' | 'false') {
   const queryEERepositories = jest.fn(async () => ({
     page: 1,
@@ -100,6 +84,7 @@ function renderExecutionEnvironments(path: string, enabled: 'true' | 'false') {
       app: {
         extensions: [
           { 'sub-page:automation-content/images': enabled },
+          { 'sub-page:automation-content/ee-definitions': enabled },
           { 'scaffolder-field:automation-content/ee-image-version': enabled },
           {
             'scaffolder-form-field:automation-content/ee-image-version':
@@ -111,12 +96,7 @@ function renderExecutionEnvironments(path: string, enabled: 'true' | 'false') {
         ],
       },
     },
-    features: [
-      automationContentPlugin,
-      definitionsPlugin,
-      catalogPlugin,
-      portal,
-    ],
+    features: [automationContentPlugin, catalogPlugin, portal],
     apis: [
       mockApis.permission({ authorize: AuthorizeResult.ALLOW }),
       [

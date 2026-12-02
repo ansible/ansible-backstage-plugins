@@ -1,85 +1,40 @@
+import { useNativeEntityPage } from '@ansible/portal-extension-host/alpha';
 import {
-  useNativeEntityPage,
-  NativeEntityActionMenu,
-} from '@ansible/portal-extension-host/alpha';
-import { ANNOTATION_EDIT_URL, type Entity } from '@backstage/catalog-model';
+  ExtensionTabContent,
+  ExtensionCardContent,
+} from '@ansible/portal-extension-host';
+import type { Entity } from '@backstage/catalog-model';
 import {
   discoveryApiRef,
   fetchApiRef,
   useApi,
-  useRouteRef,
 } from '@backstage/core-plugin-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
-import {
-  Backdrop,
-  Box,
-  Button,
-  CircularProgress,
-  ListItemIcon,
-  Menu,
-  MenuItem,
-  Tab,
-  Tabs,
-  Typography,
-} from '@material-ui/core';
+import { Box, Tab, Tabs } from '@material-ui/core';
 import { makeStyles } from '@material-ui/core/styles';
-import ArrowDropDownIcon from '@material-ui/icons/ArrowDropDown';
-import BuildIcon from '@material-ui/icons/Build';
-import DeleteIcon from '@material-ui/icons/Delete';
-import EditIcon from '@material-ui/icons/Edit';
-import OpenInNewIcon from '@material-ui/icons/OpenInNew';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { rootRouteRef } from '../../../routes';
 import { parseEEDefinition } from '../../../utils/eeDefinitionUtils';
 import {
   fetchGitFileContentFromBackend,
   ScmIntegrationAuthError,
   type FetchGitFileOutcome,
 } from '../../common';
-import { UnregisterEntityDialog } from '../../UnregisterEntityDialog';
 import { AboutCard } from './AboutCard';
 import { BreadcrumbsNavigation } from './BreadcrumbsNavigation';
 import { DefinedContentCard } from './DefinedContentCard';
-import { EEBuildDialog } from './EEBuildDialog';
 import { EntityNotFound } from './EntityNotFound';
 import { Header } from './Header';
-import {
-  downloadEntityAsTarArchive,
-  isEntityBuildable,
-  toEEDefinitionUrl,
-} from './helpers';
+import { downloadEntityAsTarArchive } from './helpers';
 import { LinksCard } from './LinksCard';
 import { ReadmeCard } from './ReadmeCard';
 import { ResourcesCard } from './ResourcesCard';
-import { useEEBuildFlow } from './useEEBuildFlow';
 import {
   useExtensionTabs,
   useExtensionCards,
-  useExtensionActions,
   EXTENSION_POINTS,
   CONTENT_TYPES,
 } from '@ansible/portal-extension-api';
-import {
-  ExtensionTabContent,
-  ExtensionCardContent,
-  ExtensionActionMenuItem,
-} from '@ansible/portal-extension-host';
-
-const useActionsMenuStyles = makeStyles(theme => ({
-  actionsButton: {
-    textTransform: 'none',
-    fontWeight: 600,
-  },
-  deleteItem: {
-    color: theme.palette.error.main,
-  },
-  menuPaper: {
-    borderRadius: 12,
-    boxShadow: '0px 8px 20px rgba(0,0,0,0.1)',
-    minWidth: 200,
-  },
-}));
 
 const usePageStyles = makeStyles(theme => ({
   root: {
@@ -157,28 +112,11 @@ function applyParallelGitFileOutcomes(
 }
 
 export const EEDetailsPage: React.FC = () => {
-  const actionsMenuClasses = useActionsMenuStyles();
   const pageClasses = usePageStyles();
   const { templateName } = useParams<{ templateName: string }>();
   const navigate = useNavigate();
-  const rootLink = useRouteRef(rootRouteRef);
   const [tab, setTab] = useState(0);
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const handleMenuOpen = (event: React.MouseEvent<HTMLButtonElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-  const handleMenuClose = () => setAnchorEl(null);
   const catalogApi = useApi(catalogApiRef);
-  const {
-    startBuildFlow,
-    canBuild,
-    authBusy,
-    dialogOpen,
-    buildEntity,
-    scmToken,
-    scmProvider,
-    closeDialog,
-  } = useEEBuildFlow();
   const EE_BUILT_IN_TABS = 1; // Overview
   const [entity, setEntity] = useState<Entity | null | undefined>(undefined);
   const selectNativeTab = useCallback(
@@ -193,8 +131,6 @@ export const EEDetailsPage: React.FC = () => {
   const legacyExtensionTabs = useExtensionTabs(
     EXTENSION_POINTS.EE_DETAIL_TABS,
     entity ?? undefined,
-    // EE detail page shows EE definitions (files in source control).
-    // Built EE images have their own type and will get separate detail pages.
     CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION,
   );
   const legacyExtensionCards = useExtensionCards(
@@ -202,15 +138,8 @@ export const EEDetailsPage: React.FC = () => {
     entity ?? undefined,
     CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION,
   );
-  const legacyExtensionActions = useExtensionActions(
-    EXTENSION_POINTS.EE_DETAIL_ACTIONS,
-    entity ?? undefined,
-    CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION,
-  );
   const extensionTabs = native?.tabs ?? legacyExtensionTabs;
   const extensionCards = native?.cards ?? legacyExtensionCards;
-  const extensionActions = native ? [] : legacyExtensionActions;
-  const [menuId, setMenuId] = useState<string>('');
   const [defaultReadme, setDefaultReadme] = useState<string>('');
   const [fetchedDefinition, setFetchedDefinition] = useState<string | null>(
     null,
@@ -402,45 +331,7 @@ export const EEDetailsPage: React.FC = () => {
     if (entity?.spec?.definition) setFetchedDefinition(null);
   }, [entity?.spec?.definition]);
 
-  const openSourceLocationUrl = useCallback(() => {
-    const loc = entity?.metadata?.annotations?.['backstage.io/source-location'];
-    if (!loc) return null;
-
-    const url = toEEDefinitionUrl(
-      loc.replace(/^url:/, '').trim(),
-      entity?.metadata?.name ?? '',
-    );
-    if (url) window.open(url, '_blank');
-    return url;
-  }, [entity]);
-
   /** URL to edit the EE definition file (e.g. test-2.yml), not catalog-info.yaml */
-  const getDefinitionEditUrl = useCallback(() => {
-    const editUrl = entity?.metadata?.annotations?.[ANNOTATION_EDIT_URL] as
-      | string
-      | undefined;
-    if (!editUrl) return null;
-    const eeName = entity?.metadata?.name;
-    if (!eeName) {
-      throw new Error('Missing metadata.name on entity');
-    }
-    const definitionFilename = `${eeName}.yml`;
-    const pathParts = editUrl.split('/');
-    pathParts[pathParts.length - 1] = definitionFilename;
-    return pathParts.join('/');
-  }, [entity]);
-
-  const handleEditDefinition = () => {
-    const url = getDefinitionEditUrl();
-    if (url) window.open(url, '_blank');
-  };
-
-  const handleBuild = () => {
-    if (entity) {
-      startBuildFlow(entity as Entity).catch(() => undefined);
-    }
-  };
-
   const parsedDefinition = useMemo(() => {
     const rawDef = entity?.spec?.definition;
     const fromSpec = parseEEDefinition(
@@ -471,13 +362,8 @@ export const EEDetailsPage: React.FC = () => {
     });
   };
 
-  const handleUnregisterConfirm = () => {
-    setMenuId('');
-    navigate(`${rootLink()}/ee`, { replace: true });
-  };
-
   const handleNavigateToCatalog = () => {
-    navigate(`${rootLink()}/ee/`);
+    navigate('/content/ee/definitions');
   };
 
   const isDownloadExperience =
@@ -488,27 +374,6 @@ export const EEDetailsPage: React.FC = () => {
 
   return (
     <Box className={pageClasses.root}>
-      <Backdrop open={authBusy} style={{ zIndex: 1400, color: '#fff' }}>
-        <CircularProgress color="inherit" />
-      </Backdrop>
-      <EEBuildDialog
-        open={dialogOpen}
-        entity={buildEntity}
-        scmToken={scmToken}
-        scmProvider={scmProvider}
-        onClose={closeDialog}
-      />
-      {entity && (
-        <UnregisterEntityDialog
-          open={menuId === '1'}
-          entity={entity}
-          onConfirm={handleUnregisterConfirm}
-          onClose={() => {
-            setMenuId('');
-          }}
-        />
-      )}
-
       {/* Breadcrumb */}
       <BreadcrumbsNavigation
         templateName={templateName || ''}
@@ -525,97 +390,11 @@ export const EEDetailsPage: React.FC = () => {
               templateName={templateName?.toString() || ''}
               entity={entity || undefined}
             />
-            {entity && (
-              <>
-                <Button
-                  variant="contained"
-                  color="primary"
-                  className={actionsMenuClasses.actionsButton}
-                  onClick={handleMenuOpen}
-                  endIcon={<ArrowDropDownIcon />}
-                >
-                  Actions
-                </Button>
-                <Menu
-                  anchorEl={anchorEl}
-                  open={Boolean(anchorEl)}
-                  onClose={handleMenuClose}
-                  anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-                  transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-                  classes={{ paper: actionsMenuClasses.menuPaper }}
-                  getContentAnchorEl={null}
-                >
-                  {canBuild && isEntityBuildable(entity as Entity) && (
-                    <MenuItem
-                      onClick={() => {
-                        handleBuild();
-                        handleMenuClose();
-                      }}
-                    >
-                      <ListItemIcon style={{ minWidth: 36 }}>
-                        <BuildIcon fontSize="small" />
-                      </ListItemIcon>
-                      <Typography variant="body2">Build</Typography>
-                    </MenuItem>
-                  )}
-                  {!isDownloadExperience && [
-                    <MenuItem
-                      key="edit-definition"
-                      onClick={() => {
-                        handleEditDefinition();
-                        handleMenuClose();
-                      }}
-                    >
-                      <ListItemIcon style={{ minWidth: 36 }}>
-                        <EditIcon fontSize="small" />
-                      </ListItemIcon>
-                      <Typography variant="body2">Edit definition</Typography>
-                    </MenuItem>,
-                    <MenuItem
-                      key="view-in-source"
-                      onClick={() => {
-                        openSourceLocationUrl();
-                        handleMenuClose();
-                      }}
-                    >
-                      <ListItemIcon style={{ minWidth: 36 }}>
-                        <OpenInNewIcon fontSize="small" />
-                      </ListItemIcon>
-                      <Typography variant="body2">View in source</Typography>
-                    </MenuItem>,
-                  ]}
-                  <MenuItem
-                    onClick={() => {
-                      setMenuId('1');
-                      handleMenuClose();
-                    }}
-                    className={actionsMenuClasses.deleteItem}
-                  >
-                    <ListItemIcon
-                      style={{ minWidth: 36 }}
-                      className={actionsMenuClasses.deleteItem}
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </ListItemIcon>
-                    <Typography variant="body2">Delete</Typography>
-                  </MenuItem>
-                  {extensionActions.map(ea => (
-                    <ExtensionActionMenuItem
-                      key={ea.id}
-                      contribution={ea}
-                      entity={entity as Entity}
-                      onMenuClose={handleMenuClose}
-                    />
-                  ))}
-                </Menu>
-              </>
-            )}
           </Box>
           <>
             {' '}
             {entity ? (
               <>
-                {native && <NativeEntityActionMenu contributions={native} />}
                 {/* Tabs */}
                 <Tabs
                   value={tab}

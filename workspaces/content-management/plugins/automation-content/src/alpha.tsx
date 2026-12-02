@@ -162,6 +162,27 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
         },
       },
     }),
+    SubPageBlueprint.make({
+      name: 'ee-definitions',
+      attachTo: { id: 'page:automation-content/ee', input: 'pages' },
+      params: {
+        path: 'definitions',
+        title: 'Definitions',
+        loader: async () => {
+          const { ContentCatalogBoundary } = await import(
+            './components/ContentCatalogBoundary'
+          );
+          const { EEDefinitionsTab } = await import(
+            './components/ExecutionEnvironments/definitions/EEDefinitionsTab'
+          );
+          return (
+            <ContentCatalogBoundary>
+              <EEDefinitionsTab />
+            </ContentCatalogBoundary>
+          );
+        },
+      },
+    }),
     PluginHeaderActionBlueprint.make({
       name: 'execution-environments',
       params: {

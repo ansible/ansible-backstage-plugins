@@ -16,10 +16,8 @@ import {
   useStarredEntities,
 } from '@backstage/plugin-catalog-react';
 import {
-  Backdrop,
   Box,
   Chip,
-  CircularProgress,
   FormControl,
   Grid,
   IconButton,
@@ -31,22 +29,13 @@ import {
   Tooltip,
   Typography,
 } from '@material-ui/core';
-import { makeStyles, useTheme } from '@material-ui/core/styles';
+import { makeStyles } from '@material-ui/core/styles';
 import MoreVert from '@material-ui/icons/MoreVert';
 import OpenInNew from '@material-ui/icons/OpenInNew';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EntityLinkButton } from '../../common';
-import { UnregisterEntityDialog } from '../../UnregisterEntityDialog';
-import { useNotifications } from '../../notifications';
+import { EntityLinkButton } from '@ansible/portal-plugin-sdk';
 import { PAGE_SIZE } from './constants';
-import { CreateCatalog } from './CreateCatalog';
-import { EEBuildDialog } from './EEBuildDialog';
-import {
-  downloadEntityAsTarArchive,
-  isEntityBuildable,
-  toEEDefinitionUrl,
-} from './helpers';
-import { useEEBuildFlow } from './useEEBuildFlow';
+import { downloadEntityAsTarArchive, toEEDefinitionUrl } from './helpers';
 
 const DESCRIPTION_TRUNCATE_LENGTH = 30;
 
@@ -158,15 +147,9 @@ const ExecutionEnvironmentTypeFilter = () => {
   return null;
 };
 
-export const EEListPage = ({
-  onTabSwitch,
-}: {
-  onTabSwitch: (index: number) => void;
-}) => {
+export const EEListPage = () => {
   const classes = useStyles();
-  const theme = useTheme();
   const catalogApi = useApi(catalogApiRef);
-  const { showNotification } = useNotifications();
   const {
     filters,
     entities: rawEntities,
@@ -307,16 +290,6 @@ export const EEListPage = ({
   const initialLoading = catalogLoading;
   const totalCount = totalItems ?? 0;
 
-  const refresh = useCallback(() => {
-    setOwnerFilter('All');
-    setTagFilter('All');
-    setOwnerNames(new Map());
-    updateFilters({
-      owners: undefined,
-      tags: undefined,
-    });
-  }, [updateFilters]);
-
   const [actionsMenuAnchor, setActionsMenuAnchor] =
     useState<null | HTMLElement>(null);
   const [menuAnchorPosition, setMenuAnchorPosition] = useState<
@@ -325,21 +298,6 @@ export const EEListPage = ({
   const [actionsMenuEntity, setActionsMenuEntity] = useState<Entity | null>(
     null,
   );
-  const [unregisterDialogOpen, setUnregisterDialogOpen] =
-    useState<boolean>(false);
-  const [entityToUnregister, setEntityToUnregister] = useState<Entity | null>(
-    null,
-  );
-  const {
-    startBuildFlow,
-    canBuild,
-    authBusy,
-    dialogOpen,
-    buildEntity,
-    scmToken,
-    scmProvider,
-    closeDialog,
-  } = useEEBuildFlow();
 
   const handleActionsMenuOpen = (
     event: React.MouseEvent<HTMLElement>,
@@ -362,12 +320,6 @@ export const EEListPage = ({
     setActionsMenuEntity(null);
   };
 
-  const handleUnregisterConfirm = useCallback(() => {
-    setUnregisterDialogOpen(false);
-    setEntityToUnregister(null);
-    refresh();
-  }, [refresh]);
-
   if (initialLoading) {
     return (
       <div>
@@ -386,7 +338,7 @@ export const EEListPage = ({
       highlight: true,
       render: (entity: any) => {
         const entityName = entity.metadata.name;
-        const linkPath = `/self-service/catalog/${entityName}`;
+        const linkPath = `/content/ee/definitions/${entityName}`;
         return (
           <EntityLinkButton linkPath={linkPath} className={classes.entityLink}>
             {entityName}
@@ -503,10 +455,7 @@ export const EEListPage = ({
       <ExecutionEnvironmentTypeFilter />
       {hasEntities ? (
         <Typography variant="body1" className={classes.description}>
-          Create an Execution Environment (EE) definition to ensure your
-          playbooks run the same way, every time. Choose a recommended preset or
-          start from scratch for full control. After saving your definition,
-          follow our guide to create your EE image.
+          Browse saved Execution Environment definitions from the catalog.
         </Typography>
       ) : null}
       {hasEntities ? (
@@ -598,207 +547,84 @@ export const EEListPage = ({
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
               PaperProps={{ className: classes.actionsMenuPaper }}
             >
-              {actionsMenuEntity &&
-                (() => {
-                  const isDownloadExperience =
-                    actionsMenuEntity?.metadata?.annotations?.[
-                      'ansible.io/download-experience'
-                    ]
-                      ?.toString()
-                      .toLowerCase()
-                      .trim() === 'true';
-                  return isDownloadExperience
-                    ? [
-                        <MenuItem
-                          key="download"
-                          onClick={() => {
-                            handleActionsMenuClose();
-                            const entityRef = `${actionsMenuEntity.kind}:${
-                              actionsMenuEntity.metadata?.namespace || 'default'
-                            }/${actionsMenuEntity.metadata?.name}`;
-                            catalogApi
-                              .getEntityByRef(entityRef)
-                              .then((entity: Entity | undefined) => {
-                                if (entity) {
-                                  downloadEntityAsTarArchive(entity);
-                                }
-                              })
-                              .catch(() => {
-                                showNotification({
-                                  title: 'Download failed',
-                                  description:
-                                    'Could not load the execution environment. Please try again.',
-                                  severity: 'error',
-                                });
-                              });
-                          }}
-                        >
-                          Download
-                        </MenuItem>,
-                        <MenuItem
-                          key="delete"
-                          onClick={() => {
-                            setEntityToUnregister(actionsMenuEntity);
-                            handleActionsMenuClose();
-                            setUnregisterDialogOpen(true);
-                          }}
-                          style={{ color: theme.palette.error.main }}
-                        >
-                          Delete
-                        </MenuItem>,
-                      ]
-                    : [
-                        ...(canBuild && isEntityBuildable(actionsMenuEntity)
-                          ? [
-                              <MenuItem
-                                key="build"
-                                onClick={() => {
-                                  const targetEntity = actionsMenuEntity;
-                                  handleActionsMenuClose();
-                                  if (targetEntity) {
-                                    startBuildFlow(targetEntity).catch(
-                                      () => undefined,
-                                    );
-                                  }
-                                }}
-                              >
-                                Build
-                              </MenuItem>,
-                            ]
-                          : []),
-                        <MenuItem
-                          key="edit"
-                          onClick={() => {
-                            const editUrl =
-                              actionsMenuEntity?.metadata?.annotations?.[
-                                ANNOTATION_EDIT_URL
-                              ];
-                            const sourceLocation =
-                              actionsMenuEntity?.metadata?.annotations?.[
-                                'backstage.io/source-location'
-                              ];
-                            const rawUrl =
-                              editUrl ||
-                              (typeof sourceLocation === 'string'
-                                ? sourceLocation.replace(/^url:/i, '').trim()
-                                : undefined);
-                            const urlToOpen = toEEDefinitionUrl(
-                              rawUrl ?? '',
-                              actionsMenuEntity?.metadata?.name ?? '',
-                            );
-                            if (urlToOpen) {
-                              window.open(
-                                urlToOpen,
-                                '_blank',
-                                'noopener,noreferrer',
-                              );
-                            }
-                            handleActionsMenuClose();
-                          }}
-                        >
-                          Edit definition
-                        </MenuItem>,
-                        <MenuItem
-                          key="view"
-                          onClick={() => {
-                            const viewUrl =
-                              actionsMenuEntity?.metadata?.annotations?.[
-                                'backstage.io/view-url'
-                              ];
-                            const editUrl =
-                              actionsMenuEntity?.metadata?.annotations?.[
-                                ANNOTATION_EDIT_URL
-                              ];
-                            const sourceLocation =
-                              actionsMenuEntity?.metadata?.annotations?.[
-                                'backstage.io/source-location'
-                              ];
-                            const sourceUrl =
-                              typeof sourceLocation === 'string'
-                                ? sourceLocation.replace(/^url:/i, '').trim()
-                                : undefined;
-                            const rawUrl = viewUrl || sourceUrl || editUrl;
-                            const urlToOpen = toEEDefinitionUrl(
-                              rawUrl ?? '',
-                              actionsMenuEntity?.metadata?.name ?? '',
-                            );
-                            if (urlToOpen) {
-                              window.open(
-                                urlToOpen,
-                                '_blank',
-                                'noopener,noreferrer',
-                              );
-                            }
-                            handleActionsMenuClose();
-                          }}
-                        >
-                          <Box
-                            display="flex"
-                            alignItems="center"
-                            justifyContent="space-between"
-                            width="100%"
-                            style={{ gap: 8 }}
-                          >
-                            <span>View in source</span>
-                            <OpenInNew fontSize="small" />
-                          </Box>
-                        </MenuItem>,
-                        <MenuItem
-                          key="delete"
-                          onClick={() => {
-                            setEntityToUnregister(actionsMenuEntity);
-                            handleActionsMenuClose();
-                            setUnregisterDialogOpen(true);
-                          }}
-                          style={{ color: theme.palette.error.main }}
-                        >
-                          Delete
-                        </MenuItem>,
-                      ];
-                })()}
+              {actionsMenuEntity && (
+                <>
+                  {actionsMenuEntity.metadata.annotations?.[
+                    'ansible.io/download-experience'
+                  ]
+                    ?.toString()
+                    .toLowerCase()
+                    .trim() === 'true' && (
+                    <MenuItem
+                      onClick={() => {
+                        const entityRef = `${actionsMenuEntity.kind}:${
+                          actionsMenuEntity.metadata.namespace || 'default'
+                        }/${actionsMenuEntity.metadata.name}`;
+                        handleActionsMenuClose();
+                        catalogApi
+                          .getEntityByRef(entityRef)
+                          .then((entity: Entity | undefined) => {
+                            if (entity) downloadEntityAsTarArchive(entity);
+                          })
+                          .catch(() => undefined);
+                      }}
+                    >
+                      Download
+                    </MenuItem>
+                  )}
+                  <MenuItem
+                    onClick={() => {
+                      const viewUrl =
+                        actionsMenuEntity.metadata.annotations?.[
+                          'backstage.io/view-url'
+                        ];
+                      const sourceLocation =
+                        actionsMenuEntity.metadata.annotations?.[
+                          'backstage.io/source-location'
+                        ];
+                      const rawUrl =
+                        viewUrl ||
+                        sourceLocation?.replace(/^url:/i, '').trim() ||
+                        actionsMenuEntity.metadata.annotations?.[
+                          ANNOTATION_EDIT_URL
+                        ];
+                      const urlToOpen = toEEDefinitionUrl(
+                        rawUrl ?? '',
+                        actionsMenuEntity.metadata.name,
+                      );
+                      if (urlToOpen) {
+                        window.open(urlToOpen, '_blank', 'noopener,noreferrer');
+                      }
+                      handleActionsMenuClose();
+                    }}
+                  >
+                    <Box display="flex" alignItems="center" style={{ gap: 8 }}>
+                      <span>View in source</span>
+                      <OpenInNew fontSize="small" />
+                    </Box>
+                  </MenuItem>
+                </>
+              )}
             </Menu>
-            {entityToUnregister && (
-              <UnregisterEntityDialog
-                open={unregisterDialogOpen}
-                entity={entityToUnregister}
-                onConfirm={handleUnregisterConfirm}
-                onClose={() => {
-                  setUnregisterDialogOpen(false);
-                  setEntityToUnregister(null);
-                }}
-              />
-            )}
-            <Backdrop open={authBusy} style={{ zIndex: 1400, color: '#fff' }}>
-              <CircularProgress color="inherit" />
-            </Backdrop>
-            <EEBuildDialog
-              open={dialogOpen}
-              entity={buildEntity}
-              scmToken={scmToken}
-              scmProvider={scmProvider}
-              onClose={closeDialog}
-            />
           </CatalogFilterLayout.Content>
         </CatalogFilterLayout>
       ) : (
-        <CreateCatalog onTabSwitch={onTabSwitch} />
+        <Typography variant="body1">
+          No saved EE definitions were found.
+        </Typography>
       )}
     </div>
   );
 };
 
-export const EntityCatalogContent = ({
-  onTabSwitch,
-}: {
-  onTabSwitch: (index: number) => void;
-}) => {
+export const EntityCatalogContent = () => {
   const classes = useStyles();
 
   return (
     <Grid container spacing={2} justifyContent="space-between">
       <Grid item xs={12} className={classes.flex}>
         <EntityListProvider pagination={{ mode: 'offset', limit: PAGE_SIZE }}>
-          <EEListPage onTabSwitch={onTabSwitch} />
+          <EEListPage />
         </EntityListProvider>
       </Grid>
     </Grid>

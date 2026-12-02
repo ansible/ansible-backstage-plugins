@@ -3,6 +3,16 @@
 The self-service plugin is the frontend plugin for Red Hat Ansible Automation Platform.
 First page (catalog) is available at `/self-service/catalog`.
 
+`@ansible/portal-scaffolder` owns template and task authoring, scaffolder
+fields, and EE definition creation/build workflows. Saved EE definition
+browsing and definition detail pages belong to `@ansible/plugin-automation-content`.
+The `/content/ee/definitions` page is contributed by Content Management. It
+redirects the legacy `/self-service/ee/catalog` list and
+`/self-service/catalog/:name` detail URLs there.
+Enable the automation-content frontend contributor to expose the new page, and
+keep portal-scaffolder loaded during the transition if existing links still use
+those legacy paths. EE creation and build flows remain in portal-scaffolder.
+
 To be fully functional, it requires other plugins for Red Hat Ansible Automation Platform:
 
 - auth--backend-module-rhaap-provider

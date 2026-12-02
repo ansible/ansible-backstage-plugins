@@ -60,29 +60,6 @@ export const selfServiceManifest: PluginManifest = {
   apiVersion: SELF_SERVICE_API_VERSION,
 
   capabilities: [
-    // ── EE definition detail ──────────────────────────────────────────────
-    {
-      id: 'portal-scaffolder.ee-definition-detail',
-      ownerPlugin: 'portal-scaffolder',
-      displayName: 'Execution Environment Definition Detail',
-      description:
-        'Built-in EE definition detail view with README, about card, and resource cards.',
-      appliesToContentTypes: [CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION],
-      entryPoints: [
-        {
-          id: 'portal-scaffolder.ee-definition-detail.overview-tab',
-          kind: 'entity-tab',
-          surface: 'entity-page',
-          appliesToContentTypes: [
-            CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION,
-          ],
-          label: 'Overview',
-          launches: { type: 'slot', targetSlot: 'ee-definition-detail-main' },
-        },
-      ],
-      minimumHostApiVersion: '0.1.0',
-    },
-
     // ── Native Scaffolder fields ───────────────────────────────────────────
     {
       id: 'portal-scaffolder.scaffolder-fields',

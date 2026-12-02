@@ -57,6 +57,7 @@
     "@mui/material": "5.18.0",
     "@remixicon/react": ">=4.6.0 <4.9.0",
     "clsx": "^2.1.1",
+    "js-yaml": "^4.3.0",
     "react-use": "^17.2.4"
   },
   "peerDependencies": {

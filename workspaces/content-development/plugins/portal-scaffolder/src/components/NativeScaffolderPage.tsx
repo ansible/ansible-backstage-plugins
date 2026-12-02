@@ -1,11 +1,12 @@
-import { lazy, Suspense } from 'react';
-import { Progress } from '@backstage/core-components';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { RequirePermission } from '@backstage/plugin-permission-react';
 import {
-  templatesViewPermission,
-  executionEnvironmentsViewPermission,
-} from './permissionRequests';
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+} from 'react-router-dom';
+import { RequirePermission } from '@backstage/plugin-permission-react';
+import { templatesViewPermission } from './permissionRequests';
 import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/alpha';
 import type { ScaffolderFieldDescriptor } from '@ansible/portal-extension-api/alpha';
 import { NativeScaffolderFields } from '@ansible/portal-extension-host/alpha';
@@ -14,14 +15,7 @@ import { formExtraFields } from './CreateTask/formExtraFields';
 import { TemplatesRoutesPage } from './Home';
 import { CatalogImport } from './CatalogImport';
 import { RequireSuperuser } from './CatalogImport/RequireSuperuser';
-import { EENotificationBoundary } from './ExecutionEnvironments/EENotificationBoundary';
 import { eeTemplateCatalogPath } from '../routes';
-
-const EEDetailsPage = lazy(() =>
-  import('./ExecutionEnvironments/catalog/EEDetailsPage').then(module => ({
-    default: module.EEDetailsPage,
-  })),
-);
 
 const reservedLegacyFieldNames = formExtraFields.map(field => field.name);
 
@@ -30,6 +24,17 @@ function LegacyEEDefinitionsRedirect(): JSX.Element {
   return (
     <Navigate
       to={{ pathname: '/content/ee/definitions', search, hash }}
+      replace
+    />
+  );
+}
+
+function LegacyEEDetailRedirect(): JSX.Element {
+  const { templateName } = useParams<{ templateName: string }>();
+  const { search, hash } = useLocation();
+  return (
+    <Navigate
+      to={{ pathname: `/content/ee/definitions/${templateName}`, search, hash }}
       replace
     />
   );
@@ -50,15 +55,7 @@ export function NativeScaffolderPage({
       <Route path="ee/*" element={<LegacyEEDefinitionsRedirect />} />
       <Route
         path="catalog/:templateName"
-        element={
-          <RequirePermission permission={executionEnvironmentsViewPermission}>
-            <EENotificationBoundary>
-              <Suspense fallback={<Progress />}>
-                <EEDetailsPage />
-              </Suspense>
-            </EENotificationBoundary>
-          </RequirePermission>
-        }
+        element={<LegacyEEDetailRedirect />}
       />
       <Route
         path="catalog-import"

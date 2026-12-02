@@ -1,6 +1,5 @@
 import {
   ApiBlueprint,
-  SubPageBlueprint,
   createFrontendPlugin,
   type FrontendPlugin,
 } from '@backstage/frontend-plugin-api';
@@ -163,20 +162,6 @@ const portalScaffolderPlugin: FrontendPlugin = createFrontendPlugin({
         loader: scaffolderFieldLoaders[fieldName],
       }),
     ),
-    SubPageBlueprint.make({
-      name: 'ee-definitions',
-      attachTo: { id: 'page:automation-content/ee', input: 'pages' },
-      params: {
-        path: 'definitions',
-        title: 'Definitions',
-        loader: async () => {
-          const { EEDefinitionsTab } = await import(
-            './components/ExecutionEnvironments/EEDefinitionsTab'
-          );
-          return compatWrapper(<EEDefinitionsTab />);
-        },
-      },
-    }),
     createPortalScaffolderPage({
       path: portalScaffolderRoutePaths.root,
       routeRef: convertLegacyRouteRef(rootRouteRef),
