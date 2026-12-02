@@ -1,7 +1,7 @@
+import type { Entity } from '@backstage/catalog-model';
 // Jest's jsdom environment does not expose these browser globals.
 // eslint-disable-next-line no-restricted-imports
 import { TextDecoder, TextEncoder } from 'util';
-import type { Entity } from '@backstage/catalog-model';
 import {
   getEntityEEDefinitionUrl,
   isEntityBuildable,

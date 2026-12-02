@@ -1,6 +1,54 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
 import { MemoryRouter } from 'react-router-dom';
+import { notificationStore } from '../../notifications/notificationStore';
+
+const mockNavigate = jest.fn();
+const mockUpdateFilters = jest.fn();
+const mockSetLimit = jest.fn();
+const mockSetOffset = jest.fn();
+const mockGetEntityByRef = jest.fn();
+const mockGetEntityFacets = jest.fn();
+const mockGetEntitiesByRefs = jest.fn();
+let mockEntityList: Record<string, any>;
+
+const makeEntityList = (overrides: Record<string, unknown> = {}) => ({
+  entities: [
+    {
+      kind: 'Component',
+      metadata: {
+        name: 'ee-saved',
+        namespace: 'team-a',
+        description: 'A saved execution environment with a long description',
+        tags: ['one', 'two', 'three', 'four'],
+        annotations: {
+          'ansible.io/scm-provider': 'github',
+          'backstage.io/source-location':
+            'https://github.com/org/repo/tree/main',
+          'backstage.io/view-url': 'https://github.com/org/repo',
+          'ansible.io/download-experience': 'true',
+        },
+      },
+      spec: { type: 'execution-environment', owner: 'user:default/team' },
+    },
+  ],
+  loading: false,
+  totalItems: 1,
+  limit: 10,
+  offset: 0,
+  filters: {},
+  updateFilters: mockUpdateFilters,
+  setLimit: mockSetLimit,
+  setOffset: mockSetOffset,
+  ...overrides,
+});
+
+mockEntityList = makeEntityList();
+
+jest.mock('react-router-dom', () => ({
+  ...jest.requireActual('react-router-dom'),
+  useNavigate: () => mockNavigate,
+}));
 
 jest.mock('@backstage/plugin-catalog-react', () => {
   const actual = jest.requireActual('@backstage/plugin-catalog-react');
@@ -20,31 +68,16 @@ jest.mock('@backstage/plugin-catalog-react', () => {
     FavoriteEntity: () => null,
     UserListPicker: () => null,
     useStarredEntities: () => ({ starredEntities: new Set<string>() }),
-    useEntityList: () => ({
-      entities: [
-        {
-          kind: 'Component',
-          metadata: { name: 'ee-saved', tags: [] },
-          spec: { type: 'execution-environment' },
-        },
-      ],
-      loading: false,
-      totalItems: 1,
-      limit: 10,
-      offset: 0,
-      filters: {},
-      updateFilters: jest.fn(),
-      setLimit: jest.fn(),
-      setOffset: jest.fn(),
-    }),
+    useEntityList: () => mockEntityList,
   };
 });
 
 jest.mock('@backstage/core-plugin-api', () => ({
   ...jest.requireActual('@backstage/core-plugin-api'),
   useApi: () => ({
-    getEntityByRef: jest.fn(),
-    getEntityFacets: jest.fn().mockResolvedValue({ facets: {} }),
+    getEntityByRef: mockGetEntityByRef,
+    getEntityFacets: mockGetEntityFacets,
+    getEntitiesByRefs: mockGetEntitiesByRefs,
   }),
 }));
 
@@ -57,34 +90,151 @@ jest.mock('@backstage/core-components', () => ({
   }: {
     title: string;
     data: any[];
-    columns: { render?: (entity: any) => React.ReactNode }[];
+    columns: { id: string; render?: (entity: any) => React.ReactNode }[];
   }) => (
     <div>
       {title}
       {data.length}
-      {data.map((item, index) => columns[0].render?.(item) ?? index)}
+      {data.map((item, index) => (
+        <div key={item.metadata.name ?? index}>
+          {columns.map(column => (
+            <div key={column.id}>{column.render?.(item)}</div>
+          ))}
+        </div>
+      ))}
     </div>
   ),
 }));
 
 jest.mock('@ansible/portal-plugin-sdk', () => ({
-  EntityLinkButton: ({ children }: PropsWithChildren) => (
-    <span>{children}</span>
+  EntityLinkButton: ({
+    children,
+    linkPath,
+  }: PropsWithChildren<{ linkPath: string }>) => (
+    <a href={linkPath}>{children}</a>
   ),
 }));
 
 import { EntityCatalogContent } from './CatalogContent';
 
+function renderCatalog() {
+  return render(
+    <MemoryRouter>
+      <EntityCatalogContent />
+    </MemoryRouter>,
+  );
+}
+
 describe('EntityCatalogContent', () => {
-  it('shows saved EE definitions from the catalog', () => {
-    render(
+  beforeEach(() => {
+    notificationStore.clearAll();
+    mockEntityList = makeEntityList();
+    mockNavigate.mockReset();
+    mockUpdateFilters.mockReset();
+    mockSetLimit.mockReset();
+    mockSetOffset.mockReset();
+    mockGetEntityByRef.mockReset().mockResolvedValue(undefined);
+    mockGetEntityFacets.mockReset().mockResolvedValue({
+      facets: {
+        'spec.owner': [{ value: 'user:default/team' }],
+        'metadata.tags': [{ value: 'one' }],
+      },
+    });
+    mockGetEntitiesByRefs.mockReset().mockResolvedValue({
+      items: [{ metadata: { title: 'Team Name' } }],
+    });
+  });
+
+  it('renders saved EE rows and their owner, description, and tags', async () => {
+    renderCatalog();
+
+    expect(
+      screen.getByText('Execution Environments definition files (1)1'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'ee-saved' })).toHaveAttribute(
+      'href',
+      '/content/ee/definitions/team-a/ee-saved',
+    );
+    expect(await screen.findByText('Team Name')).toBeInTheDocument();
+    expect(
+      screen.getByText('A saved execution environment with a long description'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('+1')).toBeInTheDocument();
+    expect(mockGetEntityFacets).toHaveBeenCalledWith({
+      filter: { kind: 'Component', 'spec.type': 'execution-environment' },
+      facets: ['spec.owner', 'metadata.tags'],
+    });
+    expect(mockUpdateFilters).toHaveBeenCalled();
+  });
+
+  it('offers source and build actions for a buildable definition', async () => {
+    const open = jest.spyOn(window, 'open').mockImplementation();
+    renderCatalog();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Build' }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Build' }));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/self-service/ee/build/team-a/ee-saved',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /View in source/ }));
+    expect(open).toHaveBeenCalledWith(
+      'https://github.com/org/repo',
+      '_blank',
+      'noopener,noreferrer',
+    );
+    open.mockRestore();
+  });
+
+  it('shows the download action and reports a missing entity', async () => {
+    renderCatalog();
+    fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Download' }));
+
+    await waitFor(() =>
+      expect(mockGetEntityByRef).toHaveBeenCalledWith(
+        'Component:team-a/ee-saved',
+      ),
+    );
+    expect(notificationStore.getNotifications()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: 'Download failed',
+          severity: 'error',
+        }),
+      ]),
+    );
+  });
+
+  it('shows loading, catalog errors, and the empty state', () => {
+    mockEntityList = makeEntityList({ loading: true });
+    const { rerender } = renderCatalog();
+    expect(screen.getByTestId('progress')).toBeInTheDocument();
+
+    mockEntityList = makeEntityList({
+      error: new Error('catalog unavailable'),
+    });
+    rerender(
       <MemoryRouter>
         <EntityCatalogContent />
       </MemoryRouter>,
     );
     expect(
-      screen.getByText('Execution Environments definition files (1)1'),
+      screen.getByText('Error: Error: catalog unavailable'),
     ).toBeInTheDocument();
-    expect(screen.getByText('ee-saved')).toBeInTheDocument();
+
+    mockEntityList = makeEntityList({ entities: [], totalItems: 0 });
+    rerender(
+      <MemoryRouter>
+        <EntityCatalogContent />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByText('No saved EE definitions were found.'),
+    ).toBeInTheDocument();
   });
 });

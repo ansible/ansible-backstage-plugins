@@ -76,4 +76,24 @@ describe('AboutCard', () => {
     expect(screen.getByText('Tags')).toBeInTheDocument();
     expect(screen.getByText('ansible')).toBeInTheDocument();
   });
+
+  it('hides refresh, edit, and source controls in download experience', () => {
+    const entity: Entity = {
+      ...baseEntity,
+      metadata: {
+        ...baseEntity.metadata,
+        annotations: {
+          ...baseEntity.metadata.annotations,
+          'backstage.io/edit-url': 'https://github.com/org/repo/ee.yml',
+        },
+      },
+    };
+    renderWithTheme(
+      <AboutCard {...defaultProps} entity={entity} isDownloadExperience />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'GitHub' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Edit definition' })).toBeNull();
+  });
 });
