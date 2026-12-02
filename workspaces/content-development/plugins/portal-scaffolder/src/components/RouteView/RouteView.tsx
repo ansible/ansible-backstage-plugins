@@ -15,6 +15,7 @@ import {
   fetchApiRef,
 } from '@backstage/core-plugin-api';
 import {
+  executionEnvironmentsBuildPermission,
   executionEnvironmentsViewPermission,
   templatesViewPermission,
 } from '../permissionRequests';
@@ -114,7 +115,16 @@ const RouteViewContent = () => {
         >
           <Route index element={<Navigate to="catalog" replace />} />
           <Route path="catalog" element={<EETabs />} />
-          <Route path="build/:templateName" element={<EEBuildEntryPage />} />
+          <Route
+            path="build/:templateName"
+            element={
+              <RequirePermission
+                permission={executionEnvironmentsBuildPermission}
+              >
+                <EEBuildEntryPage />
+              </RequirePermission>
+            }
+          />
           <Route path="create" element={<Navigate to="/create" replace />} />
           <Route path="*" element={<Navigate to="catalog" replace />} />
         </Route>

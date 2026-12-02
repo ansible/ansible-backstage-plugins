@@ -40,8 +40,8 @@ import { notificationStore } from '../../notifications/notificationStore';
 import {
   downloadEntityAsTarArchive,
   isEntityBuildable,
+  safeEEDefinitionUrl,
   savedEeBuildPath,
-  toEEDefinitionUrl,
 } from './helpers';
 
 const notifyDownloadFailed = () => {
@@ -314,6 +314,16 @@ export const EEListPage = () => {
   const [actionsMenuEntity, setActionsMenuEntity] = useState<Entity | null>(
     null,
   );
+  const actionsMenuSourceUrl = useMemo(() => {
+    if (!actionsMenuEntity) return null;
+    const annotations = actionsMenuEntity.metadata.annotations;
+    const rawUrl =
+      annotations?.['backstage.io/view-url'] ||
+      annotations?.['backstage.io/source-location'] ||
+      annotations?.[ANNOTATION_EDIT_URL] ||
+      '';
+    return safeEEDefinitionUrl(rawUrl, actionsMenuEntity.metadata.name);
+  }, [actionsMenuEntity]);
 
   const handleActionsMenuOpen = (
     event: React.MouseEvent<HTMLElement>,
@@ -606,37 +616,27 @@ export const EEListPage = () => {
                       Download
                     </MenuItem>
                   )}
-                  <MenuItem
-                    onClick={() => {
-                      const viewUrl =
-                        actionsMenuEntity.metadata.annotations?.[
-                          'backstage.io/view-url'
-                        ];
-                      const sourceLocation =
-                        actionsMenuEntity.metadata.annotations?.[
-                          'backstage.io/source-location'
-                        ];
-                      const rawUrl =
-                        viewUrl ||
-                        sourceLocation?.replace(/^url:/i, '').trim() ||
-                        actionsMenuEntity.metadata.annotations?.[
-                          ANNOTATION_EDIT_URL
-                        ];
-                      const urlToOpen = toEEDefinitionUrl(
-                        rawUrl ?? '',
-                        actionsMenuEntity.metadata.name,
-                      );
-                      if (urlToOpen) {
-                        window.open(urlToOpen, '_blank', 'noopener,noreferrer');
-                      }
-                      handleActionsMenuClose();
-                    }}
-                  >
-                    <Box display="flex" alignItems="center" style={{ gap: 8 }}>
-                      <span>View in source</span>
-                      <OpenInNew fontSize="small" />
-                    </Box>
-                  </MenuItem>
+                  {actionsMenuSourceUrl && (
+                    <MenuItem
+                      onClick={() => {
+                        window.open(
+                          actionsMenuSourceUrl,
+                          '_blank',
+                          'noopener,noreferrer',
+                        );
+                        handleActionsMenuClose();
+                      }}
+                    >
+                      <Box
+                        display="flex"
+                        alignItems="center"
+                        style={{ gap: 8 }}
+                      >
+                        <span>View in source</span>
+                        <OpenInNew fontSize="small" />
+                      </Box>
+                    </MenuItem>
+                  )}
                 </>
               )}
             </Menu>

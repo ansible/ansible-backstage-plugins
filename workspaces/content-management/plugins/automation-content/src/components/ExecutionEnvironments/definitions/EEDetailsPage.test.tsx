@@ -10,7 +10,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider, createMuiTheme } from '@material-ui/core/styles';
 
 const mockUseNativeEntityPage = jest.fn();
-const mockNativeEntityActionMenu = jest.fn(() => null);
+const mockNativeEntityActionMenu = jest.fn((_props: unknown) => null);
 
 jest.mock('@ansible/portal-extension-host/alpha', () => ({
   ...jest.requireActual('@ansible/portal-extension-host/alpha'),

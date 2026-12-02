@@ -170,7 +170,7 @@ export function useEEBuildFlow() {
   const startBuildFlow = useCallback(
     async (entity: Entity) => {
       if (!canBuild || authInFlight.current) {
-        return;
+        return false;
       }
       const repoUrl = getScmRepoUrlForAuth(entity);
       if (!repoUrl) {
@@ -180,7 +180,7 @@ export function useEEBuildFlow() {
             'Add backstage.io/source-location and ansible.io/scm-provider (GitHub or GitLab) on this execution environment.',
           severity: 'error',
         });
-        return;
+        return false;
       }
 
       const entityRef = stringifyEntityRef({
@@ -212,12 +212,13 @@ export function useEEBuildFlow() {
               'No Git token was returned after sign-in. Check your Git host authentication in Backstage.',
             severity: 'error',
           });
-          return;
+          return false;
         }
         setScmToken(tok);
         setScmProvider(provider);
         setBuildEntity(entity);
         setDialogOpen(true);
+        return true;
       } catch (e: unknown) {
         sessionStorage.removeItem(EE_BUILD_PENDING_SESSION_KEY);
         showNotification({
@@ -227,6 +228,7 @@ export function useEEBuildFlow() {
           )}`,
           severity: 'error',
         });
+        return false;
       } finally {
         authInFlight.current = false;
         setAuthBusy(false);
@@ -238,6 +240,7 @@ export function useEEBuildFlow() {
   return {
     startBuildFlow,
     canBuild,
+    permissionLoading: loading,
     authBusy,
     dialogOpen: canBuild && dialogOpen,
     buildEntity,

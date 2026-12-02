@@ -9,6 +9,21 @@ export function toEEDefinitionUrl(url: string, eeName: string): string {
     : cleanUrl;
 }
 
+export function safeEEDefinitionUrl(
+  url: string,
+  eeName: string,
+): string | null {
+  const definitionUrl = toEEDefinitionUrl(url, eeName);
+  try {
+    const parsed = new URL(definitionUrl);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? definitionUrl
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function getEntityEEDefinitionUrl(entity: Entity): string {
   const raw =
     entity.metadata.annotations?.[ANNOTATION_EDIT_URL] ??
@@ -71,7 +86,39 @@ function entityHasScmSource(entity: Entity): boolean {
   if (!scm?.includes('github') && !scm?.includes('gitlab')) {
     return false;
   }
-  return Boolean(entity.metadata.annotations?.[SOURCE_LOCATION_ANNOTATION]);
+  const rawLocation =
+    entity.metadata.annotations?.[SOURCE_LOCATION_ANNOTATION]?.trim();
+  if (!rawLocation) return false;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawLocation.replace(/^url:/i, '').replace(/\/$/, ''));
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return false;
+  }
+
+  const parts = parsed.pathname.split('/').filter(Boolean);
+  if (scm.includes('github')) {
+    const treeIndex = parts.indexOf('tree');
+    const blobIndex = parts.indexOf('blob');
+    const markerIndex = treeIndex >= 0 ? treeIndex : blobIndex;
+    return (markerIndex >= 0 ? markerIndex : Math.min(2, parts.length)) >= 2;
+  }
+
+  const dashIndex = parts.findIndex(
+    (part, index) =>
+      part === '-' &&
+      (parts[index + 1] === 'tree' || parts[index + 1] === 'blob'),
+  );
+  if (dashIndex >= 0) return dashIndex >= 2;
+
+  const treeIndex = parts.indexOf('tree');
+  const blobIndex = parts.indexOf('blob');
+  const markerIndex = treeIndex >= 0 ? treeIndex : blobIndex;
+  return (markerIndex >= 0 ? markerIndex : parts.length) >= 2;
 }
 
 export function isEntityBuildable(entity: Entity): boolean {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { Entity } from '@backstage/catalog-model';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { useApi } from '@backstage/core-plugin-api';
@@ -16,6 +16,7 @@ export function EEBuildEntryPage() {
   const {
     startBuildFlow,
     authBusy,
+    permissionLoading,
     dialogOpen,
     buildEntity,
     scmToken,
@@ -32,10 +33,14 @@ export function EEBuildEntryPage() {
   }, [navigate, templateName]);
 
   useEffect(() => {
+    let active = true;
     if (!templateName) {
       setEntity(null);
-      return;
+      return () => {
+        active = false;
+      };
     }
+    setEntity(undefined);
     void catalogApi
       .getEntities({
         filter: [
@@ -47,16 +52,34 @@ export function EEBuildEntryPage() {
         ],
       })
       .then(response => {
+        if (!active) return;
         const items = Array.isArray(response) ? response : response.items || [];
         setEntity(items[0] ?? null);
       })
-      .catch(() => setEntity(null));
+      .catch(() => {
+        if (active) setEntity(null);
+      });
+    return () => {
+      active = false;
+    };
   }, [catalogApi, templateName]);
 
   useEffect(() => {
-    if (!entity) return;
-    void startBuildFlow(entity).catch(() => returnToDefinition());
-  }, [entity, returnToDefinition, startBuildFlow]);
+    if (!entity || entity.metadata.name !== templateName || permissionLoading) {
+      return;
+    }
+    void startBuildFlow(entity)
+      .then(started => {
+        if (!started) returnToDefinition();
+      })
+      .catch(() => returnToDefinition());
+  }, [
+    entity,
+    permissionLoading,
+    returnToDefinition,
+    startBuildFlow,
+    templateName,
+  ]);
 
   const handleClose = () => {
     closeDialog();
@@ -68,6 +91,19 @@ export function EEBuildEntryPage() {
       <Box display="flex" justifyContent="center" padding={4}>
         <CircularProgress />
       </Box>
+    );
+  }
+
+  if (entity === null) {
+    return (
+      <Navigate
+        to={
+          templateName
+            ? `/content/ee/definitions/${encodeURIComponent(templateName)}`
+            : '/content/ee/definitions'
+        }
+        replace
+      />
     );
   }
 
