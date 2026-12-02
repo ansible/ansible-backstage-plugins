@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 
 jest.mock('@backstage/plugin-catalog-react', () => {
   const actual = jest.requireActual('@backstage/plugin-catalog-react');
@@ -67,16 +68,18 @@ jest.mock('@backstage/core-components', () => ({
 }));
 
 jest.mock('@ansible/portal-plugin-sdk', () => ({
-  EntityLinkButton: ({ children }: PropsWithChildren) => (
-    <a href="/">{children}</a>
-  ),
+  EntityLinkButton: ({ children }: PropsWithChildren) => <span>{children}</span>,
 }));
 
 import { EntityCatalogContent } from './CatalogContent';
 
 describe('EntityCatalogContent', () => {
   it('shows saved EE definitions from the catalog', () => {
-    render(<EntityCatalogContent />);
+    render(
+      <MemoryRouter>
+        <EntityCatalogContent />
+      </MemoryRouter>,
+    );
     expect(
       screen.getByText('Execution Environments definition files (1)1'),
     ).toBeInTheDocument();

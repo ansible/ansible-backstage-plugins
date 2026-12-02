@@ -1,4 +1,7 @@
-import { useNativeEntityPage } from '@ansible/portal-extension-host/alpha';
+import {
+  useNativeEntityPage,
+  NativeEntityActionMenu,
+} from '@ansible/portal-extension-host/alpha';
 import {
   ExtensionTabContent,
   ExtensionCardContent,
@@ -10,10 +13,11 @@ import {
   useApi,
 } from '@backstage/core-plugin-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
-import { Box, Tab, Tabs } from '@material-ui/core';
+import { Box, Button, Menu, Tab, Tabs } from '@material-ui/core';
+import ArrowDropDownIcon from '@material-ui/icons/ArrowDropDown';
 import { makeStyles } from '@material-ui/core/styles';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { parseEEDefinition } from '../../../utils/eeDefinitionUtils';
 import {
   fetchGitFileContentFromBackend,
@@ -32,9 +36,12 @@ import { ResourcesCard } from './ResourcesCard';
 import {
   useExtensionTabs,
   useExtensionCards,
+  useExtensionActions,
   EXTENSION_POINTS,
   CONTENT_TYPES,
 } from '@ansible/portal-extension-api';
+import { ExtensionActionMenuItem } from '../../../extensions/ExtensionRenderer';
+import { isEntityBuildable, savedEeBuildPath } from './helpers';
 
 const usePageStyles = makeStyles(theme => ({
   root: {
@@ -138,8 +145,17 @@ export const EEDetailsPage: React.FC = () => {
     entity ?? undefined,
     CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION,
   );
+  const legacyExtensionActions = useExtensionActions(
+    EXTENSION_POINTS.EE_DETAIL_ACTIONS,
+    entity ?? undefined,
+    CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION,
+  );
   const extensionTabs = native?.tabs ?? legacyExtensionTabs;
   const extensionCards = native?.cards ?? legacyExtensionCards;
+  const extensionActions = native ? [] : legacyExtensionActions;
+  const [actionsAnchorEl, setActionsAnchorEl] = useState<null | HTMLElement>(
+    null,
+  );
   const [defaultReadme, setDefaultReadme] = useState<string>('');
   const [fetchedDefinition, setFetchedDefinition] = useState<string | null>(
     null,
@@ -390,6 +406,45 @@ export const EEDetailsPage: React.FC = () => {
               templateName={templateName?.toString() || ''}
               entity={entity || undefined}
             />
+            <Box display="flex" alignItems="center" gridGap={8}>
+              {entity && isEntityBuildable(entity) && (
+                <Button
+                  variant="contained"
+                  color="primary"
+                  component={Link}
+                  to={savedEeBuildPath(entity.metadata.name)}
+                >
+                  Build
+                </Button>
+              )}
+              {native && <NativeEntityActionMenu contributions={native} />}
+              {extensionActions.length > 0 && entity && (
+                <>
+                  <Button
+                    variant="outlined"
+                    color="primary"
+                    endIcon={<ArrowDropDownIcon />}
+                    onClick={event => setActionsAnchorEl(event.currentTarget)}
+                  >
+                    Actions
+                  </Button>
+                  <Menu
+                    anchorEl={actionsAnchorEl}
+                    open={Boolean(actionsAnchorEl)}
+                    onClose={() => setActionsAnchorEl(null)}
+                  >
+                    {extensionActions.map(ea => (
+                      <ExtensionActionMenuItem
+                        key={ea.id}
+                        contribution={ea}
+                        entity={entity}
+                        onMenuClose={() => setActionsAnchorEl(null)}
+                      />
+                    ))}
+                  </Menu>
+                </>
+              )}
+            </Box>
           </Box>
           <>
             {' '}

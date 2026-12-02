@@ -23,6 +23,11 @@ jest.mock('../feedback/FeedbackFooter', () => ({
 jest.mock('../ExecutionEnvironments', () => ({
   EETabs: () => <div data-testid="ee-tabs">EETabs</div>,
 }));
+jest.mock('../ExecutionEnvironments/catalog/EEBuildEntryPage', () => ({
+  EEBuildEntryPage: () => (
+    <div data-testid="ee-build-entry">EEBuildEntry</div>
+  ),
+}));
 // Track every permission passed to RequirePermission.
 // Default behaviour: render children (allowed).
 // Tests can override via mockImplementation to simulate denial.
@@ -108,6 +113,16 @@ describe('RouteView', () => {
     );
 
     expect(screen.getByTestId('create-task')).toBeInTheDocument();
+  });
+
+  it('renders saved definition build entry under self-service', () => {
+    render(
+      <MemoryRouter initialEntries={['/ee/build/my-ee']}>
+        <RouteView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId('ee-build-entry')).toBeInTheDocument();
   });
 
   it('redirects old EE detail links to Content Management', async () => {

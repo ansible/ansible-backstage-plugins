@@ -84,7 +84,7 @@ function renderExecutionEnvironments(path: string, enabled: 'true' | 'false') {
       app: {
         extensions: [
           { 'sub-page:automation-content/images': enabled },
-          { 'sub-page:automation-content/ee-definitions': enabled },
+          { 'sub-page:automation-content/ee-definitions': 'true' },
           { 'scaffolder-field:automation-content/ee-image-version': enabled },
           {
             'scaffolder-form-field:automation-content/ee-image-version':
@@ -119,7 +119,9 @@ describe('EE discovery developer preview', () => {
   it('opens Definitions and retains Create when preview is off', async () => {
     renderExecutionEnvironments('/content/ee', 'false');
 
-    expect(await screen.findByText('Definition files')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('tab', { name: 'Definitions' }),
+    ).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Create' })).toHaveAttribute(
       'href',
       '/create/templates?filters%5Bkind%5D=template&filters%5Btags%5D=execution-environment',

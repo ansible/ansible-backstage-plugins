@@ -33,9 +33,25 @@ import { makeStyles } from '@material-ui/core/styles';
 import MoreVert from '@material-ui/icons/MoreVert';
 import OpenInNew from '@material-ui/icons/OpenInNew';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { EntityLinkButton } from '@ansible/portal-plugin-sdk';
 import { PAGE_SIZE } from './constants';
-import { downloadEntityAsTarArchive, toEEDefinitionUrl } from './helpers';
+import { notificationStore } from '../../notifications/notificationStore';
+import {
+  downloadEntityAsTarArchive,
+  isEntityBuildable,
+  savedEeBuildPath,
+  toEEDefinitionUrl,
+} from './helpers';
+
+const notifyDownloadFailed = () => {
+  notificationStore.showNotification({
+    title: 'Download failed',
+    description:
+      'Could not load the execution environment. Please try again.',
+    severity: 'error',
+  });
+};
 
 const DESCRIPTION_TRUNCATE_LENGTH = 30;
 
@@ -149,6 +165,7 @@ const ExecutionEnvironmentTypeFilter = () => {
 
 export const EEListPage = () => {
   const classes = useStyles();
+  const navigate = useNavigate();
   const catalogApi = useApi(catalogApiRef);
   const {
     filters,
@@ -549,6 +566,18 @@ export const EEListPage = () => {
             >
               {actionsMenuEntity && (
                 <>
+                  {isEntityBuildable(actionsMenuEntity) && (
+                    <MenuItem
+                      onClick={() => {
+                        const name = actionsMenuEntity.metadata.name;
+                        handleActionsMenuClose();
+                        navigate(savedEeBuildPath(name));
+                      }}
+                    >
+                      Build
+                    </MenuItem>
+                  )}
+
                   {actionsMenuEntity.metadata.annotations?.[
                     'ansible.io/download-experience'
                   ]
@@ -564,9 +593,15 @@ export const EEListPage = () => {
                         catalogApi
                           .getEntityByRef(entityRef)
                           .then((entity: Entity | undefined) => {
-                            if (entity) downloadEntityAsTarArchive(entity);
+                            if (!entity) {
+                              notifyDownloadFailed();
+                              return;
+                            }
+                            if (!downloadEntityAsTarArchive(entity)) {
+                              notifyDownloadFailed();
+                            }
                           })
-                          .catch(() => undefined);
+                          .catch(() => notifyDownloadFailed());
                       }}
                     >
                       Download

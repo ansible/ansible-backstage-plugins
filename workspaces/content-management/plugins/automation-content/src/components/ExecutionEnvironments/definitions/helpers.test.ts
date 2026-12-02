@@ -1,4 +1,9 @@
-import { getEntityEEDefinitionUrl, toEEDefinitionUrl } from './helpers';
+import {
+  getEntityEEDefinitionUrl,
+  isEntityBuildable,
+  savedEeBuildPath,
+  toEEDefinitionUrl,
+} from './helpers';
 
 describe('execution environment definition URLs', () => {
   it('uses the definition file instead of catalog-info.yaml', () => {
@@ -23,5 +28,30 @@ describe('execution environment definition URLs', () => {
         },
       } as never),
     ).toBe('https://git.example/repo/ee-demo.yml');
+  });
+});
+
+describe('saved definition build routing', () => {
+  it('links build flow to content development scaffolder', () => {
+    expect(savedEeBuildPath('my-ee')).toBe('/self-service/ee/build/my-ee');
+  });
+
+  it('treats git-backed definitions as buildable', () => {
+    expect(
+      isEntityBuildable({
+        metadata: {
+          name: 'ee',
+          annotations: {
+            'ansible.io/scm-provider': 'github',
+            'backstage.io/source-location': 'url:https://github.com/a/b',
+          },
+        },
+      } as never),
+    ).toBe(true);
+    expect(
+      isEntityBuildable({
+        metadata: { name: 'ee', annotations: {} },
+      } as never),
+    ).toBe(false);
   });
 });

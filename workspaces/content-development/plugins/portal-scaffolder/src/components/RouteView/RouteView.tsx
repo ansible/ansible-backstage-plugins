@@ -27,6 +27,7 @@ import { CreateTask } from '../CreateTask';
 import { FeedbackFooter } from '../feedback/FeedbackFooter';
 import { CatalogItemsDetails } from '../CatalogItemDetails';
 import { EETabs } from '../ExecutionEnvironments';
+import { EEBuildEntryPage } from '../ExecutionEnvironments/catalog/EEBuildEntryPage';
 import {
   NotificationProvider,
   NotificationStack,
@@ -113,6 +114,7 @@ const RouteViewContent = () => {
         >
           <Route index element={<Navigate to="catalog" replace />} />
           <Route path="catalog" element={<EETabs />} />
+          <Route path="build/:templateName" element={<EEBuildEntryPage />} />
           <Route path="create" element={<Navigate to="/create" replace />} />
           <Route path="*" element={<Navigate to="catalog" replace />} />
         </Route>
