@@ -1,6 +1,7 @@
 import { CONTENT_TYPES } from '@ansible/portal-extension-api';
 import type {
   EntityActionDescriptor,
+  EntityWorkflowDescriptor,
   CatalogItemActionDescriptor,
 } from '@ansible/portal-extension-api/alpha';
 import { validateManifest } from '../validateManifest';
@@ -9,8 +10,9 @@ import { resolveEntityContribution } from './useEligibleContributions';
 export function collectEntityActions(
   actions: readonly EntityActionDescriptor[],
   hostApiVersion = '0.1.0',
+  workflows: readonly EntityWorkflowDescriptor[] = [],
 ) {
-  return collectOperationActions(actions, 'entity', hostApiVersion);
+  return collectOperationActions(actions, 'entity', hostApiVersion, workflows);
 }
 
 /** Validate operation-action descriptors before the host evaluates their runtime eligibility. */
@@ -20,6 +22,7 @@ export function collectOperationActions<
   actions: readonly T[],
   surface: 'entity' | 'catalog',
   hostApiVersion = '0.1.0',
+  workflows: readonly EntityWorkflowDescriptor[] = [],
 ): T[] {
   const seen = new Set<string>();
   return actions
@@ -48,9 +51,7 @@ export function collectOperationActions<
             (surface === 'entity' ? 'entity-action' : 'catalog-item-action') ||
           entry.surface !==
             (surface === 'entity' ? 'entity-page' : 'catalog-item') ||
-          entry.launches.type !== 'operation' ||
-          !entry.launches.operationId.startsWith(`${action.manifest.id}.`) ||
-          entry.launches.operationId.length <= action.manifest.id.length + 1 ||
+          !validLaunch(action, workflows) ||
           !entry.requiredPermission ||
           (action.completion !== undefined &&
             action.completion !== 'subject-removed') ||
@@ -77,7 +78,7 @@ export function collectOperationActions<
         ) {
           throw new Error('Invalid or duplicate entity-action contract');
         }
-        if (entry.launches.followOn) {
+        if (entry.launches.type === 'operation' && entry.launches.followOn) {
           if (surface !== 'entity' || !('followOnEntryPointId' in action))
             throw new Error('Catalog follow-ons are not supported');
           const followOn = entry.launches.followOn;
@@ -115,4 +116,28 @@ export function collectOperationActions<
         (resolveEntityContribution(a).entry?.order ?? 0) -
         (resolveEntityContribution(b).entry?.order ?? 0),
     );
+}
+
+/** Workflow pages collect input. Operation-only completion/confirmation contracts cannot be attached. */
+function validLaunch(
+  action: EntityActionDescriptor | CatalogItemActionDescriptor,
+  workflows: readonly EntityWorkflowDescriptor[],
+) {
+  const launch = resolveEntityContribution(action).entry?.launches;
+  if (launch?.type === 'operation')
+    return (
+      launch.operationId.startsWith(`${action.manifest.id}.`) &&
+      launch.operationId.length > action.manifest.id.length + 1
+    );
+  return (
+    launch?.type === 'workflow' &&
+    !action.confirmation &&
+    !action.completion &&
+    !('followOnEntryPointId' in action && action.followOnEntryPointId) &&
+    workflows.some(
+      workflow =>
+        workflow.workflowId === launch.workflowId &&
+        workflow.ownerPlugin === action.manifest.id,
+    )
+  );
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Menu } from '@material-ui/core';
 import ArrowDropDownIcon from '@material-ui/icons/ArrowDropDown';
 import type { useNativeEntityPage } from './useNativeEntityPage';
-import { PortalOperationAction } from './PortalEntityActions';
+import { PortalContributionAction } from './PortalContributionAction';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { stringifyEntityRef } from '@backstage/catalog-model';
 
@@ -38,7 +38,7 @@ export function NativeEntityActionMenu({
             }`}
             contributionId={action.entryPointId}
           >
-            <PortalOperationAction
+            <PortalContributionAction
               action={action}
               context={contributions.context}
               eligibleTabs={contributions.eligibleTabs}

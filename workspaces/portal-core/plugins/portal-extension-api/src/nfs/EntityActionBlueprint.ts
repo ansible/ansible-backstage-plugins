@@ -5,7 +5,7 @@ import {
 import type { EntityDetailTabDescriptor } from './EntityDetailTabBlueprint';
 import { PORTAL_CONTRIBUTIONS_ATTACHMENT } from './contributions';
 
-/** Declarative operation action. No endpoint, component loader, or mutation callback. */
+/** Declarative operation or registered entity-workflow action. No endpoint, component loader, or mutation callback. */
 export interface EntityActionDescriptor
   extends Omit<EntityDetailTabDescriptor, 'attachment' | 'loader'> {
   attachment: 'entity.actions';

@@ -1,0 +1,54 @@
+import type { EntityWorkflowDescriptor } from '@ansible/portal-extension-api/alpha';
+
+/** Reject ambiguous IDs instead of allowing registration order to choose a workflow. */
+export function collectEntityWorkflows(
+  workflows: readonly EntityWorkflowDescriptor[],
+) {
+  return workflows.filter(
+    workflow =>
+      typeof workflow.workflowId === 'string' &&
+      workflow.workflowId.startsWith(`${workflow.ownerPlugin}.`) &&
+      workflow.workflowId.length > workflow.ownerPlugin.length + 1 &&
+      workflow.routeRef?.$$type === '@backstage/RouteRef' &&
+      workflows.filter(other => other.workflowId === workflow.workflowId)
+        .length === 1,
+  );
+}
+
+/** Accept router-local return paths only, including deployments under a basename. */
+export function resolveEntityWorkflowReturnPath(
+  value: string | null,
+): string | undefined {
+  if (
+    !value ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    Array.from(value).some(
+      character =>
+        character === '\\' ||
+        character.charCodeAt(0) <= 32 ||
+        character.charCodeAt(0) === 127,
+    )
+  )
+    return undefined;
+  try {
+    const decoded = decodeURIComponent(value);
+    if (
+      decoded.startsWith('//') ||
+      Array.from(decoded).some(
+        character =>
+          character === '\\' ||
+          character.charCodeAt(0) < 32 ||
+          character.charCodeAt(0) === 127,
+      )
+    )
+      return undefined;
+    const origin = 'https://portal.invalid';
+    const url = new URL(value, origin);
+    if (url.origin !== origin || url.pathname.startsWith('//'))
+      return undefined;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return undefined;
+  }
+}

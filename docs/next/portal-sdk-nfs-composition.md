@@ -261,7 +261,13 @@ launch support is limited to the following combinations:
 - Slots render through the matching declared Blueprint and its allowed host
   region. The host does not resolve arbitrary `moduleName` values.
 - Entity and catalog item actions dispatch registered operations for the
-  current subject.
+  current subject, or open a page registered with `EntityWorkflowBlueprint`.
+  The owning contributor binds a route reference with an `entityRef` parameter.
+  The host resolves the destination and preserves the full entity identity and
+  router-local return context. Missing, duplicate or foreign-owned workflow
+  registrations are rejected. An unbound workflow page has no launch action.
+  The workflow itself collects input and credentials. Its backend requests
+  still require independent authorization.
 - Entity operation actions may select an eligible detail tab after a successful
   response. The manifest follow-on must target `entity.detail.tabs`, and the
   descriptor must identify the matching tab with `followOnEntryPointId`. The

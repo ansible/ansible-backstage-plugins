@@ -52,7 +52,9 @@ The supported launch subset is:
 - Slot contributions render through the matching native Blueprint and its
   allowed host attachment; a slot is not an arbitrary module or route resolver.
 - Entity actions and catalog item actions invoke registered operations using
-  the current subject.
+  the current subject, or open an owned page registered with
+  `EntityWorkflowBlueprint`. The host resolves its route reference and passes
+  the full entity reference. A workflow launch itself performs no mutation.
 - An entity operation action may follow on to an eligible entity detail tab.
   Declare a slot follow-on targeting `entity.detail.tabs` and the matching
   descriptor `followOnEntryPointId`. Navigation follows a successful operation
@@ -240,6 +242,7 @@ contributor responsible for installing the provider.
 | `CatalogTabBlueprint`          | Additional catalog view              | `catalog.tabs`                                                         |
 | `CatalogTableColumnBlueprint`  | Comparable catalog value             | `catalog.table.columns`                                                |
 | `CatalogHeaderActionBlueprint` | Catalog-level workflow entry         | `catalog.header.actions` with registered workflow                      |
+| `EntityWorkflowBlueprint`      | Interactive entity workflow page     | Owner-prefixed workflow ID and a bound route reference                 |
 | `ScaffolderWorkflowBlueprint`  | Workflow/template mapping            | Namespaced workflow ID and template reference                          |
 | `ScaffolderFieldBlueprint`     | Typed custom template input          | `scaffolder.fields` via shared provider and optional templates adapter |
 | `AppProfileMenuItemBlueprint`  | Profile navigation or lazy UI action | `appProfileMenuItems` via shared provider; source header consumer      |
@@ -247,9 +250,40 @@ contributor responsible for installing the provider.
 For exact descriptor fields, use the exported types and the
 [NFS composition guide](portal-sdk-nfs-composition.md). A union member in common
 types is not proof that every launch/surface combination has a renderer. Native
-entity actions currently dispatch operations; supported follow-ons select an
-eligible entity detail tab. Catalog-header workflows map to registered
+entity actions dispatch operations or launch registered entity workflow pages.
+Operation follow-ons select an eligible entity detail tab. Catalog-header workflows map to registered
 scaffolder templates, not arbitrary routes.
+
+### Adding an interactive entity workflow
+
+Use an entity workflow when an action needs a dedicated page to collect user
+input or credentials. Keep the page and its API client in the owning feature
+plugin. Browsing plugins render SDK action slots without importing the feature.
+
+1. Create a native `RouteRef<{ entityRef: string }>` and bind it to a
+   `PageBlueprint` in your frontend plugin.
+2. Register that reference with `EntityWorkflowBlueprint` using an owner-prefixed
+   ID, for example `my-plugin.configure`.
+3. Declare an `entity-action` or `catalog-item-action` entry with
+   `launches: { type: 'workflow', workflowId: 'my-plugin.configure' }`.
+   Register it using the matching action blueprint and declare its permission.
+4. In the page, resolve the complete entity reference from the catalog and
+   enforce applicability and permissions again. Backend authorization remains
+   mandatory for the eventual request.
+5. Validate the host-supplied `returnTo` query parameter with
+   `resolveEntityWorkflowReturnPath` from `@ansible/portal-extension-host/alpha`.
+   If absent or invalid, use a bound catalog route as the fallback.
+
+The host rejects missing, duplicate or foreign-owned workflow registrations.
+It hides an action if its page is unbound. The `returnTo` value carries only a
+router-local path, query and fragment. Tokens, callbacks and arbitrary launch
+URLs are not part of the descriptor. Workflow actions do not use operation-only
+confirmation, completion or follow-on settings.
+
+This contribution is an interactive page, not a Scaffolder workflow/template
+mapping. See the Content Development frontend's `src/alpha.tsx` and `src/ee-build`
+for a complete example. Export the host and contributor with matching SDK
+support when testing dynamic loading.
 
 ### Field declarations and optional templates adapters
 
