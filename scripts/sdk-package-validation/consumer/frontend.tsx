@@ -1,8 +1,12 @@
 import {
   createFrontendPlugin,
+  createRouteRef,
   PageBlueprint,
 } from '@backstage/frontend-plugin-api';
-import { AppProfileMenuItemBlueprint } from '@ansible/portal-extension-api/alpha';
+import {
+  AppProfileMenuItemBlueprint,
+  EntityWorkflowBlueprint,
+} from '@ansible/portal-extension-api/alpha';
 import { portalOperationsApiRef } from '@ansible/portal-extension-api';
 import type { PluginManifest } from '@ansible/portal-extension-common';
 import { EmptyStateView, PageHeader } from '@ansible/portal-plugin-sdk';
@@ -39,4 +43,12 @@ export const contributor = createFrontendPlugin({
       },
     }),
   ],
+});
+
+export const workflowRoute = createRouteRef({ params: ['entityRef'] });
+export const workflow = EntityWorkflowBlueprint.make({
+  params: {
+    workflowId: 'external-consumer.configure',
+    routeRef: workflowRoute,
+  },
 });

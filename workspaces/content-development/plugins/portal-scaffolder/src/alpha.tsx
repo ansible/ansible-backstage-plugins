@@ -1,6 +1,5 @@
 import {
   ApiBlueprint,
-  SubPageBlueprint,
   createFrontendPlugin,
   type FrontendPlugin,
 } from '@backstage/frontend-plugin-api';
@@ -12,7 +11,7 @@ import { createPortalScaffolderPage } from '@ansible/portal-extension-host/alpha
 import { createPortalScaffolderFieldBlueprints } from '@ansible/portal-extension-api/alpha';
 import type { FieldExtensionOptions } from '@backstage/plugin-scaffolder-react';
 import { portalScaffolderRoutePaths } from '@ansible/portal-scaffolder-common';
-import { AAPApis, EEBuildApis } from './apis';
+import { AAPApis } from './apis';
 import { rootRouteRef } from './routes';
 import HomeIcon from '@material-ui/icons/Home';
 import {
@@ -149,10 +148,6 @@ const portalScaffolderPlugin: FrontendPlugin = createFrontendPlugin({
   extensions: [
     aapUserTokenFormDecorator,
     ApiBlueprint.make({ name: 'aap', params: define => define(AAPApis) }),
-    ApiBlueprint.make({
-      name: 'ee-build',
-      params: define => define(EEBuildApis),
-    }),
     ...scaffolderFieldEntries.flatMap(({ fieldName, id }) =>
       createPortalScaffolderFieldBlueprints(fieldName, {
         manifest: selfServiceManifest,
@@ -163,20 +158,6 @@ const portalScaffolderPlugin: FrontendPlugin = createFrontendPlugin({
         loader: scaffolderFieldLoaders[fieldName],
       }),
     ),
-    SubPageBlueprint.make({
-      name: 'ee-definitions',
-      attachTo: { id: 'page:automation-content/ee', input: 'pages' },
-      params: {
-        path: 'definitions',
-        title: 'Definitions',
-        loader: async () => {
-          const { EEDefinitionsTab } = await import(
-            './components/ExecutionEnvironments/EEDefinitionsTab'
-          );
-          return compatWrapper(<EEDefinitionsTab />);
-        },
-      },
-    }),
     createPortalScaffolderPage({
       path: portalScaffolderRoutePaths.root,
       routeRef: convertLegacyRouteRef(rootRouteRef),

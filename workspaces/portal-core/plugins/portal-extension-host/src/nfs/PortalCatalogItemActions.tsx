@@ -7,7 +7,7 @@ import {
   useEligibleContributions,
   type EntitlementCheck,
 } from './useEligibleContributions';
-import { PortalOperationAction } from './PortalEntityActions';
+import { PortalContributionAction } from './PortalContributionAction';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { ContributionWrapper } from '../ContributionWrapper';
 
@@ -41,7 +41,7 @@ export function PortalCatalogItemActions({
           contributionId={action.entryPointId}
         >
           <ContributionWrapper>
-            <PortalOperationAction
+            <PortalContributionAction
               action={action}
               context={context}
               onSelect={noFollowOn}
