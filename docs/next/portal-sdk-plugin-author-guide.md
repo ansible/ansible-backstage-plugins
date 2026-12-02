@@ -274,6 +274,14 @@ plugin. Browsing plugins render SDK action slots without importing the feature.
    `resolveEntityWorkflowReturnPath` from `@ansible/portal-extension-host/alpha`.
    If absent or invalid, use a bound catalog route as the fallback.
 
+For an entity action, an optional runtime `icon` on the `EntityActionBlueprint`
+parameters supplies its menu icon. Keep React components outside the manifest.
+A browsing page with local actions can render `NativeEntityActionItems` from
+`@ansible/portal-extension-host/alpha` inside its own menu. This keeps one
+Actions trigger and lets the page control placement and styling while the SDK
+retains contribution eligibility and dispatch. Use `NativeEntityActionMenu`
+when a standalone contributed-actions menu is appropriate.
+
 The host rejects missing, duplicate or foreign-owned workflow registrations.
 It hides an action if its page is unbound. The `returnTo` value carries only a
 router-local path, query and fragment. Tokens, callbacks and arbitrary launch

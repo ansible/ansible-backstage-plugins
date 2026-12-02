@@ -5,6 +5,8 @@ import '@testing-library/jest-dom';
 import type { Entity } from '@backstage/catalog-model';
 import {
   createFrontendPlugin,
+  createRouteRef,
+  PageBlueprint,
   type FrontendFeature,
 } from '@backstage/frontend-plugin-api';
 import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
@@ -14,10 +16,15 @@ import {
   EntityContentLayoutBlueprint,
 } from '@backstage/plugin-catalog-react/alpha';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
-import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import {
+  AuthorizeResult,
+  createPermission,
+} from '@backstage/plugin-permission-common';
 import { fireEvent, screen } from '@testing-library/react';
 import {
   EntityDetailTabBlueprint,
+  EntityActionBlueprint,
+  EntityWorkflowBlueprint,
   type EntityDetailTabDescriptor,
 } from '@ansible/portal-extension-api/alpha';
 import { createPortalContributionProvider } from '@ansible/portal-extension-host/alpha';
@@ -73,12 +80,74 @@ const cards = createFrontendPlugin({
   ],
 });
 
+function builderFixture() {
+  const routeRef = createRouteRef({ params: ['entityRef'] });
+  const manifest: EntityDetailTabDescriptor['manifest'] = {
+    id: 'fixture-builder',
+    version: '0.1.0',
+    apiVersion: '0.1.0',
+    entitlements: [],
+    capabilities: [
+      {
+        id: 'fixture-builder.build',
+        ownerPlugin: 'fixture-builder',
+        displayName: 'Build',
+        description: 'Test workflow',
+        minimumHostApiVersion: '0.1.0',
+        appliesToContentTypes: ['execution-environment-definition'],
+        entryPoints: [
+          {
+            id: 'fixture-builder.build.entity',
+            kind: 'entity-action',
+            surface: 'entity-page',
+            label: 'Build',
+            appliesToContentTypes: ['execution-environment-definition'],
+            requiredPermission: createPermission({
+              name: 'fixture-builder.build',
+              attributes: { action: 'create' },
+            }),
+            launches: { type: 'workflow', workflowId: 'fixture-builder.build' },
+          },
+        ],
+      },
+    ],
+  };
+  return createFrontendPlugin({
+    pluginId: 'fixture-builder',
+    routes: { build: routeRef },
+    extensions: [
+      EntityWorkflowBlueprint.make({
+        params: { workflowId: 'fixture-builder.build', routeRef },
+      }),
+      EntityActionBlueprint.make({
+        params: {
+          manifest,
+          capabilityId: 'fixture-builder.build',
+          entryPointId: 'fixture-builder.build.entity',
+          attachment: 'entity.actions',
+          icon: () => (
+            <svg data-testid="contributed-build-icon" aria-hidden="true" />
+          ),
+        },
+      }),
+      PageBlueprint.make({
+        params: {
+          path: '/fixture/build/:entityRef',
+          routeRef,
+          loader: async () => <div>Build workflow fixture</div>,
+        },
+      }),
+    ],
+  });
+}
+
 beforeEach(() => window.localStorage.clear());
 
 function renderExecutionEnvironments(
   path: string,
   enabled: 'true' | 'false',
   customPath = false,
+  contributedBuild = false,
 ) {
   const queryEERepositories = jest.fn(async () => ({
     page: 1,
@@ -126,7 +195,12 @@ function renderExecutionEnvironments(
         ],
       },
     },
-    features: [automationContentPlugin, catalogPlugin, portal],
+    features: [
+      automationContentPlugin,
+      catalogPlugin,
+      portal,
+      ...(contributedBuild ? [builderFixture()] : []),
+    ],
     apis: [
       catalogApiMock({
         entities: [
@@ -186,6 +260,30 @@ describe('EE discovery developer preview', () => {
     expect(
       await screen.findByRole('button', { name: 'saved-definition' }),
     ).toBeInTheDocument();
+  });
+
+  it('composes the real contributed Build item with all details browsing actions in one menu', async () => {
+    renderExecutionEnvironments(
+      '/content/ee/definitions/team-a/saved-definition',
+      'false',
+      false,
+      true,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Build' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('contributed-build-icon')).toBeInTheDocument();
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    expect(
+      screen.getAllByRole('menuitem').map(item => item.textContent),
+    ).toEqual(['Build', 'Edit definition', 'View in source', 'Delete']);
+    expect(screen.getByRole('menuitem', { name: 'Build' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(
+        '/fixture/build/component:team-a%2Fsaved-definition',
+      ),
+    );
   });
 
   it('hides discovery controls on the Images URL when preview is off', async () => {

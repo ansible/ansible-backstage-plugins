@@ -6,14 +6,53 @@ import { PortalContributionAction } from './PortalContributionAction';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { stringifyEntityRef } from '@backstage/catalog-model';
 
-/** Render eligible entity actions with isolated failures and host-controlled follow-on selection. */
+type Contributions = NonNullable<ReturnType<typeof useNativeEntityPage>>;
+type ActionItemsProps = Readonly<{
+  contributions: Contributions;
+  onSubjectRemoved?: () => void;
+  onClose?: () => void;
+}>;
+
+/** Compose contributed items into a feature-owned menu without a second trigger. */
+export function NativeEntityActionItems({
+  contributions,
+  onSubjectRemoved,
+  onClose,
+}: ActionItemsProps) {
+  return (
+    <>
+      {contributions.actions.map(action => (
+        <ErrorBoundary
+          key={`${stringifyEntityRef(contributions.context.entity)}:${
+            action.entryPointId
+          }`}
+          contributionId={action.entryPointId}
+        >
+          <PortalContributionAction
+            action={action}
+            context={contributions.context}
+            eligibleTabs={contributions.eligibleTabs}
+            onSelect={id => {
+              contributions.onSelect(id);
+              onClose?.();
+            }}
+            presentation="menu-item"
+            onSubjectRemoved={() => {
+              onClose?.();
+              onSubjectRemoved?.();
+            }}
+          />
+        </ErrorBoundary>
+      ))}
+    </>
+  );
+}
+
+/** Standalone menu for surfaces that do not own additional local actions. */
 export function NativeEntityActionMenu({
   contributions,
   onSubjectRemoved,
-}: Readonly<{
-  contributions: NonNullable<ReturnType<typeof useNativeEntityPage>>;
-  onSubjectRemoved?: () => void;
-}>) {
+}: ActionItemsProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   if (!contributions.actions.length) return null;
   return (
@@ -28,32 +67,17 @@ export function NativeEntityActionMenu({
       </Button>
       <Menu
         anchorEl={anchor}
+        getContentAnchorEl={null}
+        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
         open={Boolean(anchor)}
         onClose={() => setAnchor(null)}
       >
-        {contributions.actions.map(action => (
-          <ErrorBoundary
-            key={`${stringifyEntityRef(contributions.context.entity)}:${
-              action.entryPointId
-            }`}
-            contributionId={action.entryPointId}
-          >
-            <PortalContributionAction
-              action={action}
-              context={contributions.context}
-              eligibleTabs={contributions.eligibleTabs}
-              onSelect={id => {
-                contributions.onSelect(id);
-                setAnchor(null);
-              }}
-              presentation="menu-item"
-              onSubjectRemoved={() => {
-                setAnchor(null);
-                onSubjectRemoved?.();
-              }}
-            />
-          </ErrorBoundary>
-        ))}
+        <NativeEntityActionItems
+          contributions={contributions}
+          onSubjectRemoved={onSubjectRemoved}
+          onClose={() => setAnchor(null)}
+        />
       </Menu>
     </>
   );

@@ -37,7 +37,8 @@ const mockUseParams = jest.fn(
 jest.mock('@ansible/portal-extension-host/alpha', () => ({
   ...jest.requireActual('@ansible/portal-extension-host/alpha'),
   useNativeEntityPage: (...args: unknown[]) => mockUseNativeEntityPage(...args),
-  NativeEntityActionMenu: (props: unknown) => mockNativeEntityActionMenu(props),
+  NativeEntityActionItems: (props: unknown) =>
+    mockNativeEntityActionMenu(props),
 }));
 
 jest.mock('@ansible/portal-extension-host', () => ({
@@ -200,6 +201,7 @@ describe('EEDetailsPage', () => {
     renderPage();
 
     await screen.findByText('A saved execution environment');
+    fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
     expect(mockNativeEntityActionMenu).toHaveBeenCalledWith(
       expect.objectContaining({
         contributions: expect.objectContaining({

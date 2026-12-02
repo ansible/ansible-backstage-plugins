@@ -1,3 +1,4 @@
+import { focusFirstAction, handleActionMenuKeyDown } from './actionMenuFocus';
 import { useRouteRef } from '@backstage/frontend-plugin-api';
 import { eeDefinitionsRouteRef } from '../../../routes';
 import { CONTENT_TYPES } from '@ansible/portal-extension-api';
@@ -570,40 +571,8 @@ export const EEListPage = () => {
               }
               keepMounted
               disableAutoFocusItem
-              TransitionProps={{
-                onEntered: element => {
-                  element
-                    .querySelector<HTMLElement>(
-                      '[role="menuitem"]:not([aria-disabled="true"])',
-                    )
-                    ?.focus();
-                },
-              }}
-              MenuListProps={{
-                onKeyDownCapture: event => {
-                  const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
-                  if (!keys.includes(event.key)) return;
-                  const items = Array.from(
-                    event.currentTarget.querySelectorAll<HTMLElement>(
-                      '[role="menuitem"]:not([aria-disabled="true"])',
-                    ),
-                  );
-                  if (!items.length) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const current = items.indexOf(
-                    document.activeElement as HTMLElement,
-                  );
-                  let index =
-                    (current +
-                      (event.key === 'ArrowUp' ? -1 : 1) +
-                      items.length) %
-                    items.length;
-                  if (event.key === 'Home') index = 0;
-                  else if (event.key === 'End') index = items.length - 1;
-                  items[index].focus();
-                },
-              }}
+              TransitionProps={{ onEntered: focusFirstAction }}
+              MenuListProps={{ onKeyDownCapture: handleActionMenuKeyDown }}
               open={Boolean(actionsMenuAnchor)}
               onClose={handleActionsMenuClose}
               anchorOrigin={{ vertical: 'top', horizontal: 'left' }}

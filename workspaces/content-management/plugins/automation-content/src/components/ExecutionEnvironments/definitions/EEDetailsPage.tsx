@@ -1,7 +1,4 @@
-import {
-  useNativeEntityPage,
-  NativeEntityActionMenu,
-} from '@ansible/portal-extension-host/alpha';
+import { useNativeEntityPage } from '@ansible/portal-extension-host/alpha';
 import {
   ExtensionTabContent,
   ExtensionCardContent,
@@ -15,8 +12,7 @@ import {
   useApi,
 } from '@backstage/core-plugin-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
-import { Box, Button, Menu, Tab, Tabs } from '@material-ui/core';
-import ArrowDropDownIcon from '@material-ui/icons/ArrowDropDown';
+import { Box, Tab, Tabs } from '@material-ui/core';
 import { makeStyles } from '@material-ui/core/styles';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -31,6 +27,7 @@ import { BreadcrumbsNavigation } from './BreadcrumbsNavigation';
 import { DefinedContentCard } from './DefinedContentCard';
 import { EntityNotFound } from './EntityNotFound';
 import { Header } from './Header';
+import { DefinitionActionsMenu } from './DefinitionActionsMenu';
 import { downloadEntityAsTarArchive } from './helpers';
 import { LinksCard } from './LinksCard';
 import { ReadmeCard } from './ReadmeCard';
@@ -158,9 +155,6 @@ export const EEDetailsPage: React.FC = () => {
   const extensionTabs = native?.tabs ?? legacyExtensionTabs;
   const extensionCards = native?.cards ?? legacyExtensionCards;
   const extensionActions = native ? [] : legacyExtensionActions;
-  const [actionsAnchorEl, setActionsAnchorEl] = useState<null | HTMLElement>(
-    null,
-  );
   const [defaultReadme, setDefaultReadme] = useState<string>('');
   const [fetchedDefinition, setFetchedDefinition] = useState<string | null>(
     null,
@@ -429,35 +423,25 @@ export const EEDetailsPage: React.FC = () => {
               templateName={templateName?.toString() || ''}
               entity={entity || undefined}
             />
-            <Box display="flex" alignItems="center" gridGap={8}>
-              {native && <NativeEntityActionMenu contributions={native} />}
-              {extensionActions.length > 0 && entity && (
-                <>
-                  <Button
-                    variant="outlined"
-                    color="primary"
-                    endIcon={<ArrowDropDownIcon />}
-                    onClick={event => setActionsAnchorEl(event.currentTarget)}
-                  >
-                    Actions
-                  </Button>
-                  <Menu
-                    anchorEl={actionsAnchorEl}
-                    open={Boolean(actionsAnchorEl)}
-                    onClose={() => setActionsAnchorEl(null)}
-                  >
-                    {extensionActions.map(ea => (
-                      <ExtensionActionMenuItem
-                        key={ea.id}
-                        contribution={ea}
-                        entity={entity}
-                        onMenuClose={() => setActionsAnchorEl(null)}
-                      />
-                    ))}
-                  </Menu>
-                </>
-              )}
-            </Box>
+            {entity && (
+              <DefinitionActionsMenu
+                key={stringifyEntityRef(entity)}
+                entity={entity}
+                native={native}
+                onRemoved={handleNavigateToCatalog}
+              >
+                {close =>
+                  extensionActions.map(ea => (
+                    <ExtensionActionMenuItem
+                      key={ea.id}
+                      contribution={ea}
+                      entity={entity}
+                      onMenuClose={close}
+                    />
+                  ))
+                }
+              </DefinitionActionsMenu>
+            )}
           </Box>
           <>
             {' '}

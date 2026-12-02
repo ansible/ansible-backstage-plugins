@@ -1,3 +1,4 @@
+import type { IconComponent } from '@backstage/core-plugin-api';
 import {
   createExtensionBlueprint,
   createExtensionDataRef,
@@ -9,6 +10,8 @@ import { PORTAL_CONTRIBUTIONS_ATTACHMENT } from './contributions';
 export interface EntityActionDescriptor
   extends Omit<EntityDetailTabDescriptor, 'attachment' | 'loader'> {
   attachment: 'entity.actions';
+  /** Optional runtime icon, owned by the contributor rather than the host. */
+  icon?: IconComponent;
   /** Registered entity-tab entry to select after an accepted operation. */
   followOnEntryPointId?: string;
   confirmation?: { title: string; description: string; confirmLabel: string };

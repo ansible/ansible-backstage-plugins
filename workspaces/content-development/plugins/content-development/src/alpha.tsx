@@ -1,3 +1,4 @@
+import BuildIcon from '@material-ui/icons/Build';
 import {
   ApiBlueprint,
   AppRootElementBlueprint,
@@ -66,6 +67,7 @@ export default createFrontendPlugin({
         ...common,
         entryPointId: 'content-development.ee-build.entity',
         attachment: 'entity.actions',
+        icon: BuildIcon,
       },
     }),
     CatalogItemActionBlueprint.make({

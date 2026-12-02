@@ -24,6 +24,8 @@ import {
 import { createPortalContributionProvider } from './createPortalContributionProvider';
 import { PortalEntitySurface } from './PortalEntityActions';
 import { NativeCatalogItemActions } from './NativeCatalogItemActions';
+import { NativeEntityActionMenu } from './NativeEntityActionMenu';
+import { useNativeEntityPage } from './useNativeEntityPage';
 import { collectEntityActions } from './validateEntityAction';
 import {
   collectEntityWorkflows,
@@ -93,7 +95,13 @@ const action: EntityActionDescriptor = {
   capabilityId: 'author.edit',
   entryPointId: 'author.edit.entity',
   attachment: 'entity.actions',
+  icon: () => <svg data-testid="workflow-icon" aria-hidden="true" />,
 };
+
+function ActionMenu() {
+  const native = useNativeEntityPage(context.entity, contentType, () => {});
+  return native ? <NativeEntityActionMenu contributions={native} /> : null;
+}
 
 function Destination() {
   const { entityRef } = useParams();
@@ -126,6 +134,7 @@ async function renderWorkflow(
               loader: async () =>
                 compatWrapper(
                   <>
+                    <ActionMenu />
                     <PortalEntitySurface
                       tabs={[]}
                       actions={[action]}
@@ -232,6 +241,20 @@ describe('entity workflow contracts', () => {
     expect(
       resolveEntityWorkflowReturnPath('/content/definitions?owned=true#saved'),
     ).toBe('/content/definitions?owned=true#saved'));
+  it('renders contributor-owned workflow icons through the real native action menu', async () => {
+    await renderWorkflow();
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions' }));
+    const edit = await screen.findByRole('menuitem', { name: 'Edit' });
+    expect(
+      edit.querySelector('[data-testid="workflow-icon"]'),
+    ).toBeInTheDocument();
+    fireEvent.click(edit);
+    expect(
+      await screen.findByText(
+        'Editing component:team-a/same-name, return /browse?filter=owned#definitions',
+      ),
+    ).toBeInTheDocument();
+  });
   it.each(['Edit', 'Edit catalog item'])(
     'launches %s with exact namespace and return context through the provider',
     async label => {

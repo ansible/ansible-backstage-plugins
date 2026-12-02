@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { Button, MenuItem } from '@material-ui/core';
+import { Button, ListItemIcon, MenuItem, Typography } from '@material-ui/core';
 import { useApiHolder } from '@backstage/core-plugin-api';
 import { useRouteRef } from '@backstage/frontend-plugin-api';
 import { stringifyEntityRef } from '@backstage/catalog-model';
@@ -36,6 +36,7 @@ function WorkflowAction({
   workflow,
 }: Props & { workflow: EntityWorkflowDescriptor }) {
   const route = useRouteRef(workflow.routeRef);
+  const Icon = 'icon' in action ? action.icon : undefined;
   const location = useLocation();
   const { entry } = resolveEntityContribution(action);
   if (!route || !entry) return null;
@@ -46,7 +47,12 @@ function WorkflowAction({
   const to = `${destination}?${query}`;
   return presentation === 'menu-item' ? (
     <MenuItem component={Link} to={to}>
-      {entry.label}
+      {Icon && (
+        <ListItemIcon style={{ minWidth: 36 }}>
+          <Icon fontSize="small" />
+        </ListItemIcon>
+      )}
+      <Typography variant="body2">{entry.label}</Typography>
     </MenuItem>
   ) : (
     <Button component={Link} to={to} variant="outlined" color="primary">
