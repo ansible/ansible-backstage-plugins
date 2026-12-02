@@ -40,8 +40,8 @@ import {
   validateGitLabHost,
   dispatchEeBuildGitlab,
   handleEeBuildDispatch,
-} from './__testUtils__/catalogOwnerTestSupport';
-import type { ResolvedEeEntity } from './__testUtils__/catalogOwnerTestSupport';
+} from './helpers';
+import type { ResolvedEeEntity } from './helpers';
 
 describe('helpers', () => {
   beforeEach(() => {

@@ -1,11 +1,50 @@
 /**
  * @jest-environment node
  */
-import {
+import aapBackend from '@ansible/aap-backend';
+import catalogAap, {
   assertCatalogModuleSliceAllowed,
   resetCatalogModuleSliceGuardForTests,
 } from '@ansible/backstage-plugin-catalog-backend-module-aap';
-import { assertContentCatalogEntryAllowed } from '@ansible/backstage-plugin-catalog-backend-module-content';
+import catalogContent, {
+  assertContentCatalogEntryAllowed,
+} from '@ansible/backstage-plugin-catalog-backend-module-content';
+import { createServiceFactory } from '@backstage/backend-plugin-api';
+import { mockServices, startTestBackend } from '@backstage/backend-test-utils';
+import catalogPlugin from '@backstage/plugin-catalog-backend';
+import { signalsServiceRef } from '@backstage/plugin-signals-node';
+
+it('starts both split catalog loaders with the AAP backend default loader', async () => {
+  resetCatalogModuleSliceGuardForTests();
+  const backend = await startTestBackend({
+    features: [
+      catalogPlugin,
+      aapBackend,
+      catalogAap,
+      catalogContent,
+      createServiceFactory({
+        service: signalsServiceRef,
+        deps: {},
+        factory: () => ({ publish: async () => undefined }),
+      }),
+      mockServices.rootConfig.factory({
+        data: {
+          ansible: {
+            rhaap: { baseUrl: 'https://aap.example.test', token: 'test-token' },
+          },
+          backend: { baseUrl: 'http://localhost:7007' },
+        },
+      }),
+    ],
+  });
+
+  try {
+    expect(backend.server.listening).toBe(true);
+  } finally {
+    await backend.stop();
+    resetCatalogModuleSliceGuardForTests();
+  }
+});
 
 describe('sliceGuard', () => {
   afterEach(() => {
