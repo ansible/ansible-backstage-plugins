@@ -64,9 +64,10 @@ const SCM_PROVIDER_ANNOTATION = 'ansible.io/scm-provider';
 const SOURCE_LOCATION_ANNOTATION = 'backstage.io/source-location';
 
 function entityHasScmSource(entity: Entity): boolean {
-  const scm = entity.metadata.annotations?.[SCM_PROVIDER_ANNOTATION]
-    ?.toLowerCase()
-    .trim();
+  const scm =
+    entity.metadata.annotations?.[
+      SCM_PROVIDER_ANNOTATION
+    ]?.toLowerCase().trim();
   if (!scm?.includes('github') && !scm?.includes('gitlab')) {
     return false;
   }
@@ -80,4 +81,3 @@ export function isEntityBuildable(entity: Entity): boolean {
 export function savedEeBuildPath(entityName: string): string {
   return `/self-service/ee/build/${encodeURIComponent(entityName)}`;
 }
-

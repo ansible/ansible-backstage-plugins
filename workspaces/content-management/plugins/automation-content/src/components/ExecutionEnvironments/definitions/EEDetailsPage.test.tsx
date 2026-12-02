@@ -15,8 +15,7 @@ const mockNativeEntityActionMenu = jest.fn(() => null);
 jest.mock('@ansible/portal-extension-host/alpha', () => ({
   ...jest.requireActual('@ansible/portal-extension-host/alpha'),
   useNativeEntityPage: (...args: unknown[]) => mockUseNativeEntityPage(...args),
-  NativeEntityActionMenu: (props: unknown) =>
-    mockNativeEntityActionMenu(props),
+  NativeEntityActionMenu: (props: unknown) => mockNativeEntityActionMenu(props),
 }));
 
 jest.mock('@backstage/plugin-catalog-react', () => ({

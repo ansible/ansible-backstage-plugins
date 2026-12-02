@@ -24,9 +24,7 @@ jest.mock('../ExecutionEnvironments', () => ({
   EETabs: () => <div data-testid="ee-tabs">EETabs</div>,
 }));
 jest.mock('../ExecutionEnvironments/catalog/EEBuildEntryPage', () => ({
-  EEBuildEntryPage: () => (
-    <div data-testid="ee-build-entry">EEBuildEntry</div>
-  ),
+  EEBuildEntryPage: () => <div data-testid="ee-build-entry">EEBuildEntry</div>,
 }));
 // Track every permission passed to RequirePermission.
 // Default behaviour: render children (allowed).

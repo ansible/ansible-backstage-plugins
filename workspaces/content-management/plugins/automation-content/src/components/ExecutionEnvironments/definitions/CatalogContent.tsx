@@ -47,8 +47,7 @@ import {
 const notifyDownloadFailed = () => {
   notificationStore.showNotification({
     title: 'Download failed',
-    description:
-      'Could not load the execution environment. Please try again.',
+    description: 'Could not load the execution environment. Please try again.',
     severity: 'error',
   });
 };
