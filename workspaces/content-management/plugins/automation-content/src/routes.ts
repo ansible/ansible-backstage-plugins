@@ -13,6 +13,7 @@ export const rootRouteRef = createRouteRef({
 });
 
 export const eeRouteRef = createNativeRouteRef();
+export const eeDefinitionsRouteRef = createNativeRouteRef();
 
 // Keep these legacy refs as the shared route contract for the legacy
 // routable extensions. The new frontend entry point converts the same refs so

@@ -1,5 +1,11 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import {
+  act,
+  render,
+  screen,
+  waitFor,
+  fireEvent,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestApiProvider } from '@backstage/test-utils';
 import { configApiRef } from '@backstage/core-plugin-api';
@@ -534,5 +540,28 @@ describe('EEBuildDialog', () => {
     });
     expect(mockTriggerBuild).not.toHaveBeenCalled();
     showSpy.mockRestore();
+  });
+  it('retains the success notification when a pending build completes after unmount', async () => {
+    let complete: (value: { accepted: boolean }) => void = () => {};
+    mockTriggerBuild.mockReturnValueOnce(
+      new Promise(resolve => {
+        complete = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    const { unmount } = renderDialog();
+    await user.type(screen.getByTestId('ee-build-image-name'), 'ns/ee');
+    await user.click(screen.getByRole('button', { name: /^Build$/i }));
+    await waitFor(() => expect(mockTriggerBuild).toHaveBeenCalledTimes(1));
+    unmount();
+    await act(async () => complete({ accepted: true }));
+    expect(notificationStore.getNotifications()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: 'Build triggered',
+          severity: 'success',
+        }),
+      ]),
+    );
   });
 });

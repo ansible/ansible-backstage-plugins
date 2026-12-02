@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { load } from 'js-yaml';
 import '@testing-library/jest-dom';
 import type { Entity } from '@backstage/catalog-model';
 import {
@@ -72,7 +75,11 @@ const cards = createFrontendPlugin({
 
 beforeEach(() => window.localStorage.clear());
 
-function renderExecutionEnvironments(path: string, enabled: 'true' | 'false') {
+function renderExecutionEnvironments(
+  path: string,
+  enabled: 'true' | 'false',
+  customPath = false,
+) {
   const queryEERepositories = jest.fn(async () => ({
     page: 1,
     pageSize: 10,
@@ -81,23 +88,56 @@ function renderExecutionEnvironments(path: string, enabled: 'true' | 'false') {
   }));
   renderTestApp({
     config: {
+      backend: { baseUrl: 'http://localhost:7007' },
       app: {
         extensions: [
-          { 'sub-page:automation-content/images': enabled },
-          { 'sub-page:automation-content/ee-definitions': 'true' },
-          { 'scaffolder-field:automation-content/ee-image-version': enabled },
-          {
-            'scaffolder-form-field:automation-content/ee-image-version':
-              enabled,
-          },
-          { 'entity-header-layout:automation-content/ee-repository': enabled },
-          { 'entity-content-layout:automation-content/ee-repository': enabled },
-          { 'entity-detail-tab:automation-content/image': enabled },
+          ...(
+            load(
+              readFileSync(
+                resolve(__dirname, '../../../../../app-config.yaml'),
+                'utf8',
+              ).replace(/\$\{CONTENT_MANAGEMENT:-true\}/g, enabled),
+            ) as { app: { extensions: Record<string, string | boolean>[] } }
+          ).app.extensions
+            .filter(entry =>
+              Object.keys(entry).some(key =>
+                key.includes('automation-content'),
+              ),
+            )
+            .map(entry =>
+              customPath &&
+              'sub-page:automation-content/ee-definitions' in entry
+                ? {
+                    'sub-page:automation-content/ee-definitions': {
+                      config: { path: 'saved' },
+                    },
+                  }
+                : entry,
+            ),
+          ...(customPath
+            ? [
+                {
+                  'page:automation-content/ee': {
+                    config: { path: '/custom/execution' },
+                  },
+                },
+              ]
+            : []),
         ],
       },
     },
     features: [automationContentPlugin, catalogPlugin, portal],
     apis: [
+      catalogApiMock({
+        entities: [
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'saved-definition', namespace: 'team-a' },
+            spec: { type: 'execution-environment' },
+          },
+        ],
+      }),
       mockApis.permission({ authorize: AuthorizeResult.ALLOW }),
       [
         automationContentApiRef,
@@ -129,6 +169,23 @@ describe('EE discovery developer preview', () => {
     expect(
       screen.queryByRole('tab', { name: 'Images' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('binds row links and breadcrumbs to overridden parent and subpage paths', async () => {
+    renderExecutionEnvironments('/custom/execution/saved', 'false', true);
+    const definition = await screen.findByRole('button', {
+      name: 'saved-definition',
+    });
+    fireEvent.click(definition);
+    await screen.findByText('Execution environment definition files');
+    const catalog = screen
+      .getAllByRole('link', { name: 'Catalog' })
+      .find(link => link.getAttribute('href') === '/custom/execution/saved');
+    expect(catalog).toBeDefined();
+    fireEvent.click(catalog!);
+    expect(
+      await screen.findByRole('button', { name: 'saved-definition' }),
+    ).toBeInTheDocument();
   });
 
   it('hides discovery controls on the Images URL when preview is off', async () => {

@@ -4,14 +4,17 @@ import type { EntityWorkflowDescriptor } from '@ansible/portal-extension-api/alp
 export function collectEntityWorkflows(
   workflows: readonly EntityWorkflowDescriptor[],
 ) {
-  return workflows.filter(
+  const valid = workflows.filter(
     workflow =>
       typeof workflow.workflowId === 'string' &&
       workflow.workflowId.startsWith(`${workflow.ownerPlugin}.`) &&
       workflow.workflowId.length > workflow.ownerPlugin.length + 1 &&
-      workflow.routeRef?.$$type === '@backstage/RouteRef' &&
-      workflows.filter(other => other.workflowId === workflow.workflowId)
-        .length === 1,
+      workflow.routeRef?.$$type === '@backstage/RouteRef',
+  );
+  return valid.filter(
+    workflow =>
+      valid.filter(other => other.workflowId === workflow.workflowId).length ===
+      1,
   );
 }
 

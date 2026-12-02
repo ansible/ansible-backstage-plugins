@@ -1,3 +1,8 @@
+const mockNavigate = jest.fn();
+jest.mock('@backstage/frontend-plugin-api', () => ({
+  ...jest.requireActual('@backstage/frontend-plugin-api'),
+  useRouteRef: () => () => '/custom/execution/saved',
+}));
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TestApiProvider } from '@backstage/test-utils';
 import {
@@ -55,7 +60,7 @@ jest.mock('@backstage/plugin-catalog-react', () => ({
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
   useParams: () => mockUseParams(),
-  useNavigate: () => jest.fn(),
+  useNavigate: () => mockNavigate,
 }));
 
 import { EEDetailsPage } from './EEDetailsPage';
@@ -405,5 +410,10 @@ describe('EEDetailsPage', () => {
     expect(
       screen.queryByText('SCM integration unavailable'),
     ).not.toBeInTheDocument();
+  });
+  it('returns to the configured Definitions route from the breadcrumb', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByText('Catalog'));
+    expect(mockNavigate).toHaveBeenCalledWith('/custom/execution/saved');
   });
 });

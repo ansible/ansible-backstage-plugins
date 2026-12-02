@@ -41,7 +41,7 @@ app:
     - entity-header-layout:automation-content/ee-repository: ${CONTENT_MANAGEMENT:-true}
     - entity-content-layout:automation-content/ee-repository: ${CONTENT_MANAGEMENT:-true}
     - entity-detail-tab:automation-content/image: ${CONTENT_MANAGEMENT:-true}
-    - sub-page:automation-content/ee-definitions: ${CONTENT_MANAGEMENT:-true}
+    - sub-page:automation-content/ee-definitions: true
     - sub-page:scaffolder/actions: false
     - sub-page:scaffolder/editor: false
     - sub-page:scaffolder/templating-extensions: false

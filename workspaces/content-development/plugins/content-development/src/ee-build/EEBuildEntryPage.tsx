@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Navigate,
   useNavigate,
@@ -37,6 +37,13 @@ export function EEBuildEntryPage() {
 
 function BuildEntry({ entityRef }: { entityRef: string }) {
   const navigate = useNavigate();
+  const workflowActive = useRef(false);
+  useEffect(() => {
+    workflowActive.current = true;
+    return () => {
+      workflowActive.current = false;
+    };
+  }, []);
   const [params] = useSearchParams();
   const catalogRoute = useRouteRef(catalogEntityRouteRef);
   const catalogApi = useApi(catalogApiRef);
@@ -51,7 +58,8 @@ function BuildEntry({ entityRef }: { entityRef: string }) {
   }
   const returnPath = safeReturn ?? fallback;
   const returnToOrigin = useCallback(() => {
-    if (returnPath) navigate(returnPath, { replace: true });
+    if (workflowActive.current && returnPath)
+      navigate(returnPath, { replace: true });
   }, [navigate, returnPath]);
   const {
     startBuildFlow,
@@ -157,8 +165,10 @@ function BuildEntry({ entityRef }: { entityRef: string }) {
         scmToken={scmToken}
         scmProvider={scmProvider}
         onClose={() => {
-          closeDialog();
-          returnToOrigin();
+          if (workflowActive.current) {
+            closeDialog();
+            returnToOrigin();
+          }
         }}
       />
     </Box>

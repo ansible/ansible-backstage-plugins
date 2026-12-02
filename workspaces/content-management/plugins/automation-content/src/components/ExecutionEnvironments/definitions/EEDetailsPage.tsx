@@ -6,6 +6,8 @@ import {
   ExtensionTabContent,
   ExtensionCardContent,
 } from '@ansible/portal-extension-host';
+import { useRouteRef } from '@backstage/frontend-plugin-api';
+import { eeDefinitionsRouteRef } from '../../../routes';
 import { stringifyEntityRef, type Entity } from '@backstage/catalog-model';
 import {
   discoveryApiRef,
@@ -40,7 +42,7 @@ import {
   EXTENSION_POINTS,
   CONTENT_TYPES,
 } from '@ansible/portal-extension-api';
-import { ExtensionActionMenuItem } from '../../../extensions/ExtensionRenderer';
+import { ExtensionActionMenuItem } from '@ansible/portal-extension-host';
 
 const usePageStyles = makeStyles(theme => ({
   root: {
@@ -124,6 +126,7 @@ export const EEDetailsPage: React.FC = () => {
     templateName: string;
   }>();
   const navigate = useNavigate();
+  const definitionsRoute = useRouteRef(eeDefinitionsRouteRef);
   const [tab, setTab] = useState(0);
   const catalogApi = useApi(catalogApiRef);
   const EE_BUILT_IN_TABS = 1; // Overview
@@ -397,7 +400,8 @@ export const EEDetailsPage: React.FC = () => {
   };
 
   const handleNavigateToCatalog = () => {
-    navigate('/content/ee/definitions');
+    const path = definitionsRoute?.();
+    if (path) navigate(path);
   };
 
   const isDownloadExperience =
@@ -410,6 +414,7 @@ export const EEDetailsPage: React.FC = () => {
     <Box className={pageClasses.root}>
       {/* Breadcrumb */}
       <BreadcrumbsNavigation
+        catalogPath={definitionsRoute?.()}
         templateName={templateName || ''}
         onNavigateToCatalog={handleNavigateToCatalog}
       />

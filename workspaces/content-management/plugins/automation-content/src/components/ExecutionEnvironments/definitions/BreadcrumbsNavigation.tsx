@@ -9,11 +9,13 @@ const useStyles = makeStyles(theme => ({
 
 interface BreadcrumbsNavigationProps {
   templateName: string;
+  catalogPath?: string;
   onNavigateToCatalog: () => void;
 }
 
 export const BreadcrumbsNavigation: React.FC<BreadcrumbsNavigationProps> = ({
   templateName,
+  catalogPath,
   onNavigateToCatalog,
 }) => {
   const classes = useStyles();
@@ -23,7 +25,14 @@ export const BreadcrumbsNavigation: React.FC<BreadcrumbsNavigationProps> = ({
       <Link color="inherit" href="#">
         Execution environment definition files
       </Link>
-      <Link color="inherit" href="#" onClick={onNavigateToCatalog}>
+      <Link
+        color="inherit"
+        href={catalogPath ?? '#'}
+        onClick={event => {
+          event.preventDefault();
+          onNavigateToCatalog();
+        }}
+      >
         Catalog
       </Link>
       <Typography color="textPrimary">{templateName}</Typography>

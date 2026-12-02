@@ -1,3 +1,5 @@
+import { useRouteRef } from '@backstage/frontend-plugin-api';
+import { eeDefinitionsRouteRef } from '../../../routes';
 import { CONTENT_TYPES } from '@ansible/portal-extension-api';
 import { NativeCatalogItemActions } from '@ansible/portal-extension-host/alpha';
 import { ANNOTATION_EDIT_URL, Entity } from '@backstage/catalog-model';
@@ -159,6 +161,7 @@ const ExecutionEnvironmentTypeFilter = () => {
 };
 
 export const EEListPage = () => {
+  const definitionsRoute = useRouteRef(eeDefinitionsRouteRef);
   const classes = useStyles();
   const catalogApi = useApi(catalogApiRef);
   const {
@@ -360,13 +363,15 @@ export const EEListPage = () => {
       render: (entity: any) => {
         const entityName = entity.metadata.name;
         const namespace = entity.metadata.namespace ?? 'default';
-        const linkPath = `/content/ee/definitions/${encodeURIComponent(
+        const linkPath = `${definitionsRoute?.() ?? ''}/${encodeURIComponent(
           namespace,
         )}/${encodeURIComponent(entityName)}`;
-        return (
+        return definitionsRoute ? (
           <EntityLinkButton linkPath={linkPath} className={classes.entityLink}>
             {entityName}
           </EntityLinkButton>
+        ) : (
+          entityName
         );
       },
     },
@@ -564,6 +569,41 @@ export const EEListPage = () => {
                   : undefined
               }
               keepMounted
+              disableAutoFocusItem
+              TransitionProps={{
+                onEntered: element => {
+                  element
+                    .querySelector<HTMLElement>(
+                      '[role="menuitem"]:not([aria-disabled="true"])',
+                    )
+                    ?.focus();
+                },
+              }}
+              MenuListProps={{
+                onKeyDownCapture: event => {
+                  const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+                  if (!keys.includes(event.key)) return;
+                  const items = Array.from(
+                    event.currentTarget.querySelectorAll<HTMLElement>(
+                      '[role="menuitem"]:not([aria-disabled="true"])',
+                    ),
+                  );
+                  if (!items.length) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const current = items.indexOf(
+                    document.activeElement as HTMLElement,
+                  );
+                  let index =
+                    (current +
+                      (event.key === 'ArrowUp' ? -1 : 1) +
+                      items.length) %
+                    items.length;
+                  if (event.key === 'Home') index = 0;
+                  else if (event.key === 'End') index = items.length - 1;
+                  items[index].focus();
+                },
+              }}
               open={Boolean(actionsMenuAnchor)}
               onClose={handleActionsMenuClose}
               anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
@@ -571,65 +611,62 @@ export const EEListPage = () => {
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
               PaperProps={{ className: classes.actionsMenuPaper }}
             >
-              {actionsMenuEntity && (
-                <>
-                  <NativeCatalogItemActions
-                    entity={actionsMenuEntity}
-                    contentType={CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION}
-                  />
+              {actionsMenuEntity && [
+                <NativeCatalogItemActions
+                  key="contributions"
+                  entity={actionsMenuEntity}
+                  contentType={CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION}
+                />,
 
-                  {actionsMenuEntity.metadata.annotations?.[
-                    'ansible.io/download-experience'
-                  ]
-                    ?.toString()
-                    .toLowerCase()
-                    .trim() === 'true' && (
-                    <MenuItem
-                      onClick={() => {
-                        const entityRef = `${actionsMenuEntity.kind}:${
-                          actionsMenuEntity.metadata.namespace || 'default'
-                        }/${actionsMenuEntity.metadata.name}`;
-                        handleActionsMenuClose();
-                        catalogApi
-                          .getEntityByRef(entityRef)
-                          .then((entity: Entity | undefined) => {
-                            if (!entity) {
-                              notifyDownloadFailed();
-                              return;
-                            }
-                            if (!downloadEntityAsTarArchive(entity)) {
-                              notifyDownloadFailed();
-                            }
-                          })
-                          .catch(() => notifyDownloadFailed());
-                      }}
-                    >
-                      Download
-                    </MenuItem>
-                  )}
-                  {actionsMenuSourceUrl && (
-                    <MenuItem
-                      onClick={() => {
-                        window.open(
-                          actionsMenuSourceUrl,
-                          '_blank',
-                          'noopener,noreferrer',
-                        );
-                        handleActionsMenuClose();
-                      }}
-                    >
-                      <Box
-                        display="flex"
-                        alignItems="center"
-                        style={{ gap: 8 }}
-                      >
-                        <span>View in source</span>
-                        <OpenInNew fontSize="small" />
-                      </Box>
-                    </MenuItem>
-                  )}
-                </>
-              )}
+                actionsMenuEntity.metadata.annotations?.[
+                  'ansible.io/download-experience'
+                ]
+                  ?.toString()
+                  .toLowerCase()
+                  .trim() === 'true' && (
+                  <MenuItem
+                    key="download"
+                    onClick={() => {
+                      const entityRef = `${actionsMenuEntity.kind}:${
+                        actionsMenuEntity.metadata.namespace || 'default'
+                      }/${actionsMenuEntity.metadata.name}`;
+                      handleActionsMenuClose();
+                      catalogApi
+                        .getEntityByRef(entityRef)
+                        .then((entity: Entity | undefined) => {
+                          if (!entity) {
+                            notifyDownloadFailed();
+                            return;
+                          }
+                          if (!downloadEntityAsTarArchive(entity)) {
+                            notifyDownloadFailed();
+                          }
+                        })
+                        .catch(() => notifyDownloadFailed());
+                    }}
+                  >
+                    Download
+                  </MenuItem>
+                ),
+                actionsMenuSourceUrl && (
+                  <MenuItem
+                    key="source"
+                    onClick={() => {
+                      window.open(
+                        actionsMenuSourceUrl,
+                        '_blank',
+                        'noopener,noreferrer',
+                      );
+                      handleActionsMenuClose();
+                    }}
+                  >
+                    <Box display="flex" alignItems="center" style={{ gap: 8 }}>
+                      <span>View in source</span>
+                      <OpenInNew fontSize="small" />
+                    </Box>
+                  </MenuItem>
+                ),
+              ]}
             </Menu>
           </CatalogFilterLayout.Content>
         </CatalogFilterLayout>

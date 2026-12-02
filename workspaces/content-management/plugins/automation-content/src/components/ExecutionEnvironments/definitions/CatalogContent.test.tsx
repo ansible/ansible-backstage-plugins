@@ -1,13 +1,21 @@
+import userEvent from '@testing-library/user-event';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { notificationStore } from '../../notifications/notificationStore';
 
-const mockNativeCatalogItemActions = jest.fn((_props: unknown) => null);
+const mockNativeCatalogItemActions = jest.fn(
+  (_props: unknown): React.ReactNode => null,
+);
 jest.mock('@ansible/portal-extension-host/alpha', () => ({
   ...jest.requireActual('@ansible/portal-extension-host/alpha'),
   NativeCatalogItemActions: (props: unknown) =>
     mockNativeCatalogItemActions(props),
+}));
+let mockDefinitionsPath = '/content/ee/definitions';
+jest.mock('@backstage/frontend-plugin-api', () => ({
+  ...jest.requireActual('@backstage/frontend-plugin-api'),
+  useRouteRef: () => () => mockDefinitionsPath,
 }));
 const mockNavigate = jest.fn();
 const mockUpdateFilters = jest.fn();
@@ -112,28 +120,24 @@ jest.mock('@backstage/core-components', () => ({
   ),
 }));
 
-jest.mock('@ansible/portal-plugin-sdk', () => ({
-  EntityLinkButton: ({
-    children,
-    linkPath,
-  }: PropsWithChildren<{ linkPath: string }>) => (
-    <a href={linkPath}>{children}</a>
-  ),
-}));
-
 import { EntityCatalogContent } from './CatalogContent';
+import { EEDefinitionsBoundary } from './EEDefinitionsBoundary';
 
 function renderCatalog() {
   return render(
     <MemoryRouter>
-      <EntityCatalogContent />
+      <EEDefinitionsBoundary>
+        <EntityCatalogContent />
+      </EEDefinitionsBoundary>
     </MemoryRouter>,
   );
 }
 
 describe('EntityCatalogContent', () => {
   beforeEach(() => {
+    mockNativeCatalogItemActions.mockImplementation(() => null);
     notificationStore.clearAll();
+    mockDefinitionsPath = '/content/ee/definitions';
     mockEntityList = makeEntityList();
     mockNavigate.mockReset();
     mockUpdateFilters.mockReset();
@@ -157,8 +161,8 @@ describe('EntityCatalogContent', () => {
     expect(
       screen.getByText('Execution Environments definition files (1)1'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'ee-saved' })).toHaveAttribute(
-      'href',
+    fireEvent.click(screen.getByRole('button', { name: 'ee-saved' }));
+    expect(mockNavigate).toHaveBeenCalledWith(
       '/content/ee/definitions/team-a/ee-saved',
     );
     expect(await screen.findByText('Team Name')).toBeInTheDocument();
@@ -213,6 +217,7 @@ describe('EntityCatalogContent', () => {
         'Component:team-a/ee-saved',
       ),
     );
+    expect(await screen.findByText('Download failed')).toBeVisible();
     expect(notificationStore.getNotifications()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -220,6 +225,44 @@ describe('EntityCatalogContent', () => {
           severity: 'error',
         }),
       ]),
+    );
+  });
+
+  it('links rows to the host-configured Definitions subpage', () => {
+    mockDefinitionsPath = '/custom/execution/saved';
+    renderCatalog();
+    fireEvent.click(screen.getByRole('button', { name: 'ee-saved' }));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/custom/execution/saved/team-a/ee-saved',
+    );
+  });
+
+  it('focuses and navigates the row menu with the keyboard', async () => {
+    const user = userEvent.setup();
+    mockNativeCatalogItemActions.mockImplementation(() => (
+      <fieldset>
+        <button role="menuitem">Contributed action</button>
+      </fieldset>
+    ));
+    renderCatalog();
+    screen.getByRole('button', { name: 'Actions' }).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('menuitem', { name: 'Contributed action' }),
+      ).toHaveFocus(),
+    );
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Download' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(
+      screen.getByRole('menuitem', { name: /View in source/ }),
+    ).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getByRole('menuitem', { name: 'Download' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Actions' })).toHaveFocus(),
     );
   });
 

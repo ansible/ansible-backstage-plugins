@@ -30,10 +30,18 @@ jest.mock('@backstage/plugin-permission-react', () => ({
   usePermission: jest.fn(() => ({ allowed: true, loading: false })),
 }));
 
+let mockDialogClose: () => void;
 jest.mock('./EEBuildDialog', () => ({
-  EEBuildDialog: ({ open }: { open: boolean }) => (
-    <div data-testid="build-dialog">{open ? 'open' : 'closed'}</div>
-  ),
+  EEBuildDialog: ({
+    open,
+    onClose,
+  }: {
+    open: boolean;
+    onClose: () => void;
+  }) => {
+    mockDialogClose = onClose;
+    return <div data-testid="build-dialog">{open ? 'open' : 'closed'}</div>;
+  },
 }));
 
 import { EEBuildEntryPage } from './EEBuildEntryPage';
@@ -241,6 +249,17 @@ describe('EEBuildEntryPage', () => {
     await act(async () => {
       rejectCredentials(new Error('authentication failed'));
     });
+    expect(screen.getByTestId('location')).toHaveTextContent('/outside');
+  });
+  it('ignores a late successful dialog close after leaving the workflow', async () => {
+    mockGetEntityByRef.mockResolvedValue(selectedEntity);
+    renderBuildEntry();
+    await waitFor(() =>
+      expect(screen.getByTestId('build-dialog')).toHaveTextContent('open'),
+    );
+    const completeBuild = mockDialogClose;
+    fireEvent.click(screen.getByRole('button', { name: 'Leave build' }));
+    await act(async () => completeBuild());
     expect(screen.getByTestId('location')).toHaveTextContent('/outside');
   });
 });

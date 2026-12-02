@@ -202,6 +202,20 @@ describe('entity workflow contracts', () => {
       ),
     ).toEqual([]);
   });
+  it('does not let a foreign or malformed descriptor suppress the valid owner', () => {
+    expect(
+      collectEntityWorkflows([workflow, { ...workflow, ownerPlugin: 'other' }]),
+    ).toEqual([workflow]);
+    expect(
+      collectEntityWorkflows([
+        workflow,
+        {
+          ...workflow,
+          routeRef: undefined,
+        } as unknown as EntityWorkflowDescriptor,
+      ]),
+    ).toEqual([workflow]);
+  });
   it.each([
     'https://evil.example/',
     '//evil.example',
