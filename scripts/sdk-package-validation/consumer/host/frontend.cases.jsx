@@ -8,6 +8,8 @@ import {
   createPermission,
 } from '@backstage/plugin-permission-common';
 import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
+import scaffolderPlugin from '@backstage/plugin-scaffolder/alpha';
+import portalScaffolderModule from '@ansible/portal-scaffolder-module';
 import {
   CONTENT_TYPES,
   portalOperationsApiRef,
@@ -94,14 +96,20 @@ function fieldContributor(id) {
   return { plugin, loader, component, validation };
 }
 
-async function renderWizard(contributors, authorize = AuthorizeResult.ALLOW) {
+async function renderWizard(
+  contributors,
+  authorize = AuthorizeResult.ALLOW,
+  useWrapper = false,
+) {
   await renderTestApp({
     features: [
       createFrontendPlugin({
         pluginId: 'portal',
         extensions: [createPortalContributionProvider()],
       }),
-      createPortalScaffolderPlugin(),
+      ...(useWrapper
+        ? [createPortalScaffolderPlugin()]
+        : [scaffolderPlugin, portalScaffolderModule]),
       ...contributors.map(({ plugin }) => plugin),
     ],
     initialRouteEntries: ['/external-create/templates/default/example'],
@@ -142,20 +150,23 @@ async function renderWizard(contributors, authorize = AuthorizeResult.ALLOW) {
   });
 }
 
-test('renders and validates a contributed field on the configured route', async () => {
-  const field = fieldContributor('external');
-  await renderWizard([field]);
-  await screen.findByText('External field widget', {}, { timeout: 5000 });
-  expect(field.loader).toHaveBeenCalledTimes(1);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
-  await waitFor(() =>
-    expect(field.validation).toHaveBeenCalledWith(
-      'example',
-      expect.anything(),
-      expect.anything(),
-    ),
-  );
-});
+test.each([false, true])(
+  'renders and validates a contributed field on the configured route (wrapper=%s)',
+  async useWrapper => {
+    const field = fieldContributor('external');
+    await renderWizard([field], AuthorizeResult.ALLOW, useWrapper);
+    await screen.findByText('External field widget', {}, { timeout: 5000 });
+    expect(field.loader).toHaveBeenCalledTimes(1);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    await waitFor(() =>
+      expect(field.validation).toHaveBeenCalledWith(
+        'example',
+        expect.anything(),
+        expect.anything(),
+      ),
+    );
+  },
+);
 
 test('detects an absent field instead of treating the fallback as the widget', async () => {
   await renderWizard([]);

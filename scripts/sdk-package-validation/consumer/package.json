@@ -34,6 +34,8 @@
     "@backstage/frontend-plugin-api": "0.18.0",
     "@backstage/core-app-api": "1.20.4",
     "@backstage/plugin-app-react": "0.2.6",
-    "semver": "7.7.2"
+    "semver": "7.7.2",
+    "@backstage/plugin-catalog-common": "1.1.10",
+    "@backstage/ui": "0.17.1"
   }
 }

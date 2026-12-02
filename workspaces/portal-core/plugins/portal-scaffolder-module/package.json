@@ -1,7 +1,6 @@
 {
   "name": "@ansible/portal-scaffolder-module",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.1.0-alpha.2",
   "description": "Native Scaffolder field validation and header actions for Portal hosts",
   "license": "Apache-2.0",
   "main": "src/index.ts",
@@ -12,7 +11,8 @@
   },
   "publishConfig": {
     "main": "dist/index.esm.js",
-    "types": "dist/index.d.ts"
+    "types": "dist/index.d.ts",
+    "access": "public"
   },
   "backstage": {
     "role": "frontend-plugin-module",
@@ -63,5 +63,10 @@
   },
   "files": [
     "dist"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ansible/ansible-backstage-plugins.git",
+    "directory": "workspaces/portal-core/plugins/portal-scaffolder-module"
+  }
 }

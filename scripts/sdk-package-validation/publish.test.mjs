@@ -33,7 +33,11 @@ const oidc = {
   ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'test-context',
 };
 
-function releaseFixture(t, ref = 'refs/heads/main') {
+function releaseFixture(
+  t,
+  ref = 'refs/heads/main',
+  names = ['example', 'common'],
+) {
   const root = mkdtempSync(join(tmpdir(), 'sdk-publish-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const scripts = join(root, 'scripts/sdk-package-validation');
@@ -59,7 +63,7 @@ function releaseFixture(t, ref = 'refs/heads/main') {
   const index = [];
   const paths = [];
   // Deliberately list the consumer first so sorting bugs cannot pass by accident.
-  for (const name of ['example', 'common']) {
+  for (const name of names) {
     const path = `workspaces/portal-core/plugins/${name}`;
     paths.push(path);
     mkdirSync(join(root, path), { recursive: true });
@@ -76,7 +80,7 @@ function releaseFixture(t, ref = 'refs/heads/main') {
       },
       main: 'index.js',
       types: 'index.d.ts',
-      ...(name === 'example'
+      ...(name !== 'common'
         ? { dependencies: { '@ansible/common': version } }
         : {}),
     };
@@ -191,16 +195,35 @@ function releaseFixture(t, ref = 'refs/heads/main') {
     preload,
     String.raw`
     import assert from 'node:assert/strict';
-    import { appendFileSync } from 'node:fs';
+    import { appendFileSync, readFileSync } from 'node:fs';
+    import { createHash } from 'node:crypto';
+    import { join } from 'node:path';
     if (process.env.TEST_CLOCK_BEFORE) Date.now = () => Date.parse(process.env.TEST_CLOCK_BEFORE);
+    let pendingReads = 0;
+    if (process.env.REGISTRY_CASE?.startsWith('pending')) {
+      globalThis.setTimeout = callback => { queueMicrotask(callback); return 0; };
+    }
     globalThis.fetch = async url => {
       assert(url.startsWith('https://registry.npmjs.org/'));
-      const name = decodeURIComponent(new URL(url).pathname.slice(1));
+      const path = decodeURIComponent(new URL(url).pathname.slice(1));
+      const versionUrl = path.endsWith('/' + process.env.SDK_RELEASE_VERSION);
+      const name = versionUrl ? path.slice(0, -process.env.SDK_RELEASE_VERSION.length - 1) : path;
+      if (versionUrl) {
+        appendFileSync(process.env.PUBLISH_EVENTS, JSON.stringify({ kind: 'verify', name }) + '\n');
+        if (process.env.REGISTRY_CASE === 'pending-forever' ||
+            (process.env.REGISTRY_CASE === 'pending' && ++pendingReads <= 3)) {
+          return new Response('{}', { status: process.env.REGISTRY_CASE === 'pending-forever' ? 404 : [404, 429, 503][pendingReads - 1] });
+        }
+        const archive = join(process.env.SDK_VALIDATION_DIR, 'artifacts', name.split('/')[1] + '.tgz');
+        const integrity = 'sha512-' + createHash('sha512').update(readFileSync(archive)).digest('base64');
+        return new Response(JSON.stringify({ name, version: process.env.SDK_RELEASE_VERSION, dist: { integrity: ['tampered', 'bootstrap-tampered'].includes(process.env.REGISTRY_CASE) ? 'bad' : integrity } }));
+      }
       appendFileSync(process.env.PUBLISH_EVENTS, JSON.stringify({ kind: 'precheck', name, url }) + '\n');
       const failing = name === '@ansible/example';
-      const exists = failing && process.env.REGISTRY_CASE === 'existing';
+      const bootstrap = name === '@ansible/portal-scaffolder-module' && ['bootstrap', 'bootstrap-tampered', 'bootstrap-wrong-tag'].includes(process.env.REGISTRY_CASE);
+      const exists = (failing && process.env.REGISTRY_CASE === 'existing') || bootstrap;
       if (failing && process.env.TEST_CLOCK_AFTER_PREFLIGHT) Date.now = () => Date.parse(process.env.TEST_CLOCK_AFTER_PREFLIGHT);
-      return new Response(JSON.stringify({ versions: exists ? { [process.env.SDK_RELEASE_VERSION]: {} } : {} }), {
+      return new Response(JSON.stringify({ versions: exists ? { [process.env.SDK_RELEASE_VERSION]: {} } : {}, 'dist-tags': { next: process.env.REGISTRY_CASE === 'bootstrap-wrong-tag' ? 'old' : process.env.SDK_RELEASE_VERSION } }), {
         status: failing && process.env.REGISTRY_CASE === 'missing' ? 404 : 200,
       });
     };
@@ -212,6 +235,8 @@ function releaseFixture(t, ref = 'refs/heads/main') {
     join(bin, 'npm'),
     String.raw`#!${process.execPath}
     const { appendFileSync } = require('node:fs');
+    if (process.env.REGISTRY_CASE === 'publish-failure' && process.argv[2] === 'publish') process.exit(1);
+    require('node:assert/strict').equal(process.argv[2], 'publish', 'Only next-tag publication is permitted');
     appendFileSync(process.env.PUBLISH_EVENTS, JSON.stringify({ kind: 'publish', args: process.argv.slice(2) }) + '\n');
   `,
     { mode: 0o755 },
@@ -355,8 +380,26 @@ test('checks the entire registry set before publishing exact archives in depende
         '--ignore-scripts',
       ],
     })),
+    ...['example', 'common'].map(name => ({
+      kind: 'verify',
+      name: `@ansible/${name}`,
+    })),
   ]);
 });
+
+for (const scenario of ['publish-failure', 'tampered']) {
+  test(`fails closed on ${scenario} during publication`, t => {
+    const { run } = releaseFixture(t);
+    const result = run(['--publish'], { ...oidc, REGISTRY_CASE: scenario });
+    assert.notEqual(result.status, 0);
+    for (const event of result.events.filter(
+      event => event.kind === 'publish',
+    )) {
+      assert.equal(event.args[event.args.indexOf('--tag') + 1], 'next');
+      assert.equal(event.args.includes('latest'), false);
+    }
+  });
+}
 
 test('publisher rechecks accepted findings and expiry after registry preflight', t => {
   const { directory, run } = releaseFixture(t);
@@ -472,3 +515,66 @@ test('rejects unapproved branch and tag refs before registry access', t => {
     assert.deepEqual(result.events, []);
   }
 });
+
+for (const scenario of [
+  'bootstrap',
+  'bootstrap-tampered',
+  'bootstrap-wrong-tag',
+]) {
+  test(`explicit Scaffolder bootstrap selection: ${scenario}`, t => {
+    const { run } = releaseFixture(t, 'refs/heads/main', [
+      'portal-scaffolder-module',
+      'common',
+    ]);
+    const result = run(['--publish'], {
+      ...oidc,
+      SDK_USE_BOOTSTRAPPED_SCAFFOLDER: 'true',
+      REGISTRY_CASE: scenario,
+    });
+    assert.equal(result.status === 0, scenario === 'bootstrap', result.stderr);
+    const uploads = result.events.filter(event => event.kind === 'publish');
+    assert.equal(uploads.length, scenario === 'bootstrap' ? 1 : 0);
+    if (uploads.length) assert.match(uploads[0].args[1], /common\.tgz$/);
+  });
+}
+
+test('Scaffolder bootstrap requires explicit selection and never waives other collisions', t => {
+  const { run } = releaseFixture(t, 'refs/heads/main', [
+    'portal-scaffolder-module',
+    'common',
+  ]);
+  assert.match(
+    run(['--publish'], { ...oidc, REGISTRY_CASE: 'bootstrap' }).stderr,
+    /already exists/,
+  );
+  const ordinary = releaseFixture(t);
+  const result = ordinary.run(['--publish'], {
+    ...oidc,
+    REGISTRY_CASE: 'existing',
+    SDK_USE_BOOTSTRAPPED_SCAFFOLDER: 'true',
+  });
+  assert.match(result.stderr, /already exists/);
+  assert.equal(
+    result.events.some(event => event.kind === 'publish'),
+    false,
+  );
+});
+
+for (const scenario of ['pending', 'pending-forever']) {
+  test(`registry processing visibility is bounded: ${scenario}`, t => {
+    const { run } = releaseFixture(t);
+    const result = run(['--publish'], { ...oidc, REGISTRY_CASE: scenario });
+    assert.equal(result.status === 0, scenario === 'pending', result.stderr);
+    assert.equal(
+      result.events.filter(event => event.kind === 'publish').length,
+      2,
+    );
+    if (scenario === 'pending-forever') {
+      assert.match(result.stderr, /did not become available/);
+      assert.equal(
+        result.events.filter(event => event.kind === 'verify').length,
+        30,
+      );
+    }
+  });
+}

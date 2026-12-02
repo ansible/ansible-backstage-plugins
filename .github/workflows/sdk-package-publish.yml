@@ -12,6 +12,11 @@ on:
         required: false
         type: boolean
         default: false
+      use_bootstrapped_scaffolder:
+        description: 'Accept only an exact reviewed portal-scaffolder-module archive already published interactively at this version'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -113,6 +118,7 @@ jobs:
       attestations: write
     env:
       SDK_RELEASE_VERSION: ${{ inputs.version }}
+      SDK_USE_BOOTSTRAPPED_SCAFFOLDER: ${{ inputs.use_bootstrapped_scaffolder }}
     steps:
       - name: Isolate publication configuration
         run: |

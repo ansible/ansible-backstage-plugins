@@ -2,7 +2,7 @@
 
 ## Release boundary
 
-`sdk-package-publish.yml` publishes the ten SDK, host and frontend authentication
+`sdk-package-publish.yml` publishes the eleven SDK, host and frontend authentication
 packages in `packages.json` directly from this repository. Feature plugins and
 dynamic OCI artifacts are outside this workflow. Every package in a release uses
 the same explicit `0.y.z-alpha.N` version and the npm `next` distribution tag.
@@ -36,7 +36,7 @@ unclassifiable locations also block release.
 
 - **SAST:** Reuse completed CodeQL analyses for the exact release commit and
   selected branch ref, with both JavaScript/TypeScript and Actions coverage.
-  `security-scope.mjs` defines the reviewed boundary from the ten package roots
+  `security-scope.mjs` defines the reviewed boundary from the eleven package roots
   in `packages.json`, the SDK validation/publishing workflows and scripts, local
   actions, and shared build inputs. Repository source paths found in the exact
   hashed archives' source maps extend the boundary to bundled code from elsewhere
@@ -117,9 +117,12 @@ not establish that the installed version is unaffected.
 Exceptions expire at 00:00 UTC on the stated date and cannot last more than 30
 days. There is no automatic renewal. Changes to the consumer lockfile, advisory
 severity or affected versions require a new review. Remove unused exceptions
-when fixes make them unnecessary. The currently proposed preview decisions
-expire on 27 December 2026 and explicitly accept inherited risks, including two
-High-severity findings. They are not a production-readiness or security approval.
+when fixes make them unnecessary. The alpha.2 proposal contains 34 explicit
+decisions: the original 13 plus 21 additional advisories affecting React Router
+and tar. All expire on 27 December 2026, including 21 High-severity findings
+across the complete set. The original decisions and their expiry dates have not
+been extended. These are risk acceptances, not vulnerability fixes,
+production-readiness claims or security approval.
 
 The read-only build assesses the complete report and records a digest of the
 committed exception policy. The protected publisher independently repeats the
@@ -141,13 +144,47 @@ Affected manual SSR/hydration flows and security-sensitive use of inherited FTP,
 file-parser or UUID buffer APIs are outside this preview's validated usage.
 Consumers must assess these limitations against their own host configuration.
 
+### Additional alpha.2 risk decisions
+
+The 21 additional exceptions are proposed for release-maintainer review. Each
+entry records an advisory, exact affected versions, severity, owner, rationale,
+upstream evidence and expiry. The exceptions cover only the audited consumer
+lockfile identified by `consumerLockSha256` in `audit-exceptions.json`.
+
+- **React Router:** two advisories cover redirect destination normalization and
+  excessive CPU consumption in route matching. The latter also affects
+  Declarative browser routing; absence of server-side rendering does not prove
+  non-applicability. The affected installed versions are 6.30.4 and 6.30.6.
+  Published fixes start at 7.18.3, so retain the supported host baseline while
+  seeking a maintained Router 6 backport. Validate untrusted navigation
+  destinations and assess exposure in each host. These restrictions do not
+  patch the router or establish that every consumer is unaffected.
+- **tar:** nineteen advisories affect the installed 7.5.24 through native-build
+  tooling pulled in by the RHDH header's unused search/TechDocs backend
+  dependencies. Risks include extraction escapes, metadata forgery, crashes and
+  resource exhaustion. A temporary consumer test of the dependency cleanup in
+  [RHDH header PR #5642](https://github.com/redhat-developer/rhdh-plugins/pull/5642)
+  removed these nineteen production findings without changing the host baseline.
+  That experiment is not a shipped fix. Prefer the reviewed upstream package
+  release once available. Fixing all nineteen with tar itself requires at least
+  8.0.2, whose stream API is incompatible with the current extraction callers.
+  Do not force that major upgrade or treat transitive archive processing as safe
+  for untrusted input. Disabled scripts in the validation install do not protect
+  other consumers that enable native builds.
+
+The proposal pins the freshly audited local alpha.2 consumer graph. Before
+publication, verify the actual CI graph against it. A different CI lockfile must
+fail the gate until its differences and findings are reviewed; do not replace
+the digest merely to make the job pass. Fresh exact-commit SAST, retained audit
+evidence, SBOMs, provenance and independent environment approval remain required.
+
 ## Prerequisites
 
 - Maintainers have approved the package scope, public APIs, compatibility baseline,
   dependency/license/security checks, any dependency exceptions and preview release. The workflow's tests,
   SBOMs and attestations do not constitute security approval or live RHDH testing.
 - A reviewed release commit on `main` or the selected `release-*` branch sets
-  all ten candidate versions to the same preview version, removes `private: true`
+  all eleven candidate versions to the same preview version, removes `private: true`
   and sets `publishConfig.access: public`, and
   updates the lockfile. Internal dependencies resolve to the matching candidates.
   Yarn normalizes `private: false` by omitting the field. Both public forms are
@@ -296,3 +333,51 @@ node --test scripts/sdk-package-validation/*.test.mjs
 The guard tests cover release metadata, dependency ordering, changed archive and
 SBOM bytes, source revision mismatches and refusal to publish outside GitHub OIDC.
 Only an approved live workflow run can validate the actual npm trust relationships.
+
+## Preparing 0.1.0-alpha.2
+
+This preview adds `@ansible/portal-scaffolder-module` to the coordinated release.
+It is an optional host integration for the stock Scaffolder, not a dependency
+required by contributor plugins. Hosts may import its default module or call
+`createPortalScaffolderModule()` from `@ansible/portal-extension-host/alpha`.
+Install only one form-fields API override. The module's Add template action
+remains opt-in as described in its README. Feature packages, including the
+AAP Sync Now contributor, remain outside the npm release allowlist.
+
+The release advances `next` only. Existing packages retain their current `latest`
+tag. The new module needs a separately approved first publication followed by
+trusted-publisher configuration. npm assigned both `latest` and `next` during
+the original first-publication bootstrap, so confirm the new module's initial
+tag behavior before proceeding. Do not change existing packages' tags as part
+of that bootstrap. For the first alpha.2 publication, use the protected bootstrap workflow to obtain
+all reviewed archives, then publish only the module's exact archive interactively.
+Configure its trusted publisher before dispatching the same reviewed release with
+`use_bootstrapped_scaffolder: true`. The publisher verifies that the registry
+version and SHA-512 integrity match its approved module archive and that `next`
+points to that version before skipping only that upload. All other version
+collisions still stop publication. Keep this option false for subsequent releases.
+The skipped first publication has GitHub artifact attestations, but does not gain
+npm OIDC provenance by being included in the later run. Wait until the entire
+coordinated release is verified before recommending installation: the module
+requires the matching SDK packages, which are published by the automated run.
+
+Migration from alpha.1:
+
+- Replace `fetchContentSyncStatus(fetchApi, baseUrl)` with
+  `fetchCatalogContentSyncStatus(baseUrl, fetchApi)`. The new helper returns
+  parsed `CatalogContentSyncStatusResponse | null` instead of a raw `Response`.
+  Remove calls to `clearContentSyncStatusRouteCache`.
+- Portal Core no longer supplies the Scaffolder field-validation API override.
+  Hosts adopting Portal validation explicitly install `portal-scaffolder-module`
+  with the stock Scaffolder, or use the SDK factory. Hosts with their own override
+  must reconcile the implementations before opting in.
+- The default Portal landing path is `/create`. Review host navigation and route
+  bindings against the installed pages.
+
+The existing audit exceptions are bound to a specific consumer lockfile. Rebuild
+and audit the eleven-package consumer and review any changed dependency graph
+before updating that binding. The existing exception expiry is unchanged.
+Publication verifies the complete registry archive set against the approved
+SHA-512 digests. If any upload or verification fails, inspect the registry and
+retain the run evidence before planning recovery; do not blindly rerun a partial
+release.

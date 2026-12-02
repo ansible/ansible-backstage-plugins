@@ -8,5 +8,6 @@
   "workspaces/portal-core/plugins/portal-rhdh",
   "workspaces/portal-core/plugins/portal-operations-backend",
   "workspaces/portal-core/plugins/portal-health-backend",
-  "workspaces/aap/plugins/aap-app-auth"
+  "workspaces/aap/plugins/aap-app-auth",
+  "workspaces/portal-core/plugins/portal-scaffolder-module"
 ]

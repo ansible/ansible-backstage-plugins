@@ -10,6 +10,8 @@ where versioned packages apply.
 
 ### Added
 
+- **SDK alpha.2 release preparation** includes the optional `@ansible/portal-scaffolder-module` in the coordinated eleven-package preview. Hosts can install its native Scaffolder validation module directly, while contributor plugins continue using shared SDK contracts. Releases advance `next` only. The publisher verifies registry archive integrity and supports explicitly accepting the new module's exact reviewed first-publication archive without republishing it. See the [release procedure](scripts/sdk-package-validation/PUBLISHING.md#preparing-010-alpha2) for bootstrap and alpha.1 migration requirements.
+
 - **Backend SDK catalog provider contributions** add a dependency-injected
   provider registry and generic entity mutation contracts. Providers retain
   domain validation, catalog connectivity and durable locks. Consumers retain

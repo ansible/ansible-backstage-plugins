@@ -21,6 +21,11 @@ const directory = resolve(process.env.SDK_VALIDATION_DIR);
 const version = process.env.SDK_RELEASE_VERSION;
 const ref = validateReleaseRef(process.env.GITHUB_REF);
 const execute = process.argv.includes('--publish');
+const useBootstrappedScaffolder = process.env.SDK_USE_BOOTSTRAPPED_SCAFFOLDER;
+assert(
+  [undefined, 'false', 'true'].includes(useBootstrappedScaffolder),
+  'Invalid bootstrapped Scaffolder selection',
+);
 assert(
   process.argv.slice(2).every(arg => arg === '--publish'),
   'Unknown argument',
@@ -101,6 +106,44 @@ verifySecurityEvidence(directory, report, ref);
 const ordered = publicationOrder(manifests);
 console.log(`Verified ${ordered.length} archives for ${version} under next`);
 
+let verificationDeadline;
+// npm may acknowledge an upload before its public metadata becomes available.
+async function verifyPublished(candidate) {
+  verificationDeadline ??= Date.now() + 10 * 60 * 1000;
+  const expected = `sha512-${createHash('sha512')
+    .update(readFileSync(verifyArchiveDigest(directory, candidate)))
+    .digest('base64')}`;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    assert(
+      Date.now() < verificationDeadline,
+      'Registry verification deadline exceeded',
+    );
+    const response = await fetch(
+      `${registry}${encodeURIComponent(candidate.name)}/${version}`,
+      { cache: 'no-store', signal: AbortSignal.timeout(30000) },
+    );
+    if (response.status === 200) {
+      const metadata = await response.json();
+      assert.equal(metadata.name, candidate.name);
+      assert.equal(metadata.version, version);
+      assert.equal(
+        metadata.dist?.integrity,
+        expected,
+        'Registry integrity mismatch',
+      );
+      return;
+    }
+    assert(
+      response.status === 404 ||
+        response.status === 429 ||
+        response.status >= 500,
+      `Registry verification failed: HTTP ${response.status}`,
+    );
+    if (attempt < 29) await new Promise(resolve => setTimeout(resolve, 20000));
+  }
+  assert.fail(`${candidate.name}: published version did not become available`);
+}
+
 if (execute) {
   assert.equal(process.env.GITHUB_ACTIONS, 'true');
   assert.equal(process.env.GITHUB_EVENT_NAME, 'workflow_dispatch');
@@ -117,6 +160,7 @@ if (execute) {
       'Static npm authentication or provenance override is forbidden',
     );
   }
+  const bootstrapped = new Set();
   // Verify every name is already bootstrapped before making the first registry write.
   for (const manifest of ordered) {
     const response = await fetch(
@@ -128,12 +172,32 @@ if (execute) {
       `${manifest.name}: package must already exist with its trusted publisher configured`,
     );
     const metadata = await response.json();
+    if (
+      metadata.versions?.[version] &&
+      useBootstrappedScaffolder === 'true' &&
+      manifest.name === '@ansible/portal-scaffolder-module'
+    ) {
+      await verifyPublished(
+        report.packages.find(p => p.name === manifest.name),
+      );
+      assert.equal(
+        metadata['dist-tags']?.next,
+        version,
+        'Bootstrap next tag mismatch',
+      );
+      bootstrapped.add(manifest.name);
+      console.log(
+        `Verified interactive bootstrap for ${manifest.name}@${version}; skipping upload (no npm OIDC provenance for this first publication)`,
+      );
+      continue;
+    }
     assert(
       !metadata.versions?.[version],
       `${manifest.name}@${version} already exists. Review any partial release before retrying.`,
     );
   }
   for (const manifest of ordered) {
+    if (bootstrapped.has(manifest.name)) continue;
     // Approval and registry preflight can cross an exception's expiry time.
     verifySecurityEvidence(directory, report, ref);
     const archive = verifyArchiveDigest(
@@ -157,4 +221,6 @@ if (execute) {
       { stdio: 'inherit' },
     );
   }
+  // Verify the complete release against the exact approved archives.
+  for (const candidate of report.packages) await verifyPublished(candidate);
 }
