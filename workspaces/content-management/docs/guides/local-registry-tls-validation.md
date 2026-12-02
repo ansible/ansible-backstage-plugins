@@ -424,27 +424,37 @@ Open:
 http://localhost:3000/content/ee/images
 ```
 
-Sign in with the appropriate credentials
+Sign in with an account allowed to view execution environments and use
+`ansible.content.sync`. Manual synchronization must also be enabled for the
+deployment (`automationContent.manualSync.enabled`).
 
-1. On the content overview, find the **Execution environments** card.
-   If you opened an image's detail view, use the **Execution environments**
-   breadcrumb to return to the overview.
-2. Click **Refresh** in the card's upper-right corner. The button changes to
-   **Refreshing…** while the backend synchronizes all configured registries.
-3. Read the **Content refreshed** notification. It lists each registry's
-   discovered-artifact count or failure cause. It disappears after a few seconds.
-4. Inspect the **Registries** card below the execution-environment list. Its
-   **Last reconciled** timestamps and **last attempt failed** indicators update.
-5. Confirm that content from `lab-tls` appears and `lab-no-ca` fails certificate
-   verification. `quay-public` should also discover content when the public
-   registry is reachable. The notification is a warning when any registry fails;
-   that is expected because `lab-no-ca` is deliberately untrusted.
+1. On the native **Execution Environments → Images** page, click
+   **Sync registries** in the header.
+2. In **Sync sources**, select `lab-tls`, `lab-no-ca`, and `quay-public`.
+   Use **Select all** only if you intend to synchronize every listed registry.
+   No registries are selected when the dialog opens.
+3. Click **Sync selected**. The dialog shows **Request in progress** while
+   separate synchronization requests run for the selected registries. It does
+   not synchronize unselected registries.
+4. Read the per-registry result messages. A successful selection closes the
+   dialog and shows a success notification. If a registry fails, the dialog
+   stays open with failed registries selected for retry. For this test,
+   `lab-no-ca: Sync failed` and the **Registry sync failed** notification are
+   expected because `lab-no-ca` is deliberately untrusted. Do not retry it
+   without first correcting its trust configuration.
+5. The Images inventory reloads after the requests settle. Use the registry
+   filter to confirm that `lab-tls` content appears. `quay-public` should also
+   discover content when the public registry is reachable. Inspect backend logs
+   to confirm that `lab-no-ca` failed certificate verification, rather than
+   assuming that any sync failure proves TLS verification is working.
 
-This UI's **Refresh** invokes the global `/sync` endpoint. There are no
-per-registry sync buttons in this build. Use the API commands below when you
-want to run and inspect each registry independently. Detailed certificate
-failures appear in the refresh notification, sync response, and backend logs;
-the registry card shows a fixed failure summary.
+The native dialog calls `POST /registries/<name>/sync?wait=true` under the
+`/api/automation-content` backend for each selected registry. It does not use
+the global `/sync` endpoint. The UI reports registry-specific success or
+failure, but does not expose detailed certificate errors. Use the API commands
+below for complete per-registry responses and status, and backend logs for the
+TLS failure details. If the UI reports an unknown outcome or an audit
+confirmation failure, reload the results before retrying.
 
 ### API alternative
 
@@ -452,6 +462,7 @@ For a scripted check, copy the `Authorization: Bearer ...` value from any
 successful content API request in DevTools (Network tab). The following block
 prompts for the token without echoing it or placing its value in shell history.
 It saves the complete JSON body from each registry sync in `$LAB/evidence/`.
+The `wait=true` query waits for the result instead of only scheduling a refresh.
 
 ```bash
 export LAB="$HOME/tls-validation"
@@ -468,7 +479,7 @@ export LAB="$HOME/tls-validation"
     http_status="$(curl -q --noproxy '*' --fail-with-body --silent --show-error \
       --connect-timeout 5 --max-time 300 \
       -H "Authorization: Bearer $TOKEN" -X POST \
-      "$API/registries/$registry/sync" \
+      "$API/registries/$registry/sync?wait=true" \
       -o "$response" -w '%{http_code}')"
     if [ "$http_status" != 202 ]; then
       printf 'FAIL: %s returned HTTP %s instead of 202.\n' "$registry" "$http_status" >&2
@@ -483,9 +494,9 @@ export LAB="$HOME/tls-validation"
     jq -e '.status == "completed" and .discovered > 0' \
       "$LAB/evidence/$registry-sync.json"
   done
-  printf '\nChecking certificate rejection for lab-no-ca:\n'
+  printf '\nChecking failed sync for lab-no-ca:\n'
   jq -e '.status == "failed" and
-    (.error | type == "string" and test("certificate|verify|self.signed|issuer"; "i"))' \
+    (.error | type == "string" and length > 0)' \
     "$LAB/evidence/lab-no-ca-sync.json"
 
   curl -q --noproxy '*' --fail --silent --show-error --max-time 10 \
@@ -496,8 +507,10 @@ export LAB="$HOME/tls-validation"
 
 Expect full responses for all three registries, followed by `true` for each
 assertion. The block stops on an HTTP error, missing content, wrong registry
-list, or a failure unrelated to certificate verification. The token is scoped
-to the subshell and no authorization headers are written to the evidence files.
+list, or an unexpected synchronization result. A failed API response alone does
+not establish a certificate error. Confirm the TLS cause for `lab-no-ca` in the
+backend logs. The token is scoped to the subshell and no authorization headers
+are written to the evidence files.
 
 Tokens expire after roughly an hour; copy a fresh one if calls start returning 401.
 
