@@ -9,8 +9,12 @@ import {
 } from '@backstage/frontend-plugin-api';
 import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/alpha';
 import { usePermission } from '@backstage/plugin-permission-react';
-import Button from '@mui/material/Button';
-import { Link, useMatch, useResolvedPath } from 'react-router-dom';
+import { ButtonLink } from '@backstage/ui';
+import {
+  useLinkClickHandler,
+  useMatch,
+  useResolvedPath,
+} from 'react-router-dom';
 
 const catalogImportRouteRef = createExternalRouteRef({
   defaultTarget: 'catalog-import.importPage',
@@ -32,6 +36,7 @@ export function RegisterExistingComponent() {
   const templatesMatch = useMatch(pathname);
 
   const importRoute = useRouteRef(catalogImportRouteRef);
+  const onImportClick = useLinkClickHandler<Element>(importRoute?.() ?? '');
   const { allowed, loading } = usePermission({
     permission: catalogEntityCreatePermission,
   });
@@ -48,13 +53,21 @@ export function RegisterExistingComponent() {
   }
 
   return (
-    <Button
-      component={Link}
-      to={importRoute()}
-      variant="outlined"
-      color="primary"
+    <ButtonLink
+      href={importRoute()}
+      onClick={onImportClick}
+      variant="secondary"
+      size="small"
+      style={{
+        height: 36,
+        padding: '4px 12px',
+        border: '1px solid currentColor',
+        borderRadius: 9999,
+        boxSizing: 'border-box',
+        color: 'var(--bui-bg-solid)',
+      }}
     >
       {t('addTemplate')}
-    </Button>
+    </ButtonLink>
   );
 }

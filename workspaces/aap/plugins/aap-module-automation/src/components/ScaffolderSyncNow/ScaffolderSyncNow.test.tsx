@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom';
+import userEvent from '@testing-library/user-event';
 import { notificationStore } from '@ansible/portal-plugin-sdk';
 import {
   discoveryApiRef,
@@ -199,12 +200,12 @@ it.each([
     confirmJobSync();
 
     await act(async () => jest.advanceTimersByTimeAsync(3000));
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByText('Sync completed')).not.toBeInTheDocument();
 
     lastSync = completedSync;
     await act(async () => jest.advanceTimersByTimeAsync(4500));
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
     expect(screen.getAllByText('Sync completed')).toHaveLength(1);
     expect(
       screen.getByText('Job Templates synced successfully.'),
@@ -274,11 +275,11 @@ it('reenables Sync Now after an existing sync ends, even if a refresh fails', as
   await act(async () => {});
 
   const button = screen.getByRole('button', { name: 'Sync Now' });
-  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('aria-disabled', 'true');
   await act(async () => jest.advanceTimersByTimeAsync(1500));
-  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('aria-disabled', 'true');
   await act(async () => jest.advanceTimersByTimeAsync(1500));
-  expect(button).toBeEnabled();
+  expect(button).not.toHaveAttribute('aria-disabled', 'true');
 
   await act(async () => jest.advanceTimersByTimeAsync(4500));
   expect(fetch.mock.calls.map(([url]) => url)).toEqual([
@@ -325,7 +326,7 @@ it.each(['unreadable', 'stalled'])(
     await act(async () => jest.advanceTimersByTimeAsync(13_000));
 
     expect(post).toHaveBeenCalledWith(new Error('Failed to start sync (403)'));
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
       statusUrl,
       statusUrl,
@@ -376,7 +377,7 @@ it.each(['request', 'body'])(
     await act(async () => jest.advanceTimersByTimeAsync(9999));
     expect(starts().map(([url]) => url)).toEqual([jobsUrl]);
     expect(post).not.toHaveBeenCalled();
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
 
     await act(async () => jest.advanceTimersByTimeAsync(1));
     expect(starts().map(([url]) => url)).toEqual([jobsUrl, orgsUrl]);
@@ -387,12 +388,12 @@ it.each(['request', 'body'])(
 
     await act(async () => jest.advanceTimersByTimeAsync(1500));
     expect(status).toHaveBeenCalledTimes(5);
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     await act(async () => jest.advanceTimersByTimeAsync(1500));
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
 
     await act(async () => jest.advanceTimersByTimeAsync(6000));
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
     expect(post.mock.calls.map(([error]) => error.message)).toEqual([
       'Timed out starting jobTemplates sync. Checking whether it started.',
       'jobTemplates sync failed',
@@ -442,14 +443,14 @@ it.each([
   confirmJobSync();
   await act(async () => jest.advanceTimersByTimeAsync(1500));
 
-  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('aria-disabled', 'true');
   expect(status).toHaveBeenCalledTimes(4);
   expect(post.mock.calls.map(([error]) => error.message)).toEqual([
     'Could not confirm whether jobTemplates sync started. Checking sync status.',
   ]);
 
   await act(async () => jest.advanceTimersByTimeAsync(3000));
-  expect(button).toBeEnabled();
+  expect(button).not.toHaveAttribute('aria-disabled', 'true');
   expect(post).toHaveBeenCalledTimes(1);
   expect(fetch.mock.calls.filter(([url]) => url === jobsUrl)).toHaveLength(1);
 });
@@ -475,10 +476,10 @@ it('releases the button when continued recovery cannot confirm an accepted sync'
   fireEvent.click(button);
   confirmJobSync();
   await act(async () => jest.advanceTimersByTimeAsync(1500));
-  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('aria-disabled', 'true');
 
   await act(async () => jest.advanceTimersByTimeAsync(180_000));
-  expect(button).toBeEnabled();
+  expect(button).not.toHaveAttribute('aria-disabled', 'true');
   expect(post.mock.calls.map(([error]) => error.message)).toEqual([
     'Temporary status failure',
     'Timed out confirming AAP sync status',
@@ -514,7 +515,10 @@ it('times out recovery when status checks keep failing after a running sync was 
 
   await act(async () => jest.advanceTimersByTimeAsync(3000));
   expect(post).toHaveBeenCalledWith(new Error('Status unavailable'));
-  expect(screen.getByRole('button', { name: 'Sync Now' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Sync Now' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 
   await act(async () => jest.advanceTimersByTimeAsync(119 * 1500));
   expect(post).toHaveBeenCalledTimes(1);
@@ -528,7 +532,10 @@ it('times out recovery when status checks keep failing after a running sync was 
   statusAvailable = true;
   render(<ScaffolderSyncNow />);
   await act(async () => {});
-  expect(screen.getByRole('button', { name: 'Sync Now' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Sync Now' })).not.toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   expect(fetch.mock.calls.filter(([url]) => url === jobsUrl)).toHaveLength(1);
 });
 
@@ -580,10 +587,10 @@ it.each([
       new Error('Timed out checking AAP sync status'),
     );
     expect(stalledSignal?.aborted).toBe(true);
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
 
     await act(async () => jest.advanceTimersByTimeAsync(1500));
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
     expect(post).toHaveBeenCalledTimes(1);
     expect(
       fetch.mock.calls.filter(([, init]) => init?.method === 'POST'),
@@ -617,7 +624,7 @@ it('keeps tracking a queued provider after a scheduled run finishes during the p
   fireEvent.click(dialog.getByRole('button', { name: 'Ok' }));
 
   await act(async () => jest.advanceTimersByTimeAsync(1500));
-  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('aria-disabled', 'true');
   expect(post).not.toHaveBeenCalled();
   const requests = fetch.mock.calls.map(([url]) => url);
   expect(
@@ -627,7 +634,7 @@ it('keeps tracking a queued provider after a scheduled run finishes during the p
   jobsFailure = '2026-11-30T11:00:00Z';
   orgsRunning = false;
   await act(async () => jest.advanceTimersByTimeAsync(3000));
-  expect(button).toBeEnabled();
+  expect(button).not.toHaveAttribute('aria-disabled', 'true');
   expect(post.mock.calls.map(([error]) => error.message)).toEqual([
     'jobTemplates sync failed',
   ]);
@@ -672,15 +679,15 @@ it.each(['before', 'after'])(
     expect(post.mock.calls.map(([error]) => error.message)).toEqual([
       'Temporary status failure',
     ]);
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(button);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await act(async () => jest.advanceTimersByTimeAsync(1500));
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     jobsFailure = '2026-11-30T11:00:00Z';
     await act(async () => jest.advanceTimersByTimeAsync(3000));
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
     expect(post.mock.calls.map(([error]) => error.message)).toEqual([
       'Temporary status failure',
       'jobTemplates sync failed',
@@ -719,15 +726,15 @@ it('keeps monitoring an accepted sync when its first status poll fails', async (
   expect(post.mock.calls.map(([error]) => error.message)).toEqual([
     'Temporary status failure',
   ]);
-  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('aria-disabled', 'true');
 
   await act(async () => jest.advanceTimersByTimeAsync(1500));
   expect(getStatus).toHaveBeenCalledTimes(5);
   expect(post).toHaveBeenCalledTimes(1);
-  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('aria-disabled', 'true');
 
   await act(async () => jest.advanceTimersByTimeAsync(1500));
-  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('aria-disabled', 'true');
   expect(post.mock.calls.map(([error]) => error.message)).toEqual([
     'Temporary status failure',
     'jobTemplates sync failed',
@@ -735,7 +742,7 @@ it('keeps monitoring an accepted sync when its first status poll fails', async (
 
   await act(async () => jest.advanceTimersByTimeAsync(3000));
   expect(getStatus).toHaveBeenCalledTimes(8);
-  expect(button).toBeEnabled();
+  expect(button).not.toHaveAttribute('aria-disabled', 'true');
   expect(post).toHaveBeenCalledTimes(2);
   expect(fetch.mock.calls.filter(([url]) => url !== statusUrl)).toEqual([
     [jobsUrl, expect.objectContaining({ method: 'POST' })],
@@ -776,11 +783,11 @@ it.each([
 
     await act(async () => jest.advanceTimersByTimeAsync(3000));
     expect(post).toHaveBeenCalledWith(new Error('Temporary status failure'));
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     await act(async () => jest.advanceTimersByTimeAsync(1500));
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     await act(async () => jest.advanceTimersByTimeAsync(3000));
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
     expect(post.mock.calls.map(([error]) => error.message)).toEqual([
       'Temporary status failure',
       ...notifications,
@@ -838,11 +845,11 @@ it.each(['pending', 'missing'] as const)(
     fireEvent.click(button);
     confirmJobSync();
     await act(async () => jest.advanceTimersByTimeAsync(3000));
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByText('Sync completed')).not.toBeInTheDocument();
     completed = true;
     await act(async () => jest.advanceTimersByTimeAsync(1500));
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
     expect(post).toHaveBeenCalledWith(new Error('jobTemplates sync failed'));
     expect(fetch.mock.calls.filter(([url]) => url === jobsUrl)).toHaveLength(1);
   },
@@ -936,13 +943,15 @@ it('ignores a dialog read that resolves after a newer sync completes', async () 
   fireEvent.click(button);
   confirmJobSync();
   await act(async () => jest.advanceTimersByTimeAsync(1500));
-  expect(button).toBeEnabled();
+  expect(button).not.toHaveAttribute('aria-disabled', 'true');
   expect(screen.getByText('Sync completed')).toBeVisible();
   await act(async () => {
     resolveDialog(payload('2026-12-01T12:00:00Z'));
   });
-  fireEvent.mouseOver(button.parentElement!);
-  await act(async () => jest.advanceTimersByTimeAsync(500));
+  act(() => button.blur());
+  const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+  await user.tab();
+  await act(async () => jest.advanceTimersByTimeAsync(700));
   const tooltip = within(screen.getByRole('tooltip'));
   expect(tooltip.getByText('Just now')).toBeVisible();
   expect(tooltip.queryByText('yesterday')).not.toBeInTheDocument();

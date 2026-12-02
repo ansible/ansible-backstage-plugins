@@ -13,7 +13,11 @@ import {
   CardContent,
   CircularProgress,
 } from '@material-ui/core';
-import { makeStyles } from '@material-ui/core/styles';
+import {
+  createGenerateClassName,
+  makeStyles,
+  StylesProvider,
+} from '@material-ui/core/styles';
 import Autocomplete from '@material-ui/lab/Autocomplete';
 import AddIcon from '@material-ui/icons/Add';
 import CloseIcon from '@material-ui/icons/Close';
@@ -63,11 +67,13 @@ const useStyles = makeStyles(theme => ({
     marginBottom: theme.spacing(2),
   },
   addCollectionButton: {
-    width: '100%',
-    marginTop: theme.spacing(1),
-    padding: theme.spacing(1.5),
-    textTransform: 'none',
-    fontSize: '1rem',
+    '&&': {
+      width: '100%',
+      marginTop: theme.spacing(1),
+      padding: theme.spacing(1.5),
+      textTransform: 'none',
+      fontSize: '1rem',
+    },
   },
   selectedCollectionsSection: {
     marginTop: theme.spacing(3),
@@ -92,7 +98,7 @@ const useStyles = makeStyles(theme => ({
   },
 }));
 
-export const CollectionsPickerExtension = ({
+const CollectionsPickerContent = ({
   onChange,
   disabled,
   rawErrors = [],
@@ -641,3 +647,25 @@ export const CollectionsPickerExtension = ({
     </Box>
   );
 };
+
+// This field runs inside a dynamically composed host. Keep its MUI sheets and
+// selectors separate so another plugin cannot reset its controls after loading.
+// Disable inherited caches so closed menus can recreate and attach their sheets.
+const generateFieldClassName = createGenerateClassName({
+  seed: 'portal-collections-picker',
+});
+const fieldSheetsManager = new Map();
+
+export function CollectionsPickerExtension(
+  props: FieldExtensionComponentProps<CollectionItem[]>,
+) {
+  return (
+    <StylesProvider
+      generateClassName={generateFieldClassName}
+      sheetsManager={fieldSheetsManager}
+      sheetsCache={undefined}
+    >
+      <CollectionsPickerContent {...props} />
+    </StylesProvider>
+  );
+}

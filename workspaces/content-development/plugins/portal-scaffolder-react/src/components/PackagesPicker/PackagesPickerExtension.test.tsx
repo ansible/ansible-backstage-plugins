@@ -165,7 +165,9 @@ describe('PackagesPickerExtension', () => {
       fireEvent.click(cancelButton);
 
       await waitFor(() => {
-        const dialog = container.querySelector('.MuiDialog-root');
+        const dialog = container.querySelector(
+          '.portal-ee-fields-MuiDialog-root',
+        );
         expect(dialog).not.toBeInTheDocument();
       });
     });
@@ -183,7 +185,9 @@ describe('PackagesPickerExtension', () => {
       fireEvent.click(closeButton);
 
       await waitFor(() => {
-        const dialog = container.querySelector('.MuiDialog-root');
+        const dialog = container.querySelector(
+          '.portal-ee-fields-MuiDialog-root',
+        );
         expect(dialog).not.toBeInTheDocument();
       });
     });
@@ -359,7 +363,9 @@ describe('PackagesPickerExtension', () => {
       fireEvent.click(submitButton);
 
       await waitFor(() => {
-        const dialog = container.querySelector('.MuiDialog-root');
+        const dialog = container.querySelector(
+          '.portal-ee-fields-MuiDialog-root',
+        );
         expect(dialog).not.toBeInTheDocument();
       });
     });
@@ -432,7 +438,7 @@ describe('PackagesPickerExtension', () => {
 
       const chip = screen
         .getByText('requests>=2.28.0')
-        .closest('.MuiChip-root');
+        .closest('.portal-ee-fields-MuiChip-root');
       const deleteButton = chip?.querySelector('button');
       if (deleteButton) {
         fireEvent.click(deleteButton);
@@ -729,7 +735,7 @@ describe('PackagesPickerExtension', () => {
       const props = createMockProps({ formData, disabled: true });
       const { container } = render(<PackagesPickerExtension {...props} />);
 
-      const chip = container.querySelector('.MuiChip-root');
+      const chip = container.querySelector('.portal-ee-fields-MuiChip-root');
       expect(chip).toHaveClass('Mui-disabled');
     });
 
@@ -748,7 +754,7 @@ describe('PackagesPickerExtension', () => {
       const props = createMockProps({ formData, disabled: true });
       const { container } = render(<PackagesPickerExtension {...props} />);
 
-      const chip = container.querySelector('.MuiChip-root');
+      const chip = container.querySelector('.portal-ee-fields-MuiChip-root');
       expect(chip).toHaveClass('Mui-disabled');
 
       expect(props.onChange).not.toHaveBeenCalled();
@@ -803,7 +809,9 @@ describe('PackagesPickerExtension', () => {
       const props = createMockProps({ formData });
       const { container } = render(<PackagesPickerExtension {...props} />);
 
-      const chips = container.querySelectorAll('.MuiChip-root');
+      const chips = container.querySelectorAll(
+        '.portal-ee-fields-MuiChip-root',
+      );
       expect(chips.length).toBe(3);
       expect(screen.getByText('package1')).toBeInTheDocument();
       expect(screen.getByText('package2')).toBeInTheDocument();
@@ -815,7 +823,9 @@ describe('PackagesPickerExtension', () => {
       const props = createMockProps({ formData });
       const { container } = render(<PackagesPickerExtension {...props} />);
 
-      const chips = container.querySelectorAll('.MuiChip-root');
+      const chips = container.querySelectorAll(
+        '.portal-ee-fields-MuiChip-root',
+      );
       expect(chips.length).toBe(3);
     });
   });
