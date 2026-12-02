@@ -36,6 +36,14 @@ dynamicPlugins:
           path: /self-service/*
 ```
 
+Task runs open the Backstage Scaffolder task page at `/create/tasks/:taskId`.
+Task history is available from the native Scaffolder Tasks tab. The legacy
+`/self-service/create/tasks` route and the `HistoryPage` and `HistorySidebarItem`
+exports have been removed. Hosts must remove those exports from dynamic-plugin
+route and mount-point configuration, remove any `history` route binding for this
+plugin, and use the native Scaffolder pages instead. Old task bookmarks must be
+updated to `/create/tasks/:taskId`.
+
 ### Additional configuration for sidebar
 
 Add this to your app-config-\*.yaml:
@@ -54,11 +62,6 @@ dynamicPlugins:
           icon: home
           to: /self-service/catalog
           priority: 120
-        default.myitem:
-          title: My items
-          icon: category
-          to: /self-service/task/list
-          priority: 110
         default.home:
           title: ''
           icon: home

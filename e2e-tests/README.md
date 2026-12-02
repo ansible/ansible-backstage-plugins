@@ -71,7 +71,6 @@ e2e-tests/
         login.spec.ts
         browse.spec.ts
         create.spec.ts
-        history.spec.ts
         job-template-sync.spec.ts
         collections01-catalog.spec.ts
         collections02-detailview.spec.ts

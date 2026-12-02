@@ -1,11 +1,9 @@
 export * from './plugin';
 
 export { LandingPage } from './components/LandingPage';
-export { TaskList } from './components/TaskList';
 export {
   EEBuilderSidebarItem,
   TemplatesSidebarItem,
-  HistorySidebarItem,
 } from './components/SidebarItems';
 export { AAPTokenFieldExtension } from './components/Scaffolder/AAPTokenField/extensions';
 export { AAPResourcePickerExtension } from './components/Scaffolder/AAResourcePicker';

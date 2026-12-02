@@ -152,8 +152,9 @@ The current native implementation includes:
   authentication, catalog sync, and the extracted user provisioner. The frontend
   SDK reads trusted membership context from the backend rather than user namespace.
 
-The legacy app is an explicit `?portalFrontend=legacy` fallback. Do not install
-its side-effect registration entry point alongside native APME declarations.
+The source app uses NFS only. The former `?portalFrontend=legacy` fallback
+has been removed. Install contributors through their native frontend features,
+not their legacy side-effect registration entry points.
 
 ## Verification boundaries
 
