@@ -55,4 +55,3 @@ export * from './cache';
 export { fetchGitFileContentFromBackend } from './fetchReadme';
 export type { FetchGitFileOutcome } from './fetchReadme';
 export { CONFIGURATION_DOCS_URL } from './constants';
-export type { SourcesTree } from './types';
