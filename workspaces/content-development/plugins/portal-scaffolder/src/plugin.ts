@@ -87,7 +87,7 @@ export const TemplatesPage = selfServicePlugin.provide(
 
 /**
  * Compatibility page for dynamic-plugin manifests that still reference
- * HistoryPage. It renders task details only; the History list was removed.
+ * HistoryPage. Legacy task links redirect to Backstage Scaffolder.
  *
  * Keep until all host manifests migrate away from HistoryPage.
  * @public
@@ -96,7 +96,7 @@ export const HistoryPage = selfServicePlugin.provide(
   createRoutableExtension({
     name: 'HistoryPage',
     component: () =>
-      import('./components/TaskList').then(m => m.HistoryRoutesPage),
+      import('./components/HistoryRoutesPage').then(m => m.HistoryRoutesPage),
     mountPoint: historyRouteRef,
   }),
 );
