@@ -1,4 +1,4 @@
-import { SkeletonLoader } from './SkeletonLoader';
+import { SkeletonLoader } from '@ansible/portal-plugin-sdk';
 
 const SKELETON_PLACEHOLDER_IDS = [1, 2, 3] as const;
 

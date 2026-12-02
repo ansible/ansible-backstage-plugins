@@ -4,7 +4,7 @@ import {
   TRACKING_TIMEOUT_MS,
   FAST_POLL_INTERVAL_MS,
   SLOW_POLL_INTERVAL_MS,
-} from '../common/constants';
+} from '@ansible/portal-plugin-sdk';
 
 jest.mock('./notificationStore', () => ({
   notificationStore: {

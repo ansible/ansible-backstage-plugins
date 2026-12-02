@@ -13,22 +13,10 @@ export const templatesRouteRef = createRouteRef({
   id: 'self-service/templates',
 });
 
-export const catalogImportRouteRef = createSubRouteRef({
-  id: 'self-service/catalog-import',
-  parent: rootRouteRef,
-  path: portalScaffolderRoutePaths.catalogImport,
-});
-
 export const selectedTemplateRouteRef = createSubRouteRef({
   id: 'self-service/selected-template',
   parent: rootRouteRef,
   path: portalScaffolderRoutePaths.selectedTemplate,
-});
-
-export const createTaskRouteRef = createSubRouteRef({
-  id: 'self-service/task',
-  parent: rootRouteRef,
-  path: portalScaffolderRoutePaths.createTask,
 });
 
 /** Host scaffolder catalog filtered to execution environment templates. */
