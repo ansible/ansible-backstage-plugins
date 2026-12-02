@@ -18,6 +18,7 @@
  */
 
 import express from 'express';
+import { SyncOperations } from './providers/SyncOperations';
 import request from 'supertest';
 import { createRouter, type AapRouterOptions } from './router';
 import { PortalCatalogStatusSources } from '@ansible/portal-plugin-node';
@@ -91,6 +92,7 @@ describe('createRouter', () => {
       getLastMissingOrganizations: jest.fn().mockReturnValue([]),
       getIsSyncing: jest.fn().mockReturnValue(false),
       getTaskId: jest.fn().mockReturnValue('AapEntityProvider:test:run'),
+      getSyncOperations: jest.fn().mockReturnValue(new SyncOperations()),
     } as unknown as jest.Mocked<AAPEntityProvider>;
 
     mockJobTemplateProvider = {
@@ -104,6 +106,7 @@ describe('createRouter', () => {
       getLastMissingOrganizations: jest.fn().mockReturnValue([]),
       getIsSyncing: jest.fn().mockReturnValue(false),
       getTaskId: jest.fn().mockReturnValue('AAPJobTemplateProvider:test:run'),
+      getSyncOperations: jest.fn().mockReturnValue(new SyncOperations()),
     } as unknown as jest.Mocked<AAPJobTemplateProvider>;
 
     mockHttpAuth = {
@@ -257,6 +260,113 @@ describe('createRouter', () => {
       expect(response.body.status).toBe('failed');
     });
   });
+  it('tracks an accepted request independently of an earlier scheduled run', async () => {
+    const operations = mockJobTemplateProvider.getSyncOperations();
+    operations.started();
+    operations.completed('success');
+    const id = 'manual-request-123456';
+    await request(app)
+      .post('/ansible/sync/from-aap/job_templates')
+      .set('X-Portal-Sync-Request-Id', id)
+      .expect(202, { status: 'sync_started', requestId: id });
+    let response = await request(app)
+      .get('/ansible/sync/status/aap')
+      .expect(200);
+    expect(response.body.aap.jobTemplates.operations[id]).toEqual({
+      state: 'pending',
+    });
+    operations.started();
+    operations.completed('failure');
+    response = await request(app).get('/ansible/sync/status/aap').expect(200);
+    expect(response.body.aap.jobTemplates.operations[id]).toEqual({
+      state: 'failure',
+      executionId: expect.any(String),
+    });
+    await request(app)
+      .post('/ansible/sync/from-aap/job_templates')
+      .set('X-Portal-Sync-Request-Id', id)
+      .expect(200);
+    expect(mockScheduler.triggerTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not discard accepted work when triggering fails after execution starts', async () => {
+    const operations = mockJobTemplateProvider.getSyncOperations();
+    mockScheduler.triggerTask.mockImplementationOnce(async () => {
+      operations.started();
+      throw new Error('Trigger acknowledgement lost');
+    });
+    const id = 'accepted-request-123456';
+    await request(app)
+      .post('/ansible/sync/from-aap/job_templates')
+      .set('X-Portal-Sync-Request-Id', id)
+      .expect(202);
+    operations.completed('failure');
+    expect(operations.snapshot()[id].state).toBe('failure');
+    expect(mockScheduler.triggerTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards a rejected request that no execution has claimed', async () => {
+    mockScheduler.triggerTask.mockRejectedValueOnce(
+      new Error('Scheduling failed'),
+    );
+    const id = 'rejected-request-123456';
+    await request(app)
+      .post('/ansible/sync/from-aap/job_templates')
+      .set('X-Portal-Sync-Request-Id', id)
+      .expect(500);
+    expect(
+      mockJobTemplateProvider.getSyncOperations().snapshot()[id],
+    ).toBeUndefined();
+  });
+
+  it('joins the active execution without triggering another run', async () => {
+    const operations = mockJobTemplateProvider.getSyncOperations();
+    operations.started();
+    await request(app)
+      .post('/ansible/sync/from-aap/job_templates')
+      .set('X-Portal-Sync-Request-Id', 'join-request-123456')
+      .expect(200);
+    expect(mockScheduler.triggerTask).not.toHaveBeenCalled();
+    operations.completed('success');
+    expect(operations.snapshot()['join-request-123456'].state).toBe('success');
+  });
+
+  it('rejects malformed request IDs before scheduling', async () => {
+    await request(app)
+      .post('/ansible/sync/from-aap/job_templates')
+      .set('X-Portal-Sync-Request-Id', 'bad/id')
+      .expect(400);
+    expect(mockScheduler.triggerTask).not.toHaveBeenCalled();
+  });
+
+  it('marks absent providers unavailable in jobs-only hosts', async () => {
+    const jobsOnly = express().use(
+      await createRouter({
+        slice: 'aap',
+        logger: mockLogger,
+        config: mockConfig,
+        scheduler: mockScheduler,
+        jobTemplateProvider: mockJobTemplateProvider,
+        httpAuth: mockHttpAuth,
+        userInfo: mockUserInfo,
+        auth: mockAuth,
+        catalogClient: mockCatalogClient,
+        permissions: mockPermissions,
+      }),
+    );
+    const response = await request(jobsOnly)
+      .get('/ansible/sync/status/aap')
+      .expect(200);
+    expect(response.body.aap.orgsUsersTeams).toMatchObject({
+      configured: false,
+      operations: {},
+    });
+    expect(response.body.aap.jobTemplates.configured).toBe(true);
+    await request(jobsOnly)
+      .post('/ansible/sync/from-aap/orgs_users_teams')
+      .expect(404);
+  });
+
   it('serves the AAP-only status and registers the split status source', async () => {
     const response = await request(app)
       .get('/ansible/sync/status/aap')

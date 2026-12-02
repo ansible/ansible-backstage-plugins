@@ -1,0 +1,74 @@
+{
+  "name": "@ansible/plugin-aap-module-automation",
+  "version": "0.1.0-alpha.1",
+  "description": "AAP frontend extensions for native Scaffolder",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ansible/ansible-backstage-plugins.git",
+    "directory": "workspaces/aap/plugins/aap-module-automation"
+  },
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./alpha": "./src/alpha.tsx",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "dist/index.esm.js",
+    "types": "dist/index.d.ts"
+  },
+  "backstage": {
+    "role": "frontend-plugin-module",
+    "pluginId": "scaffolder",
+    "features": {
+      "./alpha": "@backstage/FrontendModule"
+    },
+    "pluginPackage": "@backstage/plugin-scaffolder"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "backstage-cli package build",
+    "lint": "backstage-cli package lint",
+    "test": "backstage-cli package test",
+    "clean": "backstage-cli package clean",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack",
+    "export-dynamic": "yarn run -T rhdh-cli plugin export"
+  },
+  "dependencies": {
+    "@ansible/portal-plugin-sdk": "workspace:^",
+    "@backstage/core-plugin-api": "1.12.9",
+    "@backstage/frontend-plugin-api": "0.18.0"
+  },
+  "peerDependencies": {
+    "@backstage/plugin-catalog-react": "^3.2.2",
+    "@mui/icons-material": "^5.18.0",
+    "@mui/material": "^5.18.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router": "^6.30.4",
+    "react-router-dom": "^6.30.5"
+  },
+  "devDependencies": {
+    "@backstage/cli": "0.36.5",
+    "@backstage/frontend-test-utils": "0.6.3",
+    "@mui/icons-material": "5.18.0",
+    "@mui/material": "5.18.0",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "6.6.4",
+    "@testing-library/react": "16.3.0",
+    "@types/jest": "29.5.14",
+    "@types/react": "18.3.23",
+    "jest": "^29.7.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router": "^6.30.4",
+    "react-router-dom": "^6.30.5"
+  },
+  "files": [
+    "dist"
+  ]
+}

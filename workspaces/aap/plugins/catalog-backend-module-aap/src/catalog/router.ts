@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import express from 'express';
+import type { SyncOperation, SyncOperations } from './providers/SyncOperations';
 import Router from 'express-promise-router';
 import type { Config } from '@backstage/config';
 import type {
@@ -42,6 +43,8 @@ import {
 type ProviderSyncStatus = 'success' | 'failure' | null;
 
 type AapProviderSyncStatusBlock = {
+  configured: boolean;
+  operations: Record<string, SyncOperation>;
   lastSync: string | null;
   syncInProgress: boolean;
   lastFailedSyncTime: string | null;
@@ -57,6 +60,8 @@ type AapSyncStatusPayload = {
 
 /** Default status block when a provider is not configured. */
 const DEFAULT_AAP_STATUS_BLOCK: AapProviderSyncStatusBlock = {
+  configured: false,
+  operations: {},
   lastSync: null,
   syncInProgress: false,
   lastFailedSyncTime: null,
@@ -66,6 +71,7 @@ const DEFAULT_AAP_STATUS_BLOCK: AapProviderSyncStatusBlock = {
 };
 /** Owner-local router view; no concrete provider implementation is required. */
 export interface AapSyncProvider {
+  getSyncOperations(): Pick<SyncOperations, 'reserve' | 'reject' | 'snapshot'>;
   getTaskId(): string | undefined;
   getLastSyncTime(): string | null;
   getIsSyncing(): boolean;
@@ -133,11 +139,8 @@ export function createRouter(
     response.json({ status: 'ok' });
   });
 
-  const createAsyncSyncHandler = (
-    provider: { getTaskId(): string | undefined },
-    label: string,
-  ) => {
-    return async (_: express.Request, response: express.Response) => {
+  const createAsyncSyncHandler = (provider: AapSyncProvider, label: string) => {
+    return async (req: express.Request, response: express.Response) => {
       const taskId = provider.getTaskId();
       if (!taskId) {
         response.status(500).json({
@@ -146,15 +149,48 @@ export function createRouter(
         });
         return;
       }
+      const requestId = req.get('X-Portal-Sync-Request-Id');
+      if (
+        requestId !== undefined &&
+        !/^[a-zA-Z0-9-]{16,128}$/.test(requestId)
+      ) {
+        response.status(400).json({ error: 'Invalid sync request ID' });
+        return;
+      }
+      const operations = provider.getSyncOperations();
+      if (requestId) {
+        const receipt = operations.reserve(requestId);
+        if (receipt.existing || receipt.running) {
+          response.status(200).json({ status: 'already_syncing', requestId });
+          return;
+        }
+      }
       try {
         await scheduler.triggerTask(taskId);
         logger.info(`Triggered ${label} sync via scheduler`);
-        response.status(202).json({ status: 'sync_started' });
+        response.status(202).json({
+          status: 'sync_started',
+          ...(requestId ? { requestId } : {}),
+        });
       } catch (err) {
         if (err instanceof ConflictError) {
           logger.info(`Skipping ${label} sync: already in progress`);
-          response.status(200).json({ status: 'already_syncing' });
+          response.status(200).json({
+            status: 'already_syncing',
+            ...(requestId ? { requestId } : {}),
+          });
           return;
+        }
+        if (requestId) {
+          const receipt = operations.snapshot()[requestId];
+          if (receipt && receipt.state !== 'pending') {
+            logger.warn(
+              'Sync request joined an execution while its scheduler trigger failed',
+            );
+            response.status(202).json({ status: 'sync_started', requestId });
+            return;
+          }
+          operations.reject(requestId);
         }
         throw err;
       }
@@ -187,6 +223,8 @@ export function createRouter(
   const buildAapSyncStatusPayload = (): AapSyncStatusPayload => ({
     orgsUsersTeams: aapEntityProvider
       ? {
+          configured: true,
+          operations: aapEntityProvider.getSyncOperations().snapshot(),
           lastSync: aapEntityProvider.getLastSyncTime(),
           syncInProgress: aapEntityProvider.getIsSyncing(),
           lastFailedSyncTime: aapEntityProvider.getLastFailedSyncTime(),
@@ -199,6 +237,8 @@ export function createRouter(
       : DEFAULT_AAP_STATUS_BLOCK,
     jobTemplates: jobTemplateProvider
       ? {
+          configured: true,
+          operations: jobTemplateProvider.getSyncOperations().snapshot(),
           lastSync: jobTemplateProvider.getLastSyncTime(),
           syncInProgress: jobTemplateProvider.getIsSyncing(),
           lastFailedSyncTime: jobTemplateProvider.getLastFailedSyncTime(),

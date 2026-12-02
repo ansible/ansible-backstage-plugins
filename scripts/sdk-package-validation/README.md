@@ -28,6 +28,13 @@ ranges, and exercises backend health reporting and backend feature imports.
 Internal dependencies use local tarball resolutions because the packages are not
 published yet. This does not test registry availability or publication order.
 
+A separate `scaffolder-consumer` installs stock Scaffolder, the packed Portal
+SDK, and the standalone AAP Sync Now frontend module. It checks that the Ansible
+Overview package is absent, renders `/create/templates` with mock catalog and
+sync responses, and opens the AAP dialog from the native plugin header. The
+fixture pins compatible Backstage versions in its own manifest. The AAP module
+archive stays outside the SDK release artifact directory.
+
 ## External host checks
 
 Run the same host checks used by source CI with:

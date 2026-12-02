@@ -1,5 +1,6 @@
 import {
   createFrontendModule,
+  type ExtensionDefinition,
   type FrontendModule,
 } from '@backstage/frontend-plugin-api';
 import { createPortalScaffolderFieldsApi } from './createPortalScaffolderFieldsApi';
@@ -11,9 +12,14 @@ import { createPortalScaffolderFieldsApi } from './createPortalScaffolderFieldsA
  *
  * @public
  */
-export function createPortalScaffolderModule(): FrontendModule {
+export function createPortalScaffolderModule(options?: {
+  extensions?: readonly ExtensionDefinition[];
+}): FrontendModule {
   return createFrontendModule({
     pluginId: 'scaffolder',
-    extensions: [createPortalScaffolderFieldsApi()],
+    extensions: [
+      createPortalScaffolderFieldsApi(),
+      ...(options?.extensions ?? []),
+    ],
   });
 }

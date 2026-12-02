@@ -32,6 +32,28 @@ RHDH 2.1. No extra Templates page or legacy mount-point configuration is needed.
 The module is ignored if Scaffolder is absent. This private workspace is not
 added to the SDK npm release allowlist by this change.
 
+## Move registration into the Create header
+
+With Portal Core, Scaffolder, and Catalog Import installed, add the following
+entries to the host's `app-config.yaml`:
+
+```yaml
+app:
+  routes:
+    bindings:
+      scaffolder.registerComponent: portal.disabledScaffolderRegistration
+  extensions:
+    - plugin-header-action:scaffolder/register-existing-component: true
+```
+
+Keep the **Add template** action above Sync Now if both actions are listed in
+`app.extensions`. The action appears on the Templates list for users with
+`catalog.entity.create` and links to the host's Catalog Import page.
+The route binding suppresses the stock button below the tabs. Portal Core
+provides the intentionally unmounted route because the native router in this
+Backstage version falls back to the default target when the binding is `false`.
+Remove both entries together to restore the stock placement.
+
 ## Preserve an existing host override
 
 Keep Portal Core installed, and omit this optional module artifact. If it was
