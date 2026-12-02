@@ -230,7 +230,8 @@ The source app defaults to the new frontend system (NFS). Its user-facing routes
 - **Settings**: `http://localhost:3000/settings`
 
 Sidebar configuration selects installed page extensions; it does not install plugins or
-grant permissions. `?portalFrontend=legacy` explicitly selects the legacy app.
+grant permissions. The source app uses NFS only. The former
+`?portalFrontend=legacy` switch no longer selects an alternate frontend.
 The local header retains account/logout controls. RHDH uses its platform header.
 The duplicate `/portal/*` pages have been removed. See
 [Portal NFS composition](./docs/next/portal-sdk-nfs-composition.md) for integration,

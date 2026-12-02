@@ -4,7 +4,6 @@ export { LandingPage } from './components/LandingPage';
 export {
   EEBuilderSidebarItem,
   TemplatesSidebarItem,
-  HistorySidebarItem,
 } from './components/SidebarItems';
 export { AAPTokenFieldExtension } from './components/Scaffolder/AAPTokenField/extensions';
 export { AAPResourcePickerExtension } from './components/Scaffolder/AAResourcePicker';
