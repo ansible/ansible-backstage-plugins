@@ -222,7 +222,7 @@ Normal startup logs include:
 The source app defaults to the new frontend system (NFS). Its user-facing routes include:
 
 - **Templates**: `http://localhost:3000/self-service` (the default destination of `/` when installed and no landing override is configured)
-- **History**: `http://localhost:3000/self-service/create/tasks`
+- **Task details**: `http://localhost:3000/create/tasks/:taskId`
 - **Execution Environments**: `http://localhost:3000/self-service/ee`
 - **Collections**: `http://localhost:3000/self-service/collections`
 - **Git repositories**: `http://localhost:3000/self-service/repositories`
@@ -298,7 +298,7 @@ A library does not create a page or sidebar item merely by being installed.
 
 ### Self-service
 
-- [`@ansible/portal-scaffolder`](./docs/plugins/self-service.md): templates, tasks/history,
+- [`@ansible/portal-scaffolder`](./docs/plugins/self-service.md): templates, task launch,
   native fields, and current collection/EE/repository pages awaiting content extraction.
 
 ### APME integration

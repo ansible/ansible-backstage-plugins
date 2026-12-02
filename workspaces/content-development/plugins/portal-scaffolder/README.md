@@ -36,6 +36,11 @@ dynamicPlugins:
           path: /self-service/*
 ```
 
+Task runs open the Backstage Scaffolder task page at `/create/tasks/:taskId`.
+Older RHDH manifests that still mount `HistoryPage` at
+`/self-service/create/tasks` redirect task links to the Backstage page for users
+with `ansible.history.view`.
+
 ### Additional configuration for sidebar
 
 Add this to your app-config-\*.yaml:
@@ -54,11 +59,6 @@ dynamicPlugins:
           icon: home
           to: /self-service/catalog
           priority: 120
-        default.myitem:
-          title: My items
-          icon: category
-          to: /self-service/task/list
-          priority: 110
         default.home:
           title: ''
           icon: home

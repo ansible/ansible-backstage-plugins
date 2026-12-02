@@ -122,7 +122,7 @@ describe('self-service plugin module', () => {
     expect(calledWith).toHaveProperty('mountPoint', mockTemplatesRouteRef);
   });
 
-  it('retains HistoryPage as a compatibility export', () => {
+  it('retains HistoryPage and loads its compatibility routes', async () => {
     expect(createRoutableExtensionMock).toHaveBeenCalledTimes(4);
     const extensionIndex = createRoutableExtensionMock.mock.calls.findIndex(
       ([options]) => options.name === 'HistoryPage',
@@ -134,6 +134,12 @@ describe('self-service plugin module', () => {
       createRoutableExtensionMock.mock.calls[extensionIndex][0];
     expect(calledWith).toHaveProperty('name', 'HistoryPage');
     expect(calledWith).toHaveProperty('mountPoint', mockHistoryRouteRef);
+
+    jest.dontMock('@backstage/core-plugin-api');
+    const { HistoryRoutesPage } = await import(
+      './components/HistoryRoutesPage'
+    );
+    await expect(calledWith.component()).resolves.toBe(HistoryRoutesPage);
   });
 
   it('exports LocationListener as the value returned by createComponentExtension', () => {

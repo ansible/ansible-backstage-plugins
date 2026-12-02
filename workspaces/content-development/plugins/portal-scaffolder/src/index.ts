@@ -1,7 +1,6 @@
 export * from './plugin';
 
 export { LandingPage } from './components/LandingPage';
-export { TaskList } from './components/TaskList';
 export {
   EEBuilderSidebarItem,
   TemplatesSidebarItem,

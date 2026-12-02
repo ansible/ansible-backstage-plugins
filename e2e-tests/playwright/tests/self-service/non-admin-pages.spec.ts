@@ -90,46 +90,4 @@ test.describe('Non-admin user: Portal pages accessibility', () => {
       expect(hasTable || hasEmptyState || mainVisible).toBeTruthy();
     });
   });
-
-  test.describe('History', () => {
-    test('Non-admin user can access task history page', async ({ page }) => {
-      await page.goto('/self-service/create/tasks', {
-        waitUntil: 'domcontentloaded',
-      });
-      await page.locator('main').waitFor({ state: 'visible', timeout: 30000 });
-
-      const taskHeader = page.locator('[data-testid="taskHeader"]');
-      const hasHeader = await taskHeader.isVisible().catch(() => false);
-      const hasTable = await page
-        .locator('table')
-        .isVisible()
-        .catch(() => false);
-      const hasEmptyState = await page
-        .getByText(/No tasks/i)
-        .isVisible()
-        .catch(() => false);
-
-      expect(hasHeader || hasTable || hasEmptyState).toBeTruthy();
-    });
-
-    test('Non-admin user sees only their own task history', async ({
-      page,
-    }) => {
-      await page.goto('/self-service/create/tasks', {
-        waitUntil: 'domcontentloaded',
-      });
-      await page.locator('main').waitFor({ state: 'visible', timeout: 30000 });
-
-      const bodyText = (await page.locator('body').textContent()) ?? '';
-
-      const hasEmptyState = /No tasks/i.test(bodyText);
-      const hasTable = await page
-        .locator('table')
-        .isVisible()
-        .catch(() => false);
-
-      expect(hasEmptyState || hasTable).toBeTruthy();
-      expect(bodyText).not.toContain('Insufficient privileges');
-    });
-  });
 });

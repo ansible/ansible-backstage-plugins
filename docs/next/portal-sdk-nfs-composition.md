@@ -535,11 +535,12 @@ reports "AAP browser logout is unavailable: check the OAuth client and Portal
 URLs" and still clears Portal auth. It does not redirect to AAP, so the AAP
 browser session remains active.
 
-## Task history and RBAC
+## Task details and RBAC
 
-The native frontend provides Task history at `/self-service/create/tasks`, with
-task details below that path. It has a separate navigation entry alongside the
-template wizard. The stock RBAC frontend is a platform plugin, not a Portal
+The native frontend opens task details in Backstage Scaffolder at
+`/create/tasks/:taskId`.
+
+The stock RBAC frontend is a platform plugin, not a Portal
 contribution; permission configuration alone does not install its UI. Native
 deployment must explicitly enable its package without broadening administrator
 identities or permission grants.
@@ -553,12 +554,13 @@ permission, and entitlement decisions. Inspect `[Portal NFS] Rejected entity tab
 and `[Portal NFS] Cannot activate` diagnostics. Unsupported content is omitted,
 not shown as an error.
 
-### Task history or RBAC is missing
+### Task details or RBAC is missing
 
-Open `/self-service/create/tasks` directly to distinguish missing navigation
-from a route or permission failure. Check `page:portal-scaffolder/history` and
-the deployed bundle. For RBAC, inspect installed dynamic packages and the
-existing administrator configuration; do not bypass restrictions with broader grants.
+For task details, open `/create/tasks/:taskId` with an existing task ID and
+check that Backstage Scaffolder is installed and the user can read the task.
+
+For RBAC, inspect installed dynamic packages and the existing administrator
+configuration; do not bypass restrictions with broader grants.
 
 ### Template field is declared but unavailable
 
