@@ -2,10 +2,7 @@
  * @jest-environment node
  */
 import type { LoggerService } from '@backstage/backend-plugin-api';
-import type {
-  ScmClient,
-  RepositoryInfo,
-} from '@ansible/backstage-rhaap-common';
+import type { ScmClient, RepositoryInfo } from '@ansible/portal-plugin-node';
 
 import { BaseScmCrawler, DiscoveryOptions } from './ScmCrawler';
 import type {

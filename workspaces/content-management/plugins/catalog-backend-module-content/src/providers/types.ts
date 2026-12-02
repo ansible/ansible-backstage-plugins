@@ -3,7 +3,7 @@ import type {
   ScmProvider as CommonScmProvider,
   RepositoryInfo as CommonRepositoryInfo,
   DirectoryEntry as CommonDirectoryEntry,
-} from '@ansible/backstage-rhaap-common';
+} from '@ansible/portal-plugin-node';
 
 export type ScmProvider = CommonScmProvider;
 export type RepositoryInfo = CommonRepositoryInfo;
