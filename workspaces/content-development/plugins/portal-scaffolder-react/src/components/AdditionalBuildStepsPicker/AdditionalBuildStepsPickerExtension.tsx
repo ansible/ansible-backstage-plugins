@@ -1,3 +1,4 @@
+import { withFieldStyles } from '../withFieldStyles';
 import { useState, useEffect } from 'react';
 import type { ChangeEvent } from 'react';
 import type { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
@@ -44,7 +45,7 @@ const useStyles = makeStyles(theme => ({
       minHeight: 48,
     },
     flexDirection: 'row-reverse',
-    '& .MuiAccordionSummary-expandIconWrapper': {
+    '& .portal-ee-fields-MuiAccordionSummary-expandIcon': {
       marginRight: theme.spacing(1),
       marginLeft: 0,
     },
@@ -98,7 +99,7 @@ const useStyles = makeStyles(theme => ({
   },
   commandInput: {
     marginTop: theme.spacing(1),
-    '& .MuiOutlinedInput-root': {
+    '& .portal-ee-fields-MuiOutlinedInput-root': {
       '& fieldset': {
         borderWidth: '1px',
         borderStyle: 'solid',
@@ -115,7 +116,7 @@ const useStyles = makeStyles(theme => ({
   },
 }));
 
-export const AdditionalBuildStepsPickerExtension = ({
+const AdditionalBuildStepsPickerExtensionContent = ({
   onChange,
   disabled,
   rawErrors = [],
@@ -340,7 +341,11 @@ export const AdditionalBuildStepsPickerExtension = ({
               </IconButton>
             </AccordionSummary>
             <AccordionDetails className={classes.accordionDetails}>
-              <FormControl className={classes.formControl} disabled={disabled}>
+              <FormControl
+                variant="outlined"
+                className={classes.formControl}
+                disabled={disabled}
+              >
                 <InputLabel>Step Type</InputLabel>
                 <Select
                   value={step.stepType || defaultStepType}
@@ -411,3 +416,7 @@ export const AdditionalBuildStepsPickerExtension = ({
     </Box>
   );
 };
+
+export const AdditionalBuildStepsPickerExtension = withFieldStyles(
+  AdditionalBuildStepsPickerExtensionContent,
+);

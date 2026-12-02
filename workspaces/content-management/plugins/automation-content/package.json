@@ -83,7 +83,8 @@
     "@types/react": "^18",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.5"
+    "react-router-dom": "^6.30.5",
+    "typescript": "~5.8.0"
   },
   "typesVersions": {
     "*": {

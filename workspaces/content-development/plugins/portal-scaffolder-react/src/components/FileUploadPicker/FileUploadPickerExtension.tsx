@@ -1,3 +1,4 @@
+import { withFieldStyles } from '../withFieldStyles';
 import { ChangeEvent, useState, useEffect, useRef } from 'react';
 import type { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
 import { Button, Typography, Box, TextField } from '@material-ui/core';
@@ -23,7 +24,7 @@ const useStyles = makeStyles(theme => ({
   },
   textArea: {
     marginBottom: theme.spacing(2),
-    '& .MuiInputBase-root': {
+    '& .portal-ee-fields-MuiInputBase-root': {
       fontFamily: 'monospace',
       fontSize: '0.875rem',
     },
@@ -39,7 +40,7 @@ const useStyles = makeStyles(theme => ({
     '&:disabled': {
       color: theme.palette.action.disabled,
     },
-    '& .MuiButton-startIcon': {
+    '& .portal-ee-fields-MuiButton-startIcon': {
       marginRight: theme.spacing(1),
     },
   },
@@ -130,7 +131,7 @@ function resolveFileName(
   return { fileName, dataSource: 'file' };
 }
 
-export const FileUploadPickerExtension = ({
+const FileUploadPickerExtensionContent = ({
   onChange,
   disabled,
   rawErrors = [],
@@ -382,3 +383,7 @@ export const FileUploadPickerExtension = ({
     </Box>
   );
 };
+
+export const FileUploadPickerExtension = withFieldStyles(
+  FileUploadPickerExtensionContent,
+);

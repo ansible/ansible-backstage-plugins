@@ -42,7 +42,7 @@ describe('Scaffolder Sync Now header action', () => {
     ['criação', '/self-service/cria%C3%A7%C3%A3o'],
     ['', '/self-service'],
   ])('shows on the configured templates path %j', async (path, url) => {
-    renderTestApp({
+    await renderTestApp({
       features: [scaffolder, syncModule],
       initialRouteEntries: [url],
       config: {
@@ -71,7 +71,7 @@ describe('Scaffolder Sync Now header action', () => {
     ['/create/tasks', 'Task list'],
     ['/create/templates/default/example', 'Template list'],
   ])('omits the action on %s', async (path, heading) => {
-    renderTestApp({
+    await renderTestApp({
       features: [scaffolder, syncModule],
       initialRouteEntries: [path],
     });

@@ -10,7 +10,8 @@ const useStyles = makeStyles(theme => ({
     textTransform: 'none',
     width: '100%',
     minHeight: 48,
-    padding: theme.spacing(1, 2),
+    // Keep navigation spacing when the host loads another ButtonBase reset.
+    '&&': { padding: theme.spacing(1, 2) },
   },
   icon: { display: 'inline-flex', minWidth: 24 },
   openIcon: { marginRight: theme.spacing(2) },

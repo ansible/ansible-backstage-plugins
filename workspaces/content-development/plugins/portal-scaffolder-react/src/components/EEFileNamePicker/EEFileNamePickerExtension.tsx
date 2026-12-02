@@ -1,3 +1,4 @@
+import { withFieldStyles } from '../withFieldStyles';
 import { useState, useEffect, useCallback } from 'react';
 import type { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
 import {
@@ -100,7 +101,7 @@ export const isValidEntityName = (
   return { valid: true };
 };
 
-export const EEFileNamePickerExtension = ({
+const EEFileNamePickerExtensionContent = ({
   onChange,
   required,
   disabled,
@@ -277,3 +278,7 @@ export const EEFileNamePickerExtension = ({
     </Box>
   );
 };
+
+export const EEFileNamePickerExtension = withFieldStyles(
+  EEFileNamePickerExtensionContent,
+);

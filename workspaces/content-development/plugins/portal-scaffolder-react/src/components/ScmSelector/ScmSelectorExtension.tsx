@@ -1,3 +1,4 @@
+import { withFieldStyles } from '../withFieldStyles';
 import {
   useState,
   useEffect,
@@ -160,7 +161,7 @@ const useStyles = makeStyles(theme => ({
   },
 }));
 
-export const ScmSelectorExtension = ({
+const ScmSelectorExtensionContent = ({
   onChange,
   required,
   disabled,
@@ -803,3 +804,7 @@ export const ScmSelectorExtension = ({
     </Box>
   );
 };
+
+export const ScmSelectorExtension = withFieldStyles(
+  ScmSelectorExtensionContent,
+);

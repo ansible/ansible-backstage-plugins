@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import Button from '@mui/material/Button';
+import { Button } from '@backstage/ui';
 import Checkbox from '@mui/material/Checkbox';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import styles from './SyncNow.module.css';
 import { formatRelativeTime } from '@ansible/portal-plugin-sdk';
 
 export interface SyncNowDialogOption {
@@ -23,7 +24,7 @@ export interface SyncNowDialogProps {
   onConfirm: (selectedOptions: string[]) => void;
 }
 
-/** MUI v5 dialog for choosing which data sources to synchronize. */
+/** Dialog for choosing which data sources to synchronize. */
 export function SyncNowDialog({
   open,
   title = 'Synchronization options',
@@ -31,6 +32,7 @@ export function SyncNowDialog({
   onCancel,
   onConfirm,
 }: Readonly<SyncNowDialogProps>) {
+  const theme = useTheme();
   const [selectedOptions, setSelectedOptions] = useState<string[]>([]);
 
   useEffect(() => {
@@ -50,15 +52,23 @@ export function SyncNowDialog({
     <Dialog
       open={open}
       onClose={onCancel}
-      maxWidth="md"
       aria-labelledby="sync-now-dialog-title"
+      PaperProps={{
+        style: {
+          width: 'min(640px, calc(100vw - 32px))',
+          maxWidth: 'calc(100vw - 32px)',
+          height: 'auto',
+          backgroundColor: theme.palette.background.paper,
+          color: theme.palette.text.primary,
+        },
+      }}
     >
       <DialogTitle id="sync-now-dialog-title">{title}</DialogTitle>
       <DialogContent dividers>
         {options.map(option => (
           <FormControlLabel
             key={option.value}
-            sx={{ display: 'flex', mb: 1, ml: 0, mr: 0 }}
+            style={{ display: 'flex', margin: '0 0 8px' }}
             control={
               <Checkbox
                 checked={selectedOptions.includes(option.value)}
@@ -67,34 +77,25 @@ export function SyncNowDialog({
                 }
                 name={option.value}
                 value={option.value}
+                sx={{ '&&': { padding: '9px' } }}
               />
             }
             label={
-              <span
-                style={{
-                  display: 'flex',
-                  alignItems: 'baseline',
-                  gap: 6,
-                  minWidth: 0,
-                }}
-              >
-                <span style={{ whiteSpace: 'nowrap' }}>{option.label}</span>
-                <Typography
-                  component="span"
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ fontSize: '0.7rem', fontStyle: 'italic' }}
-                >
+              <span className={styles.option}>
+                <span>{option.label}</span>
+                <span className={styles.optionTime}>
                   {formatRelativeTime(option.lastSyncTime)}
-                </Typography>
+                </span>
               </span>
             }
           />
         ))}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button onClick={() => onConfirm(selectedOptions)}>Ok</Button>
+        <Button variant="secondary" onPress={onCancel}>
+          Cancel
+        </Button>
+        <Button onPress={() => onConfirm(selectedOptions)}>Ok</Button>
       </DialogActions>
     </Dialog>
   );

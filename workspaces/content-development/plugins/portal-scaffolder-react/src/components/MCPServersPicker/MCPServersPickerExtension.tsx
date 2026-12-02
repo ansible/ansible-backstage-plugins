@@ -1,3 +1,4 @@
+import { withFieldStyles } from '../withFieldStyles';
 import { useState, useEffect } from 'react';
 import type { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
 import { Typography, Box, Paper, Grid } from '@material-ui/core';
@@ -122,7 +123,7 @@ const useStyles = makeStyles(theme => ({
   },
 }));
 
-export const MCPServersPickerExtension = ({
+const MCPServersPickerExtensionContent = ({
   onChange,
   disabled,
   rawErrors = [],
@@ -189,7 +190,9 @@ export const MCPServersPickerExtension = ({
                   }
                 }}
                 aria-pressed={isSelected}
-                aria-label={`${isSelected ? 'Deselect' : 'Select'} ${displayName}`}
+                aria-label={`${
+                  isSelected ? 'Deselect' : 'Select'
+                } ${displayName}`}
               >
                 <Box className={classes.cardContent}>
                   <Box
@@ -239,3 +242,7 @@ export const MCPServersPickerExtension = ({
     </Box>
   );
 };
+
+export const MCPServersPickerExtension = withFieldStyles(
+  MCPServersPickerExtensionContent,
+);
