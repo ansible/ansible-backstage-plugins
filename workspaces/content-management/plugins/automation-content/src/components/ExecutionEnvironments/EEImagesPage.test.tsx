@@ -56,12 +56,14 @@ function mount({
   catalogAvailable = true,
   permission = 'ready',
   inventory = 'ready',
+  repositoryItems = repositories,
   controllerApi,
 }: {
   allow?: boolean;
   catalogAvailable?: boolean;
   permission?: 'ready' | 'pending' | 'unavailable';
   inventory?: 'ready' | 'pending' | 'empty' | 'error';
+  repositoryItems?: typeof repositories;
   controllerApi?: Pick<
     AutomationContentApi,
     'getEEArtifact' | 'getEERepository'
@@ -71,7 +73,7 @@ function mount({
     async ({ page = 1, pageSize = 10 }: EERepositoryQuery) => {
       if (inventory === 'pending') return new Promise<never>(() => {});
       if (inventory === 'error') throw new Error('Inventory unavailable');
-      const available = inventory === 'empty' ? [] : repositories;
+      const available = inventory === 'empty' ? [] : repositoryItems;
       return {
         page,
         pageSize,
@@ -100,7 +102,7 @@ function mount({
       ],
       catalogApiMock({
         entities: catalogAvailable
-          ? repositories.map(row => ({
+          ? repositoryItems.map(row => ({
               apiVersion: 'backstage.io/v1alpha1',
               kind: 'Component',
               metadata: {
@@ -361,8 +363,12 @@ it('ignores a slow Controller handoff after another image opens Templates', asyn
     collections: [],
   }));
 
-  await mount({ controllerApi: { getEEArtifact, getEERepository } }).mounted;
-  for (const image of [first, second]) {
+  await mount({
+    controllerApi: { getEEArtifact, getEERepository },
+    // This race needs two images; the larger default fixture tests pagination.
+    repositoryItems: [first, second],
+  }).mounted;
+  const openController = async (image: (typeof repositories)[number]) => {
     await user.click(
       await screen.findByRole(
         'button',
@@ -373,8 +379,17 @@ it('ignores a slow Controller handoff after another image opens Templates', asyn
     await user.click(
       await screen.findByRole('menuitem', { name: 'Use in Controller' }),
     );
-  }
+  };
+  await openController(first);
+  await waitFor(() =>
+    expect(getEERepository).toHaveBeenCalledWith(
+      first.registry,
+      first.repository,
+    ),
+  );
+  await openController(second);
   await screen.findByText(`image-2 ${secondImage}`);
+  expect(getEEArtifact).toHaveBeenCalledWith(second.representativeRef);
 
   await act(async () => finishFirstLookup());
 
