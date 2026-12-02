@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 import express from 'express';
+import { createLegacyEeBuildRouter } from '@ansible/backstage-rhaap-common/catalog';
 import Router from 'express-promise-router';
 import type { Config } from '@backstage/config';
-
-import { AAPJobTemplateProvider } from './providers/AAPJobTemplateProvider';
-import { AAPEntityProvider } from './providers/AAPEntityProvider';
-import {
+import type {
   LoggerService,
   HttpAuthService,
   UserInfoService,
@@ -29,19 +27,21 @@ import {
 } from '@backstage/backend-plugin-api';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { catalogEntityReadPermission } from '@backstage/plugin-catalog-common/alpha';
+import type { CatalogClient } from '@backstage/catalog-client';
+import { ConflictError } from '@backstage/errors';
 import {
   ScmClientFactory,
-  SCM_INTEGRATION_AUTH_FAILED_CODE,
-} from '@ansible/backstage-rhaap-common';
+  type CatalogStatusSourcesService,
+} from '@ansible/portal-plugin-node';
 import {
+  gitRepositoriesViewPermission,
   collectionsViewPermission,
   executionEnvironmentsViewPermission,
-  gitRepositoriesViewPermission,
-} from './permissionRequests';
-import { CatalogClient } from '@backstage/catalog-client';
+} from '@ansible/automation-content-common/permissions';
+import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
+
 import type {
   ContentAnsibleGitContentsProvider,
-  ContentEeEntityProvider,
   ContentPahCollectionProvider,
 } from './contentProviderContracts';
 import {
@@ -56,85 +56,96 @@ import {
   buildInvalidRepositoryResults,
   resolveProvidersToRun,
   createRequireSuperuserMiddleware,
-  createRequireUserOrExternalAccessMiddleware,
   createPermissionCheckMiddleware,
   fetchGitHubCIActivityData,
   fetchGitLabCIActivityData,
-  parseEeBuildRequestBody,
-  isKnownEeBuildError,
-  resolveEntityAndRepo,
-  handleEeBuildDispatch,
   isScmIntegrationAuthFailure,
 } from './helpers';
-import { ConflictError } from '@backstage/errors';
-import type { SyncStatus as ProviderSyncStatus } from './providers/SyncStateTracker';
-import type { EERegistrationLock } from './EERegistrationLock';
-import type { CatalogModuleSlice } from './sliceGuard';
 
-/** Extends ProviderSyncStatus with 'idle' for providers that have not synced yet. */
-type SelfServiceSyncStatus = ProviderSyncStatus | 'idle';
+type SelfServiceSyncStatus = 'success' | 'failure' | null | 'idle';
 
-type AapProviderSyncStatusBlock = {
-  lastSync: string | null;
-  syncInProgress: boolean;
-  lastFailedSyncTime: string | null;
-  lastSyncStatus: ProviderSyncStatus;
-  lastDuplicateEntityCount: number;
-  lastMissingOrganizations: string[];
-};
-
-type AapSyncStatusPayload = {
-  orgsUsersTeams: AapProviderSyncStatusBlock;
-  jobTemplates: AapProviderSyncStatusBlock;
-};
-
-/** Default status block when a provider is not configured. */
-const DEFAULT_AAP_STATUS_BLOCK: AapProviderSyncStatusBlock = {
-  lastSync: null,
-  syncInProgress: false,
-  lastFailedSyncTime: null,
-  lastSyncStatus: null,
-  lastDuplicateEntityCount: 0,
-  lastMissingOrganizations: [],
-};
-
-export function createRouter(options: {
-  slice: CatalogModuleSlice;
+export interface ContentRouterOptions {
+  slice: 'content' | 'content-contributor' | 'ee';
   logger: LoggerService;
   config: Config;
   scheduler: SchedulerService;
-  aapEntityProvider?: AAPEntityProvider;
-  jobTemplateProvider?: AAPJobTemplateProvider;
-  eeEntityProvider?: ContentEeEntityProvider;
   pahCollectionProviders: ContentPahCollectionProvider[];
+  ansibleGitContentsProviders?: ContentAnsibleGitContentsProvider[];
   httpAuth: HttpAuthService;
   userInfo: UserInfoService;
   auth: AuthService;
   catalogClient: CatalogClient;
   permissions: PermissionsService;
-  ansibleGitContentsProviders?: ContentAnsibleGitContentsProvider[];
+  statusSources?: CatalogStatusSourcesService;
   allowedExternalAccessSubjects?: string[];
-  withEERegistrationLock: EERegistrationLock;
-}): Promise<express.Router> {
+}
+
+export function getContentSyncStatus(
+  options: Pick<
+    ContentRouterOptions,
+    'pahCollectionProviders' | 'ansibleGitContentsProviders'
+  >,
+) {
+  const { pahCollectionProviders, ansibleGitContentsProviders = [] } = options;
+
+  const pahProviders = pahCollectionProviders.map(provider => ({
+    sourceId: provider.getSourceId(),
+    repository: provider.getPahRepositoryName(),
+    providerName: provider.getProviderName(),
+    enabled: provider.isEnabled(),
+    syncInProgress: provider.getIsSyncing(),
+    lastSyncTime: provider.getLastSyncTime(),
+    lastFailedSyncTime: provider.getLastFailedSyncTime(),
+    lastSyncStatus: provider.getLastSyncStatus(),
+    collectionsFound: provider.getCurrentCollectionsCount(),
+    collectionsDelta: provider.getCollectionsDelta(),
+  }));
+  const scmProviders = ansibleGitContentsProviders.map(provider => {
+    const providerInfo = parseSourceId(provider.getSourceId());
+    return {
+      sourceId: provider.getSourceId(),
+      scmProvider: providerInfo.scmProvider,
+      hostName: providerInfo.hostName,
+      organization: providerInfo.organization,
+      providerName: provider.getProviderName(),
+      enabled: provider.isEnabled(),
+      syncInProgress: provider.getIsSyncing(),
+      lastSyncTime: provider.getLastSyncTime(),
+      lastFailedSyncTime: provider.getLastFailedSyncTime(),
+      lastSyncStatus: provider.getLastSyncStatus(),
+      collectionsFound: provider.getCurrentCollectionsCount(),
+      collectionsDelta: provider.getCollectionsDelta(),
+    };
+  });
+  const providers = [...pahProviders, ...scmProviders];
+  return {
+    syncInProgress: providers.some(p => p.syncInProgress),
+    providers,
+  };
+}
+
+export function createRouter(
+  options: ContentRouterOptions,
+): Promise<express.Router> {
   const {
     slice,
     logger,
     config,
     scheduler,
-    aapEntityProvider,
-    jobTemplateProvider,
     pahCollectionProviders,
+    ansibleGitContentsProviders = [],
     httpAuth,
     userInfo,
     auth,
     catalogClient,
     permissions,
-    ansibleGitContentsProviders = [],
     allowedExternalAccessSubjects,
+    statusSources,
   } = options;
-  const includeAap = slice === 'all' || slice === 'aap';
-  const includeContent = slice === 'all' || slice === 'content';
-  const includeEe = slice === 'all' || slice === 'ee' || slice === 'content';
+  const includeContent = slice !== 'ee';
+  const includeEe = true;
+  const buildContentSyncStatusPayload = () => getContentSyncStatus(options);
+
   // eslint-disable-next-line new-cap
   const router = Router();
   const scmClientFactory = new ScmClientFactory({ rootConfig: config, logger });
@@ -165,226 +176,15 @@ export function createRouter(options: {
     allowedExternalAccessSubjects,
   });
 
-  const requireUserOrExternalAccessForEeBuild =
-    createRequireUserOrExternalAccessMiddleware({
-      httpAuth,
-      auth,
-      logger,
-      allowedExternalAccessSubjects,
-    });
-
   router.get('/health', (_, response) => {
     logger.info('PONG!');
     response.json({ status: 'ok' });
   });
 
-  const createAsyncSyncHandler = (
-    provider: { getTaskId(): string | undefined },
-    label: string,
-  ) => {
-    return async (_: express.Request, response: express.Response) => {
-      const taskId = provider.getTaskId();
-      if (!taskId) {
-        response.status(500).json({
-          status: 'failed',
-          error: 'Provider not yet initialized. Retry after startup.',
-        });
-        return;
-      }
-      try {
-        await scheduler.triggerTask(taskId);
-        logger.info(`Triggered ${label} sync via scheduler`);
-        response.status(202).json({ status: 'sync_started' });
-      } catch (err) {
-        if (err instanceof ConflictError) {
-          logger.info(`Skipping ${label} sync: already in progress`);
-          response.status(200).json({ status: 'already_syncing' });
-          return;
-        }
-        throw err;
-      }
-    };
-  };
-
-  if (includeAap && aapEntityProvider) {
-    router.post(
-      '/ansible/sync/from-aap/orgs_users_teams',
-      express.json(),
-      requireSuperuserMiddleware,
-      createAsyncSyncHandler(aapEntityProvider, 'orgs, users and teams'),
-    );
-  }
-
-  if (includeAap && jobTemplateProvider) {
-    router.post(
-      '/ansible/sync/from-aap/job_templates',
-      express.json(),
-      requireSuperuserMiddleware,
-      createAsyncSyncHandler(jobTemplateProvider, 'job templates'),
-    );
-  }
-
   const syncStatusPermissionMiddleware = createPermissionCheckMiddleware(
     { httpAuth, permissions },
     [catalogEntityReadPermission],
   );
-
-  const buildAapSyncStatusPayload = (): AapSyncStatusPayload => ({
-    orgsUsersTeams: aapEntityProvider
-      ? {
-          lastSync: aapEntityProvider.getLastSyncTime(),
-          syncInProgress: aapEntityProvider.getIsSyncing(),
-          lastFailedSyncTime: aapEntityProvider.getLastFailedSyncTime(),
-          lastSyncStatus: aapEntityProvider.getLastSyncStatus(),
-          lastDuplicateEntityCount:
-            aapEntityProvider.getLastDuplicateEntityCount(),
-          lastMissingOrganizations:
-            aapEntityProvider.getLastMissingOrganizations(),
-        }
-      : DEFAULT_AAP_STATUS_BLOCK,
-    jobTemplates: jobTemplateProvider
-      ? {
-          lastSync: jobTemplateProvider.getLastSyncTime(),
-          syncInProgress: jobTemplateProvider.getIsSyncing(),
-          lastFailedSyncTime: jobTemplateProvider.getLastFailedSyncTime(),
-          lastSyncStatus: jobTemplateProvider.getLastSyncStatus(),
-          lastDuplicateEntityCount:
-            jobTemplateProvider.getLastDuplicateEntityCount(),
-          lastMissingOrganizations:
-            jobTemplateProvider.getLastMissingOrganizations(),
-        }
-      : DEFAULT_AAP_STATUS_BLOCK,
-  });
-
-  const buildContentSyncStatusPayload = () => {
-    const pahProviders = pahCollectionProviders.map(provider => ({
-      sourceId: provider.getSourceId(),
-      repository: provider.getPahRepositoryName(),
-      providerName: provider.getProviderName(),
-      enabled: provider.isEnabled(),
-      syncInProgress: provider.getIsSyncing(),
-      lastSyncTime: provider.getLastSyncTime(),
-      lastFailedSyncTime: provider.getLastFailedSyncTime(),
-      lastSyncStatus: provider.getLastSyncStatus(),
-      collectionsFound: provider.getCurrentCollectionsCount(),
-      collectionsDelta: provider.getCollectionsDelta(),
-    }));
-    const scmProviders = ansibleGitContentsProviders.map(provider => {
-      const providerInfo = parseSourceId(provider.getSourceId());
-      return {
-        sourceId: provider.getSourceId(),
-        scmProvider: providerInfo.scmProvider,
-        hostName: providerInfo.hostName,
-        organization: providerInfo.organization,
-        providerName: provider.getProviderName(),
-        enabled: provider.isEnabled(),
-        syncInProgress: provider.getIsSyncing(),
-        lastSyncTime: provider.getLastSyncTime(),
-        lastFailedSyncTime: provider.getLastFailedSyncTime(),
-        lastSyncStatus: provider.getLastSyncStatus(),
-        collectionsFound: provider.getCurrentCollectionsCount(),
-        collectionsDelta: provider.getCollectionsDelta(),
-      };
-    });
-    const providers = [...pahProviders, ...scmProviders];
-    return {
-      syncInProgress: providers.some(p => p.syncInProgress),
-      providers,
-    };
-  };
-
-  if (slice === 'all') {
-    router.get(
-      '/ansible/sync/status',
-      createPermissionCheckMiddleware({ httpAuth, permissions }, [
-        catalogEntityReadPermission,
-      ]),
-      (request, response) => {
-        const perms = response.locals.permissions as Record<string, boolean>;
-        if (!perms[catalogEntityReadPermission.name]) {
-          response
-            .status(403)
-            .json({ error: 'Forbidden: insufficient permissions' });
-          return;
-        }
-
-        logger.info('Getting sync status');
-        const aapEntities = request.query.aap_entities === 'true';
-        const ansibleContents = request.query.ansible_contents === 'true';
-        const noQueryParams =
-          request.query.aap_entities === undefined &&
-          request.query.ansible_contents === undefined;
-
-        try {
-          const result: {
-            aap?: AapSyncStatusPayload;
-            content?: {
-              syncInProgress: boolean;
-              providers: Array<{
-                sourceId: string;
-                repository?: string;
-                scmProvider?: string;
-                hostName?: string;
-                organization?: string;
-                providerName: string;
-                enabled: boolean;
-                syncInProgress: boolean;
-                lastSyncTime: string | null;
-                lastFailedSyncTime: string | null;
-                lastSyncStatus: ProviderSyncStatus;
-                collectionsFound: number;
-                collectionsDelta: number;
-              }>;
-            };
-          } = {};
-
-          // Include aap block if aap_entities=true or no query params
-          if (
-            (aapEntities || noQueryParams) &&
-            (aapEntityProvider || jobTemplateProvider)
-          ) {
-            result.aap = buildAapSyncStatusPayload();
-          }
-
-          if (ansibleContents || noQueryParams) {
-            result.content = buildContentSyncStatusPayload();
-          }
-
-          response.status(200).json(result);
-        } catch (error) {
-          const errorMessage =
-            error instanceof Error ? error.message : String(error);
-          logger.error(`Failed to get sync status: ${errorMessage}`);
-
-          response.status(500).json({
-            error: `Failed to get sync status: ${errorMessage}`,
-            aap: {
-              orgsUsersTeams: null,
-              jobTemplates: null,
-            },
-            content: null,
-          });
-        }
-      },
-    );
-  }
-
-  if (includeAap && (aapEntityProvider || jobTemplateProvider)) {
-    router.get(
-      '/ansible/sync/status/aap',
-      syncStatusPermissionMiddleware,
-      (_request, response) => {
-        const perms = response.locals.permissions as Record<string, boolean>;
-        if (!perms[catalogEntityReadPermission.name]) {
-          response
-            .status(403)
-            .json({ error: 'Forbidden: insufficient permissions' });
-          return;
-        }
-        response.status(200).json({ aap: buildAapSyncStatusPayload() });
-      },
-    );
-  }
 
   if (includeContent) {
     router.get(
@@ -417,19 +217,38 @@ export function createRouter(options: {
           return;
         }
 
+        const aapEntities = request.query.aap_entities === 'true';
+        const aapSource = statusSources?.getOptional('aap.catalog-sync');
         const ansibleContents = request.query.ansible_contents === 'true';
         const noQueryParams =
           request.query.aap_entities === undefined &&
           request.query.ansible_contents === undefined;
 
-        if (!ansibleContents && !noQueryParams) {
+        if (!aapSource && !ansibleContents && !noQueryParams) {
           response.status(404).json({ error: 'Not found' });
           return;
         }
 
-        response.status(200).json({
-          content: buildContentSyncStatusPayload(),
-        });
+        try {
+          const result: Record<string, unknown> = {};
+          if (aapSource && (aapEntities || noQueryParams)) {
+            const aapStatus = aapSource.getStatus();
+            if (Object.keys(aapStatus).length) result.aap = aapStatus;
+          }
+          if (ansibleContents || noQueryParams) {
+            result.content = buildContentSyncStatusPayload();
+          }
+          response.status(200).json(result);
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          logger.error(`Failed to get sync status: ${message}`);
+          response.status(500).json({
+            error: `Failed to get sync status: ${message}`,
+            aap: { orgsUsersTeams: null, jobTemplates: null },
+            content: null,
+          });
+        }
       },
     );
   }
@@ -457,68 +276,16 @@ export function createRouter(options: {
   }
 
   if (includeEe) {
-    /**
-     * Triggers an EE build via GitHub Actions workflow_dispatch or GitLab CI pipeline.
-     * Authenticated Backstage user or allowlisted external-access (service) token; loads the EE entity
-     * with that principal's catalog token so RBAC applies.
-     */
-    router.post(
-      '/ansible/ee/build',
-      express.json(),
-      requireUserOrExternalAccessForEeBuild,
-      createPermissionCheckMiddleware({ httpAuth, permissions }, [
-        executionEnvironmentsViewPermission,
-        catalogEntityReadPermission,
-      ]),
-      async (request, response) => {
-        const perms = response.locals.permissions as Record<string, boolean>;
-        if (!Object.values(perms).every(Boolean)) {
-          response
-            .status(403)
-            .json({ error: 'Forbidden: insufficient permissions' });
-          return;
-        }
-
-        let parsedBody;
-        try {
-          parsedBody = parseEeBuildRequestBody(request.body);
-        } catch (e) {
-          response.status(400).json({
-            error: e instanceof Error ? e.message : String(e),
-          });
-          return;
-        }
-
-        const resolved = await resolveEntityAndRepo(
-          response,
-          auth,
-          catalogClient,
-          parsedBody.entityRef,
-        );
-        if (!resolved) return;
-
-        try {
-          await handleEeBuildDispatch({
-            request,
-            response,
-            logger,
-            config,
-            resolved,
-            parsedBody,
-          });
-        } catch (error) {
-          const msg = error instanceof Error ? error.message : String(error);
-          if (isKnownEeBuildError(msg)) {
-            logger.debug(`[ansible/ee/build] Bad request: ${msg}`);
-            response.status(400).json({ error: msg });
-            return;
-          }
-          logger.error(`[ansible/ee/build] ${msg}`);
-          response
-            .status(500)
-            .json({ error: 'Internal error during EE build dispatch' });
-        }
-      },
+    router.use(
+      createLegacyEeBuildRouter({
+        logger,
+        config,
+        httpAuth,
+        auth,
+        catalogClient,
+        permissions,
+        allowedExternalAccessSubjects,
+      }),
     );
   }
 

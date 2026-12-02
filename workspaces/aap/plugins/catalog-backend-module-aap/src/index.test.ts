@@ -1,11 +1,10 @@
 import aapBackend, { ansibleServiceFactory } from '@ansible/aap-backend';
 import { userProvisionerRef } from '@ansible/aap-node';
-import { resetCatalogModuleSliceGuardForTests } from '@ansible/backstage-rhaap-common/catalog';
+import { resetCatalogModuleSliceGuardForTests } from './catalog/sliceGuard';
 import { mockServices, startTestBackend } from '@backstage/backend-test-utils';
 import { createServiceFactory } from '@backstage/backend-plugin-api';
 import catalogPlugin from '@backstage/plugin-catalog-backend';
 import { signalsServiceRef } from '@backstage/plugin-signals-node';
-import catalogModuleContent from '@ansible/backstage-plugin-catalog-backend-module-content';
 
 import catalogAapFeatureLoader, { catalogModuleAap } from './index';
 import catalogAapAlphaFeatureLoader from './alpha';
@@ -58,25 +57,6 @@ describe('catalog AAP feature loader', () => {
         catalogPlugin,
         aapBackend,
         catalogAapFeatureLoader,
-        mockSignalsServiceFactory,
-        splitBackendConfig,
-      ],
-    });
-
-    try {
-      expect(backend.server.listening).toBe(true);
-    } finally {
-      await backend.stop();
-    }
-  });
-
-  it('starts AAP and content split modules together without the deprecated shim', async () => {
-    const backend = await startTestBackend({
-      features: [
-        catalogPlugin,
-        aapBackend,
-        catalogAapFeatureLoader,
-        catalogModuleContent,
         mockSignalsServiceFactory,
         splitBackendConfig,
       ],

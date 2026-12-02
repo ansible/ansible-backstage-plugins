@@ -37,6 +37,27 @@ import { AapConfig } from './types';
 import { getEffectiveNamespace, validateNamespace } from '../helpers';
 import { deduplicateCatalogEntities } from './deduplicateCatalogEntities';
 
+async function processUserBatches(
+  users: User[],
+  batchSize: number,
+  processBatch: (users: User[], offset: number) => Promise<void>,
+): Promise<void> {
+  if (users.length === 0) {
+    return;
+  }
+
+  const processAt = async (offset: number): Promise<void> => {
+    const nextOffset = offset + batchSize;
+    await processBatch(users.slice(offset, nextOffset), offset);
+    // Wait for the current batch and leave a gap before sending another.
+    if (nextOffset < users.length) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      await processAt(nextOffset);
+    }
+  };
+  await processAt(0);
+}
+
 export class AAPEntityProvider implements EntityProvider {
   private readonly env: string;
   private readonly baseUrl: string;
@@ -315,8 +336,7 @@ export class AAPEntityProvider implements EntityProvider {
 
       const processedOrgUserIds = new Set<number>();
 
-      for (let i = 0; i < allUsers.length; i += batchSize) {
-        const batch = allUsers.slice(i, i + batchSize);
+      await processUserBatches(allUsers, batchSize, async (batch, i) => {
         this.logger.debug(
           `[${AAPEntityProvider.pluginLogName}]: Processing batch ${
             Math.floor(i / batchSize) + 1
@@ -427,12 +447,7 @@ export class AAPEntityProvider implements EntityProvider {
           result => result.status === 'fulfilled' && result.value.success,
         ).length;
         usersCount += successfulUsers;
-
-        // Small delay between batches to avoid overwhelming the server
-        if (i + batchSize < allUsers.length) {
-          await new Promise(resolve => setTimeout(resolve, 100));
-        }
-      }
+      });
 
       // Process system users — skip those already processed as org users
       const processedUserIds = processedOrgUserIds;
@@ -447,9 +462,7 @@ export class AAPEntityProvider implements EntityProvider {
         } already processed as org users)`,
       );
 
-      for (let i = 0; i < uniqueSystemUsers.length; i += batchSize) {
-        const batch = uniqueSystemUsers.slice(i, i + batchSize);
-
+      await processUserBatches(uniqueSystemUsers, batchSize, async batch => {
         const batchResults = await Promise.allSettled(
           batch.map(async (user: User) => {
             try {
@@ -514,12 +527,7 @@ export class AAPEntityProvider implements EntityProvider {
           result => result.status === 'fulfilled' && result.value.success,
         ).length;
         usersCount += successfulSystemUsers;
-
-        // Small delay between batches
-        if (i + batchSize < uniqueSystemUsers.length) {
-          await new Promise(resolve => setTimeout(resolve, 100));
-        }
-      }
+      });
 
       // 🚀 DYNAMIC RBAC: Create aap-admins group with current superusers as members
       const aapAdminsGroup = this.createAapAdminsGroup(systemUsers);

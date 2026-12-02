@@ -13,14 +13,14 @@ import { mockAnsibleService } from '../pah/mockPAHService';
 import { Collection } from '@ansible/content-model';
 
 // Mock the catalog barrel for testing parser errors
-jest.mock('@ansible/backstage-rhaap-common/catalog', () => {
-  const actual = jest.requireActual('@ansible/backstage-rhaap-common/catalog');
+jest.mock('./ansible-collections/entityParser', () => {
+  const actual = jest.requireActual('./ansible-collections/entityParser');
   return {
     ...actual,
     pahCollectionParser: jest.fn(actual.pahCollectionParser),
   };
 });
-import { pahCollectionParser } from '@ansible/backstage-rhaap-common/catalog';
+import { pahCollectionParser } from './ansible-collections/entityParser';
 
 // Mock config for PAH collection provider
 const MOCK_PAH_CONFIG = {

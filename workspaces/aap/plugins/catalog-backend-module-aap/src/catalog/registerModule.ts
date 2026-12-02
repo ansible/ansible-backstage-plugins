@@ -13,14 +13,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 import {
   coreServices,
   createBackendModule,
 } from '@backstage/backend-plugin-api';
 import { signalsServiceRef } from '@backstage/plugin-signals-node';
 
-import { ansibleServiceRef } from '@ansible/backstage-rhaap-common';
-import { ansiblePermissions } from '@ansible/backstage-rhaap-common/permissions';
+import { ansibleServiceRef } from '@ansible/aap-node';
+import { portalCatalogStatusSourcesServiceRef } from '@ansible/portal-plugin-node';
+import {
+  assertCatalogModuleSliceAllowed,
+  type CatalogModuleSlice,
+} from './sliceGuard';
+import { ansiblePermissions } from '@ansible/aap-common/permissions';
 import { createRouter } from './router';
 import { catalogModelExtensionPoint } from '@backstage/plugin-catalog-node/alpha';
 import { catalogProcessingExtensionPoint } from '@backstage/plugin-catalog-node';
@@ -28,10 +34,7 @@ import { AAPJobTemplateProvider } from './providers/AAPJobTemplateProvider';
 import { AAPEntityProvider } from './providers/AAPEntityProvider';
 import { makeValidator } from '@backstage/catalog-model';
 import { CatalogClient } from '@backstage/catalog-client';
-import type {
-  ContentCatalogProviders,
-  ContentCatalogRegistration,
-} from './contentProviderContracts';
+
 import {
   CATALOG_PROVIDERS_AAP,
   CATALOG_PROVIDERS_CONTENT,
@@ -39,25 +42,12 @@ import {
   envPublishesAapIdentity,
   legacyRootPublishesAapIdentity,
   runWithCatalogProvidersConfigRoot,
-} from './catalogProviderConfig';
+} from '@ansible/backstage-rhaap-common/catalog';
 import { InputError } from '@backstage/errors';
 import type { Config } from '@backstage/config';
-import {
-  assertCatalogModuleSliceAllowed,
-  type CatalogModuleSlice,
-} from './sliceGuard';
-import { createEERegistrationLock } from './EERegistrationLock';
 
 function includesAap(slice: CatalogModuleSlice): boolean {
   return slice === 'all' || slice === 'aap';
-}
-
-function includesContent(slice: CatalogModuleSlice): boolean {
-  return slice === 'all' || slice === 'content';
-}
-
-function includesEe(slice: CatalogModuleSlice): boolean {
-  return slice === 'all' || slice === 'ee' || slice === 'content';
 }
 
 function assertCatalogConfigCutover(
@@ -98,14 +88,17 @@ function assertCatalogConfigCutover(
 
 export interface CreateCatalogModuleOptions {
   moduleId: string;
-  slice: CatalogModuleSlice;
+  slice: Extract<CatalogModuleSlice, 'aap' | 'all'>;
   deprecated?: boolean;
-  /** Supplies PAH, SCM, and EE catalog providers from the content-management workspace. */
-  contentCatalogRegistration?: ContentCatalogRegistration;
 }
 
 export function createCatalogModule(options: CreateCatalogModuleOptions) {
-  const { moduleId, slice, deprecated, contentCatalogRegistration } = options;
+  const { moduleId, slice, deprecated } = options;
+  if (slice !== 'aap' && slice !== 'all') {
+    throw new Error(
+      'Use the content owner for content slices and the existing content-development owner for EE.',
+    );
+  }
 
   return createBackendModule({
     pluginId: 'catalog',
@@ -127,7 +120,7 @@ export function createCatalogModule(options: CreateCatalogModuleOptions) {
           httpAuth: coreServices.httpAuth,
           userInfo: coreServices.userInfo,
           signals: signalsServiceRef,
-          database: coreServices.database,
+          statusSources: portalCatalogStatusSourcesServiceRef,
         },
         async init({
           logger,
@@ -144,7 +137,7 @@ export function createCatalogModule(options: CreateCatalogModuleOptions) {
           discovery,
           auth,
           signals,
-          database,
+          statusSources,
         }) {
           assertCatalogConfigCutover(config, slice);
           assertCatalogModuleSliceAllowed(moduleId, slice);
@@ -185,40 +178,6 @@ export function createCatalogModule(options: CreateCatalogModuleOptions) {
                     scheduler,
                   })
                 : [];
-              let eeEntityProvider;
-              let pahCollectionProviders: ContentCatalogProviders['pahCollectionProviders'] =
-                [];
-              let ansibleGitContentsProviders: ContentCatalogProviders['ansibleGitContentsProviders'] =
-                [];
-
-              if (includesContent(slice)) {
-                if (!contentCatalogRegistration) {
-                  throw new Error(
-                    `[catalog-module-${moduleId}] Content slice requires contentCatalogRegistration from @ansible/backstage-plugin-catalog-backend-module-content.`,
-                  );
-                }
-                const contentProviders =
-                  await contentCatalogRegistration.createProviders({
-                    config,
-                    logger,
-                    scheduler,
-                    ansibleService,
-                  });
-                eeEntityProvider = includesEe(slice)
-                  ? contentProviders.eeEntityProvider
-                  : undefined;
-                pahCollectionProviders =
-                  contentProviders.pahCollectionProviders;
-                ansibleGitContentsProviders =
-                  contentProviders.ansibleGitContentsProviders;
-
-                logger.info(
-                  `[catalog-module-${moduleId}]: Created ${ansibleGitContentsProviders.length} Ansible Git Contents provider(s)`,
-                );
-              } else if (includesEe(slice)) {
-                eeEntityProvider = undefined;
-              }
-
               for (const p of aapEntityProvider) {
                 p.setSignals(signals);
               }
@@ -229,9 +188,6 @@ export function createCatalogModule(options: CreateCatalogModuleOptions) {
               const entityProviders = [
                 ...aapEntityProvider,
                 ...jobTemplateProvider,
-                ...(eeEntityProvider ? [eeEntityProvider] : []),
-                ...pahCollectionProviders,
-                ...ansibleGitContentsProviders,
               ];
               if (entityProviders.length > 0) {
                 catalogProcessing.addEntityProvider(...entityProviders);
@@ -261,19 +217,16 @@ export function createCatalogModule(options: CreateCatalogModuleOptions) {
                   scheduler,
                   aapEntityProvider: aapEntityProvider[0],
                   jobTemplateProvider: jobTemplateProvider[0],
-                  eeEntityProvider,
-                  pahCollectionProviders,
                   httpAuth,
                   userInfo,
                   auth,
                   catalogClient,
                   permissions: permissionsApi,
-                  ansibleGitContentsProviders,
+                  statusSources,
                   allowedExternalAccessSubjects:
                     allowedExternalAccessSubjects.length > 0
                       ? allowedExternalAccessSubjects
                       : undefined,
-                  withEERegistrationLock: createEERegistrationLock(database),
                 })) as any,
               );
             },

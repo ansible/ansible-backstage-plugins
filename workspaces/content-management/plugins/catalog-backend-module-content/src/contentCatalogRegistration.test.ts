@@ -23,10 +23,8 @@ describe('contentCatalogRegistration', () => {
       config: mockServices.rootConfig(),
       logger,
       scheduler: mockServices.scheduler.mock(),
-      ansibleService: {} as any,
     });
 
-    expect(providers.eeEntityProvider).toBeUndefined();
     expect(providers.pahCollectionProviders).toHaveLength(1);
     expect(providers.ansibleGitContentsProviders).toHaveLength(1);
     expect(logger.info).toHaveBeenCalledWith(

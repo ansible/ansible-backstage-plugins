@@ -4,6 +4,7 @@ import { catalogModuleContent } from './module';
 import { catalogModuleEEProvider } from './ee-provider/module';
 
 export { catalogModuleContent, catalogModuleEEProvider };
+export { createContentCatalogModule } from './module';
 export { contentCatalogRegistration } from './contentCatalogRegistration';
 export { PAHCollectionProvider } from './providers/PAHCollectionProvider';
 export type { PAHService } from './pah/PAHClient';
@@ -20,3 +21,22 @@ const catalogContentFeatureLoader = createBackendFeatureLoader({
 });
 
 export default catalogContentFeatureLoader;
+
+export { createRouter, getContentSyncStatus } from './router';
+export type { ContentRouterOptions } from './router';
+export type {
+  ContentPahCollectionProvider,
+  ContentAnsibleGitContentsProvider,
+} from './contentProviderContracts';
+
+export type {
+  AnsibleGitContentsSourceConfig,
+  DiscoveredGalaxyFile,
+} from './providers/types';
+
+export {
+  assertContentCatalogEntryAllowed,
+  resetContentCatalogEntryGuardForTests,
+} from './catalogEntryGuard';
+
+export { readPahProviderConfigs } from './pah/config';

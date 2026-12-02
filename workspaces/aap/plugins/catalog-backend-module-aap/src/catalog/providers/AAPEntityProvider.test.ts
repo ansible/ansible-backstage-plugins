@@ -1239,6 +1239,63 @@ describe('AAPEntityProvider', () => {
       expect(alice.entity.spec.memberOf).toContain('group:aap-1/aap-team-10');
     });
 
+    it('starts the next membership batch only after the current batch settles', async () => {
+      const config = new ConfigReader(MULTI_ORG_CONFIG.data);
+      const schedule = new PersistingTaskRunner();
+      const users = Array.from({ length: 101 }, (_, offset) => ({
+        id: offset + 1,
+        url: `https://aap.example.test/api/v2/users/${offset + 1}/`,
+        username: `user-${offset + 1}`,
+        email: '',
+        first_name: '',
+        last_name: '',
+        is_superuser: false,
+      }));
+      mockAnsibleService.getOrganizations.mockResolvedValue([
+        { organization: { id: 1, name: 'Default' }, teams: [], users },
+        { organization: { id: 2, name: 'Engineering' }, teams: [], users: [] },
+      ]);
+      mockAnsibleService.getUserRoleAssignments.mockResolvedValue({});
+      mockAnsibleService.listSystemUsers.mockResolvedValue([]);
+
+      let release!: () => void;
+      let start!: () => void;
+      const heldRequest = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      const started = new Promise<void>(resolve => {
+        start = resolve;
+      });
+      mockAnsibleService.getTeamsByUserId.mockImplementation(async id => {
+        if (id === 1) {
+          start();
+          await heldRequest;
+        }
+        return [];
+      });
+
+      const [provider] = AAPEntityProvider.fromConfig(
+        config,
+        mockAnsibleService,
+        {
+          schedule,
+          logger: mockServices.logger.mock(),
+        },
+      );
+      await provider.connect({ applyMutation: jest.fn(), refresh: jest.fn() });
+      const sync = (schedule.getTasks()[0].fn as () => Promise<void>)();
+      await started;
+      try {
+        expect(mockAnsibleService.getTeamsByUserId).not.toHaveBeenCalledWith(
+          101,
+        );
+      } finally {
+        release();
+        await sync;
+      }
+      expect(mockAnsibleService.getTeamsByUserId).toHaveBeenCalledWith(101);
+    });
+
     it('should use full user refs in org member lists in multi-org mode', async () => {
       const config = new ConfigReader(MULTI_ORG_CONFIG.data);
       const logger = mockServices.logger.mock();

@@ -1,3 +1,4 @@
+import { getResolvedCatalogProvidersConfig } from '@ansible/backstage-rhaap-common/catalog';
 import {
   readSchedulerServiceTaskScheduleDefinitionFromConfig,
   type SchedulerServiceTaskScheduleDefinition,
@@ -19,7 +20,9 @@ export type PAHProviderConfig = {
 
 /** Retain the legacy endpoint, first-provider selection, schedules and enable flag. */
 export function readPahProviderConfigs(config: Config): PAHProviderConfig[] {
-  const providers = config.getOptionalConfig('catalog.providers.rhaap');
+  const providers = getResolvedCatalogProvidersConfig(config, {
+    validateIdentity: false,
+  });
   if (!providers) return [];
   return providers.keys().flatMap(id => {
     const provider = providers.getConfig(id);

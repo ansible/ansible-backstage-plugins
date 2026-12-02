@@ -7,6 +7,6 @@ export {
   createCollectionIdentifier,
   createCollectionKey,
   generateSourceId,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from './utils';
 export { ScmCrawlerFactory } from './scm';
 export type { ScmCrawler, DiscoveryOptions } from './scm';

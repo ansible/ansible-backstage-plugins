@@ -1,0 +1,1704 @@
+/**
+ * @jest-environment node
+ */
+const mockGetPipelines = jest.fn();
+const mockTriggerPipeline = jest.fn();
+
+jest.mock('@ansible/portal-plugin-node', () => {
+  const actual = jest.requireActual('@ansible/portal-plugin-node');
+  return {
+    ...actual,
+    GitlabClient: jest.fn().mockImplementation(() => ({
+      getPipelines: mockGetPipelines,
+      triggerPipeline: mockTriggerPipeline,
+    })),
+  };
+});
+
+import { ConfigReader } from '@backstage/config';
+import {
+  buildFileUrl,
+  getDirectoryFromPath,
+  validateSyncFilter,
+  parseSourceId,
+  providerMatchesFilter,
+  findMatchingProviders,
+  ParsedSourceInfo,
+  resolveProvidersToRun,
+  buildInvalidRepositoryResults,
+  getSyncResponseStatusCode,
+  checkRequireSuperuser,
+  createRequireSuperuserMiddleware,
+  RequireSuperuserDeps,
+  CIActivityDeps,
+  clearCIActivityCache,
+  fetchGitHubCIActivityData,
+  getSkipTlsVerifyHosts,
+  handleGitHubCIActivity,
+  handleGitLabCIActivity,
+  createPermissionCheckMiddleware,
+  isScmIntegrationAuthFailure,
+} from './helpers';
+import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import type { ContentAnsibleGitContentsProvider } from './contentProviderContracts';
+
+describe('helpers', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  describe('buildFileUrl', () => {
+    it('should build correct GitHub URL', () => {
+      const url = buildFileUrl(
+        'github',
+        'github.com',
+        'org/repo',
+        'main',
+        'path/to/file.yml',
+      );
+      expect(url).toBe(
+        'https://github.com/org/repo/blob/main/path/to/file.yml',
+      );
+    });
+
+    it('should build correct GitLab URL', () => {
+      const url = buildFileUrl(
+        'gitlab',
+        'gitlab.com',
+        'group/project',
+        'main',
+        'path/to/file.yml',
+      );
+      expect(url).toBe(
+        'https://gitlab.com/group/project/-/blob/main/path/to/file.yml',
+      );
+    });
+
+    it('should handle custom hosts', () => {
+      const url = buildFileUrl(
+        'github',
+        'github.enterprise.com',
+        'org/repo',
+        'develop',
+        'galaxy.yml',
+      );
+      expect(url).toBe(
+        'https://github.enterprise.com/org/repo/blob/develop/galaxy.yml',
+      );
+    });
+
+    it('should handle tags as refs', () => {
+      const url = buildFileUrl(
+        'github',
+        'github.com',
+        'org/repo',
+        'v1.0.0',
+        'galaxy.yml',
+      );
+      expect(url).toBe('https://github.com/org/repo/blob/v1.0.0/galaxy.yml');
+    });
+  });
+
+  describe('getDirectoryFromPath', () => {
+    it('should return directory from path', () => {
+      expect(getDirectoryFromPath('path/to/file.yml')).toBe('path/to');
+    });
+
+    it('should return empty string for file at root', () => {
+      expect(getDirectoryFromPath('file.yml')).toBe('');
+    });
+
+    it('should handle nested paths', () => {
+      expect(getDirectoryFromPath('a/b/c/d/file.yml')).toBe('a/b/c/d');
+    });
+
+    it('should handle path with single directory', () => {
+      expect(getDirectoryFromPath('dir/file.yml')).toBe('dir');
+    });
+  });
+
+  describe('validateSyncFilter', () => {
+    it('should return null for empty filter', () => {
+      expect(validateSyncFilter({})).toBeNull();
+    });
+
+    it('should return null for valid scmProvider only', () => {
+      expect(validateSyncFilter({ scmProvider: 'github' })).toBeNull();
+    });
+
+    it('should return null for valid scmProvider and hostName', () => {
+      expect(
+        validateSyncFilter({ scmProvider: 'github', hostName: 'github.com' }),
+      ).toBeNull();
+    });
+
+    it('should return null for valid full filter', () => {
+      expect(
+        validateSyncFilter({
+          scmProvider: 'github',
+          hostName: 'github.com',
+          organization: 'test-org',
+        }),
+      ).toBeNull();
+    });
+
+    it('should return error when hostName without scmProvider', () => {
+      expect(validateSyncFilter({ hostName: 'github.com' })).toBe(
+        'hostName requires scmProvider to be specified',
+      );
+    });
+
+    it('should return error when organization without scmProvider', () => {
+      expect(validateSyncFilter({ organization: 'test-org' })).toBe(
+        'organization requires scmProvider to be specified',
+      );
+    });
+
+    it('should return error when organization without hostName', () => {
+      expect(
+        validateSyncFilter({ scmProvider: 'github', organization: 'test-org' }),
+      ).toBe('organization requires hostName to be specified');
+    });
+  });
+
+  describe('parseSourceId', () => {
+    it('should parse valid sourceId with 4 parts', () => {
+      const result = parseSourceId('dev:github:github.com:test-org');
+      expect(result).toEqual({
+        env: 'dev',
+        scmProvider: 'github',
+        hostName: 'github.com',
+        organization: 'test-org',
+      });
+    });
+
+    it('should handle sourceId with fewer than 4 parts', () => {
+      const result = parseSourceId('dev:github');
+      expect(result).toEqual({
+        env: 'dev',
+        scmProvider: 'github',
+        hostName: 'unknown',
+        organization: 'unknown',
+      });
+      // eslint-disable-next-line no-console
+      expect(console.warn).toHaveBeenCalledWith(
+        expect.stringContaining('Invalid sourceId format'),
+      );
+    });
+
+    it('should handle sourceId with more than 4 parts (colons in org)', () => {
+      const result = parseSourceId('dev:github:github.com:org:with:colons');
+      expect(result).toEqual({
+        env: 'dev',
+        scmProvider: 'github',
+        hostName: 'github.com',
+        organization: 'org:with:colons',
+      });
+      // eslint-disable-next-line no-console
+      expect(console.warn).toHaveBeenCalled();
+    });
+
+    it('should handle empty sourceId', () => {
+      const result = parseSourceId('');
+      expect(result.env).toBe('unknown');
+      // eslint-disable-next-line no-console
+      expect(console.warn).toHaveBeenCalled();
+    });
+
+    it('should handle single part sourceId', () => {
+      const result = parseSourceId('dev');
+      expect(result).toEqual({
+        env: 'dev',
+        scmProvider: 'unknown',
+        hostName: 'unknown',
+        organization: 'unknown',
+      });
+    });
+  });
+
+  describe('providerMatchesFilter', () => {
+    const providerInfo: ParsedSourceInfo = {
+      env: 'dev',
+      scmProvider: 'github',
+      hostName: 'github.com',
+      organization: 'test-org',
+    };
+
+    it('should match when no filter specified', () => {
+      expect(providerMatchesFilter(providerInfo, {})).toBe(true);
+    });
+
+    it('should match when scmProvider matches', () => {
+      expect(
+        providerMatchesFilter(providerInfo, { scmProvider: 'github' }),
+      ).toBe(true);
+    });
+
+    it('should not match when scmProvider differs', () => {
+      expect(
+        providerMatchesFilter(providerInfo, { scmProvider: 'gitlab' }),
+      ).toBe(false);
+    });
+
+    it('should match when hostName matches', () => {
+      expect(
+        providerMatchesFilter(providerInfo, {
+          scmProvider: 'github',
+          hostName: 'github.com',
+        }),
+      ).toBe(true);
+    });
+
+    it('should not match when hostName differs', () => {
+      expect(
+        providerMatchesFilter(providerInfo, {
+          scmProvider: 'github',
+          hostName: 'github.enterprise.com',
+        }),
+      ).toBe(false);
+    });
+
+    it('should match when organization matches', () => {
+      expect(
+        providerMatchesFilter(providerInfo, {
+          scmProvider: 'github',
+          hostName: 'github.com',
+          organization: 'test-org',
+        }),
+      ).toBe(true);
+    });
+
+    it('should not match when organization differs', () => {
+      expect(
+        providerMatchesFilter(providerInfo, {
+          scmProvider: 'github',
+          hostName: 'github.com',
+          organization: 'other-org',
+        }),
+      ).toBe(false);
+    });
+  });
+
+  describe('findMatchingProviders', () => {
+    const createMockProvider = (
+      sourceId: string,
+    ): ContentAnsibleGitContentsProvider => {
+      return {
+        getSourceId: () => sourceId,
+      } as unknown as ContentAnsibleGitContentsProvider;
+    };
+
+    it('should find providers matching single filter', () => {
+      const providers = [
+        createMockProvider('dev:github:github.com:org1'),
+        createMockProvider('dev:gitlab:gitlab.com:org2'),
+      ];
+
+      const result = findMatchingProviders(providers, [
+        { scmProvider: 'github' },
+      ]);
+
+      expect(result.size).toBe(1);
+      expect(result.has('dev:github:github.com:org1')).toBe(true);
+    });
+
+    it('should find providers matching multiple filters', () => {
+      const providers = [
+        createMockProvider('dev:github:github.com:org1'),
+        createMockProvider('dev:gitlab:gitlab.com:org2'),
+        createMockProvider('dev:github:github.enterprise.com:org3'),
+      ];
+
+      const result = findMatchingProviders(providers, [
+        { scmProvider: 'github', hostName: 'github.com' },
+        { scmProvider: 'gitlab' },
+      ]);
+
+      expect(result.size).toBe(2);
+      expect(result.has('dev:github:github.com:org1')).toBe(true);
+      expect(result.has('dev:gitlab:gitlab.com:org2')).toBe(true);
+    });
+
+    it('should return empty set when no providers match', () => {
+      const providers = [createMockProvider('dev:github:github.com:org1')];
+
+      const result = findMatchingProviders(providers, [
+        { scmProvider: 'bitbucket' as any },
+      ]);
+
+      expect(result.size).toBe(0);
+    });
+
+    it('should handle empty providers list', () => {
+      const result = findMatchingProviders([], [{ scmProvider: 'github' }]);
+      expect(result.size).toBe(0);
+    });
+
+    it('should handle empty filters list', () => {
+      const providers = [createMockProvider('dev:github:github.com:org1')];
+
+      const result = findMatchingProviders(providers, []);
+      expect(result.size).toBe(0);
+    });
+
+    it('should deduplicate when multiple filters match same provider', () => {
+      const providers = [createMockProvider('dev:github:github.com:org1')];
+
+      const result = findMatchingProviders(providers, [
+        { scmProvider: 'github' },
+        { scmProvider: 'github', hostName: 'github.com' },
+      ]);
+
+      expect(result.size).toBe(1);
+    });
+  });
+
+  describe('resolveProvidersToRun', () => {
+    it('returns all providers and no invalid when repositoryNames is empty', () => {
+      const providerMap = new Map<string, number>([
+        ['a', 1],
+        ['b', 2],
+      ]);
+      const allProviders = [1, 2];
+      const { providersToRun, invalidRepositories } = resolveProvidersToRun(
+        [],
+        providerMap,
+        allProviders,
+      );
+      expect(providersToRun).toEqual([1, 2]);
+      expect(invalidRepositories).toEqual([]);
+    });
+
+    it('returns only providers for valid names', () => {
+      const providerMap = new Map<string, string>([
+        ['repo-a', 'p1'],
+        ['repo-b', 'p2'],
+      ]);
+      const allProviders = ['p1', 'p2'];
+      const { providersToRun, invalidRepositories } = resolveProvidersToRun(
+        ['repo-a', 'repo-b'],
+        providerMap,
+        allProviders,
+      );
+      expect(providersToRun).toEqual(['p1', 'p2']);
+      expect(invalidRepositories).toEqual([]);
+    });
+
+    it('returns only invalid names when none match the map', () => {
+      const providerMap = new Map<string, string>([['repo-a', 'p1']]);
+      const allProviders = ['p1'];
+      const { providersToRun, invalidRepositories } = resolveProvidersToRun(
+        ['unknown-1', 'unknown-2'],
+        providerMap,
+        allProviders,
+      );
+      expect(providersToRun).toEqual([]);
+      expect(invalidRepositories).toEqual(['unknown-1', 'unknown-2']);
+    });
+
+    it('splits valid and invalid names when mixed', () => {
+      const providerMap = new Map<string, string>([
+        ['valid', 'p1'],
+        ['also-valid', 'p2'],
+      ]);
+      const allProviders = ['p1', 'p2'];
+      const { providersToRun, invalidRepositories } = resolveProvidersToRun(
+        ['valid', 'invalid-repo', 'also-valid'],
+        providerMap,
+        allProviders,
+      );
+      expect(providersToRun).toEqual(['p1', 'p2']);
+      expect(invalidRepositories).toEqual(['invalid-repo']);
+    });
+
+    it('preserves order of valid names', () => {
+      const providerMap = new Map<string, string>([
+        ['first', 'p1'],
+        ['second', 'p2'],
+        ['third', 'p3'],
+      ]);
+      const allProviders = ['p1', 'p2', 'p3'];
+      const { providersToRun } = resolveProvidersToRun(
+        ['second', 'first', 'third'],
+        providerMap,
+        allProviders,
+      );
+      expect(providersToRun).toEqual(['p2', 'p1', 'p3']);
+    });
+  });
+
+  describe('buildInvalidRepositoryResults', () => {
+    it('returns empty array for empty input', () => {
+      const result = buildInvalidRepositoryResults([]);
+      expect(result).toEqual([]);
+    });
+
+    it('returns one result per invalid repository with correct shape', () => {
+      const result = buildInvalidRepositoryResults(['repo-a', 'repo-b']);
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual({
+        repositoryName: 'repo-a',
+        status: 'invalid',
+        error: {
+          code: 'INVALID_REPOSITORY',
+          message: "Repository 'repo-a' not found in configured providers",
+        },
+      });
+      expect(result[1].repositoryName).toBe('repo-b');
+      expect(result[1].error.message).toContain('repo-b');
+    });
+
+    it('uses INVALID_REPOSITORY code for all entries', () => {
+      const result = buildInvalidRepositoryResults(['x']);
+      expect(result[0].error.code).toBe('INVALID_REPOSITORY');
+    });
+  });
+
+  describe('getSyncResponseStatusCode', () => {
+    it('returns 400 when emptyRequest is true', () => {
+      expect(
+        getSyncResponseStatusCode({ results: [], emptyRequest: true }),
+      ).toBe(400);
+    });
+
+    it('returns 400 when all results are invalid', () => {
+      expect(
+        getSyncResponseStatusCode({
+          results: [{ status: 'invalid' }, { status: 'invalid' }],
+          emptyRequest: false,
+        }),
+      ).toBe(400);
+    });
+
+    it('returns 400 when hasInvalid and hasFailures and no hasStarted', () => {
+      expect(
+        getSyncResponseStatusCode({
+          results: [{ status: 'invalid' }, { status: 'failed' }],
+          emptyRequest: false,
+        }),
+      ).toBe(400);
+    });
+
+    it('returns 500 when all results are failed', () => {
+      expect(
+        getSyncResponseStatusCode({
+          results: [{ status: 'failed' }, { status: 'failed' }],
+          emptyRequest: false,
+        }),
+      ).toBe(500);
+    });
+
+    it('returns 202 when all results are sync_started', () => {
+      expect(
+        getSyncResponseStatusCode({
+          results: [{ status: 'sync_started' }, { status: 'sync_started' }],
+          emptyRequest: false,
+        }),
+      ).toBe(202);
+    });
+
+    it('returns 200 when all results are already_syncing', () => {
+      expect(
+        getSyncResponseStatusCode({
+          results: [
+            { status: 'already_syncing' },
+            { status: 'already_syncing' },
+          ],
+          emptyRequest: false,
+        }),
+      ).toBe(200);
+    });
+
+    it('returns 207 for mixed results', () => {
+      expect(
+        getSyncResponseStatusCode({
+          results: [
+            { status: 'sync_started' },
+            { status: 'already_syncing' },
+            { status: 'failed' },
+          ],
+          emptyRequest: false,
+        }),
+      ).toBe(207);
+    });
+
+    it('returns 207 when some started and some invalid', () => {
+      expect(
+        getSyncResponseStatusCode({
+          results: [{ status: 'sync_started' }, { status: 'invalid' }],
+          emptyRequest: false,
+        }),
+      ).toBe(207);
+    });
+
+    it('returns 400 for empty results when emptyRequest is true (empty wins)', () => {
+      expect(
+        getSyncResponseStatusCode({
+          results: [],
+          emptyRequest: true,
+        }),
+      ).toBe(400);
+    });
+  });
+
+  describe('checkRequireSuperuser', () => {
+    const mockCredentials = {};
+    const mockUserEntityRef = 'user:default/alice';
+    const mockToken = 'mock-token';
+
+    function createMockReq(): any {
+      return {};
+    }
+
+    function createMockRes() {
+      const res: any = {
+        statusCode: 200,
+        status: jest.fn().mockImplementation(function statusImpl(
+          this: any,
+          code: number,
+        ) {
+          this.statusCode = code;
+          return this;
+        }),
+        json: jest.fn().mockImplementation(function jsonImpl(this: any) {
+          return this;
+        }),
+      };
+      return res;
+    }
+
+    function createMockDeps(
+      overrides: Partial<RequireSuperuserDeps> = {},
+    ): RequireSuperuserDeps {
+      return {
+        httpAuth: {
+          credentials: jest.fn().mockResolvedValue(mockCredentials),
+        } as any,
+        userInfo: {
+          getUserInfo: jest
+            .fn()
+            .mockResolvedValue({ userEntityRef: mockUserEntityRef }),
+        } as any,
+        auth: {
+          isPrincipal: jest
+            .fn()
+            .mockImplementation((_: any, type: string) => type === 'user'),
+          getPluginRequestToken: jest
+            .fn()
+            .mockResolvedValue({ token: mockToken }),
+        } as any,
+        catalogClient: {
+          getEntityByRef: jest.fn().mockResolvedValue({
+            metadata: {
+              annotations: { 'aap.platform/is_superuser': 'true' },
+            },
+          }),
+        } as any,
+        logger: {
+          info: jest.fn(),
+          warn: jest.fn(),
+          error: jest.fn(),
+          debug: jest.fn(),
+          child: jest.fn().mockReturnThis(),
+        } as any,
+        ...overrides,
+      };
+    }
+
+    it('returns true when user has aap.platform/is_superuser annotation set to true', async () => {
+      const deps = createMockDeps();
+      const check = checkRequireSuperuser(deps);
+      const req = createMockReq();
+      const res = createMockRes();
+
+      const result = await check(req, res);
+
+      expect(result).toBe(true);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(res.json).not.toHaveBeenCalled();
+      expect(deps.httpAuth.credentials).toHaveBeenCalledWith(req, {
+        allow: ['service', 'user'],
+      });
+      expect(deps.userInfo.getUserInfo).toHaveBeenCalledWith(mockCredentials);
+      expect(deps.catalogClient.getEntityByRef).toHaveBeenCalledWith(
+        mockUserEntityRef,
+        { token: mockToken },
+      );
+    });
+
+    it('returns false and sends 403 when user lacks superuser annotation', async () => {
+      const deps = createMockDeps({
+        catalogClient: {
+          getEntityByRef: jest.fn().mockResolvedValue({
+            metadata: { annotations: {} },
+          }),
+        } as any,
+      });
+      const check = checkRequireSuperuser(deps);
+      const req = createMockReq();
+      const res = createMockRes();
+
+      const result = await check(req, res);
+
+      expect(result).toBe(false);
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Forbidden: superuser access required',
+      });
+    });
+
+    it('returns false and sends 403 when annotation is not the string "true"', async () => {
+      const deps = createMockDeps({
+        catalogClient: {
+          getEntityByRef: jest.fn().mockResolvedValue({
+            metadata: {
+              annotations: { 'aap.platform/is_superuser': 'false' },
+            },
+          }),
+        } as any,
+      });
+      const check = checkRequireSuperuser(deps);
+      const res = createMockRes();
+
+      const result = await check(createMockReq(), res);
+
+      expect(result).toBe(false);
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Forbidden: superuser access required',
+      });
+    });
+
+    it('returns false and sends 500 when getUserInfo throws', async () => {
+      const deps = createMockDeps({
+        userInfo: {
+          getUserInfo: jest.fn().mockRejectedValue(new Error('User not found')),
+        } as any,
+      });
+      const check = checkRequireSuperuser(deps);
+      const res = createMockRes();
+
+      const result = await check(createMockReq(), res);
+
+      expect(result).toBe(false);
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Authorization failed: User not found',
+      });
+      expect(deps.logger.error).toHaveBeenCalledWith(
+        'Superuser check failed: User not found',
+      );
+    });
+
+    it('returns true for service principal (external access token) when no subject allowlist', async () => {
+      const serviceCredentials = {
+        principal: { type: 'service' as const, subject: 'external-auth-token' },
+      };
+      const deps = createMockDeps({
+        httpAuth: {
+          credentials: jest.fn().mockResolvedValue(serviceCredentials),
+        } as any,
+        auth: {
+          isPrincipal: jest
+            .fn()
+            .mockImplementation((_: any, type: string) => type === 'service'),
+          getPluginRequestToken: jest
+            .fn()
+            .mockResolvedValue({ token: mockToken }),
+        } as any,
+      });
+
+      const check = checkRequireSuperuser(deps);
+      const res = createMockRes();
+
+      const result = await check(createMockReq(), res);
+
+      expect(result).toBe(true);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(res.json).not.toHaveBeenCalled();
+      expect(deps.auth.isPrincipal).toHaveBeenCalledWith(
+        serviceCredentials,
+        'service',
+      );
+      expect(deps.logger.info).toHaveBeenCalledWith(
+        'Allowing sync request: external access (service principal, subject=external-auth-token)',
+      );
+      expect(deps.userInfo.getUserInfo).not.toHaveBeenCalled();
+    });
+
+    it('returns true for service principal when subject is in allowedExternalAccessSubjects', async () => {
+      const serviceCredentials = {
+        principal: { type: 'service' as const, subject: 'external-auth-token' },
+      };
+      const deps = createMockDeps({
+        httpAuth: {
+          credentials: jest.fn().mockResolvedValue(serviceCredentials),
+        } as any,
+        auth: {
+          isPrincipal: jest
+            .fn()
+            .mockImplementation((_: any, type: string) => type === 'service'),
+          getPluginRequestToken: jest
+            .fn()
+            .mockResolvedValue({ token: mockToken }),
+        } as any,
+        allowedExternalAccessSubjects: ['external-auth-token', 'other-allowed'],
+      });
+
+      const check = checkRequireSuperuser(deps);
+      const res = createMockRes();
+
+      const result = await check(createMockReq(), res);
+
+      expect(result).toBe(true);
+      expect(deps.logger.info).toHaveBeenCalledWith(
+        'Allowing sync request: external access (service principal, subject=external-auth-token)',
+      );
+    });
+
+    it('returns false and sends 403 when service principal subject not in allowedExternalAccessSubjects', async () => {
+      const serviceCredentials = {
+        principal: { type: 'service' as const, subject: 'random-service' },
+      };
+      const deps = createMockDeps({
+        httpAuth: {
+          credentials: jest.fn().mockResolvedValue(serviceCredentials),
+        } as any,
+        auth: {
+          isPrincipal: jest
+            .fn()
+            .mockImplementation((_: any, type: string) => type === 'service'),
+          getPluginRequestToken: jest
+            .fn()
+            .mockResolvedValue({ token: mockToken }),
+        } as any,
+        allowedExternalAccessSubjects: ['external-auth-token'],
+      });
+
+      const check = checkRequireSuperuser(deps);
+      const res = createMockRes();
+
+      const result = await check(createMockReq(), res);
+
+      expect(result).toBe(false);
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith({
+        error:
+          'Forbidden: external access subject not allowed for this endpoint',
+      });
+      expect(deps.logger.warn).toHaveBeenCalledWith(
+        "Rejecting sync request: service principal subject 'random-service' not in allowedExternalAccessSubjects",
+      );
+    });
+
+    it('returns false and sends 500 when credentials() throws (e.g. missing or not allowed)', async () => {
+      const deps = createMockDeps({
+        httpAuth: {
+          credentials: jest
+            .fn()
+            .mockRejectedValue(new Error('Missing credentials')),
+        } as any,
+      });
+
+      const check = checkRequireSuperuser(deps);
+      const res = createMockRes();
+
+      const result = await check(createMockReq(), res);
+
+      expect(result).toBe(false);
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Authorization failed: Missing credentials',
+      });
+      expect(deps.httpAuth.credentials).toHaveBeenCalledWith(
+        expect.anything(),
+        { allow: ['service', 'user'] },
+      );
+    });
+
+    it('returns false and sends 500 when getEntityByRef throws', async () => {
+      const deps = createMockDeps({
+        catalogClient: {
+          getEntityByRef: jest
+            .fn()
+            .mockRejectedValue(new Error('Catalog error')),
+        } as any,
+      });
+      const check = checkRequireSuperuser(deps);
+      const res = createMockRes();
+
+      const result = await check(createMockReq(), res);
+
+      expect(result).toBe(false);
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Authorization failed: Catalog error',
+      });
+      expect(deps.logger.error).toHaveBeenCalledWith(
+        'Superuser check failed: Catalog error',
+      );
+    });
+
+    it('returns false and sends 500 when httpAuth.credentials throws', async () => {
+      const deps = createMockDeps({
+        httpAuth: {
+          credentials: jest
+            .fn()
+            .mockRejectedValue(new Error('Missing credentials')),
+        } as any,
+      });
+      const check = checkRequireSuperuser(deps);
+      const res = createMockRes();
+
+      const result = await check(createMockReq(), res);
+
+      expect(result).toBe(false);
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Authorization failed: Missing credentials',
+      });
+    });
+
+    it('handles non-Error throw by stringifying the value', async () => {
+      const deps = createMockDeps({
+        userInfo: {
+          getUserInfo: jest.fn().mockRejectedValue('string error'),
+        } as any,
+      });
+      const check = checkRequireSuperuser(deps);
+      const res = createMockRes();
+
+      const result = await check(createMockReq(), res);
+
+      expect(result).toBe(false);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Authorization failed: string error',
+      });
+    });
+
+    it('returns false when userEntity is null/undefined', async () => {
+      const deps = createMockDeps({
+        catalogClient: {
+          getEntityByRef: jest.fn().mockResolvedValue(null),
+        } as any,
+      });
+      const check = checkRequireSuperuser(deps);
+      const res = createMockRes();
+
+      const result = await check(createMockReq(), res);
+
+      expect(result).toBe(false);
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Forbidden: superuser access required',
+      });
+    });
+  });
+
+  describe('createRequireSuperuserMiddleware', () => {
+    const mockCredentials = {};
+    const mockUserEntityRef = 'user:default/bob';
+    const mockToken = 'mock-token';
+
+    function createMockReq(): any {
+      return {};
+    }
+
+    function createMockRes() {
+      return {
+        status: jest.fn().mockReturnThis(),
+        json: jest.fn().mockReturnThis(),
+      } as any;
+    }
+
+    function createMockDeps(superuser = true): RequireSuperuserDeps {
+      return {
+        httpAuth: {
+          credentials: jest.fn().mockResolvedValue(mockCredentials),
+        } as any,
+        userInfo: {
+          getUserInfo: jest
+            .fn()
+            .mockResolvedValue({ userEntityRef: mockUserEntityRef }),
+        } as any,
+        auth: {
+          isPrincipal: jest
+            .fn()
+            .mockImplementation((_: any, type: string) => type === 'user'),
+          getPluginRequestToken: jest
+            .fn()
+            .mockResolvedValue({ token: mockToken }),
+        } as any,
+        catalogClient: {
+          getEntityByRef: jest.fn().mockResolvedValue({
+            metadata: {
+              annotations: superuser
+                ? { 'aap.platform/is_superuser': 'true' }
+                : {},
+            },
+          }),
+        } as any,
+        logger: {
+          info: jest.fn(),
+          warn: jest.fn(),
+          error: jest.fn(),
+          debug: jest.fn(),
+          child: jest.fn().mockReturnThis(),
+        } as any,
+      };
+    }
+
+    it('calls next() when superuser check returns true', async () => {
+      const deps = createMockDeps(true);
+      const middleware = createRequireSuperuserMiddleware(deps);
+      const next = jest.fn();
+      const req = createMockReq();
+      const res = createMockRes();
+
+      await middleware(req, res, next);
+
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(next).toHaveBeenCalledWith();
+      expect(res.status).not.toHaveBeenCalled();
+    });
+
+    it('does not call next() when superuser check returns false', async () => {
+      const deps = createMockDeps(false);
+      const middleware = createRequireSuperuserMiddleware(deps);
+      const next = jest.fn();
+      const req = createMockReq();
+      const res = createMockRes();
+
+      await middleware(req, res, next);
+
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Forbidden: superuser access required',
+      });
+    });
+
+    it('does not call next() when check throws (sends 500)', async () => {
+      const deps = createMockDeps(true);
+      (deps.userInfo.getUserInfo as jest.Mock).mockRejectedValue(
+        new Error('Auth failed'),
+      );
+      const middleware = createRequireSuperuserMiddleware(deps);
+      const next = jest.fn();
+      const res = createMockRes();
+
+      await middleware(createMockReq(), res, next);
+
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Authorization failed: Auth failed',
+      });
+    });
+  });
+
+  describe('getSkipTlsVerifyHosts', () => {
+    it('returns empty array when config not set', () => {
+      const config = new ConfigReader({});
+      const result = getSkipTlsVerifyHosts(config);
+      expect(result).toEqual([]);
+    });
+
+    it('returns configured hosts', () => {
+      const config = new ConfigReader({
+        catalog: {
+          ansible: {
+            skipTlsVerifyForHosts: ['gitlab.internal.com', 'gitlab.dev.com'],
+          },
+        },
+      });
+      const result = getSkipTlsVerifyHosts(config);
+      expect(result).toEqual(['gitlab.internal.com', 'gitlab.dev.com']);
+    });
+
+    it('returns empty array when array is empty', () => {
+      const config = new ConfigReader({
+        catalog: {
+          ansible: {
+            skipTlsVerifyForHosts: [],
+          },
+        },
+      });
+      const result = getSkipTlsVerifyHosts(config);
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe('handleGitHubCIActivity', () => {
+    let mockLogger: any;
+    let mockDeps: CIActivityDeps;
+
+    function createMockRequest(
+      query: Record<string, string>,
+      headers: Record<string, string> = {},
+    ): any {
+      return { query, headers };
+    }
+
+    function createMockResponse() {
+      const res: any = {
+        statusCode: 0,
+        body: undefined,
+        status: jest.fn().mockImplementation(function setStatus(
+          this: any,
+          code: number,
+        ) {
+          this.statusCode = code;
+          return this;
+        }),
+        json: jest.fn().mockImplementation(function setJson(
+          this: any,
+          data: any,
+        ) {
+          this.body = data;
+          return this;
+        }),
+      };
+      return res;
+    }
+
+    beforeEach(() => {
+      mockLogger = {
+        info: jest.fn(),
+        warn: jest.fn(),
+        error: jest.fn(),
+        debug: jest.fn(),
+        child: jest.fn().mockReturnThis(),
+      };
+      mockDeps = {
+        config: new ConfigReader({
+          integrations: {
+            github: [{ host: 'github.com', token: 'config-token' }],
+          },
+        }),
+        logger: mockLogger,
+        scmIntegrations: {
+          github: {
+            byHost: jest.fn().mockReturnValue({
+              config: { token: 'config-token', apiBaseUrl: undefined },
+            }),
+          },
+        } as any,
+        githubCredentialsProvider: {
+          getCredentials: jest.fn().mockResolvedValue({
+            token: 'config-token',
+            headers: {},
+          }),
+        } as any,
+      };
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('refreshes cached workflow activity after its expiry', async () => {
+      clearCIActivityCache();
+      const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+      const fetchActivity = jest
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(
+          async () => new Response(JSON.stringify({ workflow_runs: [] })),
+        );
+      try {
+        const args = {
+          owner: 'org',
+          repo: 'repo',
+          host: 'github.com',
+          perPage: 10,
+        };
+        await fetchGitHubCIActivityData(mockDeps, args);
+        await fetchGitHubCIActivityData(mockDeps, args);
+        expect(fetchActivity).toHaveBeenCalledTimes(1);
+
+        now.mockReturnValue(62000);
+        await fetchGitHubCIActivityData(mockDeps, args);
+        expect(fetchActivity).toHaveBeenCalledTimes(2);
+      } finally {
+        clearCIActivityCache();
+      }
+    });
+
+    it('returns 400 when owner is missing', async () => {
+      const req = createMockRequest({ provider: 'github', repo: 'my-repo' });
+      const res = createMockResponse();
+      await handleGitHubCIActivity(mockDeps, req, res, 10);
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toContain('owner, repo');
+    });
+
+    it('returns 400 when repo is missing', async () => {
+      const req = createMockRequest({ provider: 'github', owner: 'my-owner' });
+      const res = createMockResponse();
+      await handleGitHubCIActivity(mockDeps, req, res, 10);
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 400 for unsafe hostname', async () => {
+      const req = createMockRequest({
+        owner: 'o',
+        repo: 'r',
+        host: 'https://evil.com',
+      });
+      const res = createMockResponse();
+      await handleGitHubCIActivity(mockDeps, req, res, 10);
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toContain('Invalid host');
+    });
+
+    it('returns 400 for disallowed host', async () => {
+      const req = createMockRequest({
+        owner: 'o',
+        repo: 'r',
+        host: 'internal.corp.com',
+      });
+      const res = createMockResponse();
+      await handleGitHubCIActivity(mockDeps, req, res, 10);
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toContain('not allowed');
+    });
+
+    it('returns 400 when no token is available', async () => {
+      const deps: CIActivityDeps = {
+        ...mockDeps,
+        config: new ConfigReader({}),
+        scmIntegrations: {
+          github: { byHost: jest.fn().mockReturnValue(undefined) },
+        } as any,
+        githubCredentialsProvider: {
+          getCredentials: jest.fn().mockRejectedValue(new Error('no creds')),
+        } as any,
+      };
+      const req = createMockRequest({ owner: 'o', repo: 'r' });
+      const res = createMockResponse();
+      await handleGitHubCIActivity(deps, req, res, 10);
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toContain('Missing authorization');
+    });
+
+    it('fetches workflow runs and returns 200 on success', async () => {
+      const workflowData = { workflow_runs: [{ id: 1 }] };
+      const mockFetch = jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => workflowData,
+      } as Response);
+
+      const req = createMockRequest({ owner: 'my-owner', repo: 'my-repo' });
+      const res = createMockResponse();
+      await handleGitHubCIActivity(mockDeps, req, res, 5);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual(workflowData);
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'api.github.com/repos/my-owner/my-repo/actions/runs',
+        ),
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            Authorization: expect.stringContaining('Bearer'),
+          }),
+        }),
+      );
+      mockFetch.mockRestore();
+    });
+
+    it('returns 502 when fetch throws', async () => {
+      const mockFetch = jest
+        .spyOn(global, 'fetch')
+        .mockRejectedValue(new Error('Network error'));
+
+      const req = createMockRequest({ owner: 'o', repo: 'r' });
+      const res = createMockResponse();
+      await handleGitHubCIActivity(mockDeps, req, res, 10);
+
+      expect(res.statusCode).toBe(502);
+      expect(res.body.error).toBe('Failed to fetch GitHub workflow runs');
+      mockFetch.mockRestore();
+    });
+
+    it('falls back to Authorization header token when resolveGithubToken throws', async () => {
+      const deps: CIActivityDeps = {
+        ...mockDeps,
+        config: new ConfigReader({
+          integrations: { github: [{ host: 'github.com' }] },
+        }),
+        scmIntegrations: {
+          github: { byHost: jest.fn().mockReturnValue(undefined) },
+        } as any,
+        githubCredentialsProvider: {
+          getCredentials: jest.fn().mockRejectedValue(new Error('no token')),
+        } as any,
+      };
+
+      const mockFetch = jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ workflow_runs: [] }),
+      } as Response);
+
+      const req = createMockRequest(
+        { owner: 'o', repo: 'r' },
+        { authorization: 'Bearer header-token' },
+      );
+      const res = createMockResponse();
+      await handleGitHubCIActivity(deps, req, res, 10);
+
+      expect(res.statusCode).toBe(200);
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            Authorization: 'Bearer header-token',
+          }),
+        }),
+      );
+      mockFetch.mockRestore();
+    });
+
+    it('uses per_page in the API URL', async () => {
+      const mockFetch = jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ workflow_runs: [] }),
+      } as Response);
+
+      const req = createMockRequest({ owner: 'o', repo: 'r' });
+      const res = createMockResponse();
+      await handleGitHubCIActivity(mockDeps, req, res, 42);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('per_page=42'),
+        expect.any(Object),
+      );
+      mockFetch.mockRestore();
+    });
+
+    it('uses GHE api base for non-github.com hosts', async () => {
+      const gheDeps: CIActivityDeps = {
+        ...mockDeps,
+        config: new ConfigReader({
+          integrations: {
+            github: [
+              {
+                host: 'ghe.corp.com',
+                token: 'ghe-token',
+              },
+            ],
+          },
+        }),
+        scmIntegrations: {
+          github: {
+            byHost: jest.fn().mockReturnValue({
+              config: { token: 'ghe-token', apiBaseUrl: undefined },
+            }),
+          },
+        } as any,
+        githubCredentialsProvider: {
+          getCredentials: jest
+            .fn()
+            .mockResolvedValue({ token: 'ghe-token', headers: {} }),
+        } as any,
+      };
+
+      const mockFetch = jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ workflow_runs: [] }),
+      } as Response);
+
+      const req = createMockRequest({
+        owner: 'o',
+        repo: 'r',
+        host: 'ghe.corp.com',
+      });
+      const res = createMockResponse();
+      await handleGitHubCIActivity(gheDeps, req, res, 10);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('ghe.corp.com/api/v3'),
+        expect.any(Object),
+      );
+      mockFetch.mockRestore();
+    });
+  });
+
+  describe('handleGitLabCIActivity', () => {
+    let mockLogger: any;
+    let mockDeps: CIActivityDeps;
+
+    function createMockRequest(
+      query: Record<string, string>,
+      headers: Record<string, string> = {},
+    ): any {
+      return { query, headers };
+    }
+
+    function createMockResponse() {
+      const res: any = {
+        statusCode: 0,
+        body: undefined,
+        status: jest.fn().mockImplementation(function setStatus(
+          this: any,
+          code: number,
+        ) {
+          this.statusCode = code;
+          return this;
+        }),
+        json: jest.fn().mockImplementation(function setJson(
+          this: any,
+          data: any,
+        ) {
+          this.body = data;
+          return this;
+        }),
+      };
+      return res;
+    }
+
+    beforeEach(() => {
+      mockLogger = {
+        info: jest.fn(),
+        warn: jest.fn(),
+        error: jest.fn(),
+        debug: jest.fn(),
+        child: jest.fn().mockReturnThis(),
+      };
+      mockDeps = {
+        config: new ConfigReader({
+          integrations: {
+            gitlab: [{ host: 'gitlab.com', token: 'gl-token' }],
+          },
+        }),
+        logger: mockLogger,
+        scmIntegrations: {} as any,
+        githubCredentialsProvider: {} as any,
+      };
+    });
+
+    it('returns 400 when projectPath is missing', async () => {
+      const req = createMockRequest({});
+      const res = createMockResponse();
+      await handleGitLabCIActivity(mockDeps, req, res, 10);
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toContain('projectPath');
+    });
+
+    it('returns 400 for unsafe hostname', async () => {
+      const req = createMockRequest({
+        projectPath: 'group/project',
+        host: 'user@evil.com',
+      });
+      const res = createMockResponse();
+      await handleGitLabCIActivity(mockDeps, req, res, 10);
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toContain('Invalid host');
+    });
+
+    it('returns 400 for disallowed host', async () => {
+      const req = createMockRequest({
+        projectPath: 'group/project',
+        host: 'internal.corp.com',
+      });
+      const res = createMockResponse();
+      await handleGitLabCIActivity(mockDeps, req, res, 10);
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toContain('not allowed');
+    });
+
+    it('returns 400 when no token is available', async () => {
+      const deps: CIActivityDeps = {
+        ...mockDeps,
+        config: new ConfigReader({
+          integrations: { gitlab: [{ host: 'gitlab.com' }] },
+        }),
+      };
+      const req = createMockRequest({ projectPath: 'group/project' });
+      const res = createMockResponse();
+      await handleGitLabCIActivity(deps, req, res, 10);
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toContain('Missing projectPath or authorization');
+    });
+
+    it('uses token from Authorization header when config has none', async () => {
+      mockGetPipelines.mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: [],
+      });
+
+      const deps: CIActivityDeps = {
+        ...mockDeps,
+        config: new ConfigReader({
+          integrations: { gitlab: [{ host: 'gitlab.com' }] },
+        }),
+      };
+      const req = createMockRequest(
+        { projectPath: 'group/project' },
+        { authorization: 'Bearer header-gl-token' },
+      );
+      const res = createMockResponse();
+      await handleGitLabCIActivity(deps, req, res, 10);
+      expect(res.statusCode).toBe(200);
+    });
+
+    it('defaults host to gitlab.com', async () => {
+      mockGetPipelines.mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: [{ id: 1 }],
+      });
+
+      const req = createMockRequest({ projectPath: 'group/project' });
+      const res = createMockResponse();
+      await handleGitLabCIActivity(mockDeps, req, res, 10);
+      expect(res.statusCode).toBe(200);
+    });
+
+    it('preserves an upstream rejection status and body', async () => {
+      const data = { message: 'Unavailable' };
+      mockGetPipelines.mockResolvedValueOnce({ ok: false, status: 503, data });
+      const res = createMockResponse();
+
+      await handleGitLabCIActivity(
+        mockDeps,
+        createMockRequest({ projectPath: 'group/project' }),
+        res,
+        10,
+      );
+
+      expect(res.statusCode).toBe(503);
+      expect(res.body).toEqual(data);
+    });
+  });
+
+  describe('createPermissionCheckMiddleware', () => {
+    let mockHttpAuth: any;
+    let mockPermissions: any;
+    let deps: any;
+
+    beforeEach(() => {
+      mockHttpAuth = {
+        credentials: jest
+          .fn()
+          .mockResolvedValue({ principal: { type: 'user' } }),
+      };
+      mockPermissions = {
+        authorize: jest.fn().mockResolvedValue([]),
+        authorizeConditional: jest.fn().mockResolvedValue([]),
+      };
+      deps = { httpAuth: mockHttpAuth, permissions: mockPermissions };
+    });
+
+    function makeMockReqRes() {
+      const req = { headers: {} } as any;
+      const res = {
+        locals: {},
+        status: jest.fn().mockReturnThis(),
+        json: jest.fn().mockReturnThis(),
+      } as any;
+      const next = jest.fn();
+      return { req, res, next };
+    }
+
+    it('attaches credentials and permission results to response.locals', async () => {
+      const basicPerm = {
+        type: 'basic' as const,
+        name: 'test.view',
+        attributes: {},
+      };
+      mockPermissions.authorize.mockResolvedValue([
+        { result: AuthorizeResult.ALLOW },
+      ]);
+
+      const middleware = createPermissionCheckMiddleware(deps, [basicPerm]);
+      const { req, res, next } = makeMockReqRes();
+      await middleware(req, res, next);
+
+      expect(res.locals.credentials).toEqual({ principal: { type: 'user' } });
+      expect(res.locals.permissions).toEqual({ 'test.view': true });
+      expect(next).toHaveBeenCalledWith();
+    });
+
+    it('maps DENY to false for basic permissions', async () => {
+      const perm = {
+        type: 'basic' as const,
+        name: 'test.view',
+        attributes: {},
+      };
+      mockPermissions.authorize.mockResolvedValue([
+        { result: AuthorizeResult.DENY },
+      ]);
+
+      const middleware = createPermissionCheckMiddleware(deps, [perm]);
+      const { req, res, next } = makeMockReqRes();
+      await middleware(req, res, next);
+
+      expect(res.locals.permissions).toEqual({ 'test.view': false });
+      expect(next).toHaveBeenCalled();
+    });
+
+    it('handles resource permissions via authorizeConditional', async () => {
+      const resourcePerm = {
+        type: 'resource' as const,
+        name: 'catalog.entity.read',
+        attributes: {},
+        resourceType: 'catalog-entity',
+      };
+      mockPermissions.authorizeConditional.mockResolvedValue([
+        { result: AuthorizeResult.CONDITIONAL },
+      ]);
+
+      const middleware = createPermissionCheckMiddleware(deps, [resourcePerm]);
+      const { req, res, next } = makeMockReqRes();
+      await middleware(req, res, next);
+
+      expect(res.locals.permissions).toEqual({ 'catalog.entity.read': true });
+      expect(next).toHaveBeenCalled();
+    });
+
+    it('maps DENY to false for resource permissions', async () => {
+      const resourcePerm = {
+        type: 'resource' as const,
+        name: 'catalog.entity.read',
+        attributes: {},
+        resourceType: 'catalog-entity',
+      };
+      mockPermissions.authorizeConditional.mockResolvedValue([
+        { result: AuthorizeResult.DENY },
+      ]);
+
+      const middleware = createPermissionCheckMiddleware(deps, [resourcePerm]);
+      const { req, res, next } = makeMockReqRes();
+      await middleware(req, res, next);
+
+      expect(res.locals.permissions).toEqual({ 'catalog.entity.read': false });
+    });
+
+    it('handles mixed basic and resource permissions', async () => {
+      const basicPerm = {
+        type: 'basic' as const,
+        name: 'ee.view',
+        attributes: {},
+      };
+      const resourcePerm = {
+        type: 'resource' as const,
+        name: 'catalog.entity.read',
+        attributes: {},
+        resourceType: 'catalog-entity',
+      };
+      mockPermissions.authorize.mockResolvedValue([
+        { result: AuthorizeResult.ALLOW },
+      ]);
+      mockPermissions.authorizeConditional.mockResolvedValue([
+        { result: AuthorizeResult.CONDITIONAL },
+      ]);
+
+      const middleware = createPermissionCheckMiddleware(deps, [
+        basicPerm,
+        resourcePerm,
+      ]);
+      const { req, res, next } = makeMockReqRes();
+      await middleware(req, res, next);
+
+      expect(res.locals.permissions).toEqual({
+        'ee.view': true,
+        'catalog.entity.read': true,
+      });
+    });
+
+    it('skips authorize call when no basic permissions', async () => {
+      const resourcePerm = {
+        type: 'resource' as const,
+        name: 'catalog.entity.read',
+        attributes: {},
+        resourceType: 'catalog-entity',
+      };
+      mockPermissions.authorizeConditional.mockResolvedValue([
+        { result: AuthorizeResult.ALLOW },
+      ]);
+
+      const middleware = createPermissionCheckMiddleware(deps, [resourcePerm]);
+      const { req, res, next } = makeMockReqRes();
+      await middleware(req, res, next);
+
+      expect(mockPermissions.authorize).not.toHaveBeenCalled();
+      expect(mockPermissions.authorizeConditional).toHaveBeenCalled();
+    });
+
+    it('skips authorizeConditional call when no resource permissions', async () => {
+      const basicPerm = {
+        type: 'basic' as const,
+        name: 'ee.view',
+        attributes: {},
+      };
+      mockPermissions.authorize.mockResolvedValue([
+        { result: AuthorizeResult.ALLOW },
+      ]);
+
+      const middleware = createPermissionCheckMiddleware(deps, [basicPerm]);
+      const { req, res, next } = makeMockReqRes();
+      await middleware(req, res, next);
+
+      expect(mockPermissions.authorizeConditional).not.toHaveBeenCalled();
+    });
+
+    it('calls next(err) when httpAuth.credentials throws', async () => {
+      const perm = { type: 'basic' as const, name: 'ee.view', attributes: {} };
+      const error = new Error('auth failed');
+      mockHttpAuth.credentials.mockRejectedValue(error);
+
+      const middleware = createPermissionCheckMiddleware(deps, [perm]);
+      const { req, res, next } = makeMockReqRes();
+      await middleware(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
+  });
+
+  describe('isScmIntegrationAuthFailure', () => {
+    it('returns true for HTTP 401 in message', () => {
+      expect(
+        isScmIntegrationAuthFailure('Request failed with status code 401'),
+      ).toBe(true);
+    });
+
+    it('returns true for bad credentials', () => {
+      expect(isScmIntegrationAuthFailure('Bad credentials')).toBe(true);
+    });
+
+    it('returns true for expired token phrasing', () => {
+      expect(isScmIntegrationAuthFailure('Token expired')).toBe(true);
+    });
+
+    it('returns false for not found', () => {
+      expect(isScmIntegrationAuthFailure('not found')).toBe(false);
+    });
+
+    it('returns false for generic network errors', () => {
+      expect(isScmIntegrationAuthFailure('Connection refused')).toBe(false);
+    });
+
+    it('returns true for oauth token phrasing', () => {
+      expect(
+        isScmIntegrationAuthFailure('Invalid oauth token for this request'),
+      ).toBe(true);
+    });
+
+    it('returns false when only the substring oauth appears without oauth token', () => {
+      expect(
+        isScmIntegrationAuthFailure('OAuth app configuration updated'),
+      ).toBe(false);
+    });
+  });
+});

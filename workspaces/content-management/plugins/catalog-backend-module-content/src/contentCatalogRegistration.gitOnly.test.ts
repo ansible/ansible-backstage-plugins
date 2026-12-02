@@ -81,7 +81,6 @@ describe('contentCatalogRegistration git-only startup', () => {
           config: gitOnlyConfig(true),
           logger,
           scheduler,
-          ansibleService: {} as any,
         }),
     );
 

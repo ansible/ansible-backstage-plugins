@@ -246,3 +246,13 @@ This client extraction does not change catalog loaders, organization lookup,
 combined sync routes, or EE ownership. The following catalog handover handles
 owner installation and helper migration. Legacy common remains during that
 transition; the agreed EE-only remainder is retained for the separate EE work.
+
+## Phase 4: catalog owner handover
+
+Replace the old combined catalog artifact with the updated RHAAP facade and
+enable `@ansible/backstage-plugin-catalog-backend-module-content` in the same rollout.
+Keep one explicit `@ansible/aap-backend` and the existing EE module.
+Use `@ansible/portal-operations-backend/alpha` for the shared root factories.
+Never load the old combined artifact or both content entries alongside this setup.
+The facade retains organization/JIT adapters and combined status; no `contentContributor` setting is needed.
+Custom helpers use their owner packages; manual combined AAP routers must receive `statusSources`.
