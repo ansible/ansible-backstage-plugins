@@ -390,6 +390,7 @@ __metadata:
     "@backstage/plugin-catalog-node": "npm:2.2.4"
     "@types/jest": "npm:^29.5.14"
     jest: "npm:^29.7.0"
+    undici: "npm:^6.26.0"
     yaml: "npm:^2.0.0"
     zod: "npm:^3.25.76"
   languageName: unknown
@@ -463,6 +464,7 @@ __metadata:
     "@ansible/aap-backend": "workspace:^"
     "@ansible/aap-common": "workspace:^"
     "@ansible/aap-node": "workspace:^"
+    "@ansible/content-model": "workspace:^"
     "@ansible/plugin-automation-content": "workspace:^"
     "@ansible/portal-extension-common": "workspace:^"
     "@ansible/portal-plugin-node": "workspace:^"

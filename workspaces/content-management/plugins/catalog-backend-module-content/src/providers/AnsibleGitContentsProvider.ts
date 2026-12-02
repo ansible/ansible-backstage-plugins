@@ -15,6 +15,11 @@ import {
   repositoryParser,
   scmCollectionParser,
   stampLatestVersionAnnotations,
+  createCollectionKey,
+  createCollectionIdentifier,
+  createRepositoryKey,
+  generateSourceId,
+  generateCollectionEntityName,
 } from '@ansible/backstage-rhaap-common/catalog';
 
 import type {
@@ -23,13 +28,6 @@ import type {
 } from './types';
 import { ScmCrawlerFactory } from './ansible-collections/scm';
 import type { ScmCrawler } from './ansible-collections/scm';
-import {
-  createCollectionKey,
-  createCollectionIdentifier,
-  createRepositoryKey,
-  generateSourceId,
-  generateCollectionEntityName,
-} from './ansible-collections/utils';
 import { readAnsibleGitContentsConfigs } from './config';
 
 const DEFAULT_CRAWL_DEPTH = 1;

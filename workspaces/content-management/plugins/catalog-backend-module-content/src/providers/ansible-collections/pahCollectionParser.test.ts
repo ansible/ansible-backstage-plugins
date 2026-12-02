@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { Collection } from '@ansible/aap-common';
+import type { Collection } from '@ansible/content-model';
 import { pahCollectionParser } from '@ansible/backstage-rhaap-common/catalog';
 
 describe('pahCollectionParser', () => {

@@ -1,5 +1,15 @@
 import { LoggerService } from '@backstage/backend-plugin-api';
-import { Collection } from '@ansible/aap-common';
+import { Collection } from '@ansible/content-model';
+
+async function* mapInOrder<T, Result>(
+  items: Iterable<T>,
+  visit: (item: T) => Promise<Result>,
+) {
+  // An async generator settles each result before starting the next request.
+  for (const item of items) {
+    yield visit(item);
+  }
+}
 
 export interface PAHHelperContext {
   logger: LoggerService;
@@ -34,24 +44,29 @@ export async function validateAndFilterRepositories(
   const urlSearchParams = new URLSearchParams();
   const validRepositories: string[] = [];
 
-  for (const repo of repositories) {
+  const validate = async (repo: string): Promise<string | undefined> => {
     try {
       const isValid = await context.isValidPAHRepository(repo);
       if (!isValid) {
         context.logger.warn(
           `[${context.pluginLogName}]: Repository '${repo}' is not a valid Private Automation Hub repository. Skipping.`,
         );
-        continue;
+        return undefined;
       }
-      validRepositories.push(repo);
-      urlSearchParams.append('repository_name', repo);
+      return repo;
     } catch (error) {
       context.logger.error(
         `[${
           context.pluginLogName
         }]: Error validating PAH repository '${repo}': ${String(error)}`,
       );
-      continue;
+      return undefined;
+    }
+  };
+  for await (const repo of mapInOrder(repositories, validate)) {
+    if (repo !== undefined) {
+      validRepositories.push(repo);
+      urlSearchParams.append('repository_name', repo);
     }
   }
 
@@ -221,8 +236,10 @@ export async function appendCollectionsFromPage(
   if (!collectionsData?.data || !Array.isArray(collectionsData.data)) {
     return;
   }
-  for (const item of collectionsData.data) {
-    const entry = await processCollectionItem(item, token, context);
+  const entries = mapInOrder(collectionsData.data, item =>
+    processCollectionItem(item, token, context),
+  );
+  for await (const entry of entries) {
     if (entry) {
       collections.push(entry);
     }

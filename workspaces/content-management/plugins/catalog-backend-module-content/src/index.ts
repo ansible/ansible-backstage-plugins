@@ -5,11 +5,12 @@ import { catalogModuleEEProvider } from './ee-provider/module';
 
 export { catalogModuleContent, catalogModuleEEProvider };
 export { contentCatalogRegistration } from './contentCatalogRegistration';
+export { PAHCollectionProvider } from './providers/PAHCollectionProvider';
+export type { PAHService } from './pah/PAHClient';
 
 /**
  * Content slice does not own `ansibleServiceFactory`.
- * `catalog-backend-module-aap` is the transitional factory owner for AAP-only
- * and full split deployments.
+ * Hosts install `@ansible/aap-backend` explicitly for AAP service consumers.
  */
 const catalogContentFeatureLoader = createBackendFeatureLoader({
   loader: function* () {

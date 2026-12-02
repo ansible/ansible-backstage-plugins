@@ -60,6 +60,7 @@
   "dependencies": {
     "@ansible/aap-common": "workspace:^",
     "@ansible/aap-node": "workspace:^",
+    "@ansible/content-model": "workspace:^",
     "@ansible/portal-extension-common": "workspace:^",
     "@ansible/portal-plugin-node": "workspace:^",
     "@backstage/backend-dynamic-feature-service": "0.8.6",

@@ -6,7 +6,6 @@ import type {
 import type {
   AAPTemplate,
   CleanUp,
-  Collection,
   ExecutionEnvironment,
   IJobTemplate,
   InstanceGroup,
@@ -26,8 +25,7 @@ import type {
  *
  * Declared independently of `AAPClient` (which implements this interface) so
  * `@ansible/aap-node` does not depend on the concrete HTTP client package.
- * All 37 methods are retained during the PAH/content transition, including
- * `isValidPAHRepository` and `syncCollectionsByRepositories`.
+ * Contains the 35 Controller operations. PAH collections use the content-owned client.
  *
  * @public
  */
@@ -207,12 +205,4 @@ export interface IAAPService {
   ): Promise<{ name: string; id: number; groupName: string }[]>;
 
   getUserInfoById(userID: number): Promise<User>;
-
-  isValidPAHRepository(repositoryName: string): Promise<boolean>;
-
-  syncCollectionsByRepositories(
-    repositories: string[],
-    limit?: number,
-    signal?: AbortSignal,
-  ): Promise<Collection[]>;
 }

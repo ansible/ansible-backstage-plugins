@@ -216,3 +216,33 @@ External callers of the retired legacy `./devSpaces` subpath should use those
 generic SDK utilities with their own feature adapter. No APME Dev Spaces helper
 subpath is published. Opening a link does not register a service or create a
 workspace until the user follows it.
+
+## Phase 4: PAH client ownership
+
+PAH repository validation, collection requests and pagination helpers now live
+in the content-management catalog package at
+`workspaces/content-management/plugins/catalog-backend-module-content/src/pah/`.
+`IAAPService` and `AAPClient` retain the 35 Controller operations;
+`isValidPAHRepository` and `syncCollectionsByRepositories` belong to `PAHClient`.
+The content provider needs only the content-owned `PAHService` contract.
+`Collection` and `CollectionLinks` are defined in Content Management's
+`@ansible/content-model`; AAP common no longer exports those PAH types.
+Legacy common retains a temporary type-only forward for compatibility.
+
+The default content registration constructs this client. It keeps the existing
+`ansible.rhaap` endpoint, token and TLS setting; it does not switch to the
+automationHub configuration. Existing repository selection, enable flags,
+schedules, request errors, limits, pagination and abort behavior are retained.
+
+A host that overrode the former PAH methods on its custom `IAAPService` must
+migrate those overrides to the content owner's PAH service integration.
+Overriding the AAP factory now affects Controller operations only. Custom
+construction of `PAHCollectionProvider` accepts a `PAHService` rather than the
+full Controller interface. Both the provider and service type are exported from
+`@ansible/backstage-plugin-catalog-backend-module-content` for host composition;
+feature plugins should not import another workspace’s backend implementation.
+
+This client extraction does not change catalog loaders, organization lookup,
+combined sync routes, or EE ownership. The following catalog handover handles
+owner installation and helper migration. Legacy common remains during that
+transition; the agreed EE-only remainder is retained for the separate EE work.

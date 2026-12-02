@@ -28,7 +28,6 @@ import {
   Users,
   CatalogConfig,
   IJobTemplate,
-  Collection,
   ISurvey,
   InstanceGroup,
   TERMINAL_JOB_STATUSES,
@@ -42,14 +41,6 @@ import {
 import { buildLaunchPayload } from './utils/jobTemplateHelpers';
 import { normalizeJobTemplateExtraVariables } from './utils/jobTemplateExtraVariables';
 import { parseAndLogStdoutMessages } from './utils/jobStdoutHelpers';
-import {
-  PAHHelperContext,
-  sanitizePAHLimit,
-  validateAndFilterRepositories,
-  appendCollectionsFromPage,
-  fetchCollectionsPage,
-  extractNextUrl,
-} from './pahHelpers';
 import type { IAAPService } from '../IAAPService';
 
 export type { IAAPService } from '../IAAPService';
@@ -1439,88 +1430,5 @@ export class AAPClient implements IAAPService {
       );
       throw new Error(`Error retrieving job templates from ${endPoint}.`);
     }
-  }
-
-  public async isValidPAHRepository(repositoryName: string): Promise<boolean> {
-    const endPoint = `api/galaxy/pulp/api/v3/repositories?name=${encodeURIComponent(
-      repositoryName,
-    )}`;
-    const token = this.ansibleConfig.rhaap?.token ?? null;
-    const response = await this.executeGetRequest(endPoint, token);
-    const data = await response.json();
-    if (data.results.length > 0) {
-      return true;
-    }
-    return false;
-  }
-
-  public async syncCollectionsByRepositories(
-    repositories: string[],
-    limit: number = 100,
-    signal?: AbortSignal,
-  ): Promise<Collection[]> {
-    const collections: Collection[] = [];
-    const token = this.ansibleConfig.rhaap?.token ?? null;
-
-    const context: PAHHelperContext = {
-      logger: this.logger,
-      pluginLogName: this.pluginLogName,
-      executeGetRequest: this.executeGetRequest.bind(this),
-      isValidPAHRepository: this.isValidPAHRepository.bind(this),
-    };
-
-    if (repositories.length === 0) {
-      this.logger.info(
-        `[${this.pluginLogName}]: No repositories provided. Returning empty collection list.`,
-      );
-      return collections;
-    }
-
-    const sanitizedLimit = sanitizePAHLimit(limit, context);
-    const validationResult = await validateAndFilterRepositories(
-      repositories,
-      context,
-    );
-
-    if (!validationResult) {
-      return collections;
-    }
-
-    const { validRepos, urlSearchParams } = validationResult;
-    urlSearchParams.set('limit', sanitizedLimit.toString());
-
-    let nextUrl: string | null =
-      `/api/galaxy/v3/plugin/ansible/search/collection-versions/?${urlSearchParams.toString()}`;
-
-    while (nextUrl) {
-      if (signal?.aborted) {
-        this.logger.info(
-          `[${this.pluginLogName}]: Sync aborted, stopping pagination after ${collections.length} collections`,
-        );
-        throw new Error(
-          `Sync aborted, stopping pagination after ${collections.length} collections`,
-        );
-      }
-
-      const pageResult = await fetchCollectionsPage(nextUrl, token, context);
-
-      if (!pageResult) {
-        break;
-      }
-
-      await appendCollectionsFromPage(
-        pageResult.collectionsData,
-        collections,
-        token,
-        context,
-      );
-      nextUrl = extractNextUrl(pageResult.collectionsData);
-    }
-
-    this.logger.info(
-      `[${this.pluginLogName}]: Successfully retrieved ${collections.length} collections from ${validRepos.length} repositories.`,
-    );
-
-    return collections;
   }
 }

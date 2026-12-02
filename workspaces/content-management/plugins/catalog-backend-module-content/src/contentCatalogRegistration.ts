@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { PAHClient } from './pah/PAHClient';
 import type {
   ContentCatalogProviderInitContext,
   ContentCatalogProviders,
@@ -26,10 +27,10 @@ export const contentCatalogRegistration: ContentCatalogRegistration = {
   async createProviders(
     ctx: ContentCatalogProviderInitContext,
   ): Promise<ContentCatalogProviders> {
-    const { config, logger, scheduler, ansibleService } = ctx;
+    const { config, logger, scheduler } = ctx;
     const pahCollectionProviders = PAHCollectionProvider.fromConfig(
       config,
-      ansibleService,
+      new PAHClient({ rootConfig: config, logger }),
       {
         logger,
         scheduler,

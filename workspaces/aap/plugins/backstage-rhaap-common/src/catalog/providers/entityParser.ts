@@ -1,3 +1,4 @@
+import type { Collection } from '@ansible/content-model';
 import { buildFileUrl, getDirectoryFromPath } from '../helpers';
 
 import {
@@ -9,7 +10,6 @@ import {
   Organization,
   Team,
   User,
-  Collection,
   IJobTemplate,
   ISurvey,
   InstanceGroup,
