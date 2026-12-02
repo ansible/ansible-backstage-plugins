@@ -22,9 +22,15 @@ content providers directly.
 EE creation, editing and build orchestration belong to Content Development.
 Its existing scaffolder backend package registers the build route at the
 unchanged `POST /api/catalog/ansible/ee/build` URL. The portal already installs
-that default loader. Catalog-only hosts enable its `/ee-build` entry instead.
+that default loader. Catalog-only static hosts add its `/ee-build` entry instead.
 Use one installation path and replace the old catalog artifact in the same
 update, before restart, so only one build route is registered.
+
+This catalog module supplies the URL namespace and EE provider; it does not
+dispatch build pipelines. Its `/ee-build` entry is for direct static host
+composition. The current RHDH dynamic installer loads the full Content
+Development module; installation options are documented in the
+[Content Development module README](../../../content-development/plugins/scaffolder-backend-module-content-development/README.md).
 
 Custom hosts can use `createContentCatalogModule('content')` or this package's
 `createRouter` with content-owned providers. AAP-specific helpers stay in the AAP

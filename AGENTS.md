@@ -73,7 +73,7 @@ This branch organizes plugins into workspaces by ownership: `aap`, `apme`, `port
 | `workspaces/content-development/plugins/portal-scaffolder`                             | `@ansible/portal-scaffolder`                                    | Self-service UI (templates, tasks, EEs, collections, git repos) | Frontend plugin |
 | `workspaces/aap/plugins/catalog-backend-module-rhaap`                                  | `@ansible/backstage-plugin-catalog-backend-module-rhaap`        | Entity providers that sync AAP resources into catalog           | Backend module  |
 | `workspaces/aap/plugins/scaffolder-backend-module-aap`                                 | `@ansible/plugin-scaffolder-backend-module-aap`                 | AAP scaffolder actions, filters, and Controller autocomplete    | Backend module  |
-| `workspaces/content-development/plugins/scaffolder-backend-module-content-development` | `@ansible/plugin-scaffolder-backend-module-content-development` | Creator actions, EE lifecycle, and content autocomplete         | Backend module  |
+| `workspaces/content-development/plugins/scaffolder-backend-module-content-development` | `@ansible/plugin-scaffolder-backend-module-content-development` | Creator actions, EE lifecycle, collection autocomplete, and EE build dispatch | Backend module  |
 | `workspaces/content-management/plugins/catalog-backend-module-content`                 | `@ansible/backstage-plugin-catalog-backend-module-content`      | PAH, Git, and EE catalog providers                              | Backend module  |
 | `workspaces/content-development/plugins/content-development-common`                    | `@ansible/content-development-common`                           | Creator SCM client and Scaffolder-facing EE lifecycle service   | Common library  |
 | `workspaces/aap/plugins/auth-backend-module-rhaap-provider`                            | `@ansible/backstage-plugin-auth-backend-module-rhaap-provider`  | AAP OAuth authentication                                        | Backend module  |
@@ -90,7 +90,7 @@ The `ansibleServiceRef` (in `aap-node/src/`) is a Backstage service reference th
 backstage-rhaap-common (shared: AAPClient, types, permissions)
     ├── catalog-backend-module-rhaap (uses ansibleServiceRef)
     ├── scaffolder-backend-module-aap (uses ansibleServiceRef)
-    └── scaffolder-backend-module-content-development (creator and EE lifecycle actions)
+    └── scaffolder-backend-module-content-development (creator and EE lifecycle actions, EE build dispatch)
     └── auth-backend-module-rhaap-provider (uses AAPClient directly)
 
 portal-plugin-node (generic backend SDK contracts)

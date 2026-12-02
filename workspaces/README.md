@@ -83,7 +83,8 @@ singleton. Library packages are not standalone page plugins.
   build wire types. Collection discovery autocomplete types live in
   `@ansible/content-development-common` until #1158.
 - `@ansible/plugin-scaffolder-backend-module-content-development` owns
-  creator actions, EE lifecycle coordination and collection autocomplete.
+  creator actions, EE lifecycle coordination, collection autocomplete, and EE
+  build dispatch through its `content-development-ee-build` module.
 - `@ansible/backstage-plugin-catalog-backend-module-content` owns PAH, Git, and
   EE catalog providers. EE lifecycle coordination resolves its provider through
   the generic catalog-provider registry in `@ansible/portal-plugin-node`.
