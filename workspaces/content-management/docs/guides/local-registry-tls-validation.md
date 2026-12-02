@@ -421,7 +421,7 @@ binding, clients can fall back to `127.0.0.1` when resolving `localhost`.
 Open:
 
 ```text
-http://localhost:3000/automation-content?portalFrontend=legacy
+http://localhost:3000/content/ee/images
 ```
 
 Sign in with the appropriate credentials

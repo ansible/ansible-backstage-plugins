@@ -21,9 +21,3 @@ export const templatesViewPermission: BasicPermission = {
   name: 'ansible.templates.view',
   attributes: {},
 };
-
-export const historyViewPermission: BasicPermission = {
-  type: 'basic',
-  name: 'ansible.history.view',
-  attributes: {},
-};

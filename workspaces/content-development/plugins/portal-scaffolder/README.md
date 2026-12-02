@@ -37,9 +37,12 @@ dynamicPlugins:
 ```
 
 Task runs open the Backstage Scaffolder task page at `/create/tasks/:taskId`.
-Older RHDH manifests that still mount `HistoryPage` at
-`/self-service/create/tasks` redirect task links to the Backstage page for users
-with `ansible.history.view`.
+Task history is available from the native Scaffolder Tasks tab. The legacy
+`/self-service/create/tasks` route and the `HistoryPage` and `HistorySidebarItem`
+exports have been removed. Hosts must remove those exports from dynamic-plugin
+route and mount-point configuration, remove any `history` route binding for this
+plugin, and use the native Scaffolder pages instead. Old task bookmarks must be
+updated to `/create/tasks/:taskId`.
 
 ### Additional configuration for sidebar
 
