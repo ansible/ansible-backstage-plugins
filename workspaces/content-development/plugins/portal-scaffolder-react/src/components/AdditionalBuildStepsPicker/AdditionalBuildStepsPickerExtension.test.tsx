@@ -3,7 +3,9 @@ import { AdditionalBuildStepsPickerExtension } from './AdditionalBuildStepsPicke
 import { BuildStep } from './types';
 
 const expandAccordion = (container: HTMLElement, index: number = 0) => {
-  const accordions = container.querySelectorAll('.MuiAccordionSummary-root');
+  const accordions = container.querySelectorAll(
+    '.portal-ee-fields-MuiAccordionSummary-root',
+  );
   if (accordions[index]) {
     fireEvent.click(accordions[index] as HTMLElement);
   }
@@ -139,7 +141,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
       const { container } = render(
         <AdditionalBuildStepsPickerExtension {...props} />,
       );
-      const accordion = container.querySelector('.MuiAccordion-root');
+      const accordion = container.querySelector(
+        '.portal-ee-fields-MuiAccordion-root',
+      );
       expect(accordion).not.toHaveClass('Mui-expanded');
     });
 
@@ -226,7 +230,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
       const addButton = screen.getByRole('button', { name: /Add Build Step/i });
       fireEvent.click(addButton);
 
-      const accordions = container.querySelectorAll('.MuiAccordion-root');
+      const accordions = container.querySelectorAll(
+        '.portal-ee-fields-MuiAccordion-root',
+      );
       expect(accordions[0]).not.toHaveClass('Mui-expanded');
       expect(accordions[1]).toHaveClass('Mui-expanded');
     });
@@ -282,7 +288,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
       fireEvent.click(deleteButtons[0]);
 
       await waitFor(() => {
-        const accordions = container.querySelectorAll('.MuiAccordion-root');
+        const accordions = container.querySelectorAll(
+          '.portal-ee-fields-MuiAccordion-root',
+        );
         expect(accordions[0]).toHaveClass('Mui-expanded');
       });
     });
@@ -337,7 +345,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
 
       expandAccordion(container, 0);
 
-      const select = container.querySelector('.MuiSelect-root') as HTMLElement;
+      const select = container.querySelector(
+        '.portal-ee-fields-MuiSelect-root',
+      ) as HTMLElement;
       fireEvent.mouseDown(select);
       const menuItem = screen.getByText(
         'Append Base - After base image dependencies',
@@ -360,7 +370,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
 
       expandAccordion(container, 0);
 
-      const select = container.querySelector('.MuiSelect-root') as HTMLElement;
+      const select = container.querySelector(
+        '.portal-ee-fields-MuiSelect-root',
+      ) as HTMLElement;
       fireEvent.mouseDown(select);
       const menuItem = screen.getByText(
         'Append Galaxy - After Ansible collections',
@@ -385,7 +397,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
 
       expandAccordion(container, 0);
 
-      const selects = container.querySelectorAll('.MuiSelect-root');
+      const selects = container.querySelectorAll(
+        '.portal-ee-fields-MuiSelect-root',
+      );
       const select = selects[0] as HTMLElement;
       fireEvent.mouseDown(select);
 
@@ -413,7 +427,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
 
       expandAccordion(container, 0);
 
-      const selects = container.querySelectorAll('.MuiSelect-root');
+      const selects = container.querySelectorAll(
+        '.portal-ee-fields-MuiSelect-root',
+      );
       const select = selects[0] as HTMLElement;
       fireEvent.mouseDown(select);
 
@@ -432,7 +448,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
 
       expandAccordion(container, 0);
 
-      const select = container.querySelector('.MuiSelect-root') as HTMLElement;
+      const select = container.querySelector(
+        '.portal-ee-fields-MuiSelect-root',
+      ) as HTMLElement;
       fireEvent.mouseDown(select);
       const menuItem = screen.getByText(
         'Append Base - After base image dependencies',
@@ -596,7 +614,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
         <AdditionalBuildStepsPickerExtension {...props} />,
       );
 
-      const accordion = container.querySelector('.MuiAccordion-root');
+      const accordion = container.querySelector(
+        '.portal-ee-fields-MuiAccordion-root',
+      );
       expect(accordion).not.toHaveClass('Mui-expanded');
 
       expandAccordion(container, 0);
@@ -615,7 +635,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
 
       expandAccordion(container, 0);
 
-      const accordion = container.querySelector('.MuiAccordion-root');
+      const accordion = container.querySelector(
+        '.portal-ee-fields-MuiAccordion-root',
+      );
       expect(accordion).toHaveClass('Mui-expanded');
 
       expandAccordion(container, 0);
@@ -635,14 +657,16 @@ describe('AdditionalBuildStepsPickerExtension', () => {
       );
 
       const expandButtons = container.querySelectorAll(
-        '.MuiAccordionSummary-root',
+        '.portal-ee-fields-MuiAccordionSummary-root',
       );
 
       fireEvent.click(expandButtons[0]);
 
       fireEvent.click(expandButtons[2]);
 
-      const accordions = container.querySelectorAll('.MuiAccordion-root');
+      const accordions = container.querySelectorAll(
+        '.portal-ee-fields-MuiAccordion-root',
+      );
       expect(accordions[0]).toHaveClass('Mui-expanded');
       expect(accordions[1]).not.toHaveClass('Mui-expanded');
       expect(accordions[2]).toHaveClass('Mui-expanded');
@@ -658,7 +682,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
       );
 
       expandAccordion(container, 0);
-      const accordion = container.querySelector('.MuiAccordion-root');
+      const accordion = container.querySelector(
+        '.portal-ee-fields-MuiAccordion-root',
+      );
       expect(accordion).toHaveClass('Mui-expanded');
     });
   });
@@ -688,7 +714,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
 
       expandAccordion(container, 0);
 
-      const selects = container.querySelectorAll('.MuiSelect-root');
+      const selects = container.querySelectorAll(
+        '.portal-ee-fields-MuiSelect-root',
+      );
       const select = selects[0] as HTMLElement;
       fireEvent.mouseDown(select);
 
@@ -714,7 +742,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
 
       expandAccordion(container, 0);
 
-      const selects = container.querySelectorAll('.MuiSelect-root');
+      const selects = container.querySelectorAll(
+        '.portal-ee-fields-MuiSelect-root',
+      );
       const select = selects[0] as HTMLElement;
       fireEvent.mouseDown(select);
 
@@ -733,7 +763,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
 
       expandAccordion(container, 0);
 
-      const select = container.querySelector('.MuiSelect-root') as HTMLElement;
+      const select = container.querySelector(
+        '.portal-ee-fields-MuiSelect-root',
+      ) as HTMLElement;
       fireEvent.mouseDown(select);
 
       expect(
@@ -760,11 +792,13 @@ describe('AdditionalBuildStepsPickerExtension', () => {
       );
 
       const expandButtons = container.querySelectorAll(
-        '.MuiAccordionSummary-root',
+        '.portal-ee-fields-MuiAccordionSummary-root',
       );
       fireEvent.click(expandButtons[expandButtons.length - 1]);
 
-      const selects = container.querySelectorAll('.MuiSelect-root');
+      const selects = container.querySelectorAll(
+        '.portal-ee-fields-MuiSelect-root',
+      );
       fireEvent.mouseDown(selects[selects.length - 1] as HTMLElement);
 
       expect(
@@ -843,7 +877,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
       const buttonElement = addButton.closest('button') || addButton;
       expect(buttonElement).toHaveAttribute('disabled');
 
-      const accordion = container.querySelector('.MuiAccordion-root');
+      const accordion = container.querySelector(
+        '.portal-ee-fields-MuiAccordion-root',
+      );
       expect(accordion).toHaveClass('Mui-disabled');
 
       expandAccordion(container, 0);
@@ -1080,7 +1116,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
         <AdditionalBuildStepsPickerExtension {...props} />,
       );
 
-      const accordions = container.querySelectorAll('.MuiAccordion-root');
+      const accordions = container.querySelectorAll(
+        '.portal-ee-fields-MuiAccordion-root',
+      );
       accordions.forEach(accordion => {
         expect(accordion).not.toHaveClass('Mui-expanded');
       });
@@ -1177,7 +1215,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
       fireEvent.click(addButton);
       expect(screen.getByText('Build Step 1')).toBeInTheDocument();
 
-      const accordion = container.querySelector('.MuiAccordion-root');
+      const accordion = container.querySelector(
+        '.portal-ee-fields-MuiAccordion-root',
+      );
       expect(accordion).toHaveClass('Mui-expanded');
 
       const textField = getCommandsField(container, 0);
@@ -1187,7 +1227,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
         { stepType: 'prepend_base', commands: ['cmd1', 'cmd2'] },
       ]);
 
-      const select = container.querySelector('.MuiSelect-root') as HTMLElement;
+      const select = container.querySelector(
+        '.portal-ee-fields-MuiSelect-root',
+      ) as HTMLElement;
       fireEvent.mouseDown(select);
       const menuItem = screen.getByText(
         'Append Base - After base image dependencies',
@@ -1198,7 +1240,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
       ]);
 
       expandAccordion(container, 0);
-      const collapsedAccordion = container.querySelector('.MuiAccordion-root');
+      const collapsedAccordion = container.querySelector(
+        '.portal-ee-fields-MuiAccordion-root',
+      );
       expect(collapsedAccordion).not.toHaveClass('Mui-expanded');
 
       const deleteButton = screen.getByLabelText('Remove Build Step');
@@ -1220,7 +1264,9 @@ describe('AdditionalBuildStepsPickerExtension', () => {
       fireEvent.click(screen.getByRole('button', { name: /Add Build Step/i }));
 
       expandAccordion(container, 0);
-      const selects = container.querySelectorAll('.MuiSelect-root');
+      const selects = container.querySelectorAll(
+        '.portal-ee-fields-MuiSelect-root',
+      );
       const select1 = selects[0] as HTMLElement;
       fireEvent.mouseDown(select1);
 

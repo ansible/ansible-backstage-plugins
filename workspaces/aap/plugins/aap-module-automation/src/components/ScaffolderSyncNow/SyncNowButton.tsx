@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
-import Button from '@mui/material/Button';
-import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
-import Divider from '@mui/material/Divider';
+import { Button } from '@backstage/ui';
 import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import SyncIcon from '@mui/icons-material/Sync';
+import { RiRefreshLine } from '@remixicon/react';
+import styles from './SyncNow.module.css';
 import { formatTimeAgo } from '@ansible/portal-plugin-sdk';
 
 export interface SyncNowLastSyncTime {
@@ -32,6 +30,7 @@ export function SyncNowButton({
   disabledReason,
   lastSyncTimes = [],
 }: Readonly<SyncNowButtonProps>) {
+  const theme = useTheme();
   const synced = lastSyncTimes.filter(
     (entry): entry is SyncNowLastSyncTime & { time: string } =>
       Boolean(entry.time),
@@ -43,75 +42,62 @@ export function SyncNowButton({
     tooltipTitle = disabledReason;
   } else if (synced.length > 0) {
     tooltipTitle = (
-      <Box sx={{ width: 400, px: 2.5, py: 2 }}>
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, mb: 0.5 }}>
-          Last synced
-        </Typography>
-        <Divider sx={{ my: 1 }} />
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+      <div className={styles.lastSync}>
+        <strong>Last synced</strong>
+        <dl className={styles.syncTimes}>
           {synced.map(entry => (
-            <Box
-              key={entry.label}
-              sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-            >
-              <CheckCircleIcon
-                sx={{ fontSize: '1.15rem', color: 'success.main' }}
-              />
-              <Typography sx={{ flex: 1, fontSize: '0.85rem' }}>
+            <div key={entry.label} className={styles.syncTime}>
+              <dt>
+                <CheckCircleIcon className={styles.syncedIcon} />
                 {entry.label}
-              </Typography>
-              <Typography
-                sx={{ fontSize: '0.78rem', fontWeight: 500 }}
-                color="text.secondary"
-              >
-                {formatTimeAgo(entry.time)}
-              </Typography>
-            </Box>
+              </dt>
+              <dd>{formatTimeAgo(entry.time)}</dd>
+            </div>
           ))}
-        </Box>
-      </Box>
+        </dl>
+      </div>
     );
   }
 
+  const unavailable = disabled || loading;
   return (
     <Tooltip
       title={tooltipTitle}
+      describeChild
       arrow
       placement="bottom-end"
       slotProps={{
         tooltip: {
-          sx: {
-            maxWidth: 'none',
-            p: 0,
-            bgcolor: 'background.paper',
-            color: 'text.primary',
-            borderRadius: 3,
-            boxShadow: '0 4px 24px rgba(0,0,0,0.55)',
-            border: '1px solid rgba(255,255,255,0.08)',
+          style: {
+            // Inline surface styles cannot be reset by another plugin's global MUI rules.
+            width: 'min(400px, calc(100vw - 32px))',
+            maxWidth: 'calc(100vw - 32px)',
+            boxSizing: 'border-box',
+            padding: 0,
+            backgroundColor: theme.palette.background.paper,
+            color: theme.palette.text.primary,
+            borderRadius: 12,
+            boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+            border: `1px solid ${theme.palette.divider}`,
           },
         },
-        arrow: {
-          sx: { color: 'background.paper' },
-        },
+        arrow: { style: { color: theme.palette.background.paper } },
       }}
     >
-      <span style={{ display: 'inline-flex' }}>
-        <Button
-          variant="outlined"
-          color="primary"
-          startIcon={
-            loading ? (
-              <CircularProgress color="inherit" size={18} />
-            ) : (
-              <SyncIcon />
-            )
-          }
-          onClick={onClick}
-          disabled={disabled || loading}
-        >
-          Sync Now
-        </Button>
-      </span>
+      <Button
+        variant="secondary"
+        size="small"
+        style={{ height: 36, padding: '4px 12px' }}
+        iconStart={<RiRefreshLine />}
+        isPending={loading}
+        aria-disabled={unavailable || undefined}
+        className={unavailable ? styles.unavailable : undefined}
+        onPress={() => {
+          if (!unavailable) onClick();
+        }}
+      >
+        Sync Now
+      </Button>
     </Tooltip>
   );
 }

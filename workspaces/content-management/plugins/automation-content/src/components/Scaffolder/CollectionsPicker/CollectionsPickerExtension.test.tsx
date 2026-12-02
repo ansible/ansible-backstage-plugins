@@ -18,7 +18,7 @@ const getInputElement = (label: string | RegExp): HTMLInputElement | null => {
   const textFields = screen.getAllByLabelText(label);
   const textField = textFields[0];
   const input = textField
-    .closest('.MuiFormControl-root')
+    .closest('.portal-collections-picker-MuiFormControl-root')
     ?.querySelector('input');
   return input as HTMLInputElement | null;
 };
@@ -110,6 +110,24 @@ describe('CollectionsPickerExtension', () => {
   });
 
   describe('Initial Rendering', () => {
+    it('keeps selected collections removable after the field is remounted', () => {
+      mockScaffolderApi.autocomplete.mockResolvedValue({ results: [] });
+      const props = createMockProps({
+        formData: [{ name: 'community.general', version: '7.2.1' }],
+      });
+      const { rerender } = render(<CollectionsPickerExtension {...props} />);
+      expect(screen.getByText('community.general')).toBeInTheDocument();
+      rerender(<></>);
+      expect(screen.queryByText('community.general')).not.toBeInTheDocument();
+      rerender(<CollectionsPickerExtension {...props} />);
+      const chip = screen
+        .getByText('community.general')
+        .closest('[role="button"]')!;
+      fireEvent.click(chip.querySelector('svg')!);
+      expect(props.onChange).toHaveBeenCalledWith([]);
+      expect(screen.queryByText('community.general')).not.toBeInTheDocument();
+    });
+
     it('keeps collections returned by autocomplete available to the picker', async () => {
       mockScaffolderApi.autocomplete.mockResolvedValue({
         results: [
@@ -2189,7 +2207,9 @@ describe('CollectionsPickerExtension', () => {
       const communityGeneralChip = screen.getByText('community.general');
       expect(communityGeneralChip).toBeInTheDocument();
 
-      const chipElement = communityGeneralChip.closest('.MuiChip-root');
+      const chipElement = communityGeneralChip.closest(
+        '.portal-collections-picker-MuiChip-root',
+      );
       expect(chipElement).toBeInTheDocument();
 
       const deleteButton = chipElement?.querySelector('button');
@@ -2211,7 +2231,9 @@ describe('CollectionsPickerExtension', () => {
       });
 
       const chip = screen.getByText('community.general');
-      const chipElement = chip.closest('.MuiChip-root') as HTMLElement;
+      const chipElement = chip.closest(
+        '.portal-collections-picker-MuiChip-root',
+      ) as HTMLElement;
       expect(chipElement).toBeInTheDocument();
       expect(chipElement).toHaveClass('Mui-disabled');
     });
@@ -2229,7 +2251,9 @@ describe('CollectionsPickerExtension', () => {
       });
 
       const chip = screen.getByText('community.general');
-      const chipElement = chip.closest('.MuiChip-root');
+      const chipElement = chip.closest(
+        '.portal-collections-picker-MuiChip-root',
+      );
       const deleteButton = chipElement?.querySelector('button');
       if (deleteButton) {
         fireEvent.click(deleteButton);
@@ -2255,7 +2279,7 @@ describe('CollectionsPickerExtension', () => {
 
       // Find the chip container
       const chip = screen.getByText('community.general');
-      const chipRoot = chip.closest('.MuiChip-root');
+      const chipRoot = chip.closest('.portal-collections-picker-MuiChip-root');
 
       // Click the delete icon inside the chip
       const deleteIcon = chipRoot?.querySelector('svg');
@@ -2281,10 +2305,12 @@ describe('CollectionsPickerExtension', () => {
       });
 
       const chip = screen.getByText('community.general');
-      const chipRoot = chip.closest('.MuiChip-root');
+      const chipRoot = chip.closest('.portal-collections-picker-MuiChip-root');
 
       // MUI delete icon is an SVG inside chip
-      const deleteIcon = chipRoot?.querySelector('.MuiChip-deleteIcon');
+      const deleteIcon = chipRoot?.querySelector(
+        '.portal-collections-picker-MuiChip-deleteIcon',
+      );
 
       expect(deleteIcon).toBeInTheDocument();
 
@@ -2307,8 +2333,10 @@ describe('CollectionsPickerExtension', () => {
       );
 
       const chip = screen.getByText('community.general');
-      const chipRoot = chip.closest('.MuiChip-root');
-      const deleteIcon = chipRoot?.querySelector('.MuiChip-deleteIcon');
+      const chipRoot = chip.closest('.portal-collections-picker-MuiChip-root');
+      const deleteIcon = chipRoot?.querySelector(
+        '.portal-collections-picker-MuiChip-deleteIcon',
+      );
 
       fireEvent.click(deleteIcon!);
 

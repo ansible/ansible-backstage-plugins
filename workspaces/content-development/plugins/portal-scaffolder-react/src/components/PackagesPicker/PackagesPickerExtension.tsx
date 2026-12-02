@@ -1,3 +1,4 @@
+import { withFieldStyles } from '../withFieldStyles';
 import { ChangeEvent, useState, useEffect } from 'react';
 import type { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
 import {
@@ -54,7 +55,7 @@ const useStyles = makeStyles(theme => ({
   },
 }));
 
-export const PackagesPickerExtension = ({
+const PackagesPickerExtensionContent = ({
   onChange,
   disabled,
   rawErrors = [],
@@ -175,6 +176,7 @@ export const PackagesPickerExtension = ({
         </DialogTitle>
         <DialogContent className={classes.dialogContent}>
           <TextField
+            variant="outlined"
             fullWidth
             label={itemTitle}
             placeholder={customPlaceholder}
@@ -210,3 +212,7 @@ export const PackagesPickerExtension = ({
     </Box>
   );
 };
+
+export const PackagesPickerExtension = withFieldStyles(
+  PackagesPickerExtensionContent,
+);

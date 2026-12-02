@@ -1,3 +1,4 @@
+import { withFieldStyles } from '../withFieldStyles';
 import { useState, useEffect, useMemo } from 'react';
 import type { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
 import { useFieldValidation } from '../../hooks/FieldValidationContext';
@@ -75,7 +76,7 @@ const useStyles = makeStyles(theme => ({
   },
   minusButton: {
     color: theme.palette.primary.main,
-    '& .MuiTypography-root': {
+    '& .portal-ee-fields-MuiTypography-root': {
       fontSize: '1.25rem',
       fontWeight: 'bold',
       lineHeight: 1,
@@ -134,7 +135,7 @@ export const isValidTag = (tag: string): { valid: boolean; error?: string } => {
   return { valid: true };
 };
 
-export const EETagsPickerExtension = ({
+const EETagsPickerExtensionContent = ({
   onChange,
   required,
   disabled,
@@ -388,3 +389,7 @@ export const EETagsPickerExtension = ({
     </Box>
   );
 };
+
+export const EETagsPickerExtension = withFieldStyles(
+  EETagsPickerExtensionContent,
+);

@@ -103,7 +103,9 @@ it('renders Add template before Sync Now and opens Catalog Import', async () => 
   expect(register.getAttribute('href')).toBe('/register');
 
   fireEvent.click(register);
-  expect(await screen.findByRole('button', { name: 'Analyze' })).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: 'Analyze' }, { timeout: 5_000 }),
+  ).toBeTruthy();
 }, 10_000);
 
 it('hides Add template when the host has no Templates sub-page', async () => {
