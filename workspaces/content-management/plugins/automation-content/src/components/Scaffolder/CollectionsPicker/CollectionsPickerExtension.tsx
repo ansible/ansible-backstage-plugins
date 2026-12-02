@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   FieldExtensionComponentProps,
   scaffolderApiRef,
@@ -139,10 +139,39 @@ const CollectionsPickerContent = ({
   const [loadErrors, setLoadErrors] = useState<Partial<Record<Lookup, string>>>(
     {},
   );
+  const lookupGenerations = useRef<Record<Lookup, number>>({
+    collections: 0,
+    sources: 0,
+    versions: 0,
+  });
+  const startLookup = useCallback((lookup: Lookup) => {
+    const generation = ++lookupGenerations.current[lookup];
+    return () => lookupGenerations.current[lookup] === generation;
+  }, []);
+  useEffect(() => {
+    const generations = lookupGenerations.current;
+    return () => {
+      // A completion after unmount must not update state or post a global error.
+      generations.collections++;
+      generations.sources++;
+      generations.versions++;
+    };
+  }, []);
   const errorApi = useApi(errorApiRef);
   const clearLoadError = useCallback((lookup: Lookup) => {
     setLoadErrors(previous => ({ ...previous, [lookup]: undefined }));
   }, []);
+  const resetVersionLookup = useCallback(() => {
+    lookupGenerations.current.versions++;
+    setLoadingVersions(false);
+    clearLoadError('versions');
+  }, [clearLoadError]);
+  const resetDependentLookups = useCallback(() => {
+    lookupGenerations.current.sources++;
+    setLoadingSources(false);
+    clearLoadError('sources');
+    resetVersionLookup();
+  }, [clearLoadError, resetVersionLookup]);
   const reportLoadError = useCallback(
     (lookup: Lookup) => {
       const message = lookupErrorMessages[lookup];
@@ -173,6 +202,7 @@ const CollectionsPickerContent = ({
 
   // Fetch collections for autocomplete
   const fetchCollections = useCallback(async () => {
+    const isCurrent = startLookup('collections');
     clearLoadError('collections');
     try {
       setLoadingCollections(true);
@@ -191,14 +221,17 @@ const CollectionsPickerContent = ({
         },
       });
 
+      if (!isCurrent()) return;
       // Process results to extract unique collections with their versions and sources
       const processedCollections = results || [];
       setAvailableCollections(processedCollections);
     } catch {
-      setAvailableCollections([]);
-      reportLoadError('collections');
+      if (isCurrent()) {
+        setAvailableCollections([]);
+        reportLoadError('collections');
+      }
     } finally {
-      setLoadingCollections(false);
+      if (isCurrent()) setLoadingCollections(false);
     }
   }, [
     aapAuth,
@@ -206,11 +239,14 @@ const CollectionsPickerContent = ({
     scaffolderApi,
     clearLoadError,
     reportLoadError,
+    startLookup,
   ]);
 
   // Fetch sources when collection is selected
   const fetchSources = useCallback(
     async (collectionName: string) => {
+      const isCurrent = startLookup('sources');
+      setLoadingSources(false);
       clearLoadError('sources');
       if (!collectionName) {
         setAvailableSources([]);
@@ -245,12 +281,14 @@ const CollectionsPickerContent = ({
             provider: 'portal-catalog',
             context: { collection: collectionName, backstageIdentityToken },
           });
-          setAvailableSources(results || []);
+          if (isCurrent()) setAvailableSources(results || []);
         } catch {
-          setAvailableSources([]);
-          reportLoadError('sources');
+          if (isCurrent()) {
+            setAvailableSources([]);
+            reportLoadError('sources');
+          }
         } finally {
-          setLoadingSources(false);
+          if (isCurrent()) setLoadingSources(false);
         }
       }
     },
@@ -261,12 +299,15 @@ const CollectionsPickerContent = ({
       availableCollections,
       clearLoadError,
       reportLoadError,
+      startLookup,
     ],
   );
 
   // Fetch versions when source is selected
   const fetchVersions = useCallback(
     async (collectionName: string, sourceId: string) => {
+      const isCurrent = startLookup('versions');
+      setLoadingVersions(false);
       clearLoadError('versions');
       if (!collectionName || !sourceId) {
         setAvailableVersions([]);
@@ -361,6 +402,7 @@ const CollectionsPickerContent = ({
               backstageIdentityToken,
             },
           });
+          if (!isCurrent()) return;
           setAvailableVersions(
             (results || []).map((item: any) => {
               const rawVersion = item?.version || item?.name || item?.label;
@@ -371,10 +413,12 @@ const CollectionsPickerContent = ({
             }),
           );
         } catch {
-          setAvailableVersions([]);
-          reportLoadError('versions');
+          if (isCurrent()) {
+            setAvailableVersions([]);
+            reportLoadError('versions');
+          }
         } finally {
-          setLoadingVersions(false);
+          if (isCurrent()) setLoadingVersions(false);
         }
       }
     },
@@ -385,6 +429,7 @@ const CollectionsPickerContent = ({
       availableCollections,
       clearLoadError,
       reportLoadError,
+      startLookup,
     ],
   );
   useEffect(() => {
@@ -447,6 +492,7 @@ const CollectionsPickerContent = ({
     setCollections(updatedCollections);
     onChange(updatedCollections);
 
+    resetDependentLookups();
     setSelectedCollection(null);
     setSelectedSource(null);
     setSelectedVersion(null);
@@ -462,6 +508,8 @@ const CollectionsPickerContent = ({
 
   const handleEditCollection = (index: number) => {
     const collection = collections[index];
+    if (collection.name !== selectedCollection) resetDependentLookups();
+    else if (collection.source !== selectedSource) resetVersionLookup();
     setSelectedCollection(collection.name || null);
     setSelectedSource(collection.source || null);
     setSelectedVersion(collection.version || null);
@@ -490,8 +538,9 @@ const CollectionsPickerContent = ({
       typeof newValue === 'string'
         ? newValue
         : newValue?.name || newValue?.label || null;
-    clearLoadError('sources');
-    clearLoadError('versions');
+    // Invalidate synchronously: an old promise may settle before effects run.
+    if (value !== selectedCollection) resetDependentLookups();
+    else resetVersionLookup();
     setSelectedCollection(value);
     setSelectedSource(null);
     setAvailableSources(newValue?.sources || []);
@@ -567,7 +616,7 @@ const CollectionsPickerContent = ({
                 typeof newValue === 'string'
                   ? newValue
                   : newValue?.name || newValue?.label || newValue?.id || null;
-              clearLoadError('versions');
+              if (value !== selectedSource) resetVersionLookup();
               setSelectedSource(value);
               setSelectedVersion(null);
             }}
