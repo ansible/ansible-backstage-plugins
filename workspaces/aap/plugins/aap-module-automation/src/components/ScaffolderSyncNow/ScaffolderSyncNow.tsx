@@ -23,6 +23,14 @@ const SYNC_LABELS: Record<AapSyncType, string> = {
 };
 
 interface AapProviderSyncStatus {
+  configured: boolean;
+  operations?: Record<
+    string,
+    {
+      state: 'pending' | 'running' | 'success' | 'failure';
+      executionId?: string;
+    }
+  >;
   syncInProgress: boolean;
   lastSync: string | null;
   lastFailedSyncTime: string | null;
@@ -34,10 +42,7 @@ interface AapSyncStatus {
   jobTemplates: AapProviderSyncStatus;
 }
 
-type PendingSyncs = Map<
-  AapSyncType,
-  { baseline: AapProviderSyncStatus; observedRunning: boolean }
->;
+type PendingSyncs = Map<AapSyncType, { requestId: string }>;
 
 interface SyncStatusResponse {
   aap?: {
@@ -56,6 +61,7 @@ type SyncStartResult =
   | { state: 'unconfirmed' | 'rejected'; error: Error };
 
 const EMPTY_PROVIDER_STATUS: AapProviderSyncStatus = {
+  configured: false,
   syncInProgress: false,
   lastSync: null,
   lastFailedSyncTime: null,
@@ -74,14 +80,19 @@ type SyncListener = (phase: SyncPhase, status?: AapSyncStatus) => void;
 
 function createSyncOperation() {
   let phase: SyncPhase = 'idle';
+  let revision = 0;
   let status: AapSyncStatus | undefined;
   const listeners = new Set<SyncListener>();
 
   return {
+    get revision() {
+      return revision;
+    },
     get phase() {
       return phase;
     },
     update(nextPhase: SyncPhase, nextStatus = status) {
+      revision += 1;
       phase = nextPhase;
       status = phase === 'idle' ? undefined : nextStatus;
       listeners.forEach(listener => listener(phase, nextStatus));
@@ -180,48 +191,38 @@ function normalizeStatus(status: SyncStatusResponse): AapSyncStatus {
     orgsUsersTeams: {
       ...EMPTY_PROVIDER_STATUS,
       ...status.aap.orgsUsersTeams,
+      configured:
+        status.aap.orgsUsersTeams?.configured ??
+        Boolean(status.aap.orgsUsersTeams),
     },
     jobTemplates: {
       ...EMPTY_PROVIDER_STATUS,
       ...status.aap.jobTemplates,
+      configured:
+        status.aap.jobTemplates?.configured ?? Boolean(status.aap.jobTemplates),
     },
   };
 }
 
+function configuredTypes(status: AapSyncStatus): AapSyncType[] {
+  return (Object.keys(SYNC_LABELS) as AapSyncType[]).filter(
+    type => status[type].configured,
+  );
+}
+
 function getLastSyncTimes(status: AapSyncStatus): SyncNowLastSyncTime[] {
-  return [
-    {
-      label: SYNC_LABELS.orgsUsersTeams,
-      time: status.orgsUsersTeams.lastSync,
-    },
-    { label: SYNC_LABELS.jobTemplates, time: status.jobTemplates.lastSync },
-  ];
+  return configuredTypes(status).map(type => ({
+    label: SYNC_LABELS[type],
+    time: status[type].lastSync,
+  }));
 }
 
 function getDialogOptions(status: AapSyncStatus): SyncNowDialogOption[] {
-  return [
-    {
-      value: 'orgsUsersTeams',
-      label: SYNC_LABELS.orgsUsersTeams,
-      lastSyncTime: status.orgsUsersTeams.lastSync,
-    },
-    {
-      value: 'jobTemplates',
-      label: SYNC_LABELS.jobTemplates,
-      lastSyncTime: status.jobTemplates.lastSync,
-    },
-  ];
-}
-
-function statusChanged(
-  before: AapProviderSyncStatus,
-  after: AapProviderSyncStatus,
-): boolean {
-  return (
-    before.lastSync !== after.lastSync ||
-    before.lastFailedSyncTime !== after.lastFailedSyncTime ||
-    before.lastSyncStatus !== after.lastSyncStatus
-  );
+  return configuredTypes(status).map(type => ({
+    value: type,
+    label: SYNC_LABELS[type],
+    lastSyncTime: status[type].lastSync,
+  }));
 }
 
 function hasRunningSync(status: AapSyncStatus): boolean {
@@ -237,29 +238,15 @@ function collectSyncOutcomes(
 ) {
   const failures: Error[] = [];
   for (const [type, tracked] of pending) {
-    const current = status[type];
-    if (current.syncInProgress) {
-      tracked.observedRunning = true;
-      continue;
-    }
-    if (!tracked.observedRunning && !statusChanged(tracked.baseline, current)) {
-      continue;
-    }
-
+    const receipt = status[type].operations?.[tracked.requestId];
+    // Unknown receipts (older hosts, restarts, or another replica) are not
+    // completion evidence. Continue bounded recovery without another POST.
+    if (!receipt?.executionId) continue;
+    if (receipt.state !== 'success' && receipt.state !== 'failure') continue;
     pending.delete(type);
-    if (
-      current.lastSyncStatus === 'failure' &&
-      current.lastFailedSyncTime !== tracked.baseline.lastFailedSyncTime
-    ) {
+    if (receipt.state === 'failure')
       failures.push(new Error(`${type} sync failed`));
-    }
-    if (
-      current.lastSyncStatus === 'success' &&
-      current.lastSync !== null &&
-      current.lastSync !== tracked.baseline.lastSync
-    ) {
-      onSuccess(type);
-    }
+    else onSuccess(type);
   }
   return failures;
 }
@@ -268,6 +255,7 @@ async function requestProviderSync(
   fetchApi: FetchApi,
   baseUrl: string,
   type: AapSyncType,
+  requestId: string,
 ): Promise<SyncStartResult> {
   const endpoint =
     type === 'orgsUsersTeams'
@@ -283,6 +271,7 @@ async function requestProviderSync(
     const result = await withSyncRequestDeadline(timeoutError, async signal => {
       const response = await fetchApi.fetch(`${baseUrl}${endpoint}`, {
         method: 'POST',
+        headers: { 'X-Portal-Sync-Request-Id': requestId },
         signal,
       });
       if (!response.ok) rejectedStatus = response.status;
@@ -323,7 +312,11 @@ async function requestProviderSync(
 async function startSelectedSyncs(
   selected: readonly AapSyncType[],
   readStatus: () => Promise<{ baseUrl: string; status: AapSyncStatus }>,
-  start: (baseUrl: string, type: AapSyncType) => Promise<SyncStartResult>,
+  start: (
+    baseUrl: string,
+    type: AapSyncType,
+    requestId: string,
+  ) => Promise<SyncStartResult>,
 ) {
   const pending: PendingSyncs = new Map();
   const errors: Error[] = [];
@@ -335,7 +328,7 @@ async function startSelectedSyncs(
       previous.then(async () => {
         let beforeStart: Awaited<ReturnType<typeof readStatus>>;
         try {
-          // A scheduled run may have finished while an earlier provider was starting.
+          // Recheck provider availability before each request.
           beforeStart = await readStatus();
         } catch (error) {
           errors.push(
@@ -348,18 +341,25 @@ async function startSelectedSyncs(
           return;
         }
         const provider = beforeStart.status[type];
-        if (!provider.syncInProgress) {
-          const result = await start(beforeStart.baseUrl, type);
-          if (result.state === 'rejected') {
-            errors.push(result.error);
-            return;
-          }
-          if (result.state === 'unconfirmed') warnings.push(result.error);
+        if (!provider.configured || !provider.operations) {
+          errors.push(
+            new Error(
+              `Tracked ${type} sync is unavailable. Check the AAP catalog backend installation.`,
+            ),
+          );
+          return;
         }
-        pending.set(type, {
-          baseline: provider,
-          observedRunning: provider.syncInProgress,
-        });
+        const requestId = Array.from(
+          crypto.getRandomValues(new Uint8Array(16)),
+          byte => byte.toString(16).padStart(2, '0'),
+        ).join('');
+        const result = await start(beforeStart.baseUrl, type, requestId);
+        if (result.state === 'rejected') {
+          errors.push(result.error);
+          return;
+        }
+        if (result.state === 'unconfirmed') warnings.push(result.error);
+        pending.set(type, { requestId });
       }),
     Promise.resolve(),
   );
@@ -405,8 +405,13 @@ function recoverSyncs(
     }
 
     if (pending.size === 0) return;
-    const unconfirmed =
-      status && hasRunningSync(status) ? 0 : unconfirmedPolls + 1;
+    const confirmedRunning =
+      status &&
+      [...pending].some(
+        ([type, { requestId }]) =>
+          status[type].operations?.[requestId]?.state === 'running',
+      );
+    const unconfirmed = confirmedRunning ? 0 : unconfirmedPolls + 1;
     if (unconfirmed >= MAX_SYNC_STATUS_POLLS) {
       report(new Error('Timed out confirming AAP sync status'));
       return;
@@ -458,10 +463,16 @@ function ScaffolderSyncNowAction() {
     }
 
     let mounted = true;
+    const revision = operation.revision;
     setStatusLoading(true);
     void fetchCurrentStatus()
       .then(({ status }) => {
-        if (mounted && operation.phase === 'idle') setSyncStatus(status);
+        if (
+          mounted &&
+          operation.phase === 'idle' &&
+          operation.revision === revision
+        )
+          setSyncStatus(status);
       })
       .catch(error => {
         if (mounted) {
@@ -511,8 +522,14 @@ function ScaffolderSyncNowAction() {
 
     async function refresh() {
       // Keep the last known running status on a transient refresh failure.
+      const revision = operation.revision;
       const result = await fetchCurrentStatus().catch(() => undefined);
-      if (cancelled || operation.phase !== 'idle') return;
+      if (
+        cancelled ||
+        operation.phase !== 'idle' ||
+        operation.revision !== revision
+      )
+        return;
 
       if (result) setSyncStatus(result.status);
       if (!result || hasRunningSync(result.status)) {
@@ -535,9 +552,11 @@ function ScaffolderSyncNowAction() {
 
   const handleOpenDialog = useCallback(() => {
     setDialogOpen(true);
+    const revision = operation.revision;
     void fetchCurrentStatus()
       .then(({ status }) => {
-        if (operation.phase === 'idle') setSyncStatus(status);
+        if (operation.phase === 'idle' && operation.revision === revision)
+          setSyncStatus(status);
       })
       .catch(error => {
         errorApi.post(
@@ -581,7 +600,8 @@ function ScaffolderSyncNowAction() {
           const started = await startSelectedSyncs(
             selected,
             readAndPublishStatus,
-            (baseUrl, type) => requestProviderSync(fetchApi, baseUrl, type),
+            (baseUrl, type, requestId) =>
+              requestProviderSync(fetchApi, baseUrl, type, requestId),
           );
           pending = started.pending;
           errors.push(...started.errors);

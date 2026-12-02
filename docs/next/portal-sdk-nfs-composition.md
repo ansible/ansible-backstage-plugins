@@ -123,6 +123,25 @@ profile omits the optional Ansible Overview frontend plugin. To turn off the
 action, set `plugin-header-action:scaffolder/aap-sync-now: false` in
 `app.extensions`.
 
+Install the matching AAP catalog backend module before enabling this action.
+The status endpoint reports `configured` for each provider, so the dialog only
+shows installed sources. A backend without tracked-sync support is reported as
+unavailable before a start request is sent.
+
+Manual starts carry a correlation ID in `X-Portal-Sync-Request-Id`. The backend
+reserves a receipt for that request, joining the active provider execution or
+the next execution if idle. Status includes that receipt's execution ID and
+outcome. Completion notifications use the receipt, rather than timestamp changes
+from unrelated scheduled runs. Starts with an uncertain response are monitored
+using the same receipt without automatically repeating the POST.
+
+Receipts follow the provider's existing process-local status model. They are
+bounded to 100 entries per provider and retained for one hour. After a restart,
+expiry, or a status read from another replica, an unknown receipt is not treated
+as completion. The action reports that it cannot confirm the result after bounded
+recovery. Durable monitoring across backend restarts or replicas is not provided
+by this status API.
+
 To verify the installation, sign in as an AAP superuser, open the Templates
 list, and select **Sync Now** in the header above the Templates and Tasks tabs.
 Confirm that the AAP synchronization dialog opens and that the action is absent

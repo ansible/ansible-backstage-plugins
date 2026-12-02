@@ -29,6 +29,7 @@ const template = {
 export async function verifyScaffolderHeader() {
   const requestedUrls = [];
   let syncStarted = false;
+  let requestId;
   assert.equal(
     'default' in syncNowPackage,
     false,
@@ -80,18 +81,29 @@ export async function verifyScaffolderHeader() {
             requestedUrls.push(input);
             if (input === startUrl) {
               assert.equal(init?.method, 'POST');
+              requestId = new Headers(init.headers).get(
+                'X-Portal-Sync-Request-Id',
+              );
+              assert(requestId, 'Sync starts must carry a correlation ID');
               syncStarted = true;
               return Response.json({ status: 'sync_started' }, { status: 202 });
             }
             return Response.json({
               aap: {
-                orgsUsersTeams: {},
+                orgsUsersTeams: { configured: true, operations: {} },
                 jobTemplates: syncStarted
                   ? {
+                      configured: true,
+                      operations: {
+                        [requestId]: {
+                          state: 'success',
+                          executionId: 'packed-sync',
+                        },
+                      },
                       lastSync: '2026-11-30T11:00:00Z',
                       lastSyncStatus: 'success',
                     }
-                  : {},
+                  : { configured: true, operations: {} },
               },
             });
           },

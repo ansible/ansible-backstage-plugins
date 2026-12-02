@@ -30,19 +30,104 @@ const legacyStatusUrl = `${baseUrl}/ansible/sync/status?aap_entities=true`;
 const orgsUrl = `${baseUrl}/ansible/sync/from-aap/orgs_users_teams`;
 const jobsUrl = `${baseUrl}/ansible/sync/from-aap/job_templates`;
 
-function mockSyncNowApis(fetch: (url: string) => Promise<unknown>) {
+type ProviderFixture = {
+  syncInProgress?: boolean;
+  lastSync?: string | null;
+  lastFailedSyncTime?: string | null;
+  lastSyncStatus?: string | null;
+};
+
+// Existing scenarios describe execution transitions through status fixtures.
+// Supply explicit request receipts for those transitions, as the backend now
+// does. Receipt-specific regressions below use raw responses instead.
+function withReceiptFixtures(
+  fetch: (url: string, init?: RequestInit) => Promise<unknown>,
+) {
+  const requests = new Map<
+    string,
+    { id: string; before?: ProviderFixture; running: boolean; state: string }
+  >();
+  let latest: Record<string, ProviderFixture> = {};
+  return async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      const type = url === jobsUrl ? 'jobTemplates' : 'orgsUsersTeams';
+      requests.set(type, {
+        id: new Headers(init.headers).get('X-Portal-Sync-Request-Id')!,
+        before: latest[type],
+        running: false,
+        state: 'pending',
+      });
+    }
+    const response = (await fetch(url, init)) as Response;
+    if (url !== statusUrl && url !== legacyStatusUrl) return response;
+    return {
+      ...response,
+      json: async () => {
+        const payload = await response.json();
+        if (!payload.aap) return payload;
+        latest = payload.aap;
+        for (const [type, provider] of Object.entries(payload.aap) as [
+          string,
+          ProviderFixture,
+        ][]) {
+          const receipt = requests.get(type);
+          if (receipt) {
+            if (provider.syncInProgress) {
+              receipt.running = true;
+              receipt.state = 'running';
+            } else if (
+              provider.lastFailedSyncTime &&
+              provider.lastFailedSyncTime !== receipt.before?.lastFailedSyncTime
+            )
+              receipt.state = 'failure';
+            else if (
+              receipt.running ||
+              (provider.lastSync &&
+                provider.lastSync !== receipt.before?.lastSync)
+            )
+              receipt.state = 'success';
+          }
+          payload.aap[type] = {
+            ...provider,
+            configured: true,
+            operations: receipt
+              ? {
+                  [receipt.id]: {
+                    state: receipt.state,
+                    executionId:
+                      receipt.state === 'pending'
+                        ? undefined
+                        : 'fixture-execution',
+                  },
+                }
+              : {},
+          };
+        }
+        return payload;
+      },
+    };
+  };
+}
+
+function mockSyncNowApis(
+  fetch: (url: string, init?: RequestInit) => Promise<unknown>,
+  raw = false,
+) {
   const post = jest.fn();
   const apis = new Map<unknown, unknown>([
     [discoveryApiRef, { getBaseUrl: async () => baseUrl }],
     [errorApiRef, { post }],
-    [fetchApiRef, { fetch }],
+    [fetchApiRef, { fetch: raw ? fetch : withReceiptFixtures(fetch) }],
   ]);
   jest.mocked(useApi).mockImplementation(ref => apis.get(ref) as never);
   return post;
 }
 
-function renderSyncNow(fetch: (url: string) => Promise<unknown>) {
-  const post = mockSyncNowApis(fetch);
+function renderSyncNow(
+  fetch: (url: string, init?: RequestInit) => Promise<unknown>,
+  raw = false,
+) {
+  const post = mockSyncNowApis(fetch, raw);
   render(<ScaffolderSyncNow />);
   return post;
 }
@@ -705,3 +790,160 @@ it.each([
     ]);
   },
 );
+
+it.each(['pending', 'missing'] as const)(
+  'ignores unrelated completion while the manual receipt is %s and reports its later failure',
+  async receiptState => {
+    jest.useFakeTimers();
+    let requestId: string | undefined;
+    let completed = false;
+    const fetch = jest.fn(async (url: string, init?: RequestInit) => {
+      if (url === jobsUrl) {
+        requestId = new Headers(init?.headers).get('X-Portal-Sync-Request-Id')!;
+        return { ok: true, json: async () => ({ status: 'sync_started' }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          aap: {
+            orgsUsersTeams: { configured: false, operations: {} },
+            jobTemplates: {
+              configured: true,
+              syncInProgress: false,
+              lastSync: requestId
+                ? '2026-12-02T11:00:00Z'
+                : '2026-12-02T10:00:00Z',
+              lastSyncStatus: 'success',
+              operations: {
+                unrelated: {
+                  state: 'success',
+                  executionId: 'old-scheduled-run',
+                },
+                ...(requestId && (receiptState === 'pending' || completed)
+                  ? {
+                      [requestId]: completed
+                        ? { state: 'failure', executionId: 'manual-run' }
+                        : { state: 'pending' },
+                    }
+                  : {}),
+              },
+            },
+          },
+        }),
+      };
+    });
+    const post = renderSyncNow(fetch, true);
+    await act(async () => {});
+    const button = screen.getByRole('button', { name: 'Sync Now' });
+    fireEvent.click(button);
+    confirmJobSync();
+    await act(async () => jest.advanceTimersByTimeAsync(3000));
+    expect(button).toBeDisabled();
+    expect(screen.queryByText('Sync completed')).not.toBeInTheDocument();
+    completed = true;
+    await act(async () => jest.advanceTimersByTimeAsync(1500));
+    expect(button).toBeEnabled();
+    expect(post).toHaveBeenCalledWith(new Error('jobTemplates sync failed'));
+    expect(fetch.mock.calls.filter(([url]) => url === jobsUrl)).toHaveLength(1);
+  },
+);
+
+it('offers only configured providers on a jobs-only host', async () => {
+  renderSyncNow(
+    async () => ({
+      ok: true,
+      json: async () => ({
+        aap: {
+          orgsUsersTeams: { configured: false, operations: {} },
+          jobTemplates: { configured: true, operations: {} },
+        },
+      }),
+    }),
+    true,
+  );
+  await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'Sync Now' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(
+    dialog.getByRole('checkbox', { name: /job templates/i }),
+  ).toBeInTheDocument();
+  expect(
+    dialog.queryByRole('checkbox', { name: /organizations/i }),
+  ).not.toBeInTheDocument();
+});
+
+it('does not start untrackable work on an older backend', async () => {
+  const fetch = jest.fn(async (_url: string, _init?: RequestInit) =>
+    syncStatus(false),
+  );
+  const post = renderSyncNow(fetch, true);
+  await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'Sync Now' }));
+  confirmJobSync();
+  await act(async () => {});
+  expect(post.mock.calls[0][0].message).toContain(
+    'Check the AAP catalog backend installation',
+  );
+  expect(
+    fetch.mock.calls.filter(([, init]) => init?.method === 'POST'),
+  ).toHaveLength(0);
+});
+
+it('ignores a dialog read that resolves after a newer sync completes', async () => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+  let requestId: string | undefined;
+  let reads = 0;
+  let resolveDialog!: (value: unknown) => void;
+  const delayed = new Promise(resolve => {
+    resolveDialog = resolve;
+  });
+  const payload = (time: string, operations = {}) => ({
+    ok: true,
+    json: async () => ({
+      aap: {
+        jobTemplates: {
+          configured: true,
+          operations,
+          lastSync: time,
+          syncInProgress: false,
+        },
+      },
+    }),
+  });
+  const fetch = jest.fn(async (url: string, init?: RequestInit) => {
+    if (url === jobsUrl) {
+      requestId = new Headers(init?.headers).get('X-Portal-Sync-Request-Id')!;
+      return { ok: true, json: async () => ({ status: 'sync_started' }) };
+    }
+    reads++;
+    if (reads === 2) return delayed;
+    return payload(
+      requestId ? '2026-12-02T12:00:00Z' : '2026-12-01T12:00:00Z',
+      requestId
+        ? {
+            [requestId]: {
+              state: 'success',
+              executionId: 'completed-manual-run',
+            },
+          }
+        : {},
+    );
+  });
+  renderSyncNow(fetch, true);
+  await act(async () => {});
+  const button = screen.getByRole('button', { name: 'Sync Now' });
+  fireEvent.click(button);
+  confirmJobSync();
+  await act(async () => jest.advanceTimersByTimeAsync(1500));
+  expect(button).toBeEnabled();
+  expect(screen.getByText('Sync completed')).toBeVisible();
+  await act(async () => {
+    resolveDialog(payload('2026-12-01T12:00:00Z'));
+  });
+  fireEvent.mouseOver(button.parentElement!);
+  await act(async () => jest.advanceTimersByTimeAsync(500));
+  const tooltip = within(screen.getByRole('tooltip'));
+  expect(tooltip.getByText('Just now')).toBeVisible();
+  expect(tooltip.queryByText('yesterday')).not.toBeInTheDocument();
+});
