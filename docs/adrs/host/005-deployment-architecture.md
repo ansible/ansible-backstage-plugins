@@ -1,5 +1,9 @@
 # ADR-005: Deployment Architecture — Plugins and Database
 
+> Phase 4 migration note: old-common package references below describe the earlier
+> architecture. The package and its compatibility exports have been removed. See the current
+> [owner/import and installation map](../../plugins/backstage-rhaap-common.md).
+
 **Audience:** `host` — see [ADR index](../index.md).
 
 **Status**: Proposed

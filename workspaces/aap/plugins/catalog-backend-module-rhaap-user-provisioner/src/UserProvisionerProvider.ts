@@ -18,12 +18,13 @@ import {
   toOrgGroupRef,
   toTeamGroupRef,
 } from '@ansible/aap-common';
-import { IAAPService, resolveActiveOrganizations } from '@ansible/aap-node';
 import {
   envPublishesAapIdentity,
   getResolvedAapProvidersConfig,
   isAapMultiOrgEnabled,
-} from '@ansible/backstage-rhaap-common/catalog';
+  resolveActiveOrganizations,
+  type IAAPService,
+} from '@ansible/aap-node';
 
 const PROVIDER_NAME = 'rhaap-user-provisioner';
 const BACKSTAGE_NAMESPACE_REGEX = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;

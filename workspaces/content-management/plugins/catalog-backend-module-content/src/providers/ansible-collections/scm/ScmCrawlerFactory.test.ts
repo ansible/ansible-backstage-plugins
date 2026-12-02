@@ -3,14 +3,14 @@
  */
 import type { LoggerService } from '@backstage/backend-plugin-api';
 import { ConfigReader } from '@backstage/config';
-import { ScmClientFactory } from '@ansible/backstage-rhaap-common';
+import { ScmClientFactory } from '@ansible/portal-plugin-node';
 
 import { ScmCrawlerFactory } from './ScmCrawlerFactory';
 import { GithubCrawler } from './GithubCrawler';
 import { GitlabCrawler } from './GitlabCrawler';
 import type { AnsibleGitContentsSourceConfig } from '../../types';
 
-jest.mock('@ansible/backstage-rhaap-common', () => ({
+jest.mock('@ansible/portal-plugin-node', () => ({
   ScmClientFactory: jest.fn().mockImplementation(() => ({
     createClient: jest.fn().mockResolvedValue({
       getSourceId: jest.fn().mockReturnValue('test:source:id'),

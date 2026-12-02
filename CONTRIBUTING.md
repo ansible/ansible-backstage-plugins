@@ -215,7 +215,7 @@ import React from 'react';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 
 // 4. Internal shared modules
-import { AAPClient } from '@ansible/plugin-backstage-rhaap-common';
+import { gitRepositoriesViewPermission } from '@ansible/portal-extension-common';
 
 // 5. Relative imports
 import { MyComponent } from './MyComponent';
@@ -340,7 +340,7 @@ When developing plugins:
    - Export plugin from `src/plugin.ts`
 
 2. **API Clients**:
-   - Use `@ansible/plugin-backstage-rhaap-common` for shared utilities
+   - Use existing SDK contracts across workspaces; use `@ansible/aap-common` and `@ansible/aap-node` for AAP contracts and reusable backend capabilities
    - Implement proper error handling
    - Use TypeScript interfaces for API responses
 

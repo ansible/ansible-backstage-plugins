@@ -6,7 +6,7 @@ import { mockServices } from '@backstage/backend-test-utils';
 import {
   CATALOG_PROVIDERS_CONTENT,
   runWithCatalogProvidersConfigRoot,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from './catalogProviderConfig';
 
 import { contentCatalogRegistration } from './contentCatalogRegistration';
 
@@ -81,7 +81,6 @@ describe('contentCatalogRegistration git-only startup', () => {
           config: gitOnlyConfig(true),
           logger,
           scheduler,
-          ansibleService: {} as any,
         }),
     );
 

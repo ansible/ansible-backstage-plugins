@@ -53,7 +53,11 @@ const routeRegex =
 // because their authentication policies differ. Keep their identities distinct.
 const mountedHealthPaths = new Map([
   [
-    'workspaces/aap/plugins/backstage-rhaap-common/src/catalog/router.ts',
+    'workspaces/content-management/plugins/catalog-backend-module-content/src/router.ts',
+    '/api/catalog/health',
+  ],
+  [
+    'workspaces/aap/plugins/catalog-backend-module-aap/src/catalog/router.ts',
     '/api/catalog/health',
   ],
   [
@@ -81,7 +85,10 @@ function findRouterFiles(dir) {
     const stat = statSync(fullPath);
     if (stat.isDirectory()) {
       results.push(...findRouterFiles(fullPath));
-    } else if (entry === 'router.ts' && !fullPath.includes('.test.')) {
+    } else if (
+      ['router.ts', 'eeBuildRouter.ts'].includes(entry) &&
+      !fullPath.includes('.test.')
+    ) {
       results.push(fullPath);
     }
   }

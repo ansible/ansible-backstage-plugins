@@ -222,7 +222,7 @@ Normal startup logs include:
 The source app defaults to the new frontend system (NFS). Its user-facing routes include:
 
 - **Templates**: `http://localhost:3000/self-service` (the default destination of `/` when installed and no landing override is configured)
-- **History**: `http://localhost:3000/self-service/create/tasks`
+- **Task details**: `http://localhost:3000/create/tasks/:taskId`
 - **Execution Environments**: `http://localhost:3000/self-service/ee`
 - **Collections**: `http://localhost:3000/self-service/collections`
 - **Git repositories**: `http://localhost:3000/self-service/repositories`
@@ -230,7 +230,8 @@ The source app defaults to the new frontend system (NFS). Its user-facing routes
 - **Settings**: `http://localhost:3000/settings`
 
 Sidebar configuration selects installed page extensions; it does not install plugins or
-grant permissions. `?portalFrontend=legacy` explicitly selects the legacy app.
+grant permissions. The source app uses NFS only. The former
+`?portalFrontend=legacy` switch no longer selects an alternate frontend.
 The local header retains account/logout controls. RHDH uses its platform header.
 The duplicate `/portal/*` pages have been removed. See
 [Portal NFS composition](./docs/next/portal-sdk-nfs-composition.md) for integration,
@@ -291,14 +292,14 @@ A library does not create a page or sidebar item merely by being installed.
 
 - [`@ansible/backstage-plugin-auth-backend-module-rhaap-provider`](./docs/plugins/auth.md): AAP authentication.
 - [`@ansible/plugin-backstage-rhaap`](./docs/plugins/backstage-frontend.md): existing AAP frontend integration.
-- [`@ansible/backstage-rhaap-common`](./docs/plugins/backstage-rhaap-common.md): AAP/SCM clients, service contracts, types, and permissions.
+- [AAP split packages](./workspaces/aap/plugins/aap-backend/README.md): `aap-common` contracts, `aap-node` reusable client/service references, and explicit `aap-backend` factory installation. See the [retired common package migration](./docs/plugins/backstage-rhaap-common.md).
 - [`@ansible/backstage-plugin-catalog-backend-module-rhaap`](./docs/plugins/catalog.md): AAP resource and content synchronization.
 - [`@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner`](./docs/plugins/catalog-user-provisioner.md): on-demand catalog user provisioning.
 - [Scaffolder backend modules](./docs/plugins/scaffolder.md): separate AAP and portal-scaffolder actions and autocomplete providers.
 
 ### Self-service
 
-- [`@ansible/portal-scaffolder`](./docs/plugins/self-service.md): templates, tasks/history,
+- [`@ansible/portal-scaffolder`](./docs/plugins/self-service.md): templates, task launch,
   native fields, and current collection/EE/repository pages awaiting content extraction.
 
 ### APME integration

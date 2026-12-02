@@ -82,7 +82,7 @@ backend.add(import('@ansible/plugin-automation-content-backend'));
 
 // Portal health aggregation — exposes GET /api/portal-health/status
 backend.add(import('@ansible/portal-health-backend'));
-backend.add(import('@ansible/portal-operations-backend'));
+backend.add(import('@ansible/portal-operations-backend/alpha'));
 
 // Compliance — scanning, findings review, and selective remediation
 backend.add(import('@ansible/plugin-compliance-backend'));

@@ -1,7 +1,7 @@
 import { DiscoveryApi, FetchApi } from '@backstage/core-plugin-api';
 import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
 
-export interface FetchReadmeParams {
+interface FetchReadmeParams {
   scmProvider: string;
   scmHost: string;
   scmOrg: string;
@@ -57,22 +57,4 @@ export async function fetchGitFileContentFromBackend(
     `${baseUrl}/ansible/git/file-content?${urlParams}`,
   );
   return parseGitFileContentResponse(response);
-}
-
-/** Returns readme text, or empty string on any failure (legacy behavior). */
-export async function fetchReadmeFromBackend(
-  discoveryApi: DiscoveryApi,
-  fetchApi: FetchApi,
-  params: FetchReadmeParams,
-): Promise<string> {
-  try {
-    const outcome = await fetchGitFileContentFromBackend(
-      discoveryApi,
-      fetchApi,
-      params,
-    );
-    return outcome.ok ? outcome.data : '';
-  } catch {
-    return '';
-  }
 }

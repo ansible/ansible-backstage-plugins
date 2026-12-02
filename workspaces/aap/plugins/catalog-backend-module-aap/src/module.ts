@@ -1,4 +1,4 @@
-import { createCatalogModule } from '@ansible/backstage-rhaap-common/catalog';
+import { createCatalogModule } from './catalog/registerModule';
 
 export const catalogModuleAap = createCatalogModule({
   moduleId: 'aap',

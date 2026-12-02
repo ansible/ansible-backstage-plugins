@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { ConfigReader } from '@backstage/config';
-import { runWithCatalogProvidersConfigRoot } from '@ansible/backstage-rhaap-common/catalog';
+import { runWithCatalogProvidersConfigRoot } from '../../catalogProviderConfig';
 import { readAnsibleGitContentsConfigs, getDefaultHost } from '../config';
 
 describe('config', () => {

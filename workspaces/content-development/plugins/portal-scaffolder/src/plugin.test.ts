@@ -9,7 +9,6 @@ const mockEEBuildApis = { api: 'EEBuildApis' } as unknown as ApiFactory<
 const mockRootRouteRef = { id: 'root-route-ref' };
 const mockEeRouteRef = { id: 'ee-route-ref' };
 const mockTemplatesRouteRef = { id: 'templates-route-ref' };
-const mockHistoryRouteRef = { id: 'history-route-ref' };
 
 // Mocks for local files (applied before module import)
 jest.mock('./apis', () => ({
@@ -20,7 +19,6 @@ jest.mock('./routes', () => ({
   rootRouteRef: mockRootRouteRef,
   eeRouteRef: mockEeRouteRef,
   templatesRouteRef: mockTemplatesRouteRef,
-  historyRouteRef: mockHistoryRouteRef,
 }));
 
 describe('self-service plugin module', () => {
@@ -34,8 +32,6 @@ describe('self-service plugin module', () => {
   let EEBuilderSidebarItem: any;
   let TemplatesPage: any;
   let TemplatesSidebarItem: any;
-  let HistoryPage: any;
-  let HistorySidebarItem: any;
 
   beforeEach(() => {
     jest.resetModules();
@@ -69,8 +65,6 @@ describe('self-service plugin module', () => {
       EEBuilderSidebarItem = mod.EEBuilderSidebarItem;
       TemplatesPage = mod.TemplatesPage;
       TemplatesSidebarItem = mod.TemplatesSidebarItem;
-      HistoryPage = mod.HistoryPage;
-      HistorySidebarItem = mod.HistorySidebarItem;
     });
   });
   afterEach(() => {
@@ -92,11 +86,10 @@ describe('self-service plugin module', () => {
     expect(callArg.routes).toHaveProperty('root', mockRootRouteRef);
     expect(callArg.routes).toHaveProperty('ee', mockEeRouteRef);
     expect(callArg.routes).toHaveProperty('templates', mockTemplatesRouteRef);
-    expect(callArg.routes).toHaveProperty('history', mockHistoryRouteRef);
   });
 
   it('exports SelfServicePage as the value returned by createRoutableExtension', () => {
-    expect(createRoutableExtensionMock).toHaveBeenCalledTimes(4);
+    expect(createRoutableExtensionMock).toHaveBeenCalledTimes(3);
     const created = createRoutableExtensionMock.mock.results[0].value;
     expect(SelfServicePage).toBe(created);
     const calledWith = createRoutableExtensionMock.mock.calls[0][0];
@@ -105,7 +98,7 @@ describe('self-service plugin module', () => {
   });
 
   it('exports EEPage as the value returned by createRoutableExtension', () => {
-    expect(createRoutableExtensionMock).toHaveBeenCalledTimes(4);
+    expect(createRoutableExtensionMock).toHaveBeenCalledTimes(3);
     const created = createRoutableExtensionMock.mock.results[1].value;
     expect(EEPage).toBe(created);
     const calledWith = createRoutableExtensionMock.mock.calls[1][0];
@@ -114,7 +107,7 @@ describe('self-service plugin module', () => {
   });
 
   it('exports TemplatesPage as the value returned by createRoutableExtension', () => {
-    expect(createRoutableExtensionMock).toHaveBeenCalledTimes(4);
+    expect(createRoutableExtensionMock).toHaveBeenCalledTimes(3);
     const created = createRoutableExtensionMock.mock.results[2].value;
     expect(TemplatesPage).toBe(created);
     const calledWith = createRoutableExtensionMock.mock.calls[2][0];
@@ -122,22 +115,8 @@ describe('self-service plugin module', () => {
     expect(calledWith).toHaveProperty('mountPoint', mockTemplatesRouteRef);
   });
 
-  it('retains HistoryPage as a compatibility export', () => {
-    expect(createRoutableExtensionMock).toHaveBeenCalledTimes(4);
-    const extensionIndex = createRoutableExtensionMock.mock.calls.findIndex(
-      ([options]) => options.name === 'HistoryPage',
-    );
-    const created =
-      createRoutableExtensionMock.mock.results[extensionIndex].value;
-    expect(HistoryPage).toBe(created);
-    const calledWith =
-      createRoutableExtensionMock.mock.calls[extensionIndex][0];
-    expect(calledWith).toHaveProperty('name', 'HistoryPage');
-    expect(calledWith).toHaveProperty('mountPoint', mockHistoryRouteRef);
-  });
-
   it('exports LocationListener as the value returned by createComponentExtension', () => {
-    expect(createComponentExtensionMock).toHaveBeenCalledTimes(5);
+    expect(createComponentExtensionMock).toHaveBeenCalledTimes(4);
     const created = createComponentExtensionMock.mock.results[0].value;
     expect(LocationListener).toBe(created);
     const calledWith = createComponentExtensionMock.mock.calls[0][0];
@@ -147,7 +126,7 @@ describe('self-service plugin module', () => {
   });
 
   it('exports EEBuilderSidebarItem as the value returned by createComponentExtension', () => {
-    expect(createComponentExtensionMock).toHaveBeenCalledTimes(5);
+    expect(createComponentExtensionMock).toHaveBeenCalledTimes(4);
     const created = createComponentExtensionMock.mock.results[2].value;
     expect(EEBuilderSidebarItem).toBe(created);
     const calledWith = createComponentExtensionMock.mock.calls[2][0];
@@ -162,7 +141,7 @@ describe('self-service plugin module', () => {
       AppThemeFixer: MockAppThemeFixerComponent,
     }));
 
-    expect(createComponentExtensionMock).toHaveBeenCalledTimes(5);
+    expect(createComponentExtensionMock).toHaveBeenCalledTimes(4);
     const created = createComponentExtensionMock.mock.results[1].value;
     expect(AppThemeFixer).toBe(created);
     const calledWith = createComponentExtensionMock.mock.calls[1][0];
@@ -174,21 +153,12 @@ describe('self-service plugin module', () => {
   });
 
   it('exports TemplatesSidebarItem as the value returned by createComponentExtension', () => {
-    expect(createComponentExtensionMock).toHaveBeenCalledTimes(5);
+    expect(createComponentExtensionMock).toHaveBeenCalledTimes(4);
     const created = createComponentExtensionMock.mock.results[3].value;
     expect(TemplatesSidebarItem).toBe(created);
     const calledWith = createComponentExtensionMock.mock.calls[3][0];
     expect(calledWith).toHaveProperty('name', 'TemplatesSidebarItem');
     expect(calledWith.component).toHaveProperty('lazy');
     expect(typeof calledWith.component.lazy).toBe('function');
-  });
-
-  it('retains HistorySidebarItem as a compatibility export', () => {
-    expect(createComponentExtensionMock).toHaveBeenCalledTimes(5);
-    const created = createComponentExtensionMock.mock.results[4].value;
-    expect(HistorySidebarItem).toBe(created);
-    const calledWith = createComponentExtensionMock.mock.calls[4][0];
-    expect(calledWith).toHaveProperty('name', 'HistorySidebarItem');
-    expect(calledWith.component).toHaveProperty('lazy');
   });
 });

@@ -1,7 +1,7 @@
 # @ansible/aap-backend
 
 Backstage service factory registration for AAP. The reusable `AAPClient`,
-configuration readers, organization/job/PAH helpers and service contracts live
+configuration readers, organization/job helpers and service contracts live
 in `@ansible/aap-node`. Shared types, constants and permissions live in
 `@ansible/aap-common`.
 
@@ -38,16 +38,11 @@ artifact; embedding code is not service registration.
 
 ## Compatibility and packaging
 
-The legacy common package forwards client/configuration exports to `aap-node`.
-Its deprecated factory adapter also uses node directly and has no runtime
-dependency on this backend package. This preserves the old factory import for
-existing consumers without embedding the backend in catalog/helper artifacts.
-Hosts whose catalog loader still supplies the deprecated factory must defer
-explicit backend installation until that catalog registration is removed.
-After the catalog handover, hosts install this backend explicitly. Do not
-register its factory alongside the deprecated factory. Remove the legacy adapter
-during the common-package cleanup. Embedding a package does not install its
-service factory.
+The legacy backend, client, and configuration exports and the deprecated AAP
+client factory adapter are retired. The common package still provides deprecated
+frontend compatibility forwards. Install this backend explicitly for service
+registration and use `aap-node` for reusable Controller capabilities. Content
+Management owns the PAH client.
 
 ## Organization resolver migration
 

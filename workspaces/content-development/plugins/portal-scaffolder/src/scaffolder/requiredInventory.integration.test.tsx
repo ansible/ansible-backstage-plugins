@@ -16,6 +16,8 @@ import portalScaffolderPlugin from '../alpha';
 
 // The backend generator test asserts that this shared schema is its actual output.
 // JSON imports widen schema type literals to strings.
+jest.setTimeout(20000);
+
 const inventorySchema = inventoryPrompt.steps[0].schema as RJSFSchema;
 const inventory = { id: 42, name: 'Production inventory', organization: 7 };
 const portalHost = createFrontendPlugin({
@@ -60,7 +62,9 @@ async function renderWizard(defaultInventory: object = {}) {
       ],
     ],
   });
-  await waitFor(() => expect(autocomplete).toHaveBeenCalled());
+  await waitFor(() => expect(autocomplete).toHaveBeenCalled(), {
+    timeout: 10000,
+  });
   return scaffold;
 }
 

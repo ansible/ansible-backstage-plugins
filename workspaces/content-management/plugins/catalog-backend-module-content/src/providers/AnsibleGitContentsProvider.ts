@@ -1,3 +1,4 @@
+import { getCatalogProvidersConfigRoot } from '../catalogProviderConfig';
 import type {
   LoggerService,
   SchedulerService,
@@ -11,18 +12,17 @@ import type { Config } from '@backstage/config';
 import { isError, NotFoundError } from '@backstage/errors';
 import { Entity } from '@backstage/catalog-model';
 import {
-  getCatalogProvidersConfigRoot,
   repositoryParser,
   scmCollectionParser,
-  stampLatestVersionAnnotations,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from './ansible-collections/entityParser';
+import { stampLatestVersionAnnotations } from './versionUtils';
 
 import type {
   AnsibleGitContentsSourceConfig,
   DiscoveredGalaxyFile,
 } from './types';
-import { ScmCrawlerFactory } from './ansible-collections/scm';
-import type { ScmCrawler } from './ansible-collections/scm';
+import { ScmCrawlerFactory, type ScmCrawler } from './ansible-collections/scm';
+
 import {
   createCollectionKey,
   createCollectionIdentifier,

@@ -8,7 +8,7 @@ import type {
 } from '@backstage/backend-plugin-api';
 import type { EntityProviderConnection } from '@backstage/plugin-catalog-node';
 import { ConfigReader } from '@backstage/config';
-import type { RepositoryInfo } from '@ansible/backstage-rhaap-common';
+import type { RepositoryInfo } from '@ansible/portal-plugin-node';
 
 import { AnsibleGitContentsProvider } from './AnsibleGitContentsProvider';
 import type { ScmCrawler } from './ansible-collections/scm';

@@ -1,5 +1,9 @@
 # Portal SDK npm package readiness
 
+> Phase 4 migration note: old-common package references below describe the earlier
+> architecture. The package and its compatibility exports have been removed. See the current
+> [owner/import and installation map](../plugins/backstage-rhaap-common.md).
+
 This document proposes the npm publication scope for third-party developers
 building Portal plugins in their own repositories. It inventories the packages
 and records local packaging checks. It does not announce a release, promise a

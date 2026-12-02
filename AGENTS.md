@@ -82,7 +82,7 @@ This branch organizes plugins into workspaces by ownership: `aap`, `apme`, `port
 
 ### Core Service Pattern
 
-The `ansibleServiceRef` (in `backstage-rhaap-common/src/AAPService/`) is a Backstage service reference that provides `IAAPService` — an interface for the `AAPClient`. Backend modules depend on this service ref to interact with AAP. The `AAPClient` (in `backstage-rhaap-common/src/AAPClient/AAPClient.ts`) handles all HTTP communication with AAP (job templates, projects, inventories, organizations, users, execution environments, collections).
+The `ansibleServiceRef` (in `aap-node/src/`) is a Backstage service reference that provides `IAAPService` — an interface for the `AAPClient`. Backend modules depend on this service ref to interact with AAP. The `AAPClient` (in `aap-node/src/AAPClient/AAPClient.ts`) handles all HTTP communication with AAP (job templates, projects, inventories, organizations, users, execution environments, collections).
 
 ### Dependency Flow
 

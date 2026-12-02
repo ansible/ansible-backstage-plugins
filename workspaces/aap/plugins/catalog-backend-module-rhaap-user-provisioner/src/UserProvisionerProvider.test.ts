@@ -96,8 +96,6 @@ function makeMockAnsibleService(
     getOrganizations: jest.fn(),
     getUserRoleAssignments: jest.fn(),
     syncJobTemplates: jest.fn(),
-    isValidPAHRepository: jest.fn(),
-    syncCollectionsByRepositories: jest.fn(),
     ...overrides,
   } as jest.Mocked<IAAPService>;
 }

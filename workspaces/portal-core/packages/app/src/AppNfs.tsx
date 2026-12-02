@@ -24,7 +24,7 @@ import { optionalContributorLoader } from './composition';
 import { NativeGlobalHeader } from './components/GlobalHeader/NativeGlobalHeader';
 import { createAapProfileModule } from '@ansible/aap-app-auth';
 
-/** Additive NFS app: no legacy APME entry point or registration side effects. */
+/** Native source app: no legacy APME entry point or registration side effects. */
 export const portalNfsFeatures: (FrontendFeature | FrontendFeatureLoader)[] = [
   convertLegacyAppOptions({
     apis: baseApis.filter(factory => factory.api.id !== 'portal.operations'),

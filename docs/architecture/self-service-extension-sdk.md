@@ -1,5 +1,9 @@
 # Self-Service Extension SDK — Architecture & Implementation Plan
 
+> Phase 4 migration note: old-common package references below describe the earlier
+> architecture. The package and its compatibility exports have been removed. See the current
+> [owner/import and installation map](../plugins/backstage-rhaap-common.md).
+
 > **Historical planning reference:** The registry, Scalprum wiring and package
 > proposals below preserve an earlier design; they are not native integration
 > instructions. Use [SDK architecture](../next/portal-sdk-architecture.md) and the
@@ -1010,10 +1014,10 @@ Per Brad's analysis — the plugin today bundles four distinct concerns:
 | ---------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------ |
 | Portal chrome          | `SignInPage`, `AAPLogoutButton`, `AppThemeFixer`, `LandingPage` | `portal-core` / `aap`                                              |
 | Content catalogs       | Collections, Git repos, EE catalog, sync                        | `workspaces/content-management/plugins/automation-content`         |
-| Create / run templates | Templates catalog, `CreateTask`, `RunTask`, task history        | `workspaces/content-development/` (done)                           |
+| Create / run templates | Templates catalog and `CreateTask`                              | `workspaces/content-development/` (done)                           |
 | Scaffolder fields      | 11 field extensions                                             | Stay in `self-service` or `scaffolder-backend-module-self-service` |
 
-After content discovery extraction, the remaining plugin (templates + tasks + fields) should
+After content discovery extraction, the remaining plugin (templates + fields) should
 be named `portal-scaffolder` (plugin ID `portal-scaffolder`, package
 `@ansible/backstage-plugin-portal-scaffolder`). Keep `/self-service/*` as redirects.
 

@@ -1,3 +1,4 @@
+import contributorFeatureLoader from './contributor';
 import { catalogModuleContent } from './module';
 import catalogContentFeatureLoader, {
   catalogModuleEEProvider,
@@ -6,7 +7,7 @@ import catalogContentFeatureLoader, {
 
 type BackendFeatureLoader = {
   featureType: string;
-  loader: (deps: Record<string, never>) => Promise<unknown[]>;
+  loader: (deps: Record<string, unknown>) => Promise<unknown[]>;
 };
 
 describe('catalog content feature loader', () => {
@@ -24,5 +25,8 @@ describe('catalog content feature loader', () => {
     expect(contentCatalogRegistration.createProviders).toEqual(
       expect.any(Function),
     );
+  });
+  it('keeps the contributor subpath as the same default loader', () => {
+    expect(contributorFeatureLoader).toBe(catalogContentFeatureLoader);
   });
 });

@@ -10,15 +10,15 @@ import {
 } from '@backstage/plugin-catalog-node';
 import type { Config } from '@backstage/config';
 
+import { pahCollectionParser } from './ansible-collections/entityParser';
+import { stampLatestVersionAnnotations } from './versionUtils';
 import {
-  pahCollectionParser,
-  readAapApiEntityConfigs,
-  stampLatestVersionAnnotations,
-  type AapConfig,
+  readPahProviderConfigs,
+  type PAHProviderConfig,
   type PAHRepositoryConfig,
-} from '@ansible/backstage-rhaap-common/catalog';
+} from '../pah/config';
 import { InputError, isError } from '@backstage/errors';
-import { IAAPService } from '@ansible/aap-node';
+import type { PAHService } from '../pah/PAHClient';
 import { Entity } from '@backstage/catalog-model';
 
 export class PAHCollectionProvider implements EntityProvider {
@@ -26,7 +26,7 @@ export class PAHCollectionProvider implements EntityProvider {
   private readonly baseUrl: string;
   private readonly pahRepositoryName: string;
   private readonly logger: LoggerService;
-  private readonly ansibleServiceRef: IAAPService;
+  private readonly ansibleServiceRef: PAHService;
   private readonly scheduleFn: () => Promise<void>;
   private connection?: EntityProviderConnection;
   private lastSyncTime: string | null = null;
@@ -43,7 +43,7 @@ export class PAHCollectionProvider implements EntityProvider {
 
   static fromConfig(
     config: Config,
-    ansibleServiceRef: IAAPService,
+    ansibleServiceRef: PAHService,
     options: {
       logger: LoggerService;
       schedule?: SchedulerServiceTaskRunner;
@@ -51,7 +51,7 @@ export class PAHCollectionProvider implements EntityProvider {
     },
   ): PAHCollectionProvider[] {
     const { logger } = options;
-    const providerConfigs = readAapApiEntityConfigs(config, this.syncEntity);
+    const providerConfigs = readPahProviderConfigs(config);
 
     // Only use the first providerConfig (with unique authEnv/configId)
     // PAH collections are shared across environments, so we only need one provider per repository
@@ -102,11 +102,11 @@ export class PAHCollectionProvider implements EntityProvider {
   }
 
   private constructor(
-    config: AapConfig,
+    config: PAHProviderConfig,
     pahRepository: PAHRepositoryConfig,
     logger: LoggerService,
     taskRunner: SchedulerServiceTaskRunner,
-    ansibleServiceRef: IAAPService,
+    ansibleServiceRef: PAHService,
   ) {
     this.env = config.id;
     this.baseUrl = config.baseUrl;
