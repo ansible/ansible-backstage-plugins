@@ -14,6 +14,7 @@ export interface CatalogStatusSource {
 export interface CatalogStatusSourcesService {
   register(registration: { id: string; source: CatalogStatusSource }): void;
   get(id: string): CatalogStatusSource;
+  getOptional(id: string): CatalogStatusSource | undefined;
 }
 
 export class PortalCatalogStatusSources implements CatalogStatusSourcesService {
@@ -46,6 +47,10 @@ export class PortalCatalogStatusSources implements CatalogStatusSourcesService {
         return getStatus();
       },
     });
+  }
+
+  getOptional(id: string): CatalogStatusSource | undefined {
+    return this.sources.get(id);
   }
 
   get(id: string): CatalogStatusSource {
