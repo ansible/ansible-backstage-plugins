@@ -80,11 +80,15 @@ test('decoupled content-development packages do not depend on backstage-rhaap-co
   }
 });
 
-test('portal-scaffolder still depends on backstage-rhaap-common', () => {
+test('portal-scaffolder does not depend on the removed backstage-rhaap-common package', () => {
   const pkg = manifest(
     'workspaces/content-development/plugins/portal-scaffolder/package.json',
   );
-  assert.ok(directDeps(pkg)[rhaap], `${pkg.name} should keep ${rhaap}`);
+  assert.equal(
+    directDeps(pkg)[rhaap],
+    undefined,
+    `${pkg.name} must not depend on ${rhaap}`,
+  );
 });
 
 test('content scaffolder dynamic export embeds Portal SDK once and not AAP common', () => {
