@@ -1,10 +1,7 @@
 import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
-import {
-  fetchReadmeFromBackend,
-  fetchGitFileContentFromBackend,
-} from './fetchReadme';
+import { fetchGitFileContentFromBackend } from './fetchGitFileContent';
 
-describe('fetchReadmeFromBackend', () => {
+describe('fetchGitFileContentFromBackend', () => {
   const mockDiscoveryApi = {
     getBaseUrl: jest.fn().mockResolvedValue('https://backstage.io/api/catalog'),
   };
@@ -23,14 +20,18 @@ describe('fetchReadmeFromBackend', () => {
       text: () => Promise.resolve('# README'),
     });
 
-    await fetchReadmeFromBackend(mockDiscoveryApi as any, mockFetchApi as any, {
-      scmProvider: 'github',
-      scmHost: 'github.com',
-      scmOrg: 'my-org',
-      scmRepo: 'my-repo',
-      filePath: 'README.md',
-      gitRef: 'main',
-    });
+    await fetchGitFileContentFromBackend(
+      mockDiscoveryApi as any,
+      mockFetchApi as any,
+      {
+        scmProvider: 'github',
+        scmHost: 'github.com',
+        scmOrg: 'my-org',
+        scmRepo: 'my-repo',
+        filePath: 'README.md',
+        gitRef: 'main',
+      },
+    );
 
     expect(mockDiscoveryApi.getBaseUrl).toHaveBeenCalledWith('catalog');
     expect(mockFetchApi.fetch).toHaveBeenCalledWith(
@@ -55,7 +56,7 @@ describe('fetchReadmeFromBackend', () => {
       text: () => Promise.resolve(readmeContent),
     });
 
-    const result = await fetchReadmeFromBackend(
+    const result = await fetchGitFileContentFromBackend(
       mockDiscoveryApi as any,
       mockFetchApi as any,
       {
@@ -68,17 +69,17 @@ describe('fetchReadmeFromBackend', () => {
       },
     );
 
-    expect(result).toBe(readmeContent);
+    expect(result).toEqual({ ok: true, data: readmeContent });
   });
 
-  it('returns empty string on failed response', async () => {
+  it('returns a generic failure outcome for a failed response', async () => {
     mockFetchApi.fetch.mockResolvedValue({
       ok: false,
       status: 404,
       text: () => Promise.resolve('{"error":"not found"}'),
     });
 
-    const result = await fetchReadmeFromBackend(
+    const result = await fetchGitFileContentFromBackend(
       mockDiscoveryApi as any,
       mockFetchApi as any,
       {
@@ -91,45 +92,7 @@ describe('fetchReadmeFromBackend', () => {
       },
     );
 
-    expect(result).toBe('');
-  });
-
-  it('returns empty string when discovery getBaseUrl rejects', async () => {
-    mockDiscoveryApi.getBaseUrl.mockRejectedValueOnce(new Error('no catalog'));
-
-    const result = await fetchReadmeFromBackend(
-      mockDiscoveryApi as any,
-      mockFetchApi as any,
-      {
-        scmProvider: 'github',
-        scmHost: 'github.com',
-        scmOrg: 'org',
-        scmRepo: 'repo',
-        filePath: 'README.md',
-        gitRef: 'main',
-      },
-    );
-
-    expect(result).toBe('');
-  });
-
-  it('returns empty string when fetch rejects', async () => {
-    mockFetchApi.fetch.mockRejectedValueOnce(new Error('network error'));
-
-    const result = await fetchReadmeFromBackend(
-      mockDiscoveryApi as any,
-      mockFetchApi as any,
-      {
-        scmProvider: 'github',
-        scmHost: 'github.com',
-        scmOrg: 'org',
-        scmRepo: 'repo',
-        filePath: 'README.md',
-        gitRef: 'main',
-      },
-    );
-
-    expect(result).toBe('');
+    expect(result).toEqual({ ok: false, reason: 'other' });
   });
 
   it('fetchGitFileContentFromBackend returns integration_auth when API returns code', async () => {
@@ -167,7 +130,7 @@ describe('fetchReadmeFromBackend', () => {
       text: () => Promise.resolve('GitLab README'),
     });
 
-    const result = await fetchReadmeFromBackend(
+    const result = await fetchGitFileContentFromBackend(
       mockDiscoveryApi as any,
       mockFetchApi as any,
       {
@@ -180,7 +143,7 @@ describe('fetchReadmeFromBackend', () => {
       },
     );
 
-    expect(result).toBe('GitLab README');
+    expect(result).toEqual({ ok: true, data: 'GitLab README' });
 
     const fetchUrl = mockFetchApi.fetch.mock.calls[0][0];
     expect(fetchUrl).toContain('scmProvider=gitlab');
@@ -194,14 +157,18 @@ describe('fetchReadmeFromBackend', () => {
       text: () => Promise.resolve('content'),
     });
 
-    await fetchReadmeFromBackend(mockDiscoveryApi as any, mockFetchApi as any, {
-      scmProvider: 'github',
-      scmHost: 'github.enterprise.com',
-      scmOrg: 'org/with/slashes',
-      scmRepo: 'repo name',
-      filePath: 'path/to/README.md',
-      gitRef: 'feature/branch',
-    });
+    await fetchGitFileContentFromBackend(
+      mockDiscoveryApi as any,
+      mockFetchApi as any,
+      {
+        scmProvider: 'github',
+        scmHost: 'github.enterprise.com',
+        scmOrg: 'org/with/slashes',
+        scmRepo: 'repo name',
+        filePath: 'path/to/README.md',
+        gitRef: 'feature/branch',
+      },
+    );
 
     const fetchUrl = mockFetchApi.fetch.mock.calls[0][0];
     expect(fetchUrl).toContain('owner=org%2Fwith%2Fslashes');
@@ -217,14 +184,18 @@ describe('fetchReadmeFromBackend', () => {
       text: () => Promise.resolve('content'),
     });
 
-    await fetchReadmeFromBackend(mockDiscoveryApi as any, mockFetchApi as any, {
-      scmProvider: 'github',
-      scmHost: 'github.com',
-      scmOrg: 'org',
-      scmRepo: 'repo',
-      filePath: 'README.md',
-      gitRef: 'main',
-    });
+    await fetchGitFileContentFromBackend(
+      mockDiscoveryApi as any,
+      mockFetchApi as any,
+      {
+        scmProvider: 'github',
+        scmHost: 'github.com',
+        scmOrg: 'org',
+        scmRepo: 'repo',
+        filePath: 'README.md',
+        gitRef: 'main',
+      },
+    );
 
     expect(mockFetchApi.fetch).toHaveBeenCalledWith(
       expect.stringContaining(

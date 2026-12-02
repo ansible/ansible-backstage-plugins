@@ -190,10 +190,6 @@ jest.mock('@backstage/plugin-catalog-react', () => {
 });
 
 // ------------------ STUB local modules ------------------
-jest.mock('./Favourites', () => ({
-  YellowStar: () => <span data-testid="yellow-star">★</span>,
-}));
-
 jest.mock('./CreateCatalog', () => ({
   CreateCatalog: ({ onTabSwitch }: any) => (
     <div data-testid="create-catalog">
