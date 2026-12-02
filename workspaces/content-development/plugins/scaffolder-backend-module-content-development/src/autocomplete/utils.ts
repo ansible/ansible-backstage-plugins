@@ -4,7 +4,11 @@ import {
   DiscoveryService,
   LoggerService,
 } from '@backstage/backend-plugin-api';
-import { AuthenticationError, NotAllowedError } from '@backstage/errors';
+import {
+  AuthenticationError,
+  NotAllowedError,
+  ServiceUnavailableError,
+} from '@backstage/errors';
 import type {
   AuthoringCollection,
   AuthoringSourceVersion,
@@ -14,7 +18,6 @@ const COLLECTIONS_CACHE_TTL_MS = 60_000;
 const COLLECTIONS_CACHE_MAX_ENTRIES = 100;
 const COLLECTION_TYPE_FILTER = 'spec.type=ansible-collection';
 const ALLOWED_CATALOG_FILTER_FIELDS = new Set([
-  'kind',
   'metadata.name',
   'metadata.namespace',
 ]);
@@ -245,7 +248,19 @@ export async function getCollections(options: {
       logger.warn(
         `Catalog entities request failed: ${response.status} ${response.statusText}`,
       );
-      return { results: [] as AuthoringCollection[] };
+      if (response.status === 401) {
+        throw new AuthenticationError(
+          'Your Portal session could not access catalog collections. Sign in again.',
+        );
+      }
+      if (response.status === 403) {
+        throw new NotAllowedError(
+          'You are not authorized to read catalog collections.',
+        );
+      }
+      throw new ServiceUnavailableError(
+        'Catalog collections could not be loaded. Please try again.',
+      );
     }
     const body = await response.json();
     const entities = Array.isArray(body) ? body : (body?.items ?? []);
@@ -295,5 +310,10 @@ function buildCatalogFilter(searchQuery?: string): string {
       );
     });
 
-  return [...new Set(userFilters), COLLECTION_TYPE_FILTER].join(',');
+  // The kind/type constraints are server-owned and cannot be broadened by client filters.
+  return [
+    'kind=Component',
+    ...new Set(userFilters),
+    COLLECTION_TYPE_FILTER,
+  ].join(',');
 }

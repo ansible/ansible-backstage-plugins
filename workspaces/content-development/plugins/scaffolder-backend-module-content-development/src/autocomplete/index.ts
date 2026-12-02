@@ -1,4 +1,5 @@
-export { buildCollectionsFromCatalogEntities } from './utils';
+import { InputError } from '@backstage/errors';
+
 import type {
   DiscoveryService,
   AuthService,
@@ -6,13 +7,24 @@ import type {
 } from '@backstage/backend-plugin-api';
 import { getCollections } from './utils';
 
-export function handleCollectionsAutocompleteRequest(options: {
+export { buildCollectionsFromCatalogEntities } from './utils';
+
+export async function handleCollectionsAutocompleteRequest(options: {
   auth: AuthService;
   discovery: DiscoveryService;
   logger: LoggerService;
   resource?: string;
   context?: Record<string, string>;
 }): Promise<{ results: any[] }> {
+  if (
+    !['collections', 'collection_sources', 'collection_versions'].includes(
+      options.resource ?? 'collections',
+    )
+  ) {
+    throw new InputError(
+      'portal-catalog only supports collections, collection_sources and collection_versions',
+    );
+  }
   return getCollections({
     auth: options.auth,
     discovery: options.discovery,

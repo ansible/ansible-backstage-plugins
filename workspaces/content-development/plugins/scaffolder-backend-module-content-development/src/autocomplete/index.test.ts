@@ -113,6 +113,16 @@ describe('handleCollectionsAutocompleteRequest', () => {
     ).resolves.toEqual({ results: collections });
   });
 
+  it('rejects Controller resources rather than returning collection options', async () => {
+    await expect(
+      handleCollectionsAutocompleteRequest({
+        ...dependencies,
+        resource: 'job_templates',
+      }),
+    ).rejects.toThrow('portal-catalog only supports');
+    expect(mockGetCollections).not.toHaveBeenCalled();
+  });
+
   it('forwards the authenticated identity token for catalog visibility', async () => {
     mockGetCollections.mockResolvedValue({ results: [] });
 

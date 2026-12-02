@@ -1,4 +1,8 @@
-import { AuthenticationError, NotAllowedError } from '@backstage/errors';
+import {
+  AuthenticationError,
+  NotAllowedError,
+  ServiceUnavailableError,
+} from '@backstage/errors';
 import { clearCollectionsCache, getCollections } from './utils';
 
 describe('getCollections catalog filters', () => {
@@ -64,8 +68,79 @@ describe('getCollections catalog filters', () => {
 
   it('drops client-supplied spec.type filters and retains the required type', async () => {
     await expect(requestedFilter('spec.type=ansible-collection')).resolves.toBe(
-      'spec.type=ansible-collection',
+      'kind=Component,spec.type=ansible-collection',
     );
+  });
+
+  it.each([
+    '',
+    'spec.type=ansible-collection',
+    'kind=Template',
+    'kind=Component,kind=Template,spec.type=service',
+  ])('enforces the collection kind and type for %s', async query => {
+    await expect(requestedFilter(query)).resolves.toBe(
+      'kind=Component,spec.type=ansible-collection',
+    );
+  });
+
+  it('preserves namespace scoping alongside server-owned filters', async () => {
+    await expect(
+      requestedFilter('kind=Template,metadata.namespace=team-a'),
+    ).resolves.toBe(
+      'kind=Component,metadata.namespace=team-a,spec.type=ansible-collection',
+    );
+  });
+
+  it.each([
+    [401, AuthenticationError],
+    [403, NotAllowedError],
+    [500, ServiceUnavailableError],
+    [503, ServiceUnavailableError],
+  ])(
+    'reports catalog HTTP %s as an error rather than empty data',
+    async (status, ErrorType) => {
+      fetchMock.mockResolvedValueOnce({
+        ok: false,
+        status,
+        statusText: 'Failure',
+      } as Response);
+      await expect(
+        getCollections({ auth, discovery, logger, identityToken: 'alice' }),
+      ).rejects.toThrow(ErrorType);
+    },
+  );
+
+  it('does not cache a failed catalog lookup or leave it in flight', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      statusText: 'Unavailable',
+    } as Response);
+    await expect(
+      getCollections({ auth, discovery, logger, identityToken: 'alice' }),
+    ).rejects.toThrow(ServiceUnavailableError);
+    await expect(
+      getCollections({ auth, discovery, logger, identityToken: 'alice' }),
+    ).resolves.toEqual({ results: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves transport failures as failures', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('Connection unavailable'));
+    await expect(
+      getCollections({ auth, discovery, logger, identityToken: 'alice' }),
+    ).rejects.toThrow('Connection unavailable');
+  });
+
+  it('rejects an expired identity before requesting catalog credentials', async () => {
+    auth.authenticate.mockRejectedValueOnce(
+      new AuthenticationError('Expired identity'),
+    );
+    await expect(
+      getCollections({ auth, discovery, logger, identityToken: 'expired' }),
+    ).rejects.toThrow(AuthenticationError);
+    expect(auth.getPluginRequestToken).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('forwards verified user credentials to the catalog', async () => {
