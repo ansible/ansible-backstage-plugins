@@ -72,10 +72,13 @@ remain unchanged.
    catalog loader registers the client factory automatically, even when the host
    has no explicit factory registration, and must not remain loaded alongside
    the new backend.
-4. Remove any explicit legacy client factory registration if the deployment has
-   one. Keep exactly one AAP service owner and choose either the split catalog
-   modules or the deprecated combined catalog shim, never both.
+4. Remove any explicit legacy client factory registration. Keep exactly one AAP
+   service owner. Choose either the split AAP catalog module or the updated
+   RHAAP catalog facade for Controller providers. Pair the selected entry with
+   the Content Management catalog module for Content and EE catalog providers.
 5. Apply the combined configuration and restart or roll out the deployment.
+   See [RHDH release packaging](#rhdh-release-packaging) for the downstream
+   source pin, export, and verification steps.
 
 Both the split AAP catalog and deprecated shim loaders require this explicit
 client service installation. Their default and alpha entries do not supply the
@@ -110,8 +113,8 @@ The scaffolder guard keeps its existing global key. The client log label
 
 ## Phase 4: APME import migration
 
-APME no longer imports, depends on or embeds this package. Use these existing
-owner/SDK packages instead:
+The APME plugin in this repository already uses the following owner and SDK
+packages:
 
 - Repository identity: `@ansible/backstage-apme-common/catalogEntity` and
   `@ansible/backstage-apme-common/normalizeRepoUrl`.
@@ -154,11 +157,83 @@ contribution APIs, as the in-repository APME plugin does.
 ## Downstream source adoption
 
 Before updating a downstream source pin, switch any remaining legacy imports and
-remove legacy dependencies and embed entries. External APME source adoption
-needs to migrate its SCM clients, repository helpers and frontend compatibility
-imports. Downstream RHDH release packaging needs to refresh its artifact
-manifests and validation snapshots against the new source. Verify and adopt the
-matching artifacts together.
+remove legacy dependencies and embed entries.
+
+### RHDH release packaging
+
+Use a separate PR in [`ansible/ansible-rhdh-plugins`](https://github.com/ansible/ansible-rhdh-plugins)
+to update the `ansible-backstage-plugins` submodule pin, release inventory and
+affected profiles together. Use a source revision that includes this removal and
+the catalog and EE ownership changes. Stage the submodule pin with
+`git add ansible-backstage-plugins` before running the validator.
+
+**AAP package roles in RHDH**
+
+- `@ansible/aap-common` contains shared AAP types and permissions. Bundle it in
+  artifacts that use it, as declared by their source packages.
+- `@ansible/aap-node` contains the reusable AAP client and service reference.
+  Bundle it with backend artifacts that need it.
+- `@ansible/aap-backend` is a separately enabled backend artifact. Its default
+  loader registers the AAP service and supplies the trusted organization resolver
+  unless the host is configured to provide its own. An embed makes library code
+  available to an artifact. Enabling the backend installs its service.
+
+**Refresh the release inventory and profiles**
+
+1. In [`release/portal/manifest.json`](https://github.com/ansible/ansible-rhdh-plugins/blob/main/release/portal/manifest.json),
+   reconcile `exportScript`, `embeddedPackages`, entries, and requirements with
+   the pinned source manifests. Remove the legacy embed from the AAP auth
+   provider, split AAP catalog, Content Management catalog, RHAAP catalog facade,
+   and JIT user provisioner. Also update the catalog configuration source
+   references that still point to deleted files. Verify the full bundle contents
+   against the new source because the catalog handover changed other dependencies.
+2. For the RHAAP compatibility profile, enable the updated RHAAP catalog facade
+   alongside the Content Management catalog module, whose default loader
+   registers Content and EE catalog providers. Update the manifest's old
+   conflict between those two artifacts. The facade and the split AAP catalog
+   module both register Controller providers, so select only one of those
+   entries. Enable `@ansible/aap-backend` and use
+   `@ansible/portal-operations-backend/alpha` for shared backend services.
+3. For profiles that use EE builds, enable the Content Development scaffolder
+   backend's default loader or its dedicated `/ee-build` entry exactly once.
+   Replace any old combined artifact that registered the build route in the
+   same rollout. The endpoint stays at `POST /api/catalog/ansible/ee/build`.
+   The standalone entry also needs the host to register and grant
+   `ansible.execution-environments.view`. The Content Management catalog module
+   registers the permission when installed.
+
+**Validate and deploy**
+
+1. Run the static validator for each affected profile and regenerate the
+   source-update validation report for the staged pin. The static report
+   verifies source and manifest consistency. Clean exports require a
+   separate packaging run.
+2. Rebuild the affected profiles from the pinned source. For the standard
+   Portal profile, run the following in the RHDH repository with a fresh
+   output directory.
+
+   ```bash
+   make delivery-package PROFILE=portal OUTPUT=/tmp/portal-candidate
+   make delivery-verify OUTPUT=/tmp/portal-candidate
+   ```
+
+3. Roll out matching artifacts together. Check that RHDH starts, AAP sign-in
+   and organization lookup work, and the expected AAP and Content catalog
+   sync status is available. For enabled features, check JIT provisioning
+   and the EE build route, including permission enforcement. If the host
+   supplies a custom organization resolver, verify that it is installed
+   before using the new artifacts.
+
+The downstream guide lists the validator commands and evidence requirements.
+See the [RHDH delivery manifest guide](https://github.com/ansible/ansible-rhdh-plugins/blob/main/docs/guides/portal-delivery-manifest.md).
+
+### External APME adoption
+
+The [standalone APME repository](https://github.com/ansible/apme/tree/main/frontend/portal)
+has its own adoption script and plugin manifests. Migrate its SCM clients,
+repository helpers and frontend compatibility imports, then remove the old
+package from its manifests and adoption script before moving to the new source
+revision.
 
 ## Related modules
 
@@ -208,11 +283,9 @@ full Controller interface. Both the provider and service type are exported from
 `@ansible/backstage-plugin-catalog-backend-module-content` for host composition;
 feature plugins should not import another workspace’s backend implementation.
 
-This client extraction does not change catalog loaders, organization lookup,
-combined sync routes, or EE ownership. The following catalog handover handles
-owner installation and helper migration. Legacy common remains during that
-transition. After the backend and EE build moves, only the documented frontend
-compatibility forwards remain.
+The catalog handover below covers loader installation and helper migration.
+Update the PAH client and the catalog modules together when upgrading from
+a release that still uses the AAP service for PAH.
 
 ## Phase 4: catalog owner handover
 
