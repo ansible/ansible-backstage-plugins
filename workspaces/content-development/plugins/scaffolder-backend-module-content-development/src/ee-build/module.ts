@@ -19,7 +19,7 @@ export const catalogModuleEeBuild = createBackendModule({
         permissions: coreServices.permissions,
         discovery: coreServices.discovery,
       },
-      async init({ httpRouter, discovery, ...services }) {
+      init({ httpRouter, discovery, ...services }) {
         const externalAccessConfig = services.config
           .getOptionalConfig('backend')
           ?.getOptionalConfig('auth')
@@ -40,6 +40,7 @@ export const catalogModuleEeBuild = createBackendModule({
               : undefined,
           }) as unknown as Parameters<typeof httpRouter.use>[0],
         );
+        return Promise.resolve();
       },
     });
   },

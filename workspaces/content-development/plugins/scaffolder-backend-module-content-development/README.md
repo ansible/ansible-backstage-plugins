@@ -36,6 +36,11 @@ backend.add(
 );
 ```
 
+The dedicated entry installs only the build route. The host must register
+`ansible.execution-environments.view` and allow it for callers who need to
+build execution environments. The Content Management catalog module or the
+Automation Content backend registers this permission when installed.
+
 Use either the default loader or the dedicated entry, not both. A catalog-only
 host that previously obtained the build route from the combined catalog must add
 this entry when upgrading its catalog artifact. Replace that old artifact and
