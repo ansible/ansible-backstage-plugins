@@ -2,7 +2,10 @@ import type { ReactElement } from 'react';
 import { Button, Tooltip } from '@material-ui/core';
 import { makeStyles } from '@material-ui/core/styles';
 import SyncIcon from '@material-ui/icons/Sync';
-import { useProgressTooltipStyles, useSharedStyles } from '../../styles';
+import {
+  useProgressTooltipStyles,
+  useSharedStyles,
+} from '@ansible/portal-plugin-sdk';
 
 const useStyles = makeStyles(theme => ({
   button: {
@@ -18,7 +21,7 @@ const useStyles = makeStyles(theme => ({
   },
 }));
 
-/** Keep disabled explanations focusable while blocking pointer and keyboard activation. @public */
+/** Keep disabled explanations focusable while blocking pointer and keyboard activation. */
 export function CatalogSyncButton({
   disabled,
   running,

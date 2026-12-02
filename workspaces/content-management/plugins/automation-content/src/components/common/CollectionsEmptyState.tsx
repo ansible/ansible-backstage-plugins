@@ -4,7 +4,6 @@ import SearchIcon from '@material-ui/icons/Search';
 import SettingsIcon from '@material-ui/icons/Settings';
 import OpenInNewIcon from '@material-ui/icons/OpenInNew';
 import {
-  CatalogSyncButton,
   EmptyStateView,
   SyncProgressPopover,
   useIsSuperuser,
@@ -12,6 +11,7 @@ import {
 } from '@ansible/portal-plugin-sdk';
 import type { SyncProgressEntry } from '@ansible/portal-plugin-sdk';
 import { CONFIGURATION_DOCS_URL } from './constants';
+import { CatalogSyncButton } from './CatalogSyncButton';
 
 export interface CollectionsEmptyStateProps {
   onSyncClick?: () => void;

@@ -1,7 +1,7 @@
 import { Box, Divider, Typography } from '@material-ui/core';
 import { useTheme } from '@material-ui/core/styles';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
-import { formatTimeAgo } from '../../utils';
+import { formatTimeAgo } from '@ansible/portal-plugin-sdk';
 
 /** A catalog-owned summary of the successful synchronization timestamps. */
 export function LastSyncedTooltip({

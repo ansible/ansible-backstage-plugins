@@ -1,8 +1,14 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useIsSuperuser } from '@ansible/portal-plugin-sdk';
 import { CatalogSyncHeader } from './CatalogSyncHeader';
 import type { CatalogSyncHeaderProps } from './CatalogSyncHeader';
+
+jest.mock('@ansible/portal-plugin-sdk', () => ({
+  ...jest.requireActual('@ansible/portal-plugin-sdk'),
+  useIsSuperuser: jest.fn(),
+}));
 
 describe('CatalogSyncHeader', () => {
   const onSyncClick = jest.fn();
@@ -13,7 +19,6 @@ describe('CatalogSyncHeader', () => {
         tooltip="Browse content"
         description="Available collections"
         onSyncClick={onSyncClick}
-        syncPermission={{ isSuperuser: true, loading: false }}
         {...props}
       />,
     );
@@ -25,6 +30,11 @@ describe('CatalogSyncHeader', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(useIsSuperuser).mockReturnValue({
+      isSuperuser: true,
+      loading: false,
+      error: null,
+    });
   });
 
   it('renders the page content and invokes sync only on click', () => {
@@ -44,18 +54,33 @@ describe('CatalogSyncHeader', () => {
   });
 
   it('hides synchronization from a user without permission', () => {
-    mount({
-      syncPermission: { isSuperuser: false, loading: false },
-      actions: <button>Publish</button>,
-    });
+    jest
+      .mocked(useIsSuperuser)
+      .mockReturnValue({ isSuperuser: false, loading: false, error: null });
+    mount({ actions: <button>Publish</button> });
     expect(
       screen.queryByRole('button', { name: 'Sync Now' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish' })).toBeVisible();
   });
 
+  it('does not offer synchronization when permission lookup fails', () => {
+    jest.mocked(useIsSuperuser).mockReturnValue({
+      isSuperuser: false,
+      loading: false,
+      error: new Error('Permission lookup failed'),
+    });
+    mount();
+    expect(
+      screen.queryByRole('button', { name: 'Sync Now' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('disables synchronization while checking permissions', async () => {
-    mount({ syncPermission: { isSuperuser: false, loading: true } });
+    jest
+      .mocked(useIsSuperuser)
+      .mockReturnValue({ isSuperuser: false, loading: true, error: null });
+    mount();
     expect(hoverSync()).toHaveAttribute('aria-disabled', 'true');
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'Checking permissions...',
@@ -84,8 +109,12 @@ describe('CatalogSyncHeader', () => {
   it.each(['pending', 'failure'] as const)(
     'prioritizes permission lookup over %s progress and a disabled reason',
     async outcome => {
+      jest.mocked(useIsSuperuser).mockReturnValue({
+        isSuperuser: false,
+        loading: true,
+        error: null,
+      });
       mount({
-        syncPermission: { isSuperuser: false, loading: true },
         syncDisabled: true,
         syncDisabledReason: 'Source is unavailable',
         syncInProgress: true,
@@ -119,11 +148,12 @@ describe('CatalogSyncHeader', () => {
     'makes the disabled explanation keyboard-accessible (permission loading: %s)',
     async checkingPermission => {
       const user = userEvent.setup();
+      jest.mocked(useIsSuperuser).mockReturnValue({
+        isSuperuser: !checkingPermission,
+        loading: checkingPermission,
+        error: null,
+      });
       mount({
-        syncPermission: {
-          isSuperuser: !checkingPermission,
-          loading: checkingPermission,
-        },
         syncDisabled: true,
         syncDisabledReason: 'Source is unavailable',
       });

@@ -1,19 +1,19 @@
 import type { ReactElement, ReactNode } from 'react';
-import type { UseIsSuperuserResult } from '../../hooks';
-import { usePageHeaderStyles } from '../../styles';
-import type { SyncProgressEntry } from '../../types';
-import { PageHeader } from '../PageHeader';
-import { SyncProgressPopover } from '../SyncProgressPopover';
+import {
+  PageHeader,
+  SyncProgressPopover,
+  useIsSuperuser,
+  usePageHeaderStyles,
+} from '@ansible/portal-plugin-sdk';
+import type { SyncProgressEntry } from '@ansible/portal-plugin-sdk';
 import { CatalogSyncButton } from './CatalogSyncButton';
 import { LastSyncedTooltip } from './LastSyncedTooltip';
 
-/** @public */
 export interface CatalogSyncHeaderProps {
   title: string;
   tooltip: string;
   description: string;
   onSyncClick: () => void;
-  syncPermission: Pick<UseIsSuperuserResult, 'isSuperuser' | 'loading'>;
   syncDisabled?: boolean;
   /** Blocking explanation, or a busy fallback when detailed progress is unavailable. */
   syncDisabledReason?: string;
@@ -29,9 +29,9 @@ export interface CatalogSyncHeaderProps {
   descriptionExtra?: ReactNode;
 }
 
-/** Catalog page header with sync controls and feedback. @public */
+/** Catalog synchronization behavior for the existing scaffolder pages. */
 export const CatalogSyncHeader = (props: CatalogSyncHeaderProps) => {
-  const { isSuperuser, loading } = props.syncPermission;
+  const { isSuperuser, loading } = useIsSuperuser();
   const classes = usePageHeaderStyles();
   const entries = props.syncProgress ?? [];
   const recorded = (props.lastSyncTimes ?? []).filter(source => source.time);
