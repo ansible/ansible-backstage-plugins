@@ -1,6 +1,8 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { useApiHolder } from '@backstage/core-plugin-api';
+import { permissionApiRef } from '@backstage/plugin-permission-react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { compatWrapper } from '@backstage/core-compat-api';
-import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
+import { renderTestApp } from '@backstage/frontend-test-utils';
 import {
   createFrontendPlugin,
   createRouteRef,
@@ -12,10 +14,12 @@ import {
 } from '@backstage/plugin-permission-common';
 import {
   CONTENT_TYPES,
+  portalOperationsApiRef,
   type PluginManifest,
 } from '@ansible/portal-extension-api';
 import {
   CatalogItemActionBlueprint,
+  portalContributionsApiRef,
   EntityActionBlueprint,
   EntityWorkflowBlueprint,
   type EntityActionDescriptor,
@@ -103,6 +107,38 @@ function ActionMenu() {
   return native ? <NativeEntityActionMenu contributions={native} /> : null;
 }
 
+function EntitySurface() {
+  const provider = useApiHolder().get(portalContributionsApiRef);
+  return (
+    <PortalEntitySurface
+      tabs={provider?.tabs ?? []}
+      actions={provider?.actions ?? []}
+      context={context}
+    />
+  );
+}
+
+const operationAction: EntityActionDescriptor = {
+  ...action,
+  entryPointId: 'author.check.entity',
+  manifest: {
+    ...manifest,
+    capabilities: [
+      {
+        ...manifest.capabilities[0],
+        entryPoints: [
+          {
+            ...manifest.capabilities[0].entryPoints[0],
+            id: 'author.check.entity',
+            label: 'Check',
+            launches: { type: 'operation', operationId: 'author.check' },
+          },
+        ],
+      },
+    ],
+  },
+};
+
 function Destination() {
   const { entityRef } = useParams();
   const { search } = useLocation();
@@ -113,15 +149,35 @@ function Destination() {
   );
 }
 async function renderWorkflow(
-  options: { contributor?: boolean; page?: boolean; denied?: boolean } = {},
+  options: {
+    contributor?: boolean;
+    page?: boolean;
+    denied?: boolean;
+    deferEligibility?: boolean;
+    operation?: boolean;
+    entityAction?: boolean;
+  } = {},
 ) {
-  return renderTestApp({
+  let finishEligibility: () => void = () => {};
+  const gate = options.deferEligibility
+    ? new Promise<void>(resolve => {
+        finishEligibility = resolve;
+      })
+    : Promise.resolve();
+  const authorize = jest.fn(async () => {
+    await gate;
+    return {
+      result: options.denied ? AuthorizeResult.DENY : AuthorizeResult.ALLOW,
+    };
+  });
+  const rendered = renderTestApp({
     initialRouteEntries: ['/browse?filter=owned#definitions'],
     apis: [
-      mockApis.permission({
-        authorize: () =>
-          options.denied ? AuthorizeResult.DENY : AuthorizeResult.ALLOW,
-      }),
+      [permissionApiRef, { authorize }],
+      [
+        portalOperationsApiRef,
+        { execute: jest.fn(async () => ({ result: {} })) },
+      ],
     ],
     features: [
       createFrontendPlugin({
@@ -135,11 +191,8 @@ async function renderWorkflow(
                 compatWrapper(
                   <>
                     <ActionMenu />
-                    <PortalEntitySurface
-                      tabs={[]}
-                      actions={[action]}
-                      context={context}
-                    />
+                    <p>Browse surfaces mounted</p>
+                    <EntitySurface />
                     <NativeCatalogItemActions
                       entity={context.entity}
                       contentType={contentType}
@@ -160,7 +213,17 @@ async function renderWorkflow(
                 EntityWorkflowBlueprint.make({
                   params: { workflowId: workflow.workflowId, routeRef },
                 }),
-                EntityActionBlueprint.make({ params: action }),
+                ...(options.entityAction === false
+                  ? []
+                  : [EntityActionBlueprint.make({ params: action })]),
+                ...(options.operation
+                  ? [
+                      EntityActionBlueprint.make({
+                        name: 'check',
+                        params: operationAction,
+                      }),
+                    ]
+                  : []),
                 CatalogItemActionBlueprint.make({
                   params: {
                     manifest,
@@ -185,6 +248,7 @@ async function renderWorkflow(
           ]),
     ],
   });
+  return { ...rendered, authorize, finishEligibility };
 }
 
 describe('entity workflow contracts', () => {
@@ -237,6 +301,13 @@ describe('entity workflow contracts', () => {
   ])('rejects unsafe return destination %s', value =>
     expect(resolveEntityWorkflowReturnPath(value)).toBeUndefined(),
   );
+  it.each([
+    '/browse?filter=team%5Cbuild#definitions',
+    '/browse?query=line%0Abreak#section%5Cname',
+    '/browse?next=https%3A%2F%2Fexample.com#encoded%20fragment',
+  ])('preserves encoded query and fragment data in %s', value =>
+    expect(resolveEntityWorkflowReturnPath(value)).toBe(value),
+  );
   it('preserves internal paths, query and fragment', () =>
     expect(
       resolveEntityWorkflowReturnPath('/content/definitions?owned=true#saved'),
@@ -260,7 +331,7 @@ describe('entity workflow contracts', () => {
     async label => {
       await renderWorkflow();
       const link = await screen.findByRole(
-        label === 'Edit' ? 'button' : 'menuitem',
+        label === 'Edit' ? 'link' : 'menuitem',
         { name: label },
       );
       fireEvent.click(link);
@@ -272,15 +343,52 @@ describe('entity workflow contracts', () => {
     },
   );
   it.each([{ contributor: false }, { page: false }, { denied: true }])(
-    'hides unavailable workflow actions %j',
+    'hides unavailable workflow actions after eligibility settles %j',
     async options => {
-      await renderWorkflow(options);
+      const { authorize, finishEligibility } = await renderWorkflow({
+        ...options,
+        deferEligibility: true,
+      });
+      await screen.findByText('Browse surfaces mounted');
+      await waitFor(() =>
+        expect(authorize.mock.calls.length).toBeGreaterThanOrEqual(
+          options.contributor === false ? 0 : 1,
+        ),
+      );
+      await act(async () => {
+        finishEligibility();
+      });
       expect(
-        screen.queryByRole('button', { name: 'Edit' }),
+        screen.queryByRole('link', { name: 'Edit' }),
       ).not.toBeInTheDocument();
       expect(
         screen.queryByRole('menuitem', { name: 'Edit catalog item' }),
       ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Actions' }),
+      ).not.toBeInTheDocument();
     },
   );
+
+  it('does not bypass registration when the entity action is absent from the provider', async () => {
+    await renderWorkflow({ entityAction: false });
+    await screen.findByRole('menuitem', { name: 'Edit catalog item' });
+    expect(
+      screen.queryByRole('link', { name: 'Edit' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Actions' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps a standalone menu available for an operation when the workflow page is disabled', async () => {
+    await renderWorkflow({ page: false, operation: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Check' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Edit' }),
+    ).not.toBeInTheDocument();
+  });
 });

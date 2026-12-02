@@ -1,3 +1,4 @@
+import { useAvailableContributionActions } from './useAvailableContributionActions';
 import { useState } from 'react';
 import { Button, Menu } from '@material-ui/core';
 import ArrowDropDownIcon from '@material-ui/icons/ArrowDropDown';
@@ -19,9 +20,10 @@ export function NativeEntityActionItems({
   onSubjectRemoved,
   onClose,
 }: ActionItemsProps) {
+  const actions = useAvailableContributionActions(contributions.actions);
   return (
     <>
-      {contributions.actions.map(action => (
+      {actions.map(action => (
         <ErrorBoundary
           key={`${stringifyEntityRef(contributions.context.entity)}:${
             action.entryPointId
@@ -54,7 +56,8 @@ export function NativeEntityActionMenu({
   onSubjectRemoved,
 }: ActionItemsProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  if (!contributions.actions.length) return null;
+  const actions = useAvailableContributionActions(contributions.actions);
+  if (!actions.length) return null;
   return (
     <>
       <Button

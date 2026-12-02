@@ -55,7 +55,13 @@ function WorkflowAction({
       <Typography variant="body2">{entry.label}</Typography>
     </MenuItem>
   ) : (
-    <Button component={Link} to={to} variant="outlined" color="primary">
+    <Button
+      component={Link}
+      role="link"
+      to={to}
+      variant="outlined"
+      color="primary"
+    >
       {entry.label}
     </Button>
   );

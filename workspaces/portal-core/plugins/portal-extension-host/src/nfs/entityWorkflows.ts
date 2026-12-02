@@ -35,7 +35,9 @@ export function resolveEntityWorkflowReturnPath(
   )
     return undefined;
   try {
-    const decoded = decodeURIComponent(value);
+    const origin = 'https://portal.invalid';
+    const url = new URL(value, origin);
+    const decoded = decodeURIComponent(url.pathname);
     if (
       decoded.startsWith('//') ||
       Array.from(decoded).some(
@@ -46,8 +48,6 @@ export function resolveEntityWorkflowReturnPath(
       )
     )
       return undefined;
-    const origin = 'https://portal.invalid';
-    const url = new URL(value, origin);
     if (url.origin !== origin || url.pathname.startsWith('//'))
       return undefined;
     return `${url.pathname}${url.search}${url.hash}`;

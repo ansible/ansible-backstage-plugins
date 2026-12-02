@@ -31,6 +31,9 @@ links fall back to the standard catalog entity route.
 ### Prerequisites
 
 - A host with the matching Portal SDK contribution provider and entity-workflow support.
+- Host-provided React/React DOM 18.3-compatible APIs and `react-router-dom`
+  `>=6.30.6 <7`. The peer minimum excludes older affected Router releases.
+  Declaring a peer requirement does not update the router bundled by a host.
 - The catalog API, SCM authentication APIs and permission API configured in the host.
 - The Content Development EE build backend installed and configured.
 
