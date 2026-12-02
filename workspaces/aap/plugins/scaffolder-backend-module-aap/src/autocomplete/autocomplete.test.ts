@@ -400,6 +400,31 @@ describe('ansible-aap:autocomplete', () => {
     expect(contextCalls.length).toBe(0);
   });
 
+  it('routes job template autocomplete to Controller with the user token', async () => {
+    const templates = [{ id: 7, name: 'Demo Job Template' }];
+    mockAnsibleService.getResourceData.mockResolvedValueOnce({
+      results: templates,
+    });
+    await expect(
+      handleAutocompleteRequest({
+        resource: 'job_templates',
+        token: 'user-aap-token',
+        context: {},
+        config,
+        logger,
+        ansibleService: mockAnsibleService,
+        auth: mockAuthService,
+        discovery: mockDiscoveryService,
+        includeCollections: false,
+      }),
+    ).resolves.toEqual({ results: templates });
+    expect(mockAnsibleService.getResourceData).toHaveBeenCalledWith(
+      'job_templates',
+      'user-aap-token',
+    );
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
   describe('controller availability check', () => {
     it('should throw ServiceUnavailableError when controller is absent', async () => {
       mockAnsibleService.checkControllerAvailability.mockResolvedValue(false);

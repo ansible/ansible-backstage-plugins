@@ -13,6 +13,35 @@ The EE registration route `POST /ansible/ee` and cleanup route `DELETE /ansible/
 
 Load `@ansible/backstage-plugin-catalog-backend-module-content` to retain PAH/Git catalog registration and contribute the EE provider. Configure the trusted provider ID as `ansible.ee.catalogProviderId`; the default deployment uses `content-management.execution-environments`.
 
+## EE build endpoint ownership
+
+Since #1169, `@ansible/plugin-scaffolder-backend-module-content-development`
+owns EE build orchestration and registers the backend module
+`content-development-ee-build`. The URL remains
+`POST /api/catalog/ansible/ee/build` under the catalog HTTP namespace; the
+Content Management catalog module provides the EE catalog provider and does not
+dispatch GitHub Actions or GitLab pipelines. See the
+[Content Development module README](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/content-development/plugins/scaffolder-backend-module-content-development/README.md)
+for installation details.
+
+The portal backend loads the full Content Development default loader, which
+includes the build module. A catalog-only static host can install only the
+build module with:
+
+```ts
+backend.add(
+  import(
+    '@ansible/plugin-scaffolder-backend-module-content-development/ee-build'
+  ),
+);
+```
+
+Choose one registration path. The current RHDH dynamic installer exports the
+full Content Development loader; it does not provide a build-only dynamic
+installer. Catalog-only RHDH deployments must install that full dynamic plugin
+or use a host composition that adds the `/ee-build` entry directly. Never load
+both the full loader and the dedicated entry.
+
 ## EE build authorization (F-03)
 
 `POST /api/catalog/ansible/ee/build` requires `ansible.execution-environments.build`

@@ -279,9 +279,14 @@ The build endpoint and its helpers now belong to
 Management catalog module. The URL remains
 `POST /api/catalog/ansible/ee/build`; Content Development registers a catalog
 backend module to keep that existing address. Its default loader installs the
-module. Catalog-only hosts must explicitly install its `/ee-build` entry instead.
+module. Catalog-only static hosts must explicitly install its `/ee-build` entry instead.
 Choose one installation path and replace the old combined catalog artifact in the
 same deployment update. Do not load both old and new build route implementations.
+
+The `/ee-build` subpath is a backend feature entry for direct host composition,
+not a build-only RHDH dynamic installer. The current dynamic installer loads the
+full Content Development feature loader. Catalog-only RHDH deployments therefore
+install that full dynamic plugin unless their host directly adds the subpath.
 
 The Content Management catalog provider and durable lock from the merged EE
 provider migration remain unchanged. This build move does not relocate browsing

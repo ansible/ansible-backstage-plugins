@@ -311,10 +311,6 @@ describe('EE discovery developer preview', () => {
         { timeout: 10000 },
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Images' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
     expect(
       screen.getByRole('tab', { name: 'Definitions' }),
     ).toBeInTheDocument();

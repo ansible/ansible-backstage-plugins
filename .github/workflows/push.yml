@@ -68,6 +68,7 @@ jobs:
         run: |
           node --test scripts/check-dependency-pins.test.mjs
           bash scripts/check-dependency-pins.sh
+          node --test scripts/check-scaffolder-split-boundaries.test.mjs
 
       - name: Run Lint
         run: yarn lint:all
