@@ -46,6 +46,17 @@ import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { CatalogClient } from '@backstage/catalog-client';
 import { ConfigReader } from '@backstage/config';
 
+type AapProviderFixture = NonNullable<AapRouterOptions['aapEntityProvider']> &
+  Pick<AAPEntityProvider, 'run' | 'getProviderName' | 'connect'>;
+
+function mockSyncOperations() {
+  return {
+    reserve: jest.fn().mockReturnValue({ existing: false, running: false }),
+    reject: jest.fn(),
+    snapshot: jest.fn().mockReturnValue({}),
+  } satisfies ReturnType<AapProviderFixture['getSyncOperations']>;
+}
+
 /** Test composition uses the real owner routers and SDK read-only registry. */
 async function createRouter(
   options: Omit<AapRouterOptions, 'slice'> &
@@ -141,7 +152,8 @@ describe('createRouter', () => {
       getLastMissingOrganizations: jest.fn().mockReturnValue([]),
       getIsSyncing: jest.fn().mockReturnValue(false),
       getTaskId: jest.fn().mockReturnValue('AapEntityProvider:test:run'),
-    } as unknown as jest.Mocked<AAPEntityProvider>;
+      getSyncOperations: jest.fn().mockReturnValue(mockSyncOperations()),
+    } satisfies AapProviderFixture as unknown as jest.Mocked<AAPEntityProvider>;
 
     mockJobTemplateProvider = {
       run: jest.fn(),
@@ -154,7 +166,8 @@ describe('createRouter', () => {
       getLastMissingOrganizations: jest.fn().mockReturnValue([]),
       getIsSyncing: jest.fn().mockReturnValue(false),
       getTaskId: jest.fn().mockReturnValue('AAPJobTemplateProvider:test:run'),
-    } as unknown as jest.Mocked<AAPJobTemplateProvider>;
+      getSyncOperations: jest.fn().mockReturnValue(mockSyncOperations()),
+    } satisfies AapProviderFixture as unknown as jest.Mocked<AAPJobTemplateProvider>;
 
     mockPAHCollectionProvider = {
       run: jest.fn(),
@@ -280,6 +293,33 @@ describe('createRouter', () => {
       await request(express().use(router)).get(path).expect(200, body);
     },
   );
+
+  it('exposes the tracked request receipt through the combined host status', async () => {
+    const requestId = 'host-sync-request-123456';
+    const operations = mockJobTemplateProvider.getSyncOperations();
+    const response = await request(app)
+      .post('/ansible/sync/from-aap/job_templates')
+      .set('X-Portal-Sync-Request-Id', requestId)
+      .expect(202);
+    expect(response.body).toEqual({ status: 'sync_started', requestId });
+    expect(operations.reserve).toHaveBeenCalledWith(requestId);
+    expect(mockScheduler.triggerTask).toHaveBeenCalledWith(
+      'AAPJobTemplateProvider:test:run',
+    );
+
+    jest.mocked(operations.snapshot).mockReturnValue({
+      [requestId]: { state: 'failure', executionId: 'host-execution' },
+    });
+    const status = await request(app)
+      .get('/ansible/sync/status?aap_entities=true')
+      .expect(200);
+    expect(status.body.aap.jobTemplates).toMatchObject({
+      configured: true,
+      operations: {
+        [requestId]: { state: 'failure', executionId: 'host-execution' },
+      },
+    });
+  });
 
   describe('slice isolation', () => {
     /** Helper to build a router with the given slice. */
@@ -413,6 +453,8 @@ describe('createRouter', () => {
       expect(response.body).toEqual({
         aap: {
           orgsUsersTeams: {
+            configured: true,
+            operations: {},
             lastSync: '2024-01-15T10:00:00Z',
             syncInProgress: false,
             lastFailedSyncTime: null,
@@ -421,6 +463,8 @@ describe('createRouter', () => {
             lastMissingOrganizations: [],
           },
           jobTemplates: {
+            configured: true,
+            operations: {},
             lastSync: '2024-01-15T11:00:00Z',
             syncInProgress: false,
             lastFailedSyncTime: null,
@@ -466,6 +510,8 @@ describe('createRouter', () => {
       expect(response.body).toEqual({
         aap: {
           orgsUsersTeams: {
+            configured: true,
+            operations: {},
             lastSync: '2024-01-15T10:00:00Z',
             syncInProgress: false,
             lastFailedSyncTime: null,
@@ -474,6 +520,8 @@ describe('createRouter', () => {
             lastMissingOrganizations: [],
           },
           jobTemplates: {
+            configured: true,
+            operations: {},
             lastSync: '2024-01-15T11:00:00Z',
             syncInProgress: false,
             lastFailedSyncTime: null,
@@ -575,6 +623,8 @@ describe('createRouter', () => {
       expect(response.body).toEqual({
         aap: {
           orgsUsersTeams: {
+            configured: true,
+            operations: {},
             lastSync: '2024-01-15T10:00:00Z',
             syncInProgress: false,
             lastFailedSyncTime: null,
@@ -583,6 +633,8 @@ describe('createRouter', () => {
             lastMissingOrganizations: [],
           },
           jobTemplates: {
+            configured: true,
+            operations: {},
             lastSync: '2024-01-15T11:00:00Z',
             syncInProgress: false,
             lastFailedSyncTime: null,

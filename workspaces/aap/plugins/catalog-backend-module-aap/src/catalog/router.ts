@@ -71,7 +71,7 @@ const DEFAULT_AAP_STATUS_BLOCK: AapProviderSyncStatusBlock = {
 };
 /** Owner-local router view; no concrete provider implementation is required. */
 export interface AapSyncProvider {
-  getSyncOperations(): SyncOperations;
+  getSyncOperations(): Pick<SyncOperations, 'reserve' | 'reject' | 'snapshot'>;
   getTaskId(): string | undefined;
   getLastSyncTime(): string | null;
   getIsSyncing(): boolean;
