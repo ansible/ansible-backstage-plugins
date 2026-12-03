@@ -10,6 +10,7 @@ All exports are available from `@ansible/portal-scaffolder-react`.
 
 | Component                             | Existing field name          | Value             | Purpose                                                                   |
 | ------------------------------------- | ---------------------------- | ----------------- | ------------------------------------------------------------------------- |
+| `BaseImagePickerExtension`            | `BaseImagePicker`            | `string`          | Choose an execution environment base image.                               |
 | `FileUploadPickerExtension`           | `FileUploadPicker`           | `string`          | Paste text or upload a text file.                                         |
 | `EEFileNamePickerExtension`           | `EEFileNamePicker`           | `string`          | Enter an execution environment filename and check existing catalog names. |
 | `EETagsPickerExtension`               | `EETagsPicker`               | `string[]`        | Add, edit, and remove execution environment tags.                         |
@@ -21,13 +22,14 @@ All exports are available from `@ansible/portal-scaffolder-react`.
 The components accept Backstage `FieldExtensionComponentProps`, retaining the
 existing schema, `uiSchema`, value, and validation behavior.
 
-| Supporting export         | Purpose                                                                                                                                  |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `FieldValidationProvider` | Shares field error and submit-attempt state within a form.                                                                               |
-| `useFieldValidation`      | Reads and updates that shared validation state.                                                                                          |
-| `ScmSelectorData` (type)  | SCM field value: `provider`, `providerLabel`, `org`, `repoName`, and `repoExists`.                                                       |
-| `BuildStep` (type)        | Build step value: `stepType` and `commands`.                                                                                             |
-| `parseMarkdownLinks`      | Renders markdown-style links as Material-UI links; shared by `PackagesPicker` and the `BaseImagePicker` retained in `portal-scaffolder`. |
+| Supporting export         | Purpose                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `FieldValidationProvider` | Shares field error and submit-attempt state within a form.                         |
+| `useFieldValidation`      | Reads and updates that shared validation state.                                    |
+| `ScmSelectorData` (type)  | SCM field value: `provider`, `providerLabel`, `org`, `repoName`, and `repoExists`. |
+| `BuildStep` (type)        | Build step value: `stepType` and `commands`.                                       |
+| `parseMarkdownLinks`      | Renders markdown-style links as Material-UI links.                                 |
+| `getEEAuthoringField`     | Widget options and validators for consumers that register EE authoring fields.     |
 
 ## Register a field in a consuming plugin
 
@@ -49,9 +51,8 @@ export const FileUploadPickerFieldExtension = scaffolderPlugin.provide(
 
 Attach the resulting field extension through the host's scaffolder field
 registration. Templates continue to select it with `ui:field: FileUploadPicker`.
-Portal's existing registration adapters, built-in field list, and native host
-integration remain in `@ansible/portal-scaffolder`. Importing this library does
-not register a plugin or field.
+Content Development registers these fields for native hosts.
+`@ansible/portal-scaffolder` provides the legacy registration adapters.
 
 ## Host requirements
 
@@ -102,5 +103,5 @@ yarn tsc
 yarn workspace @ansible/portal-scaffolder-react build
 ```
 
-Component and helper tests live beside their implementations. Registration
-adapter and Portal host integration tests remain in `portal-scaffolder`.
+Component and helper tests live beside their implementations. Legacy adapter
+tests live in `portal-scaffolder`. Native composition is tested in the Portal app.

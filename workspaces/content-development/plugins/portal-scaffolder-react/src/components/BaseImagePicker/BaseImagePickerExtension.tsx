@@ -1,3 +1,4 @@
+import { pickerNoteStyles } from '../pickerNoteStyles';
 import { ChangeEvent } from 'react';
 import { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
 import {
@@ -11,7 +12,7 @@ import {
 import { makeStyles } from '@material-ui/core/styles';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
 import InfoIcon from '@material-ui/icons/Info';
-import { parseMarkdownLinks } from '@ansible/portal-scaffolder-react';
+import { parseMarkdownLinks } from '../../utils/parseMarkdownLinks';
 
 // This is the recommended base image value for EE builder templates
 // The recommended base image maybe updated in the future
@@ -64,26 +65,7 @@ const useStyles = makeStyles(theme => ({
     fontSize: '0.7rem',
     height: '20px',
   },
-  noteBox: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    padding: theme.spacing(1.5),
-    border: `2px solid #81c784`,
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.background.paper,
-    marginTop: theme.spacing(2),
-  },
-  noteIcon: {
-    color: '#81c784',
-    marginRight: theme.spacing(1),
-    marginTop: theme.spacing(0.25),
-    fontSize: '1.2rem',
-  },
-  noteText: {
-    color: theme.palette.text.primary,
-    fontSize: '0.875rem',
-    lineHeight: 1.5,
-  },
+  ...pickerNoteStyles(theme, '#81c784'),
 }));
 
 export const BaseImagePickerExtension = ({

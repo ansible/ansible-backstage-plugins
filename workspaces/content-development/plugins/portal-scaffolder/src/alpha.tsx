@@ -8,124 +8,10 @@ import {
   convertLegacyRouteRef,
 } from '@backstage/core-compat-api';
 import { createPortalScaffolderPage } from '@ansible/portal-extension-host/alpha';
-import { createPortalScaffolderFieldBlueprints } from '@ansible/portal-extension-api/alpha';
-import type { FieldExtensionOptions } from '@backstage/plugin-scaffolder-react';
 import { portalScaffolderRoutePaths } from '@ansible/portal-scaffolder-common';
 import { AAPApis } from './apis';
 import { rootRouteRef } from './routes';
 import HomeIcon from '@material-ui/icons/Home';
-import {
-  scaffolderFieldEntries,
-  selfServiceManifest,
-} from './selfServiceManifest';
-import {
-  validateEEFileName,
-  validateEETags,
-  validateScmSelector,
-} from './scaffolder/nativeFieldValidation';
-
-type ScaffolderFieldName = (typeof scaffolderFieldEntries)[number]['fieldName'];
-
-/** Erase each widget's value/UI generics only at the heterogeneous loader map boundary. */
-function eraseScaffolderFieldTypes<TValue, TUiOptions>(
-  field: FieldExtensionOptions<TValue, TUiOptions>,
-): FieldExtensionOptions<any, any> {
-  return field as unknown as FieldExtensionOptions<any, any>;
-}
-
-/** Load custom widgets lazily while exposing them through the generic SDK field contract. */
-export const scaffolderFieldLoaders: Record<
-  ScaffolderFieldName,
-  () => Promise<FieldExtensionOptions<any, any>>
-> = {
-  BaseImagePicker: async () => {
-    const { BaseImagePickerExtension } = await import(
-      './components/Scaffolder/BaseImagePicker/BaseImagePickerExtension'
-    );
-    return eraseScaffolderFieldTypes({
-      name: 'BaseImagePicker',
-      component: BaseImagePickerExtension,
-    });
-  },
-  FileUploadPicker: async () => {
-    const { FileUploadPickerExtension } = await import(
-      '@ansible/portal-scaffolder-react'
-    );
-    return eraseScaffolderFieldTypes({
-      name: 'FileUploadPicker',
-      component: FileUploadPickerExtension,
-    });
-  },
-  PackagesPicker: async () => {
-    const { PackagesPickerExtension } = await import(
-      '@ansible/portal-scaffolder-react'
-    );
-    return eraseScaffolderFieldTypes({
-      name: 'PackagesPicker',
-      component: PackagesPickerExtension,
-    });
-  },
-  MCPServersPicker: async () => {
-    const { MCPServersPickerExtension } = await import(
-      '@ansible/portal-scaffolder-react'
-    );
-    return eraseScaffolderFieldTypes({
-      name: 'MCPServersPicker',
-      component: MCPServersPickerExtension,
-    });
-  },
-  ScmSelector: async () => {
-    const { ScmSelectorExtension } = await import(
-      '@ansible/portal-scaffolder-react'
-    );
-    return eraseScaffolderFieldTypes({
-      name: 'ScmSelector',
-      component: ScmSelectorExtension,
-      validation: (value, validation, context) => {
-        const options = context.uiSchema?.['ui:options'] as
-          | { requestUserCredentials?: unknown }
-          | undefined;
-        validateScmSelector(
-          value,
-          Boolean(options?.requestUserCredentials),
-        ).forEach(error => validation.addError(error));
-      },
-    });
-  },
-  AdditionalBuildStepsPicker: async () => {
-    const { AdditionalBuildStepsPickerExtension } = await import(
-      '@ansible/portal-scaffolder-react'
-    );
-    return eraseScaffolderFieldTypes({
-      name: 'AdditionalBuildStepsPicker',
-      component: AdditionalBuildStepsPickerExtension,
-    });
-  },
-  EEFileNamePicker: async () => {
-    const { EEFileNamePickerExtension } = await import(
-      '@ansible/portal-scaffolder-react'
-    );
-    return eraseScaffolderFieldTypes({
-      name: 'EEFileNamePicker',
-      component: EEFileNamePickerExtension,
-      validation: (value, validation) => {
-        validateEEFileName(value).forEach(error => validation.addError(error));
-      },
-    });
-  },
-  EETagsPicker: async () => {
-    const { EETagsPickerExtension } = await import(
-      '@ansible/portal-scaffolder-react'
-    );
-    return eraseScaffolderFieldTypes({
-      name: 'EETagsPicker',
-      component: EETagsPickerExtension,
-      validation: (value, validation) => {
-        validateEETags(value).forEach(error => validation.addError(error));
-      },
-    });
-  },
-};
 
 /** Native discovery and lifecycle around the existing Portal wizard. */
 const portalScaffolderPlugin: FrontendPlugin = createFrontendPlugin({
@@ -137,16 +23,6 @@ const portalScaffolderPlugin: FrontendPlugin = createFrontendPlugin({
   },
   extensions: [
     ApiBlueprint.make({ name: 'aap', params: define => define(AAPApis) }),
-    ...scaffolderFieldEntries.flatMap(({ fieldName, id }) =>
-      createPortalScaffolderFieldBlueprints(fieldName, {
-        manifest: selfServiceManifest,
-        capabilityId: 'portal-scaffolder.scaffolder-fields',
-        entryPointId: id,
-        attachment: 'scaffolder.fields',
-        fieldName,
-        loader: scaffolderFieldLoaders[fieldName],
-      }),
-    ),
     createPortalScaffolderPage({
       path: portalScaffolderRoutePaths.root,
       routeRef: convertLegacyRouteRef(rootRouteRef),

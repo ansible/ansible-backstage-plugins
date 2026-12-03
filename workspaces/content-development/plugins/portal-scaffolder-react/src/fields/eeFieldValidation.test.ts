@@ -2,7 +2,7 @@ import {
   validateEEFileName,
   validateEETags,
   validateScmSelector,
-} from './nativeFieldValidation';
+} from './eeFieldValidation';
 
 describe('native picker validation', () => {
   it('allows empty optional names but rejects whitespace-only filenames', () => {

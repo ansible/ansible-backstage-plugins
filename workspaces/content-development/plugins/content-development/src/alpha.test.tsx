@@ -1,4 +1,5 @@
 import { SWRConfig } from 'swr';
+import { useEffect, useState } from 'react';
 import { AppRootWrapperBlueprint } from '@backstage/plugin-app-react';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { compatWrapper } from '@backstage/core-compat-api';
@@ -6,6 +7,7 @@ import {
   createFrontendPlugin,
   createFrontendModule,
   PageBlueprint,
+  useApi,
 } from '@backstage/frontend-plugin-api';
 import { renderTestApp, mockApis } from '@backstage/frontend-test-utils';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
@@ -13,6 +15,7 @@ import { scmAuthApiRef } from '@backstage/integration-react';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import type { Entity } from '@backstage/catalog-model';
 import { CONTENT_TYPES } from '@ansible/portal-extension-api';
+import { portalContributionsApiRef } from '@ansible/portal-extension-api/alpha';
 import {
   createPortalContributionProvider,
   NativeCatalogItemActions,
@@ -22,6 +25,42 @@ import { notificationStore } from './notifications';
 
 beforeEach(() => notificationStore.clearAll());
 import { eeBuildApiRef } from './ee-build/api';
+
+it('loads the base image picker from the Content Development contribution', async () => {
+  function FieldProbe() {
+    const { scaffolderFields } = useApi(portalContributionsApiRef);
+    const [loaded, setLoaded] = useState('');
+    useEffect(() => {
+      const field = scaffolderFields?.find(
+        declaration => declaration.fieldName === 'BaseImagePicker',
+      );
+      void field?.loader().then(options => setLoaded(options.name));
+    }, [scaffolderFields]);
+    return <p>{loaded}</p>;
+  }
+
+  await renderTestApp({
+    features: [
+      plugin,
+      createFrontendPlugin({
+        pluginId: 'portal',
+        extensions: [
+          createPortalContributionProvider(),
+          PageBlueprint.make({
+            params: {
+              path: '/field-probe',
+              loader: async () => <FieldProbe />,
+            },
+          }),
+        ],
+      }),
+    ],
+    initialRouteEntries: ['/field-probe'],
+    apis: [mockApis.permission()],
+  });
+
+  expect(await screen.findByText('BaseImagePicker')).toBeInTheDocument();
+});
 
 const entity: Entity = {
   apiVersion: 'backstage.io/v1alpha1',

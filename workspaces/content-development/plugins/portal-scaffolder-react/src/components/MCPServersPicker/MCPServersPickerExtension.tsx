@@ -1,3 +1,4 @@
+import { pickerNoteStyles } from '../pickerNoteStyles';
 import { withFieldStyles } from '../withFieldStyles';
 import { useState, useEffect } from 'react';
 import type { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
@@ -101,26 +102,7 @@ const useStyles = makeStyles(theme => ({
     color: '#4caf50',
     fontSize: '1.5rem',
   },
-  noteBox: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    padding: theme.spacing(1.5),
-    border: `2px solid #9c27b0`,
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.background.paper,
-    marginTop: theme.spacing(2),
-  },
-  noteIcon: {
-    color: '#9c27b0',
-    marginRight: theme.spacing(1),
-    marginTop: theme.spacing(0.25),
-    fontSize: '1.2rem',
-  },
-  noteText: {
-    color: theme.palette.text.primary,
-    fontSize: '0.875rem',
-    lineHeight: 1.5,
-  },
+  ...pickerNoteStyles(theme, '#9c27b0'),
 }));
 
 const MCPServersPickerExtensionContent = ({
