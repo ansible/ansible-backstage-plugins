@@ -351,11 +351,17 @@ the original first-publication bootstrap, so confirm the new module's initial
 tag behavior before proceeding. Do not change existing packages' tags as part
 of that bootstrap. For the first alpha.2 publication, use the protected bootstrap workflow to obtain
 all reviewed archives, then publish only the module's exact archive interactively.
-Configure its trusted publisher before dispatching the same reviewed release with
+Configure its trusted publisher for future CI publications. Dispatch the reviewed release with
 `use_bootstrapped_scaffolder: true`. The publisher verifies that the registry
 version and SHA-512 integrity match its approved module archive and that `next`
 points to that version before skipping only that upload. This exception is
-limited to `0.1.0-alpha.2` as the module's sole published registry version.
+limited to `0.1.0-alpha.2` as the module's sole published release version.
+The only permitted additional version is npm's `0.0.0-stage` placeholder from
+[staged publishing](https://docs.npmjs.com/staged-publishing/). The guard requires
+the matching package name, placeholder version, `stub: true` marker and the
+SHA-512 integrity of the inspected placeholder archive. A placeholder name or
+marker alone cannot authorize the skip. This allowance does not change dist-tags
+or grant a skip to any other package or release version.
 Earlier or additional published versions and later coordinated releases cannot
 use this skip. All other version collisions still stop publication. Keep this option false for subsequent releases.
 The skipped first publication has GitHub artifact attestations, but does not gain

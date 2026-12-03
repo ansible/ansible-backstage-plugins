@@ -241,14 +241,34 @@ function releaseFixture(
         }
         const archive = join(process.env.SDK_VALIDATION_DIR, 'artifacts', name.split('/')[1] + '.tgz');
         const integrity = 'sha512-' + createHash('sha512').update(readFileSync(archive)).digest('base64');
-        return new Response(JSON.stringify({ name, version: process.env.SDK_RELEASE_VERSION, dist: { integrity: ['tampered', 'bootstrap-tampered'].includes(process.env.REGISTRY_CASE) ? 'bad' : integrity } }));
+        return new Response(JSON.stringify({ name, version: process.env.SDK_RELEASE_VERSION, dist: { integrity: process.env.REGISTRY_CASE?.endsWith('tampered') ? 'bad' : integrity } }));
       }
       appendFileSync(process.env.PUBLISH_EVENTS, JSON.stringify({ kind: 'precheck', name, url }) + '\n');
       const failing = name === '@ansible/example';
       const bootstrap = name === '@ansible/portal-scaffolder-module' && process.env.REGISTRY_CASE?.startsWith('bootstrap');
       const exists = (failing && process.env.REGISTRY_CASE === 'existing') || bootstrap;
       if (failing && process.env.TEST_CLOCK_AFTER_PREFLIGHT) Date.now = () => Date.parse(process.env.TEST_CLOCK_AFTER_PREFLIGHT);
-      return new Response(JSON.stringify({ versions: exists ? { [process.env.SDK_RELEASE_VERSION]: {}, ...(process.env.REGISTRY_CASE === 'bootstrap-history' ? { '0.1.0-alpha.1': {} } : {}) } : {}, 'dist-tags': { next: process.env.REGISTRY_CASE === 'bootstrap-wrong-tag' ? 'old' : process.env.SDK_RELEASE_VERSION } }), {
+      const versions = exists ? { [process.env.SDK_RELEASE_VERSION]: {} } : {};
+      const placeholderCase = bootstrap && process.env.REGISTRY_CASE?.startsWith('bootstrap-placeholder');
+      if (placeholderCase) {
+        const placeholder = {
+          name,
+          version: '0.0.0-stage',
+          stub: true,
+          dist: { integrity: 'sha512-VD72rROf2jf2Hn7DTgEtsCjzhsowGJTrZJeo9NoaomhiJhoclkO2o30Lr3Lmn9vJnfxwpKqO4XHPYOq5o+f4mw==' },
+        };
+        switch (process.env.REGISTRY_CASE) {
+          case 'bootstrap-placeholder-no-marker': delete placeholder.stub; break;
+          case 'bootstrap-placeholder-false-marker': placeholder.stub = false; break;
+          case 'bootstrap-placeholder-name': placeholder.name = '@ansible/other'; break;
+          case 'bootstrap-placeholder-version': placeholder.version = '0.0.1'; break;
+          case 'bootstrap-placeholder-integrity': placeholder.dist.integrity = 'bad'; break;
+          case 'bootstrap-placeholder-no-integrity': delete placeholder.dist; break;
+        }
+        versions['0.0.0-stage'] = process.env.REGISTRY_CASE === 'bootstrap-placeholder-null' ? null : placeholder;
+      }
+      if (bootstrap && process.env.REGISTRY_CASE?.endsWith('history')) versions['0.1.0-alpha.1'] = {};
+      return new Response(JSON.stringify({ versions, 'dist-tags': { next: process.env.REGISTRY_CASE?.endsWith('wrong-tag') ? 'old' : process.env.SDK_RELEASE_VERSION, ...(placeholderCase ? { latest: process.env.SDK_RELEASE_VERSION } : {}) } }), {
         status: failing && process.env.REGISTRY_CASE === 'missing' ? 404 : 200,
       });
     };
@@ -543,8 +563,19 @@ test('rejects unapproved branch and tag refs before registry access', t => {
 
 for (const scenario of [
   'bootstrap',
+  'bootstrap-placeholder',
   'bootstrap-tampered',
   'bootstrap-wrong-tag',
+  'bootstrap-placeholder-no-marker',
+  'bootstrap-placeholder-false-marker',
+  'bootstrap-placeholder-name',
+  'bootstrap-placeholder-version',
+  'bootstrap-placeholder-integrity',
+  'bootstrap-placeholder-no-integrity',
+  'bootstrap-placeholder-null',
+  'bootstrap-placeholder-history',
+  'bootstrap-placeholder-tampered',
+  'bootstrap-placeholder-wrong-tag',
 ]) {
   test(`explicit Scaffolder bootstrap selection: ${scenario}`, t => {
     const { run } = releaseFixture(t, 'refs/heads/main', [
@@ -556,10 +587,33 @@ for (const scenario of [
       SDK_USE_BOOTSTRAPPED_SCAFFOLDER: 'true',
       REGISTRY_CASE: scenario,
     });
-    assert.equal(result.status === 0, scenario === 'bootstrap', result.stderr);
+    const accepted = ['bootstrap', 'bootstrap-placeholder'].includes(scenario);
+    assert.equal(result.status === 0, accepted, result.stderr);
+    if (!accepted) {
+      const failure = [
+        ['tampered', /Registry integrity mismatch/],
+        ['wrong-tag', /Bootstrap next tag mismatch/],
+        ['history', /sole published version/],
+        ['no-marker', /Invalid staged placeholder marker/],
+        ['false-marker', /Invalid staged placeholder marker/],
+        ['name', /Staged placeholder name mismatch/],
+        ['version', /Staged placeholder version mismatch/],
+        ['null', /Missing staged placeholder metadata/],
+        ['integrity', /Unreviewed staged placeholder archive/],
+      ].find(([suffix]) => scenario.endsWith(suffix))?.[1];
+      assert(failure, 'Missing expected rejection reason');
+      assert.match(result.stderr, failure);
+    }
     const uploads = result.events.filter(event => event.kind === 'publish');
-    assert.equal(uploads.length, scenario === 'bootstrap' ? 1 : 0);
-    if (uploads.length) assert.match(uploads[0].args[1], /common\.tgz$/);
+    assert.equal(uploads.length, accepted ? 1 : 0);
+    if (uploads.length) {
+      assert.match(uploads[0].args[1], /common\.tgz$/);
+      assert.equal(
+        uploads[0].args[uploads[0].args.indexOf('--tag') + 1],
+        'next',
+      );
+      assert.equal(uploads[0].args.includes('latest'), false);
+    }
   });
 }
 
@@ -568,10 +622,14 @@ test('Scaffolder bootstrap requires explicit selection and never waives other co
     'portal-scaffolder-module',
     'common',
   ]);
-  assert.match(
-    run(['--publish'], { ...oidc, REGISTRY_CASE: 'bootstrap' }).stderr,
-    /already exists/,
-  );
+  for (const scenario of ['bootstrap', 'bootstrap-placeholder']) {
+    const result = run(['--publish'], { ...oidc, REGISTRY_CASE: scenario });
+    assert.match(result.stderr, /already exists/);
+    assert.equal(
+      result.events.some(event => event.kind === 'publish'),
+      false,
+    );
+  }
   const ordinary = releaseFixture(t);
   const result = ordinary.run(['--publish'], {
     ...oidc,

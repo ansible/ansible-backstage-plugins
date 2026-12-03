@@ -113,6 +113,34 @@ verifySecurityEvidence(directory, report, ref);
 const ordered = publicationOrder(manifests);
 console.log(`Verified ${ordered.length} archives for ${version} under next`);
 
+function verifyScaffolderBootstrapHistory(metadata, name) {
+  const versions = Object.keys(metadata.versions).sort();
+  const hasPlaceholder = versions.includes('0.0.0-stage');
+  assert.deepEqual(
+    versions,
+    hasPlaceholder ? ['0.0.0-stage', '0.1.0-alpha.2'] : ['0.1.0-alpha.2'],
+    'Scaffolder bootstrap requires alpha.2 to be the sole published version (excluding the verified staged placeholder)',
+  );
+  if (hasPlaceholder) {
+    const placeholder = metadata.versions['0.0.0-stage'];
+    assert(placeholder, 'Missing staged placeholder metadata');
+    assert.equal(placeholder.name, name, 'Staged placeholder name mismatch');
+    assert.equal(
+      placeholder.version,
+      '0.0.0-stage',
+      'Staged placeholder version mismatch',
+    );
+    assert.equal(placeholder.stub, true, 'Invalid staged placeholder marker');
+    // Pin the inspected, non-executable placeholder archive from this bootstrap.
+    // A version name or a stub marker alone must not waive an extra publication.
+    assert.equal(
+      placeholder.dist?.integrity,
+      'sha512-VD72rROf2jf2Hn7DTgEtsCjzhsowGJTrZJeo9NoaomhiJhoclkO2o30Lr3Lmn9vJnfxwpKqO4XHPYOq5o+f4mw==',
+      'Unreviewed staged placeholder archive',
+    );
+  }
+}
+
 const verificationBudgetMs = 10 * 60 * 1000;
 // npm may acknowledge an upload before its public metadata becomes available.
 async function verifyPublished(candidate, verificationDeadline) {
@@ -211,11 +239,7 @@ if (execute) {
       useBootstrappedScaffolder === 'true' &&
       manifest.name === '@ansible/portal-scaffolder-module'
     ) {
-      assert.deepEqual(
-        Object.keys(metadata.versions).sort(),
-        ['0.1.0-alpha.2'],
-        'Scaffolder bootstrap requires alpha.2 to be the sole published version',
-      );
+      verifyScaffolderBootstrapHistory(metadata, manifest.name);
       await verifyPublished(
         report.packages.find(p => p.name === manifest.name),
         Date.now() + verificationBudgetMs,
