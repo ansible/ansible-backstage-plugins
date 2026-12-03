@@ -19,7 +19,7 @@ import {
   securityPolicy,
 } from './security-scope.mjs';
 
-const version = '0.1.0-alpha.0';
+const version = '0.1.0-alpha.2';
 const sha = 'a'.repeat(40);
 const json = (path, data) => writeFileSync(path, JSON.stringify(data));
 const digest = path =>
@@ -37,6 +37,7 @@ function releaseFixture(
   t,
   ref = 'refs/heads/main',
   names = ['example', 'common'],
+  candidateVersion = version,
 ) {
   const root = mkdtempSync(join(tmpdir(), 'sdk-publish-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -69,7 +70,7 @@ function releaseFixture(
     mkdirSync(join(root, path), { recursive: true });
     const manifest = {
       name: `@ansible/${name}`,
-      version,
+      version: candidateVersion,
       private: false,
       license: 'Apache-2.0',
       publishConfig: { access: 'public' },
@@ -81,7 +82,7 @@ function releaseFixture(
       main: 'index.js',
       types: 'index.d.ts',
       ...(name !== 'common'
-        ? { dependencies: { '@ansible/common': version } }
+        ? { dependencies: { '@ansible/common': candidateVersion } }
         : {}),
     };
     json(join(root, path, 'package.json'), manifest);
@@ -93,7 +94,11 @@ function releaseFixture(
       );
     const archive = join(directory, `artifacts/${name}.tgz`);
     execFileSync('tar', ['-czf', archive, '-C', root, 'package']);
-    const candidate = { name: manifest.name, version, sha256: digest(archive) };
+    const candidate = {
+      name: manifest.name,
+      version: candidateVersion,
+      sha256: digest(archive),
+    };
     candidates.push(candidate);
     const sbomName = `${name}.spdx.json`;
     const sbom = join(directory, 'sboms', sbomName);
@@ -102,11 +107,11 @@ function releaseFixture(
       packages: [
         {
           name: manifest.name,
-          versionInfo: version,
+          versionInfo: candidateVersion,
           externalRefs: [
             {
               referenceType: 'purl',
-              referenceLocator: `pkg:npm/${manifest.name}@${version}`,
+              referenceLocator: `pkg:npm/${manifest.name}@${candidateVersion}`,
             },
           ],
         },
@@ -114,7 +119,7 @@ function releaseFixture(
     });
     index.push({
       name: manifest.name,
-      version,
+      version: candidateVersion,
       archiveSha256: candidate.sha256,
       sbom: sbomName,
       sbomSha256: digest(sbom),
@@ -200,7 +205,17 @@ function releaseFixture(
     import { join } from 'node:path';
     if (process.env.TEST_CLOCK_BEFORE) Date.now = () => Date.parse(process.env.TEST_CLOCK_BEFORE);
     let pendingReads = 0;
-    if (process.env.REGISTRY_CASE?.startsWith('pending')) {
+    if (process.env.TEST_TIMEOUT_DURATION_MS) {
+      const start = Date.now();
+      Date.now = () => start + Number(process.env.TEST_TIMEOUT_DURATION_MS) *
+        readFileSync(process.env.PUBLISH_EVENTS, 'utf8').split('\n').filter(line => line.includes('"kind":"verify"')).length;
+    }
+    if (process.env.TEST_UPLOAD_DURATION_MS) {
+      const start = Date.now();
+      Date.now = () => start + Number(process.env.TEST_UPLOAD_DURATION_MS) *
+        readFileSync(process.env.PUBLISH_EVENTS, 'utf8').split('\n').filter(line => line.includes('"kind":"publish"')).length;
+    }
+    if (process.env.REGISTRY_CASE?.startsWith('pending') || process.env.REGISTRY_CASE?.includes('timeout')) {
       globalThis.setTimeout = callback => { queueMicrotask(callback); return 0; };
     }
     globalThis.fetch = async url => {
@@ -210,6 +225,16 @@ function releaseFixture(
       const name = versionUrl ? path.slice(0, -process.env.SDK_RELEASE_VERSION.length - 1) : path;
       if (versionUrl) {
         appendFileSync(process.env.PUBLISH_EVENTS, JSON.stringify({ kind: 'verify', name }) + '\n');
+        if (process.env.REGISTRY_CASE === 'body-timeout-once' && ++pendingReads === 1) {
+          return { status: 200, json: async () => { throw new DOMException('body timeout', 'TimeoutError'); } };
+        }
+        if (process.env.REGISTRY_CASE === 'fatal-network') throw new Error('non-transient network failure');
+        if (process.env.REGISTRY_CASE === 'timeout-once' && ++pendingReads === 1) {
+          throw new DOMException('simulated transient timeout', 'TimeoutError');
+        }
+        if (process.env.REGISTRY_CASE === 'timeout-forever') {
+          throw new DOMException('simulated transient timeout', 'TimeoutError');
+        }
         if (process.env.REGISTRY_CASE === 'pending-forever' ||
             (process.env.REGISTRY_CASE === 'pending' && ++pendingReads <= 3)) {
           return new Response('{}', { status: process.env.REGISTRY_CASE === 'pending-forever' ? 404 : [404, 429, 503][pendingReads - 1] });
@@ -220,10 +245,10 @@ function releaseFixture(
       }
       appendFileSync(process.env.PUBLISH_EVENTS, JSON.stringify({ kind: 'precheck', name, url }) + '\n');
       const failing = name === '@ansible/example';
-      const bootstrap = name === '@ansible/portal-scaffolder-module' && ['bootstrap', 'bootstrap-tampered', 'bootstrap-wrong-tag'].includes(process.env.REGISTRY_CASE);
+      const bootstrap = name === '@ansible/portal-scaffolder-module' && process.env.REGISTRY_CASE?.startsWith('bootstrap');
       const exists = (failing && process.env.REGISTRY_CASE === 'existing') || bootstrap;
       if (failing && process.env.TEST_CLOCK_AFTER_PREFLIGHT) Date.now = () => Date.parse(process.env.TEST_CLOCK_AFTER_PREFLIGHT);
-      return new Response(JSON.stringify({ versions: exists ? { [process.env.SDK_RELEASE_VERSION]: {} } : {}, 'dist-tags': { next: process.env.REGISTRY_CASE === 'bootstrap-wrong-tag' ? 'old' : process.env.SDK_RELEASE_VERSION } }), {
+      return new Response(JSON.stringify({ versions: exists ? { [process.env.SDK_RELEASE_VERSION]: {}, ...(process.env.REGISTRY_CASE === 'bootstrap-history' ? { '0.1.0-alpha.1': {} } : {}) } : {}, 'dist-tags': { next: process.env.REGISTRY_CASE === 'bootstrap-wrong-tag' ? 'old' : process.env.SDK_RELEASE_VERSION } }), {
         status: failing && process.env.REGISTRY_CASE === 'missing' ? 404 : 200,
       });
     };
@@ -258,7 +283,7 @@ function releaseFixture(
             PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`,
             PUBLISH_EVENTS: events,
             SDK_VALIDATION_DIR: directory,
-            SDK_RELEASE_VERSION: version,
+            SDK_RELEASE_VERSION: candidateVersion,
             GITHUB_SHA: sha,
             GITHUB_REF: ref,
             ...env,
@@ -578,3 +603,95 @@ for (const scenario of ['pending', 'pending-forever']) {
     }
   });
 }
+
+test('bootstrap preflight and slow uploads do not consume the final verification budget', t => {
+  const { run } = releaseFixture(t, 'refs/heads/main', [
+    'portal-scaffolder-module',
+    'common',
+  ]);
+  const result = run(['--publish'], {
+    ...oidc,
+    SDK_USE_BOOTSTRAPPED_SCAFFOLDER: 'true',
+    REGISTRY_CASE: 'bootstrap',
+    TEST_UPLOAD_DURATION_MS: String(11 * 60 * 1000),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.events.filter(e => e.kind === 'verify').length, 3);
+});
+
+test('bootstrap cannot skip a module with previous registry versions', t => {
+  const { run } = releaseFixture(t, 'refs/heads/main', [
+    'portal-scaffolder-module',
+    'common',
+  ]);
+  const result = run(['--publish'], {
+    ...oidc,
+    SDK_USE_BOOTSTRAPPED_SCAFFOLDER: 'true',
+    REGISTRY_CASE: 'bootstrap-history',
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /sole published version/);
+  assert.equal(
+    result.events.some(e => e.kind === 'publish'),
+    false,
+  );
+});
+
+test('bootstrap selection rejects a later coordinated release before registry access', t => {
+  const { run } = releaseFixture(
+    t,
+    'refs/heads/main',
+    ['portal-scaffolder-module', 'common'],
+    '0.1.0-alpha.3',
+  );
+  const result = run(['--publish'], {
+    ...oidc,
+    SDK_USE_BOOTSTRAPPED_SCAFFOLDER: 'true',
+    REGISTRY_CASE: 'bootstrap',
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /bootstrap is limited to alpha.2/);
+  assert.deepEqual(result.events, []);
+});
+
+for (const scenario of [
+  'timeout-once',
+  'body-timeout-once',
+  'timeout-forever',
+]) {
+  test(`transient fetch timeout retry: ${scenario}`, t => {
+    const { run } = releaseFixture(t);
+    const result = run(['--publish'], { ...oidc, REGISTRY_CASE: scenario });
+    assert.equal(
+      result.status === 0,
+      scenario !== 'timeout-forever',
+      result.stderr,
+    );
+    if (scenario === 'timeout-forever') {
+      assert.equal(result.events.filter(e => e.kind === 'verify').length, 30);
+    }
+  });
+}
+
+test('transient request timeouts cannot extend the final shared deadline', t => {
+  const { run } = releaseFixture(t);
+  const result = run(['--publish'], {
+    ...oidc,
+    REGISTRY_CASE: 'timeout-forever',
+    TEST_TIMEOUT_DURATION_MS: '31000',
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /verification deadline exceeded/);
+  assert.equal(result.events.filter(e => e.kind === 'verify').length, 20);
+});
+
+test('non-transient fetch errors remain blocking without retries', t => {
+  const { run } = releaseFixture(t);
+  const result = run(['--publish'], {
+    ...oidc,
+    REGISTRY_CASE: 'fatal-network',
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /non-transient network failure/);
+  assert.equal(result.events.filter(e => e.kind === 'verify').length, 1);
+});

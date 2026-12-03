@@ -354,8 +354,10 @@ all reviewed archives, then publish only the module's exact archive interactivel
 Configure its trusted publisher before dispatching the same reviewed release with
 `use_bootstrapped_scaffolder: true`. The publisher verifies that the registry
 version and SHA-512 integrity match its approved module archive and that `next`
-points to that version before skipping only that upload. All other version
-collisions still stop publication. Keep this option false for subsequent releases.
+points to that version before skipping only that upload. This exception is
+limited to `0.1.0-alpha.2` as the module's sole published registry version.
+Earlier or additional published versions and later coordinated releases cannot
+use this skip. All other version collisions still stop publication. Keep this option false for subsequent releases.
 The skipped first publication has GitHub artifact attestations, but does not gain
 npm OIDC provenance by being included in the later run. Wait until the entire
 coordinated release is verified before recommending installation: the module
@@ -378,6 +380,10 @@ The existing audit exceptions are bound to a specific consumer lockfile. Rebuild
 and audit the eleven-package consumer and review any changed dependency graph
 before updating that binding. The existing exception expiry is unchanged.
 Publication verifies the complete registry archive set against the approved
-SHA-512 digests. If any upload or verification fails, inspect the registry and
+SHA-512 digests. Bootstrap preflight has a separate ten-minute verification
+budget. The final set shares a fresh ten-minute budget starting after all uploads,
+so upload time does not consume registry verification time. Transient request or
+response-body timeouts retry within that budget; other transport errors remain
+blocking. If any upload or verification fails, inspect the registry and
 retain the run evidence before planning recovery; do not blindly rerun a partial
 release.

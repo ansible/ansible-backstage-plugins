@@ -26,6 +26,13 @@ assert(
   [undefined, 'false', 'true'].includes(useBootstrappedScaffolder),
   'Invalid bootstrapped Scaffolder selection',
 );
+if (useBootstrappedScaffolder === 'true') {
+  assert.equal(
+    version,
+    '0.1.0-alpha.2',
+    'Scaffolder bootstrap is limited to alpha.2',
+  );
+}
 assert(
   process.argv.slice(2).every(arg => arg === '--publish'),
   'Unknown argument',
@@ -106,10 +113,9 @@ verifySecurityEvidence(directory, report, ref);
 const ordered = publicationOrder(manifests);
 console.log(`Verified ${ordered.length} archives for ${version} under next`);
 
-let verificationDeadline;
+const verificationBudgetMs = 10 * 60 * 1000;
 // npm may acknowledge an upload before its public metadata becomes available.
-async function verifyPublished(candidate) {
-  verificationDeadline ??= Date.now() + 10 * 60 * 1000;
+async function verifyPublished(candidate, verificationDeadline) {
   const expected = `sha512-${createHash('sha512')
     .update(readFileSync(verifyArchiveDigest(directory, candidate)))
     .digest('base64')}`;
@@ -118,12 +124,34 @@ async function verifyPublished(candidate) {
       Date.now() < verificationDeadline,
       'Registry verification deadline exceeded',
     );
-    const response = await fetch(
-      `${registry}${encodeURIComponent(candidate.name)}/${version}`,
-      { cache: 'no-store', signal: AbortSignal.timeout(30000) },
-    );
-    if (response.status === 200) {
-      const metadata = await response.json();
+    let response;
+    let metadata;
+    try {
+      response = await fetch(
+        `${registry}${encodeURIComponent(candidate.name)}/${version}`,
+        {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(
+            Math.max(1, Math.min(30000, verificationDeadline - Date.now())),
+          ),
+        },
+      );
+      if (response.status === 200) metadata = await response.json();
+    } catch (error) {
+      // Only retry transient timeouts; other transport errors remain blocking.
+      if (
+        !['TimeoutError', 'AbortError'].includes(error.name) &&
+        ![
+          'ETIMEDOUT',
+          'UND_ERR_CONNECT_TIMEOUT',
+          'UND_ERR_HEADERS_TIMEOUT',
+        ].includes(error.cause?.code)
+      ) {
+        throw error;
+      }
+      response = undefined;
+    }
+    if (response?.status === 200) {
       assert.equal(metadata.name, candidate.name);
       assert.equal(metadata.version, version);
       assert.equal(
@@ -134,12 +162,18 @@ async function verifyPublished(candidate) {
       return;
     }
     assert(
-      response.status === 404 ||
+      !response ||
+        response.status === 404 ||
         response.status === 429 ||
         response.status >= 500,
-      `Registry verification failed: HTTP ${response.status}`,
+      `Registry verification failed: HTTP ${response?.status}`,
     );
-    if (attempt < 29) await new Promise(resolve => setTimeout(resolve, 20000));
+    const remaining = verificationDeadline - Date.now();
+    if (attempt < 29 && remaining > 0) {
+      await new Promise(resolve =>
+        setTimeout(resolve, Math.min(20000, remaining)),
+      );
+    }
   }
   assert.fail(`${candidate.name}: published version did not become available`);
 }
@@ -177,8 +211,14 @@ if (execute) {
       useBootstrappedScaffolder === 'true' &&
       manifest.name === '@ansible/portal-scaffolder-module'
     ) {
+      assert.deepEqual(
+        Object.keys(metadata.versions).sort(),
+        ['0.1.0-alpha.2'],
+        'Scaffolder bootstrap requires alpha.2 to be the sole published version',
+      );
       await verifyPublished(
         report.packages.find(p => p.name === manifest.name),
+        Date.now() + verificationBudgetMs,
       );
       assert.equal(
         metadata['dist-tags']?.next,
@@ -222,5 +262,9 @@ if (execute) {
     );
   }
   // Verify the complete release against the exact approved archives.
-  for (const candidate of report.packages) await verifyPublished(candidate);
+  // Upload time and bootstrap preflight must not consume this phase's budget.
+  const verificationDeadline = Date.now() + verificationBudgetMs;
+  for (const candidate of report.packages) {
+    await verifyPublished(candidate, verificationDeadline);
+  }
 }

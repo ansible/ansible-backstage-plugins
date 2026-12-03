@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       use_bootstrapped_scaffolder:
-        description: 'Accept only an exact reviewed portal-scaffolder-module archive already published interactively at this version'
+        description: 'Accept first-published portal-scaffolder-module@0.1.0-alpha.2 only when its archive matches the approved release'
         required: false
         type: boolean
         default: false
