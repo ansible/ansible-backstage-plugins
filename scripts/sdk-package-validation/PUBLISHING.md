@@ -384,6 +384,8 @@ SHA-512 digests. Bootstrap preflight has a separate ten-minute verification
 budget. The final set shares a fresh ten-minute budget starting after all uploads,
 so upload time does not consume registry verification time. Transient request or
 response-body timeouts retry within that budget; other transport errors remain
-blocking. If any upload or verification fails, inspect the registry and
+blocking. The protected publishing job has a 45-minute overall limit to allow
+both verification budgets plus setup, signing and uploads.
+If any upload or verification fails, inspect the registry and
 retain the run evidence before planning recovery; do not blindly rerun a partial
 release.

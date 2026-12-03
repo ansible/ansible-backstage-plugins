@@ -110,7 +110,8 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Allow both 10-minute verification phases plus setup, signing and uploads.
+    timeout-minutes: 45
     environment: npm-preview
     permissions:
       contents: read

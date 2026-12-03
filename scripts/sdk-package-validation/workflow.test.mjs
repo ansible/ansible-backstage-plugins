@@ -8,6 +8,18 @@ const workflow = readFileSync(
   'utf8',
 );
 
+test('the publisher allows both verification phases and setup/upload headroom', () => {
+  const publisher = workflow.split('\n  publish:\n')[1];
+  const timeout = publisher.match(/^    timeout-minutes: (\d+)$/m);
+  assert(timeout, 'The protected publisher needs an explicit job timeout');
+  const verificationPhasesMinutes = 2 * 10;
+  const setupAndUploadsMinutes = 20;
+  assert(
+    Number(timeout[1]) >= verificationPhasesMinutes + setupAndUploadsMinutes,
+    'Publisher timeout must cover both verification budgets plus setup and uploads',
+  );
+});
+
 test('the pre-checkout shell gate rejects differently cased and disallowed refs', () => {
   const block = workflow
     .split('- name: Validate release branch\n')[1]
