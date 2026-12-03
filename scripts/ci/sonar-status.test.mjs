@@ -58,6 +58,20 @@ test('pending approval is linked to the exact fork PR SHA, never the workflow de
   });
 });
 
+for (const base of ['release-2.3', 'release-2.4', 'release-2.5']) {
+  test(`PRs targeting ${base} retain the same exact-head reporting and approval boundary`, async () => {
+    const releasePr = { ...pr, base: { ...pr.base, ref: base } };
+    const { calls, options } = fixture({ prs: [releasePr] });
+    assert.equal(await reportStatus({ ...options, phase: 'pending' }), true);
+    assert.equal(calls.at(-1).path, `/repos/${repository}/statuses/${sha}`);
+    assert.equal(calls.at(-1).options.body.state, 'pending');
+    assert.match(
+      calls.at(-1).options.body.description,
+      /Awaiting sonarcloud-analysis approval/,
+    );
+  });
+}
+
 for (const [result, state] of [
   ['success', 'success'],
   ['failure', 'failure'],
