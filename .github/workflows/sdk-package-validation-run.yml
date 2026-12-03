@@ -28,9 +28,25 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4
+        id: node
         with:
           node-version: ${{ inputs.node-version }}
       - uses: backstage/actions/yarn-install@b3c1841fd69e1658ac631afafd0fb140a2309024 # v0.6.17
+        with:
+          cache-prefix: sdk-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}
+      - name: Verify native SQLite runtime
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const Database = require('better-sqlite3');
+          const db = new Database(':memory:');
+          try {
+            assert.equal(db.prepare('SELECT 1 AS value').get().value, 1);
+          } finally {
+            db.close();
+          }
+          console.log(`SQLite verified on Node ${process.version}, ${process.platform}/${process.arch}, ABI ${process.versions.modules}`);
+          NODE
       - name: Install pinned SBOM generator
         id: syft
         uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610 # v0
