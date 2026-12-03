@@ -35,17 +35,7 @@ import {
   useApi,
 } from '@backstage/core-plugin-api';
 import { rhAapAuthApiRef } from '@ansible/portal-extension-api';
-import type { SourceVersionDetail } from '@ansible/automation-content-common';
-
-function isSourceVersionDetail(v: unknown): v is SourceVersionDetail {
-  return (
-    typeof v === 'object' &&
-    v !== null &&
-    'ref' in v &&
-    'label' in v &&
-    'version' in v
-  );
-}
+import { getCachedVersionOptions, type VersionOption } from './versionOptions';
 
 type Lookup = 'collections' | 'sources' | 'versions';
 const lookupErrorMessages: Record<Lookup, string> = {
@@ -55,12 +45,6 @@ const lookupErrorMessages: Record<Lookup, string> = {
     'Unable to load collection sources. Check your sign-in and catalog access, then retry.',
   versions:
     'Unable to load collection versions. Check your sign-in and catalog access, then retry.',
-};
-
-type VersionOption = {
-  name: string;
-  version?: string | null;
-  label?: string;
 };
 
 const useStyles = makeStyles(theme => ({
@@ -328,71 +312,9 @@ const CollectionsPickerContent = ({
         (col: any) => col.name === collectionName,
       );
 
-      const rawVersions: unknown[] = foundCollection?.versions ?? [];
-      const details = rawVersions.filter(isSourceVersionDetail);
-      const hasPerSourceMetadata = details.some(
-        (d: SourceVersionDetail) =>
-          typeof d.source === 'string' && d.source.length > 0,
-      );
-      const detailsForSource = hasPerSourceMetadata
-        ? details.filter((d: SourceVersionDetail) => d.source === sourceId)
-        : details;
-      const stringsOnly = rawVersions.filter(
-        (v: unknown): v is string => typeof v === 'string',
-      );
-      const stringsForSource: string[] | undefined =
-        foundCollection?.sourceVersions?.[sourceId];
-
-      if (stringsForSource?.length && detailsForSource.length) {
-        const byVersion = new Map<string, SourceVersionDetail[]>();
-        for (const d of detailsForSource) {
-          const key = d.version ?? '';
-          const list = byVersion.get(key) ?? [];
-          list.push(d);
-          byVersion.set(key, list);
-        }
-        const detailKey = (d: SourceVersionDetail) =>
-          [d.ref, d.version ?? '', d.label].join('\x1e');
-        const usedDetailKeys = new Set<string>();
-        const merged = stringsForSource.flatMap((v: string) => {
-          const matches = byVersion.get(v);
-          if (matches?.length) {
-            return matches.map((d: SourceVersionDetail) => {
-              usedDetailKeys.add(detailKey(d));
-              return {
-                name: d.label,
-                version: d.version,
-              };
-            });
-          }
-          return [{ name: v, version: v }];
-        });
-        const extras = detailsForSource
-          .filter(d => !usedDetailKeys.has(detailKey(d)))
-          .map(d => ({ name: d.label, version: d.version }));
-        setAvailableVersions([...merged, ...extras]);
-      } else if (stringsForSource?.length) {
-        const sourceVersions = foundCollection.sourceVersions[sourceId] || [];
-        setAvailableVersions(
-          sourceVersions.map((version: string) => ({
-            name: version,
-            version: version,
-          })),
-        );
-      } else if (detailsForSource.length) {
-        setAvailableVersions(
-          detailsForSource.map((d: SourceVersionDetail) => ({
-            name: d.label,
-            version: d.version,
-          })),
-        );
-      } else if (stringsOnly.length) {
-        setAvailableVersions(
-          stringsOnly.map((v: string) => ({
-            name: v,
-            version: v,
-          })),
-        );
+      const cachedVersions = getCachedVersionOptions(foundCollection, sourceId);
+      if (cachedVersions) {
+        setAvailableVersions(cachedVersions);
       } else {
         // Fallback to API call
         try {
