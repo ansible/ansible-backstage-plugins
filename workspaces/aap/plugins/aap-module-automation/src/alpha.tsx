@@ -7,6 +7,8 @@ import {
 } from '@backstage/frontend-plugin-api';
 import { useMatch, useResolvedPath } from 'react-router-dom';
 import { ScaffolderSyncNow } from './components/ScaffolderSyncNow/ScaffolderSyncNow';
+import { aapResourcePickerFields } from './scaffolder/aapResourcePickerFields';
+import { aapUserTokenFormDecorator } from './scaffolder/aapUserTokenDecorator';
 
 function TemplatesSyncNow() {
   const { tree } = useApi(appTreeApiRef).getTree();
@@ -28,6 +30,8 @@ function TemplatesSyncNow() {
 const aapModuleAutomation = createFrontendModule({
   pluginId: 'scaffolder',
   extensions: [
+    ...aapResourcePickerFields,
+    aapUserTokenFormDecorator,
     PluginHeaderActionBlueprint.make({
       name: 'aap-sync-now',
       params: { loader: () => Promise.resolve(<TemplatesSyncNow />) },

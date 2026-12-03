@@ -6,11 +6,11 @@ Run from the repository root after installing dependencies:
 yarn validate:sdk-packages
 ```
 
-The command emits declarations, builds and packs the ten candidates listed in
+The command emits declarations, builds and packs the eleven candidates listed in
 `packages.json`, validates their archive metadata and contents, and installs them
 into a fresh temporary consumer outside the checkout. It never publishes packages.
 The initial private candidates used `private: true`. Preview preparation sets
-all ten allowlisted packages to public metadata together (omitting `private`),
+all eleven allowlisted packages to public metadata together (omitting `private`),
 with matching prerelease versions and public access metadata for release review.
 Release guards then validate that metadata before building. Mixed or incompatible releases fail.
 The allowlist records validation candidates, not approval to publish them.
@@ -21,6 +21,8 @@ That release workflow additionally requires zero release-scoped CodeQL findings 
 audit evidence before handing archives to the publisher. Ordinary candidate
 validation below does not perform those release-only security scans.
 
+The consumer imports the optional published `portal-scaffolder-module` alongside
+stock Scaffolder and retains type coverage for `createPortalScaffolderModule()`.
 The consumer compiles a frontend contribution, backend contribution, host imports,
 and the auth factories. It bundles the frontend entries, checks that packages and
 bundle inputs resolve within the isolated consumer, verifies internal dependency

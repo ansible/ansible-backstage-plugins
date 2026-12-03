@@ -2,7 +2,7 @@ import { scaffolderPlugin } from '@backstage/plugin-scaffolder';
 import { createScaffolderFieldExtension } from '@backstage/plugin-scaffolder-react';
 import { AAPResourcePicker } from './AAPResourcePicker';
 import { createElement } from 'react';
-import { AAPResourcePickerExtension } from './extensions';
+import { AAPResourcePickerExtension } from './aapResourcePickerExtension';
 
 // Mock the scaffolder plugin and field extension creation
 jest.mock('@backstage/plugin-scaffolder', () => ({

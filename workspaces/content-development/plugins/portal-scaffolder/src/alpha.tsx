@@ -18,7 +18,6 @@ import {
   scaffolderFieldEntries,
   selfServiceManifest,
 } from './selfServiceManifest';
-import { aapUserTokenFormDecorator } from './scaffolder/aapUserTokenDecorator';
 import {
   validateEEFileName,
   validateEETags,
@@ -39,15 +38,6 @@ export const scaffolderFieldLoaders: Record<
   ScaffolderFieldName,
   () => Promise<FieldExtensionOptions<any, any>>
 > = {
-  AAPResourcePicker: async () => {
-    const { AAPResourcePicker } = await import(
-      './components/Scaffolder/AAResourcePicker/AAPResourcePicker'
-    );
-    return eraseScaffolderFieldTypes({
-      name: 'AAPResourcePicker',
-      component: AAPResourcePicker,
-    });
-  },
   BaseImagePicker: async () => {
     const { BaseImagePickerExtension } = await import(
       './components/Scaffolder/BaseImagePicker/BaseImagePickerExtension'
@@ -146,7 +136,6 @@ const portalScaffolderPlugin: FrontendPlugin = createFrontendPlugin({
     root: convertLegacyRouteRef(rootRouteRef),
   },
   extensions: [
-    aapUserTokenFormDecorator,
     ApiBlueprint.make({ name: 'aap', params: define => define(AAPApis) }),
     ...scaffolderFieldEntries.flatMap(({ fieldName, id }) =>
       createPortalScaffolderFieldBlueprints(fieldName, {

@@ -21,6 +21,18 @@ const directory = resolve(process.env.SDK_VALIDATION_DIR);
 const version = process.env.SDK_RELEASE_VERSION;
 const ref = validateReleaseRef(process.env.GITHUB_REF);
 const execute = process.argv.includes('--publish');
+const useBootstrappedScaffolder = process.env.SDK_USE_BOOTSTRAPPED_SCAFFOLDER;
+assert(
+  [undefined, 'false', 'true'].includes(useBootstrappedScaffolder),
+  'Invalid bootstrapped Scaffolder selection',
+);
+if (useBootstrappedScaffolder === 'true') {
+  assert.equal(
+    version,
+    '0.1.0-alpha.2',
+    'Scaffolder bootstrap is limited to alpha.2',
+  );
+}
 assert(
   process.argv.slice(2).every(arg => arg === '--publish'),
   'Unknown argument',
@@ -101,6 +113,99 @@ verifySecurityEvidence(directory, report, ref);
 const ordered = publicationOrder(manifests);
 console.log(`Verified ${ordered.length} archives for ${version} under next`);
 
+function verifyScaffolderBootstrapHistory(metadata, name) {
+  const versions = Object.keys(metadata.versions).sort();
+  const hasPlaceholder = versions.includes('0.0.0-stage');
+  assert.deepEqual(
+    versions,
+    hasPlaceholder ? ['0.0.0-stage', '0.1.0-alpha.2'] : ['0.1.0-alpha.2'],
+    'Scaffolder bootstrap requires alpha.2 to be the sole published version (excluding the verified staged placeholder)',
+  );
+  if (hasPlaceholder) {
+    const placeholder = metadata.versions['0.0.0-stage'];
+    assert(placeholder, 'Missing staged placeholder metadata');
+    assert.equal(placeholder.name, name, 'Staged placeholder name mismatch');
+    assert.equal(
+      placeholder.version,
+      '0.0.0-stage',
+      'Staged placeholder version mismatch',
+    );
+    assert.equal(placeholder.stub, true, 'Invalid staged placeholder marker');
+    // Pin the inspected, non-executable placeholder archive from this bootstrap.
+    // A version name or a stub marker alone must not waive an extra publication.
+    assert.equal(
+      placeholder.dist?.integrity,
+      'sha512-VD72rROf2jf2Hn7DTgEtsCjzhsowGJTrZJeo9NoaomhiJhoclkO2o30Lr3Lmn9vJnfxwpKqO4XHPYOq5o+f4mw==',
+      'Unreviewed staged placeholder archive',
+    );
+  }
+}
+
+const verificationBudgetMs = 10 * 60 * 1000;
+// npm may acknowledge an upload before its public metadata becomes available.
+async function verifyPublished(candidate, verificationDeadline) {
+  const expected = `sha512-${createHash('sha512')
+    .update(readFileSync(verifyArchiveDigest(directory, candidate)))
+    .digest('base64')}`;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    assert(
+      Date.now() < verificationDeadline,
+      'Registry verification deadline exceeded',
+    );
+    let response;
+    let metadata;
+    try {
+      response = await fetch(
+        `${registry}${encodeURIComponent(candidate.name)}/${version}`,
+        {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(
+            Math.max(1, Math.min(30000, verificationDeadline - Date.now())),
+          ),
+        },
+      );
+      if (response.status === 200) metadata = await response.json();
+    } catch (error) {
+      // Only retry transient timeouts; other transport errors remain blocking.
+      if (
+        !['TimeoutError', 'AbortError'].includes(error.name) &&
+        ![
+          'ETIMEDOUT',
+          'UND_ERR_CONNECT_TIMEOUT',
+          'UND_ERR_HEADERS_TIMEOUT',
+        ].includes(error.cause?.code)
+      ) {
+        throw error;
+      }
+      response = undefined;
+    }
+    if (response?.status === 200) {
+      assert.equal(metadata.name, candidate.name);
+      assert.equal(metadata.version, version);
+      assert.equal(
+        metadata.dist?.integrity,
+        expected,
+        'Registry integrity mismatch',
+      );
+      return;
+    }
+    assert(
+      !response ||
+        response.status === 404 ||
+        response.status === 429 ||
+        response.status >= 500,
+      `Registry verification failed: HTTP ${response?.status}`,
+    );
+    const remaining = verificationDeadline - Date.now();
+    if (attempt < 29 && remaining > 0) {
+      await new Promise(resolve =>
+        setTimeout(resolve, Math.min(20000, remaining)),
+      );
+    }
+  }
+  assert.fail(`${candidate.name}: published version did not become available`);
+}
+
 if (execute) {
   assert.equal(process.env.GITHUB_ACTIONS, 'true');
   assert.equal(process.env.GITHUB_EVENT_NAME, 'workflow_dispatch');
@@ -117,6 +222,7 @@ if (execute) {
       'Static npm authentication or provenance override is forbidden',
     );
   }
+  const bootstrapped = new Set();
   // Verify every name is already bootstrapped before making the first registry write.
   for (const manifest of ordered) {
     const response = await fetch(
@@ -128,12 +234,34 @@ if (execute) {
       `${manifest.name}: package must already exist with its trusted publisher configured`,
     );
     const metadata = await response.json();
+    if (
+      metadata.versions?.[version] &&
+      useBootstrappedScaffolder === 'true' &&
+      manifest.name === '@ansible/portal-scaffolder-module'
+    ) {
+      verifyScaffolderBootstrapHistory(metadata, manifest.name);
+      await verifyPublished(
+        report.packages.find(p => p.name === manifest.name),
+        Date.now() + verificationBudgetMs,
+      );
+      assert.equal(
+        metadata['dist-tags']?.next,
+        version,
+        'Bootstrap next tag mismatch',
+      );
+      bootstrapped.add(manifest.name);
+      console.log(
+        `Verified interactive bootstrap for ${manifest.name}@${version}; skipping upload (no npm OIDC provenance for this first publication)`,
+      );
+      continue;
+    }
     assert(
       !metadata.versions?.[version],
       `${manifest.name}@${version} already exists. Review any partial release before retrying.`,
     );
   }
   for (const manifest of ordered) {
+    if (bootstrapped.has(manifest.name)) continue;
     // Approval and registry preflight can cross an exception's expiry time.
     verifySecurityEvidence(directory, report, ref);
     const archive = verifyArchiveDigest(
@@ -156,5 +284,11 @@ if (execute) {
       ],
       { stdio: 'inherit' },
     );
+  }
+  // Verify the complete release against the exact approved archives.
+  // Upload time and bootstrap preflight must not consume this phase's budget.
+  const verificationDeadline = Date.now() + verificationBudgetMs;
+  for (const candidate of report.packages) {
+    await verifyPublished(candidate, verificationDeadline);
   }
 }

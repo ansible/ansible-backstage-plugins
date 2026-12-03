@@ -1,28 +1,72 @@
 import '@testing-library/jest-dom';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
-import { createFrontendPlugin } from '@backstage/frontend-plugin-api';
+import {
+  createFrontendPlugin,
+  PageBlueprint,
+  useApi,
+} from '@backstage/frontend-plugin-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
 import { rhAapAuthApiRef } from '@ansible/portal-extension-api';
+import { portalContributionsApiRef } from '@ansible/portal-extension-api/alpha';
 import {
   createPortalContributionProvider,
   createPortalScaffolderPlugin,
 } from '@ansible/portal-extension-host/alpha';
 import { getDefaultFormState, type RJSFSchema } from '@rjsf/utils';
 import validator from '@rjsf/validator-ajv8';
-import inventoryPrompt from '../../../../../../test-fixtures/scaffolder/required-inventory.json';
-import portalScaffolderPlugin from '../alpha';
+import aapModuleAutomation from '../alpha';
 
 // The backend generator test asserts that this shared schema is its actual output.
-// JSON imports widen schema type literals to strings.
 jest.setTimeout(20000);
 
+const inventoryPrompt = JSON.parse(
+  readFileSync(
+    resolve(
+      __dirname,
+      '../../../../../../test-fixtures/scaffolder/required-inventory.json',
+    ),
+    'utf8',
+  ),
+);
 const inventorySchema = inventoryPrompt.steps[0].schema as RJSFSchema;
 const inventory = { id: 42, name: 'Production inventory', organization: 7 };
 const portalHost = createFrontendPlugin({
   pluginId: 'portal',
   extensions: [createPortalContributionProvider()],
+});
+
+it('contributes the resource picker to the Portal wizard as well', async () => {
+  function FieldProbe() {
+    const { scaffolderFields } = useApi(portalContributionsApiRef);
+    return <p>{scaffolderFields?.map(field => field.fieldName).join(',')}</p>;
+  }
+
+  const probe = createFrontendPlugin({
+    pluginId: 'test-fields',
+    extensions: [
+      PageBlueprint.make({
+        params: {
+          path: '/field-probe',
+          loader: async () => <FieldProbe />,
+        },
+      }),
+    ],
+  });
+  await renderTestApp({
+    features: [
+      portalHost,
+      createPortalScaffolderPlugin(),
+      aapModuleAutomation,
+      probe,
+    ],
+    initialRouteEntries: ['/field-probe'],
+    apis: [mockApis.permission()],
+  });
+  expect(await screen.findByText('AAPResourcePicker')).toBeInTheDocument();
 });
 let scrollTo: jest.SpyInstance;
 beforeAll(() => {
@@ -36,11 +80,7 @@ async function renderWizard(defaultInventory: object = {}) {
   const scaffold = jest.fn(() => new Promise<never>(() => {}));
   const autocomplete = jest.fn().mockResolvedValue({ results: [inventory] });
   await renderTestApp({
-    features: [
-      portalHost,
-      createPortalScaffolderPlugin(),
-      portalScaffolderPlugin,
-    ],
+    features: [portalHost, createPortalScaffolderPlugin(), aapModuleAutomation],
     initialRouteEntries: ['/create/templates/default/inventory-launch'],
     apis: [
       mockApis.permission(),

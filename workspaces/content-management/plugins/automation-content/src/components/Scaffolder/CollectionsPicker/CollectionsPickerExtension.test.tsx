@@ -1,7 +1,18 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { CollectionsPickerExtension } from './CollectionsPickerExtension';
 import { CollectionItem } from './types';
-import { identityApiRef, useApi } from '@backstage/core-plugin-api';
+import {
+  errorApiRef,
+  identityApiRef,
+  useApi,
+} from '@backstage/core-plugin-api';
 import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
 import { rhAapAuthApiRef } from '@ansible/portal-extension-api';
 
@@ -41,6 +52,7 @@ function mockVersionOption(
 describe('CollectionsPickerExtension', () => {
   let mockScaffolderApi: { autocomplete: jest.Mock };
   let mockAapAuth: { getAccessToken: jest.Mock };
+  const mockErrorApi = { post: jest.fn() };
   let mockIdentityApi: { getCredentials: jest.Mock };
 
   beforeEach(() => {
@@ -66,6 +78,7 @@ describe('CollectionsPickerExtension', () => {
       if (ref === rhAapAuthApiRef) {
         return mockAapAuth;
       }
+      if (ref === errorApiRef) return mockErrorApi;
       if (ref === identityApiRef) {
         return mockIdentityApi;
       }
@@ -2878,7 +2891,673 @@ describe('CollectionsPickerExtension', () => {
     });
   });
 
+  describe('Lookup lifetimes', () => {
+    function deferredLookup() {
+      let resolve!: (value: {
+        results: Array<{ name: string; version?: string }>;
+      }) => void;
+      let reject!: (reason: Error) => void;
+      const promise = new Promise<{
+        results: Array<{ name: string; version?: string }>;
+      }>((resolvePromise, rejectPromise) => {
+        resolve = resolvePromise;
+        reject = rejectPromise;
+      });
+      return { promise, resolve, reject };
+    }
+
+    async function choose(label: string | RegExp, value: string) {
+      const input = screen.getByLabelText(label);
+      fireEvent.mouseDown(input);
+      fireEvent.change(input, { target: { value } });
+      fireEvent.click(await screen.findByRole('option', { name: value }));
+    }
+
+    const scenarios = (
+      ['sources/collection', 'versions/collection', 'versions/source'] as const
+    ).flatMap(scenario =>
+      (['success', 'failure'] as const).map(outcome => ({ scenario, outcome })),
+    );
+    it.each(scenarios)(
+      '$scenario ignores an obsolete $outcome after a new cached selection',
+      async ({ scenario, outcome }) => {
+        const pending = deferredLookup();
+        const sourceLookup = scenario === 'sources/collection';
+        const sourceChange = scenario === 'versions/source';
+        mockScaffolderApi.autocomplete
+          .mockResolvedValueOnce({
+            results: [
+              {
+                name: 'first.collection',
+                ...(!sourceLookup
+                  ? { sources: ['old-source', 'new-source'] }
+                  : {}),
+                ...(sourceChange
+                  ? { sourceVersions: { 'new-source': ['2.0.0'] } }
+                  : {}),
+              },
+              {
+                name: 'second.collection',
+                sources: ['new-source'],
+                versions: ['2.0.0'],
+              },
+            ],
+          })
+          .mockReturnValueOnce(pending.promise);
+        render(<CollectionsPickerExtension {...createMockProps()} />);
+        await choose('Collection', 'first.collection');
+        if (!sourceLookup) await choose(/^Source/, 'old-source');
+        await waitFor(() =>
+          expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(2),
+        );
+        if (!sourceChange) await choose('Collection', 'second.collection');
+        await choose(/^Source/, 'new-source');
+        await waitFor(() =>
+          expect(screen.queryByRole('progressbar')).not.toBeInTheDocument(),
+        );
+        await act(async () => {
+          if (outcome === 'success')
+            pending.resolve({
+              results: [{ name: 'stale-option', version: '0.0.1' }],
+            });
+          else pending.reject(new Error('Obsolete failure'));
+        });
+        expect(mockErrorApi.post).not.toHaveBeenCalled();
+        expect(screen.queryByText(/Unable to load/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+        expect(screen.getByLabelText('Collection')).toHaveValue(
+          sourceChange ? 'first.collection' : 'second.collection',
+        );
+        fireEvent.mouseDown(
+          screen.getByLabelText(sourceLookup ? /^Source/ : 'Version'),
+        );
+        expect(
+          await screen.findByRole('option', {
+            name: sourceLookup ? 'new-source' : '2.0.0',
+          }),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole('option', { name: 'stale-option' }),
+        ).not.toBeInTheDocument();
+        expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it.each(['sources', 'versions'] as const)(
+      'keeps the latest %s lookup loading, reports its own failure and retries',
+      async lookup => {
+        const oldRequest = deferredLookup();
+        const currentRequest = deferredLookup();
+        mockScaffolderApi.autocomplete
+          .mockResolvedValueOnce({
+            results: [
+              {
+                name: 'first.collection',
+                ...(lookup === 'versions'
+                  ? { sources: ['old-source', 'new-source'] }
+                  : {}),
+              },
+              { name: 'second.collection' },
+            ],
+          })
+          .mockReturnValueOnce(oldRequest.promise)
+          .mockReturnValueOnce(currentRequest.promise);
+        render(<CollectionsPickerExtension {...createMockProps()} />);
+        await choose('Collection', 'first.collection');
+        if (lookup === 'versions') await choose(/^Source/, 'old-source');
+        await waitFor(() =>
+          expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(2),
+        );
+        if (lookup === 'sources')
+          await choose('Collection', 'second.collection');
+        else await choose(/^Source/, 'new-source');
+        await waitFor(() =>
+          expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(3),
+        );
+        await act(async () => oldRequest.reject(new Error('Obsolete failure')));
+        expect(screen.getByRole('progressbar')).toBeInTheDocument();
+        expect(mockErrorApi.post).not.toHaveBeenCalled();
+        await act(async () =>
+          currentRequest.reject(new Error('Current failure')),
+        );
+        expect(
+          await screen.findByText(
+            new RegExp(`Unable to load collection ${lookup}`),
+          ),
+        ).toBeInTheDocument();
+        expect(mockErrorApi.post).toHaveBeenCalledTimes(1);
+        mockScaffolderApi.autocomplete.mockResolvedValueOnce({
+          results: [{ name: 'recovered-option' }],
+        });
+        fireEvent.click(
+          screen.getByRole('button', { name: `Retry ${lookup}` }),
+        );
+        await waitFor(() =>
+          expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(4),
+        );
+        await waitFor(() =>
+          expect(screen.queryByRole('progressbar')).not.toBeInTheDocument(),
+        );
+        expect(screen.queryByText(/Unable to load/)).not.toBeInTheDocument();
+        fireEvent.mouseDown(
+          screen.getByLabelText(lookup === 'sources' ? /^Source/ : 'Version'),
+        );
+        expect(
+          await screen.findByRole('option', { name: 'recovered-option' }),
+        ).toBeInTheDocument();
+        expect(mockErrorApi.post).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it.each(['sources', 'versions'] as const)(
+      'clears the %s error when adding a collection resets the form',
+      async lookup => {
+        mockScaffolderApi.autocomplete
+          .mockResolvedValueOnce({
+            results: [
+              {
+                name: 'first.collection',
+                ...(lookup === 'versions' ? { sources: ['Galaxy'] } : {}),
+              },
+            ],
+          })
+          .mockRejectedValueOnce(new Error('Lookup failed'))
+          .mockResolvedValue({ results: [] });
+        const props = createMockProps();
+        render(<CollectionsPickerExtension {...props} />);
+        await choose('Collection', 'first.collection');
+        if (lookup === 'versions') await choose(/^Source/, 'Galaxy');
+        expect(
+          await screen.findByText(
+            new RegExp(`Unable to load collection ${lookup}`),
+          ),
+        ).toBeInTheDocument();
+        if (lookup === 'sources') {
+          const source = screen.getByLabelText(/^Source/);
+          fireEvent.change(source, { target: { value: 'manual-source' } });
+          fireEvent.keyDown(source, { key: 'Enter' });
+        }
+        await waitFor(() =>
+          expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(
+            lookup === 'sources' ? 3 : 2,
+          ),
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Add collection' }));
+        expect(props.onChange).toHaveBeenLastCalledWith([
+          {
+            name: 'first.collection',
+            source: lookup === 'sources' ? 'manual-source' : 'Galaxy',
+          },
+        ]);
+        expect(screen.getByText('first.collection')).toBeInTheDocument();
+        expect(screen.getByLabelText('Collection')).toHaveValue('');
+        expect(screen.getByLabelText(/^Source/)).toBeDisabled();
+        expect(screen.getByLabelText('Version')).toBeDisabled();
+        expect(screen.queryByText(/Unable to load/)).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: /Retry/ }),
+        ).not.toBeInTheDocument();
+        expect(mockErrorApi.post).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('ignores a pending version failure after adding the collection', async () => {
+      const pending = deferredLookup();
+      mockScaffolderApi.autocomplete
+        .mockResolvedValueOnce({
+          results: [{ name: 'first.collection', sources: ['Galaxy'] }],
+        })
+        .mockReturnValueOnce(pending.promise);
+      const props = createMockProps();
+      render(<CollectionsPickerExtension {...props} />);
+      await choose('Collection', 'first.collection');
+      await choose(/^Source/, 'Galaxy');
+      await waitFor(() =>
+        expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(2),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Add collection' }));
+      await act(async () => pending.reject(new Error('Late failure')));
+      expect(props.onChange).toHaveBeenLastCalledWith([
+        { name: 'first.collection', source: 'Galaxy' },
+      ]);
+      expect(mockErrorApi.post).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole('button', { name: /Retry/ }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    });
+
+    it.each(['collections', 'sources', 'versions'] as const)(
+      'ignores a %s failure after unmount',
+      async lookup => {
+        const pending = deferredLookup();
+        if (lookup !== 'collections')
+          mockScaffolderApi.autocomplete.mockResolvedValueOnce({
+            results: [
+              {
+                name: 'first.collection',
+                ...(lookup === 'versions' ? { sources: ['Galaxy'] } : {}),
+              },
+            ],
+          });
+        mockScaffolderApi.autocomplete.mockReturnValueOnce(pending.promise);
+        const { unmount } = render(
+          <CollectionsPickerExtension {...createMockProps()} />,
+        );
+        if (lookup !== 'collections')
+          await choose('Collection', 'first.collection');
+        if (lookup === 'versions') await choose(/^Source/, 'Galaxy');
+        await waitFor(() =>
+          expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(
+            lookup === 'collections' ? 1 : 2,
+          ),
+        );
+        unmount();
+        await act(async () => pending.reject(new Error('Unmounted failure')));
+        expect(mockErrorApi.post).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps current collection options when a superseded lookup succeeds while mounted', async () => {
+      const pending = deferredLookup();
+      mockScaffolderApi.autocomplete
+        .mockReturnValueOnce(pending.promise)
+        .mockResolvedValueOnce({ results: [{ name: 'current.collection' }] });
+      const props = createMockProps();
+      const { rerender } = render(<CollectionsPickerExtension {...props} />);
+      await waitFor(() =>
+        expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(1),
+      );
+      // Replacing the API restarts the collection lookup without remounting.
+      mockAapAuth = {
+        getAccessToken: jest.fn().mockResolvedValue('refreshed-token'),
+      };
+      rerender(<CollectionsPickerExtension {...props} />);
+      fireEvent.mouseDown(screen.getByLabelText('Collection'));
+      expect(
+        await screen.findByRole('option', { name: 'current.collection' }),
+      ).toBeInTheDocument();
+      await act(async () =>
+        pending.resolve({ results: [{ name: 'obsolete.collection' }] }),
+      );
+      expect(
+        screen.getByRole('option', { name: 'current.collection' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('option', { name: 'obsolete.collection' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it.each(['collections', 'sources', 'versions'] as const)(
+      'keeps focus on the affected input through %s retry failure and recovery',
+      async lookup => {
+        const user = userEvent.setup();
+        const pending = deferredLookup();
+        if (lookup !== 'collections') {
+          mockScaffolderApi.autocomplete.mockResolvedValueOnce({
+            results: [
+              {
+                name: 'first.collection',
+                ...(lookup === 'versions' ? { sources: ['Galaxy'] } : {}),
+              },
+            ],
+          });
+        }
+        mockScaffolderApi.autocomplete
+          .mockRejectedValueOnce(new Error('Initial failure'))
+          .mockReturnValueOnce(pending.promise)
+          .mockResolvedValueOnce({ results: [{ name: 'recovered-option' }] });
+        render(<CollectionsPickerExtension {...createMockProps()} />);
+        if (lookup !== 'collections')
+          await choose('Collection', 'first.collection');
+        if (lookup === 'versions') await choose(/^Source/, 'Galaxy');
+        const fieldLabels = {
+          collections: 'Collection',
+          sources: /^Source/,
+          versions: 'Version',
+        };
+        const input = screen.getByLabelText(fieldLabels[lookup]);
+        const retry = await screen.findByRole('button', {
+          name: `Retry ${lookup}`,
+        });
+        retry.focus();
+        expect(retry).toHaveFocus();
+        await user.keyboard('{Enter}');
+        expect(input).toHaveFocus();
+        expect(
+          screen.queryByRole('button', { name: `Retry ${lookup}` }),
+        ).not.toBeInTheDocument();
+        await act(async () => pending.reject(new Error('Retry failure')));
+        expect(input).toHaveFocus();
+        const retryAgain = screen.getByRole('button', {
+          name: `Retry ${lookup}`,
+        });
+        retryAgain.focus();
+        await user.keyboard('{Enter}');
+        await waitFor(() =>
+          expect(screen.queryByRole('progressbar')).not.toBeInTheDocument(),
+        );
+        expect(input).toHaveFocus();
+        fireEvent.mouseDown(input);
+        expect(
+          await screen.findByRole('option', { name: 'recovered-option' }),
+        ).toBeInTheDocument();
+        expect(mockErrorApi.post).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('ignores a successful collections response after unmount', async () => {
+      const pending = deferredLookup();
+      mockScaffolderApi.autocomplete.mockReturnValueOnce(pending.promise);
+      const { unmount } = render(
+        <CollectionsPickerExtension {...createMockProps()} />,
+      );
+      await waitFor(() =>
+        expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(1),
+      );
+      unmount();
+      await act(async () => pending.resolve({ results: [] }));
+      expect(mockErrorApi.post).not.toHaveBeenCalled();
+    });
+
+    it('distinguishes repeated lookups for the same collection', async () => {
+      const oldRequest = deferredLookup();
+      const currentRequest = deferredLookup();
+      mockScaffolderApi.autocomplete
+        .mockResolvedValueOnce({
+          results: [
+            { name: 'first.collection' },
+            { name: 'second.collection', sources: ['Galaxy'] },
+          ],
+        })
+        .mockReturnValueOnce(oldRequest.promise)
+        .mockReturnValueOnce(currentRequest.promise);
+      render(<CollectionsPickerExtension {...createMockProps()} />);
+      await choose('Collection', 'first.collection');
+      await waitFor(() =>
+        expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(2),
+      );
+      await choose('Collection', 'second.collection');
+      await choose('Collection', 'first.collection');
+      await waitFor(() =>
+        expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(3),
+      );
+      await act(async () =>
+        oldRequest.resolve({ results: [{ name: 'obsolete-source' }] }),
+      );
+      expect(screen.getByRole('progressbar')).toBeInTheDocument();
+      await act(async () =>
+        currentRequest.resolve({ results: [{ name: 'current-source' }] }),
+      );
+      fireEvent.mouseDown(screen.getByLabelText(/^Source/));
+      expect(
+        await screen.findByRole('option', { name: 'current-source' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('option', { name: 'obsolete-source' }),
+      ).not.toBeInTheDocument();
+      expect(mockErrorApi.post).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Error Handling', () => {
+    it.each(['sources', 'versions'] as const)(
+      'reports unavailable autocomplete for %s and recovers without losing the collection',
+      async lookup => {
+        const autocomplete = mockScaffolderApi.autocomplete;
+        autocomplete.mockResolvedValueOnce({
+          results: [
+            {
+              name: 'community.general',
+              ...(lookup === 'versions' ? { sources: ['Galaxy'] } : {}),
+            },
+          ],
+        });
+        render(<CollectionsPickerExtension {...createMockProps()} />);
+        await waitFor(() => expect(autocomplete).toHaveBeenCalledTimes(1));
+        // Lose the optional API after the initial options have loaded.
+        mockScaffolderApi.autocomplete = undefined as any;
+        fireEvent.mouseDown(screen.getByLabelText('Collection'));
+        fireEvent.click(await screen.findByText('community.general'));
+        if (lookup === 'versions') {
+          fireEvent.mouseDown(screen.getByLabelText(/^Source/));
+          fireEvent.click(await screen.findByText('Galaxy'));
+        }
+        expect(
+          await screen.findByText(
+            new RegExp(`Unable to load collection ${lookup}`),
+          ),
+        ).toBeInTheDocument();
+        expect(mockErrorApi.post).toHaveBeenCalledTimes(1);
+        expect(autocomplete).toHaveBeenCalledTimes(1);
+        mockScaffolderApi.autocomplete = autocomplete;
+        autocomplete.mockResolvedValueOnce({
+          results:
+            lookup === 'sources'
+              ? [{ name: 'Galaxy' }]
+              : [{ name: '2.0.0', version: '2.0.0' }],
+        });
+        fireEvent.click(
+          screen.getByRole('button', { name: `Retry ${lookup}` }),
+        );
+        await waitFor(() => expect(autocomplete).toHaveBeenCalledTimes(2));
+        await waitFor(() =>
+          expect(
+            screen.queryByText(
+              new RegExp(`Unable to load collection ${lookup}`),
+            ),
+          ).not.toBeInTheDocument(),
+        );
+        expect(screen.getByLabelText('Collection')).toHaveValue(
+          'community.general',
+        );
+        fireEvent.mouseDown(
+          screen.getByLabelText(lookup === 'sources' ? /^Source/ : 'Version'),
+        );
+        expect(
+          await screen.findByRole('option', {
+            name: lookup === 'sources' ? 'Galaxy' : '2.0.0',
+          }),
+        ).toBeInTheDocument();
+        expect(mockErrorApi.post).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it.each(['sources', 'versions'] as const)(
+      'handles a %s response without results as an empty list without reporting a lookup failure',
+      async lookup => {
+        mockScaffolderApi.autocomplete
+          .mockResolvedValueOnce({
+            results: [
+              {
+                name: 'community.general',
+                ...(lookup === 'versions' ? { sources: ['Galaxy'] } : {}),
+              },
+            ],
+          })
+          .mockResolvedValueOnce({});
+        render(<CollectionsPickerExtension {...createMockProps()} />);
+        fireEvent.mouseDown(screen.getByLabelText('Collection'));
+        fireEvent.click(await screen.findByText('community.general'));
+        if (lookup === 'versions') {
+          fireEvent.mouseDown(screen.getByLabelText(/^Source/));
+          fireEvent.click(await screen.findByText('Galaxy'));
+        }
+        await waitFor(() =>
+          expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(2),
+        );
+        await waitFor(() =>
+          expect(screen.queryByRole('progressbar')).not.toBeInTheDocument(),
+        );
+        expect(screen.getByLabelText('Collection')).toHaveValue(
+          'community.general',
+        );
+        expect(mockErrorApi.post).not.toHaveBeenCalled();
+        expect(
+          screen.queryByRole('button', { name: `Retry ${lookup}` }),
+        ).not.toBeInTheDocument();
+        expect(screen.queryAllByRole('option')).toHaveLength(0);
+      },
+    );
+
+    it('renders version-only and label-only fallback options and submits the selected version', async () => {
+      mockScaffolderApi.autocomplete
+        .mockResolvedValueOnce({
+          results: [{ name: 'community.general', sources: ['Galaxy'] }],
+        })
+        .mockResolvedValueOnce({
+          results: [{ version: '3.0.0' }, { label: 'latest' }],
+        });
+      const props = createMockProps();
+      render(<CollectionsPickerExtension {...props} />);
+      fireEvent.mouseDown(screen.getByLabelText('Collection'));
+      fireEvent.click(await screen.findByText('community.general'));
+      fireEvent.mouseDown(screen.getByLabelText(/^Source/));
+      fireEvent.click(await screen.findByText('Galaxy'));
+      await waitFor(() =>
+        expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(2),
+      );
+      fireEvent.mouseDown(screen.getByLabelText('Version'));
+      expect(
+        await screen.findByRole('option', { name: 'latest' }),
+      ).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('option', { name: '3.0.0' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add collection' }));
+      expect(props.onChange).toHaveBeenCalledWith([
+        { name: 'community.general', source: 'Galaxy', version: '3.0.0' },
+      ]);
+      expect(mockErrorApi.post).not.toHaveBeenCalled();
+    });
+
+    it('reports collection failures and recovers to a genuinely empty result', async () => {
+      mockScaffolderApi.autocomplete.mockRejectedValueOnce(
+        new Error('private upstream response'),
+      );
+      const props = createMockProps({
+        formData: [{ name: 'existing.collection', source: 'Galaxy' }],
+      });
+      render(<CollectionsPickerExtension {...props} />);
+      expect(
+        await screen.findByText(/Unable to load collections/),
+      ).toBeInTheDocument();
+      expect(mockErrorApi.post).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringMatching(
+            /Check your sign-in and catalog access/,
+          ),
+        }),
+      );
+      expect(mockErrorApi.post.mock.calls[0][0].message).not.toContain(
+        'private upstream response',
+      );
+      mockScaffolderApi.autocomplete.mockResolvedValueOnce({ results: [] });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Retry collections' }),
+      );
+      await waitFor(() =>
+        expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(2),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/Unable to load collections/),
+        ).not.toBeInTheDocument(),
+      );
+      expect(screen.getByText('existing.collection')).toBeInTheDocument();
+      expect(props.onChange).not.toHaveBeenCalled();
+      expect(mockErrorApi.post).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['sources', 'versions'] as const)(
+      'reports %s failures and lets the user retry the same selection',
+      async lookup => {
+        mockScaffolderApi.autocomplete
+          .mockResolvedValueOnce({
+            results: [
+              {
+                name: 'community.general',
+                ...(lookup === 'versions' ? { sources: ['Galaxy'] } : {}),
+              },
+            ],
+          })
+          .mockRejectedValueOnce(new Error('Lookup failed'));
+        render(<CollectionsPickerExtension {...createMockProps()} />);
+        fireEvent.mouseDown(screen.getByLabelText('Collection'));
+        fireEvent.click(await screen.findByText('community.general'));
+        if (lookup === 'versions') {
+          fireEvent.mouseDown(screen.getByLabelText(/^Source/));
+          fireEvent.click(await screen.findByText('Galaxy'));
+        }
+        expect(
+          await screen.findByText(
+            new RegExp(`Unable to load collection ${lookup}`),
+          ),
+        ).toBeInTheDocument();
+        expect(mockErrorApi.post).toHaveBeenCalledTimes(1);
+        mockScaffolderApi.autocomplete.mockResolvedValueOnce({ results: [] });
+        fireEvent.click(
+          screen.getByRole('button', { name: `Retry ${lookup}` }),
+        );
+        await waitFor(() =>
+          expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(3),
+        );
+        await waitFor(() =>
+          expect(
+            screen.queryByText(
+              new RegExp(`Unable to load collection ${lookup}`),
+            ),
+          ).not.toBeInTheDocument(),
+        );
+        expect(mockScaffolderApi.autocomplete).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            provider: 'portal-catalog',
+            resource: `collection_${lookup}`,
+            context: expect.objectContaining({
+              collection: 'community.general',
+              backstageIdentityToken: 'backstage-user-token',
+            }),
+          }),
+        );
+      },
+    );
+
+    it('surfaces a missing user identity without attempting catalog autocomplete', async () => {
+      mockIdentityApi.getCredentials.mockResolvedValueOnce({});
+      render(<CollectionsPickerExtension {...createMockProps()} />);
+      expect(
+        await screen.findByText(/Unable to load collections/),
+      ).toBeInTheDocument();
+      expect(mockErrorApi.post).toHaveBeenCalledTimes(1);
+      expect(mockScaffolderApi.autocomplete).not.toHaveBeenCalled();
+    });
+
+    it('surfaces AAP credential failures without attempting autocomplete', async () => {
+      mockAapAuth.getAccessToken.mockRejectedValueOnce(
+        new Error('Reauthenticate'),
+      );
+      render(<CollectionsPickerExtension {...createMockProps()} />);
+      expect(
+        await screen.findByText(/Unable to load collections/),
+      ).toBeInTheDocument();
+      expect(mockErrorApi.post).toHaveBeenCalledTimes(1);
+      expect(mockScaffolderApi.autocomplete).not.toHaveBeenCalled();
+    });
+
+    it('treats successful empty results as empty data without reporting an error', async () => {
+      mockScaffolderApi.autocomplete.mockResolvedValueOnce({ results: [] });
+      render(<CollectionsPickerExtension {...createMockProps()} />);
+      await waitFor(() =>
+        expect(mockScaffolderApi.autocomplete).toHaveBeenCalled(),
+      );
+      fireEvent.mouseDown(screen.getByLabelText('Collection'));
+      expect(
+        await screen.findByText('No collections found'),
+      ).toBeInTheDocument();
+      expect(mockErrorApi.post).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole('button', { name: 'Retry collections' }),
+      ).not.toBeInTheDocument();
+    });
+
     it('handles error when autocomplete API fails for collections', async () => {
       mockAapAuth.getAccessToken.mockResolvedValue('test-token');
       mockScaffolderApi.autocomplete.mockRejectedValueOnce(
@@ -2966,14 +3645,15 @@ describe('CollectionsPickerExtension', () => {
       expect(sourceInput).toBeDisabled();
     });
 
-    it('skips API call when autocomplete is undefined', async () => {
+    it('reports unsupported autocomplete instead of silently showing empty options', async () => {
       mockScaffolderApi.autocomplete = undefined as any;
 
       render(<CollectionsPickerExtension {...createMockProps()} />);
 
-      await waitFor(() => {
-        expect(screen.getByLabelText('Collection')).toBeInTheDocument();
-      });
+      expect(
+        await screen.findByText(/Unable to load collections/),
+      ).toBeInTheDocument();
+      expect(mockErrorApi.post).toHaveBeenCalledTimes(1);
     });
   });
 

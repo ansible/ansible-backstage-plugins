@@ -12,6 +12,11 @@ on:
         required: false
         type: boolean
         default: false
+      use_bootstrapped_scaffolder:
+        description: 'Accept first-published portal-scaffolder-module@0.1.0-alpha.2 only when its archive matches the approved release'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -52,11 +57,27 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4
+        id: node
         with:
           node-version: '22.22.3'
       - name: Require reviewed release metadata
         run: node scripts/sdk-package-validation/release.mjs
       - uses: backstage/actions/yarn-install@b3c1841fd69e1658ac631afafd0fb140a2309024 # v0.6.17
+        with:
+          cache-prefix: sdk-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}
+      - name: Verify native SQLite runtime
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const Database = require('better-sqlite3');
+          const db = new Database(':memory:');
+          try {
+            assert.equal(db.prepare('SELECT 1 AS value').get().value, 1);
+          } finally {
+            db.close();
+          }
+          console.log(`SQLite verified on Node ${process.version}, ${process.platform}/${process.arch}, ABI ${process.versions.modules}`);
+          NODE
       - name: Test release and archive guards
         run: node --test scripts/sdk-package-validation/*.test.mjs
       - name: Run repository tests
@@ -105,7 +126,8 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Allow both 10-minute verification phases plus setup, signing and uploads.
+    timeout-minutes: 45
     environment: npm-preview
     permissions:
       contents: read
@@ -113,6 +135,7 @@ jobs:
       attestations: write
     env:
       SDK_RELEASE_VERSION: ${{ inputs.version }}
+      SDK_USE_BOOTSTRAPPED_SCAFFOLDER: ${{ inputs.use_bootstrapped_scaffolder }}
     steps:
       - name: Isolate publication configuration
         run: |
