@@ -1,4 +1,5 @@
 import { createRouteRef, createSubRouteRef } from '@backstage/core-plugin-api';
+import { createExternalRouteRef } from '@backstage/frontend-plugin-api';
 import { portalScaffolderRoutePaths } from '@ansible/portal-scaffolder-common';
 
 export const rootRouteRef = createRouteRef({
@@ -17,6 +18,11 @@ export const selectedTemplateRouteRef = createSubRouteRef({
   id: 'self-service/selected-template',
   parent: rootRouteRef,
   path: portalScaffolderRoutePaths.selectedTemplate,
+});
+
+export const nativeScaffolderTemplateRouteRef = createExternalRouteRef({
+  params: ['namespace', 'templateName'],
+  defaultTarget: 'scaffolder.selectedTemplate',
 });
 
 /** Host scaffolder catalog filtered to execution environment templates. */

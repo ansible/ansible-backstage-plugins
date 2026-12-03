@@ -7,7 +7,10 @@ export {
   FieldValidationProvider,
   useFieldValidation,
 } from './hooks/FieldValidationContext';
-export { ScmSelectorExtension } from './components/ScmSelector/ScmSelectorExtension';
+export {
+  ScmSelectorAuthProvider,
+  ScmSelectorExtension,
+} from './components/ScmSelector/ScmSelectorExtension';
 export type {
   ScmSelectorData,
   ScmSelectorOptions,

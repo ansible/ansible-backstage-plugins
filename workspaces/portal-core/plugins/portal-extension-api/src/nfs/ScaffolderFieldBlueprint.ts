@@ -309,16 +309,21 @@ export function createPortalScaffolderFieldBlueprints<TValue, TUiOptions>(
   name: string,
   params: Omit<ScaffolderFieldDescriptor, 'loader'> & {
     loader: () => Promise<FieldExtensionOptions<TValue, TUiOptions>>;
+    nativeLoader?: () => Promise<FieldExtensionOptions<TValue, TUiOptions>>;
   },
 ): readonly [ExtensionDefinition, ExtensionDefinition] {
-  const descriptor = defineScaffolderField(params);
+  const { nativeLoader, ...descriptorParams } = params;
+  const descriptor = defineScaffolderField(descriptorParams);
 
   return [
     ScaffolderFieldBlueprint.make({ name, params: descriptor }),
     FormFieldBlueprint.make({
       name,
       params: {
-        field: createNativeScaffolderFieldLoader(params, params.loader),
+        field: createNativeScaffolderFieldLoader(
+          descriptorParams,
+          nativeLoader ?? descriptorParams.loader,
+        ),
       },
     }),
   ] as const;

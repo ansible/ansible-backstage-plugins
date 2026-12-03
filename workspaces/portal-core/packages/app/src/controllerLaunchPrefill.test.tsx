@@ -1,0 +1,205 @@
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { BrowserRouter, useNavigate } from 'react-router-dom';
+import {
+  createFrontendModule,
+  createFrontendPlugin,
+  PageBlueprint,
+} from '@backstage/frontend-plugin-api';
+import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
+import { RouterBlueprint } from '@backstage/plugin-app-react';
+import { catalogApiRef } from '@backstage/plugin-catalog-react';
+import scaffolder from '@backstage/plugin-scaffolder/alpha';
+import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
+import aapModuleAutomation from '@ansible/plugin-aap-module-automation/alpha';
+import { automationContentApiRef } from '@ansible/plugin-automation-content';
+import automationContent from '@ansible/plugin-automation-content/alpha';
+import { rhAapAuthApiRef } from '@ansible/portal-extension-api';
+import { createPortalContributionProvider } from '@ansible/portal-extension-host/alpha';
+import portalScaffolder from '@ansible/portal-scaffolder/alpha';
+import portalScaffolderModule from '@ansible/portal-scaffolder-module';
+
+const template = 'use-execution-environment-in-controller';
+const registry = 'registry.example.com';
+const repository = 'team/network-ee';
+const image = `${registry}/${repository}:stable`;
+const wizardPath = `/create/templates/team-a/${template}`;
+const userToken = 'controller-user-token';
+
+function ControllerLaunch() {
+  const navigate = useNavigate();
+  return (
+    <button
+      onClick={() =>
+        navigate(`/self-service${wizardPath}`, {
+          state: {
+            initialFormData: { name: 'network-ee', image, token: 'discard-me' },
+            controllerRepository: { registry, repository },
+          },
+        })
+      }
+    >
+      Launch Controller template
+    </button>
+  );
+}
+
+const portal = createFrontendPlugin({
+  pluginId: 'portal',
+  extensions: [
+    createPortalContributionProvider(),
+    PageBlueprint.make({
+      params: {
+        path: '/launch-controller',
+        loader: async () => <ControllerLaunch />,
+      },
+    }),
+  ],
+});
+
+// Scaffolder reads prefill from window.location.search, so exercise a browser
+// history transition rather than renderTestApp's default memory router.
+const browserRouter = createFrontendModule({
+  pluginId: 'app',
+  extensions: [
+    RouterBlueprint.make({
+      params: {
+        component: ({ children }) => <BrowserRouter>{children}</BrowserRouter>,
+      },
+    }),
+  ],
+});
+
+const originalPath = window.location.href;
+const originalState = window.history.state;
+
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(originalState, '', originalPath);
+});
+
+async function launchControllerTemplate(nativeTemplatesEnabled: boolean) {
+  window.history.replaceState(null, '', '/launch-controller');
+  const scaffold = jest
+    .fn()
+    .mockResolvedValue({ taskId: 'controller-ee-task' });
+  const getEERepository = jest.fn().mockResolvedValue({
+    tags: [
+      {
+        tag: 'stable',
+        taggedPullReference: image,
+        digest: 'sha256:stable-image',
+      },
+    ],
+    digests: [],
+  });
+
+  await renderTestApp({
+    config: {
+      app: {
+        baseUrl: 'http://localhost:3000',
+        extensions: [
+          { 'sub-page:scaffolder/templates': nativeTemplatesEnabled },
+        ],
+      },
+      backend: { baseUrl: 'http://localhost:7007' },
+    },
+    features: [
+      browserRouter,
+      portal,
+      scaffolder,
+      portalScaffolderModule,
+      portalScaffolder,
+      automationContent,
+      aapModuleAutomation,
+    ],
+    apis: [
+      mockApis.permission(),
+      [rhAapAuthApiRef, { getAccessToken: async () => userToken }],
+      [catalogApiRef, { getEntityByRef: async () => undefined }],
+      [automationContentApiRef, { getEERepository }],
+      [
+        scaffolderApiRef,
+        {
+          getTemplateParameterSchema: async () => ({
+            title: 'Use an execution environment in Controller',
+            formDecorators: [{ id: 'ansible.aap-user-token' }],
+            steps: [
+              {
+                title: 'Execution environment',
+                schema: {
+                  type: 'object',
+                  required: ['name', 'image'],
+                  properties: {
+                    name: {
+                      type: 'string',
+                      title: 'Execution environment name',
+                    },
+                    image: {
+                      type: 'string',
+                      'ui:field': 'EEImageVersionPicker',
+                    },
+                  },
+                },
+              },
+            ],
+          }),
+          getTask: jest.fn(() => new Promise<never>(() => {})),
+          scaffold,
+        },
+      ],
+    ],
+  });
+
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Launch Controller template' }),
+  );
+  return { getEERepository, scaffold };
+}
+
+it('opens the native Controller wizard with the EE name, image and repository context', async () => {
+  const { getEERepository, scaffold } = await launchControllerTemplate(true);
+
+  await waitFor(() => expect(window.location.pathname).toBe(wizardPath), {
+    timeout: 10000,
+  });
+  expect(new URLSearchParams(window.location.search).get('formData')).toBe(
+    JSON.stringify({ name: 'network-ee', image }),
+  );
+  expect(
+    await screen.findByRole('textbox', {
+      name: /execution environment name/i,
+    }),
+  ).toHaveValue('network-ee');
+  expect(await screen.findByText(image)).toBeInTheDocument();
+  await waitFor(() =>
+    expect(getEERepository).toHaveBeenCalledWith(registry, repository),
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Create' }));
+  await waitFor(() =>
+    expect(scaffold).toHaveBeenCalledWith({
+      templateRef: `template:team-a/${template}`,
+      values: { name: 'network-ee', image },
+      secrets: { aapToken: userToken },
+    }),
+  );
+  await waitFor(() =>
+    expect(window.location.pathname).toBe('/create/tasks/controller-ee-task'),
+  );
+  expect(window.location.search).toBe('');
+  expect(JSON.stringify(window.sessionStorage)).not.toContain(userToken);
+}, 20000);
+
+it('opens the legacy Controller wizard when the native Templates tab is disabled', async () => {
+  await launchControllerTemplate(false);
+
+  expect(
+    await screen.findByRole(
+      'textbox',
+      { name: /execution environment name/i },
+      { timeout: 10000 },
+    ),
+  ).toHaveValue('network-ee');
+  expect(window.location.pathname).toBe(`/self-service${wizardPath}`);
+}, 20000);
