@@ -17,7 +17,10 @@ import { rhAapAuthApiRef } from '@ansible/portal-extension-api';
 import { NativeScaffolderFields } from '@ansible/portal-extension-host/alpha';
 import type { ScaffolderFieldDescriptor } from '@ansible/portal-extension-api/alpha';
 import { CONTENT_TYPES } from '@ansible/portal-extension-api';
-import { scaffolderFieldLoaders } from '../../alpha';
+import {
+  getEEAuthoringField,
+  type EEAuthoringFieldName,
+} from '@ansible/portal-scaffolder-react';
 import { StepForm } from './StepForm';
 
 // Keep host widgets out of this test; exercise the real field loader, StepForm and RJSF.
@@ -173,11 +176,11 @@ function makeFieldSchema(
 }
 
 async function getNativeValidationErrors(
-  fieldName: keyof typeof scaffolderFieldLoaders,
+  fieldName: EEAuthoringFieldName,
   schema: Record<string, any>,
   formData: Record<string, any>,
 ) {
-  const field = await scaffolderFieldLoaders[fieldName]();
+  const field = getEEAuthoringField(fieldName);
   if (!field.validation) {
     throw new Error(`${String(fieldName)} is missing its native validator`);
   }
@@ -194,12 +197,12 @@ async function getNativeValidationErrors(
 }
 
 async function renderNativePickerWizard(
-  fieldName: keyof typeof scaffolderFieldLoaders,
+  fieldName: EEAuthoringFieldName,
   schema: Record<string, any>,
   value: unknown,
 ) {
   const submit = jest.fn().mockResolvedValue(undefined);
-  const field = await scaffolderFieldLoaders[fieldName]();
+  const field = getEEAuthoringField(fieldName);
   jest.spyOn(global, 'fetch').mockImplementation(async input => {
     const url = String(input);
     if (url.endsWith('/user')) {
@@ -250,8 +253,7 @@ async function renderNativePickerWizard(
 
 async function renderStockNativeFilenameWizard(value: string) {
   const submit = jest.fn().mockResolvedValue(undefined);
-  const fieldName = 'EEFileNamePicker' as const;
-  const field = await scaffolderFieldLoaders[fieldName]();
+  const field = getEEAuthoringField('EEFileNamePicker');
 
   await renderInTestApp(
     <TestApiProvider

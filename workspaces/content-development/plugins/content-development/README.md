@@ -51,6 +51,83 @@ Open a Git-backed saved definition. The Actions menu includes Build for an
 authorized user. Without the contributor or its page, browsing remains
 available and the host hides the Build action.
 
+### EE authoring fields
+
+This plugin registers the EE authoring pickers on Backstage's native Scaffolder
+and the Portal contributions provider. Install it in hosts that run EE
+definition templates. Template `ui:field` names stay the same.
+
+On hosts using the Portal Scaffolder module, enabling the new Content
+Development fields alongside the old Portal Scaffolder fields causes `/create`
+to fail. The module validates the full field registry, so the conflict also
+affects templates that use none of the moved fields.
+
+#### Upgrade both artifacts together
+
+1. Save the deployed versions of both frontend artifacts and a copy of the
+   current host configuration for rollback.
+2. Deploy matching `@ansible/plugin-content-development` and
+   `@ansible/portal-scaffolder` artifacts from the same release or source
+   revision in one rollout. For existing overrides of the eight moved fields,
+   change the plugin ID in the extension IDs from `portal-scaffolder` to
+   `content-development` and keep the field names and override values.
+3. Verify `/create` using the checks below.
+
+#### Upgrade the artifacts separately
+
+Before the first rollout, record the deployed versions, retain access to the
+previous frontend artifacts, and save a copy of the current host configuration
+for rollback.
+
+If the older `@ansible/portal-scaffolder` artifact must stay installed, apply
+the following overrides in the same rollout that enables the new
+`@ansible/plugin-content-development` artifact. In `app-config.yaml`, merge
+these entries into the existing `app.extensions` list and replace any entries
+for the same IDs. In that rollout, carry any existing overrides for the moved
+fields from the saved configuration to the corresponding `content-development`
+IDs. Keep the field names and override values, including explicit `false`
+values.
+
+```yaml
+app:
+  extensions:
+    - scaffolder-form-field:portal-scaffolder/AdditionalBuildStepsPicker: false
+    - scaffolder-field:portal-scaffolder/AdditionalBuildStepsPicker: false
+    - scaffolder-form-field:portal-scaffolder/BaseImagePicker: false
+    - scaffolder-field:portal-scaffolder/BaseImagePicker: false
+    - scaffolder-form-field:portal-scaffolder/EEFileNamePicker: false
+    - scaffolder-field:portal-scaffolder/EEFileNamePicker: false
+    - scaffolder-form-field:portal-scaffolder/EETagsPicker: false
+    - scaffolder-field:portal-scaffolder/EETagsPicker: false
+    - scaffolder-form-field:portal-scaffolder/FileUploadPicker: false
+    - scaffolder-field:portal-scaffolder/FileUploadPicker: false
+    - scaffolder-form-field:portal-scaffolder/MCPServersPicker: false
+    - scaffolder-field:portal-scaffolder/MCPServersPicker: false
+    - scaffolder-form-field:portal-scaffolder/PackagesPicker: false
+    - scaffolder-field:portal-scaffolder/PackagesPicker: false
+    - scaffolder-form-field:portal-scaffolder/ScmSelector: false
+    - scaffolder-field:portal-scaffolder/ScmSelector: false
+```
+
+Verify `/create` with the temporary overrides in place. When you deploy the
+matching Portal Scaffolder artifact, remove the temporary `portal-scaffolder`
+entries and keep the migrated `content-development` overrides. Verify `/create`
+again after the rollout.
+
+#### Roll back both artifacts together
+
+Restore the previous artifact pair and the saved host configuration in one
+rollout. Restoring the configuration removes any temporary disable entries
+and restores overrides for the old `portal-scaffolder` IDs. If Content
+Development was absent before the upgrade, remove its new artifact as part
+of the rollback. Verify `/create` again after the host reloads.
+
+#### Verify Scaffolder after each rollout
+
+- Open `/create` and start a generic template. Confirm that its form loads.
+- Start an EE definition template that uses enabled pickers. Confirm that the
+  pickers render and that you can advance to the review step.
+
 ## Exporting for a dynamic host
 
 From the repository root, run:

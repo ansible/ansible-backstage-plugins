@@ -9,8 +9,13 @@ import {
   EntityActionBlueprint,
   CatalogItemActionBlueprint,
   EntityWorkflowBlueprint,
+  createPortalScaffolderFieldBlueprints,
 } from '@ansible/portal-extension-api/alpha';
-import { contentDevelopmentManifest as manifest } from './manifest';
+import {
+  contentDevelopmentManifest as manifest,
+  eeAuthoringCapabilityId,
+  eeAuthoringFieldEntries,
+} from './manifest';
 import { eeBuildRouteRef } from './routes';
 import { EEBuildApis } from './ee-build/api';
 import { isEntityBuildable } from './ee-build/helpers';
@@ -29,6 +34,21 @@ export default createFrontendPlugin({
   pluginId: 'content-development',
   routes: { eeBuild: eeBuildRouteRef },
   extensions: [
+    ...eeAuthoringFieldEntries.flatMap(({ fieldName, id }) =>
+      createPortalScaffolderFieldBlueprints(fieldName, {
+        manifest,
+        capabilityId: eeAuthoringCapabilityId,
+        entryPointId: id,
+        attachment: 'scaffolder.fields',
+        fieldName,
+        loader: async () => {
+          const { getEEAuthoringField } = await import(
+            '@ansible/portal-scaffolder-react'
+          );
+          return getEEAuthoringField(fieldName);
+        },
+      }),
+    ),
     AppRootElementBlueprint.make({
       name: 'build-feedback',
       params: { element: <BuildFeedback /> },

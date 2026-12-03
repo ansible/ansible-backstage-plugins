@@ -1,8 +1,6 @@
-import {
-  isValidEntityName,
-  isValidTag,
-  type ScmSelectorData,
-} from '@ansible/portal-scaffolder-react';
+import { isValidEntityName } from '../components/EEFileNamePicker/EEFileNamePickerExtension';
+import { isValidTag } from '../components/EETagsPicker/EETagsPickerExtension';
+import type { ScmSelectorData } from '../components/ScmSelector/ScmSelectorExtension';
 
 export function validateEEFileName(value: unknown): string[] {
   if (typeof value !== 'string' || value === '') return [];
