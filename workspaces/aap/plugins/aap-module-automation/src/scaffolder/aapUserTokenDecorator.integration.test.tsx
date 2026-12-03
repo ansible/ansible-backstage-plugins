@@ -11,7 +11,7 @@ import {
   createPortalContributionProvider,
   createPortalScaffolderPlugin,
 } from '@ansible/portal-extension-host/alpha';
-import portalScaffolderPlugin from '../alpha';
+import aapModuleAutomation from '../alpha';
 
 const portalHost = createFrontendPlugin({
   pluginId: 'portal',
@@ -54,11 +54,7 @@ async function submitTemplate(
     formDecorators,
   });
   await renderTestApp({
-    features: [
-      portalHost,
-      createPortalScaffolderPlugin(),
-      portalScaffolderPlugin,
-    ],
+    features: [portalHost, createPortalScaffolderPlugin(), aapModuleAutomation],
     initialRouteEntries: [`/create/templates/default/${templateName}`],
     apis: [
       mockApis.permission(),
