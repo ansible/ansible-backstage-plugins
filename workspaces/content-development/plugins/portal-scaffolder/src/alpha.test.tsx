@@ -172,7 +172,7 @@ it('provides a native sidebar icon for the self-service templates section', asyn
   ).toBeNull();
 });
 
-it('loads contributed custom picker fields through Backstage formFieldsApiRef', async () => {
+it('keeps the native Scaffolder fields unchanged when Portal Scaffolder is installed', async () => {
   async function loadFieldNames(features: FrontendFeature[]) {
     cleanup();
     await renderTestApp({
@@ -197,21 +197,7 @@ it('loads contributed custom picker fields through Backstage formFieldsApiRef', 
     nativeFormFieldsProbePlugin,
   ]);
 
-  const contributedNames = contributedFieldNames.filter(
-    name => !baseFieldNames.includes(name),
-  );
-  expect(contributedNames).toEqual(
-    [
-      'BaseImagePicker',
-      'FileUploadPicker',
-      'PackagesPicker',
-      'MCPServersPicker',
-      'AdditionalBuildStepsPicker',
-      'EEFileNamePicker',
-      'EETagsPicker',
-      'ScmSelector',
-    ].sort(),
-  );
+  expect(contributedFieldNames).toEqual(baseFieldNames);
 });
 
 it('blocks native submission when an optional field with no default fails to load', async () => {

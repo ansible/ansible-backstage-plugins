@@ -1,5 +1,4 @@
 import type { PluginManifest } from '@ansible/portal-extension-api';
-import { CONTENT_TYPES } from '@ansible/portal-extension-api';
 
 /**
  * The host contract version self-service was built against.
@@ -8,34 +7,6 @@ import { CONTENT_TYPES } from '@ansible/portal-extension-api';
  * Pre-1.0.0: both major and minor must match. Post-1.0.0: major only.
  */
 export const SELF_SERVICE_API_VERSION = '0.1.0';
-
-/** Stable SDK entry points for custom fields supplied by portal-scaffolder. */
-const scaffolderFieldDefinitions = [
-  ['BaseImagePicker', 'base-image-picker', 'Base image picker'],
-  ['FileUploadPicker', 'file-upload-picker', 'File upload picker'],
-  ['PackagesPicker', 'packages-picker', 'Packages picker'],
-  ['MCPServersPicker', 'mcp-servers-picker', 'MCP servers picker'],
-  ['ScmSelector', 'scm-selector', 'Source control selector'],
-  [
-    'AdditionalBuildStepsPicker',
-    'additional-build-steps-picker',
-    'Additional build steps picker',
-  ],
-  [
-    'EEFileNamePicker',
-    'ee-file-name-picker',
-    'Execution environment file name picker',
-  ],
-  ['EETagsPicker', 'ee-tags-picker', 'Execution environment tags picker'],
-] as const;
-
-export const scaffolderFieldEntries = scaffolderFieldDefinitions.map(
-  ([fieldName, id, label]) => ({
-    fieldName,
-    id: `portal-scaffolder.${id}`,
-    label,
-  }),
-);
 
 /**
  * Portal-scaffolder plugin manifest — declares every capability, entitlement,
@@ -50,38 +21,14 @@ export const scaffolderFieldEntries = scaffolderFieldDefinitions.map(
  * plugins depend on it.
  *
  * Collection catalog pages and the CollectionsPicker field are owned by
- * automation-content. ScmSelector stays with portal-scaffolder because it
- * selects and validates destinations for generated content.
+ * automation-content, and Content Development owns the EE authoring fields.
  */
 export const selfServiceManifest: PluginManifest = {
   id: 'portal-scaffolder',
   version: '1.0.0',
   apiVersion: SELF_SERVICE_API_VERSION,
 
-  capabilities: [
-    // ── Native Scaffolder fields ───────────────────────────────────────────
-    {
-      id: 'portal-scaffolder.scaffolder-fields',
-      ownerPlugin: 'portal-scaffolder',
-      displayName: 'Scaffolder Fields',
-      description: 'Custom form fields contributed for software templates.',
-      appliesToContentTypes: '*',
-      entryPoints: scaffolderFieldEntries.map(({ id, label }) => ({
-        id,
-        kind: 'scaffolder-field' as const,
-        surface: 'experience-slot' as const,
-        appliesToContentTypes: [
-          CONTENT_TYPES.COLLECTION,
-          CONTENT_TYPES.EXECUTION_ENVIRONMENT_DEFINITION,
-          CONTENT_TYPES.EXECUTION_ENVIRONMENT_IMAGE,
-          CONTENT_TYPES.PLAYBOOK_REPOSITORY,
-        ],
-        label,
-        launches: { type: 'slot' as const, targetSlot: 'scaffolder.fields' },
-      })),
-      minimumHostApiVersion: '0.1.0',
-    },
-  ],
+  capabilities: [],
 
   // portal-scaffolder does not declare entitlements. Access is controlled via
   // the existing permissions declared by their owning common/SDK packages.

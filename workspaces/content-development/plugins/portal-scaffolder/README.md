@@ -11,9 +11,10 @@ redirects the legacy `/self-service/ee/catalog` list and
 `/self-service/catalog/:name` detail URLs there.
 Enable the automation-content frontend contributor to expose the new page, and
 keep portal-scaffolder loaded during the transition if existing links still use
-those legacy paths. EE creation fields remain in portal-scaffolder during their migration. Saved-definition
-build UI belongs to `@ansible/plugin-content-development` and is launched through
-the generic SDK entity-workflow contract.
+those legacy paths. Install `@ansible/plugin-content-development/alpha` for the
+native EE authoring fields. Saved-definition build UI belongs to
+`@ansible/plugin-content-development` and is launched through the generic SDK
+entity-workflow contract.
 
 For native AAP templates, install `@ansible/plugin-aap-module-automation/alpha`
 for the resource picker and token decorator. Legacy hosts import

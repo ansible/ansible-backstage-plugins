@@ -10,11 +10,11 @@ jest.mock('@backstage/plugin-scaffolder-react', () => ({
 
 import { scaffolderPlugin } from '@backstage/plugin-scaffolder';
 import { createScaffolderFieldExtension } from '@backstage/plugin-scaffolder-react';
-import { BaseImagePickerExtension } from './BaseImagePickerExtension';
+import { BaseImagePickerExtension } from '@ansible/portal-scaffolder-react';
 import { createElement } from 'react';
 import { BaseImagePickerFieldExtension } from './extensions';
 
-jest.mock('./BaseImagePickerExtension', () => ({
+jest.mock('@ansible/portal-scaffolder-react', () => ({
   BaseImagePickerExtension: () =>
     createElement('div', null, 'BaseImagePickerExtension'),
 }));

@@ -17,3 +17,8 @@ export type { BuildStep } from './components/AdditionalBuildStepsPicker/types';
 export { PackagesPickerExtension } from './components/PackagesPicker/PackagesPickerExtension';
 export { parseMarkdownLinks } from './utils/parseMarkdownLinks';
 export { MCPServersPickerExtension } from './components/MCPServersPicker/MCPServersPickerExtension';
+export { BaseImagePickerExtension } from './components/BaseImagePicker/BaseImagePickerExtension';
+export {
+  getEEAuthoringField,
+  type EEAuthoringFieldName,
+} from './fields/eeAuthoringFields';
