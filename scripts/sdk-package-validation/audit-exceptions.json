@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "consumerLockSha256": "87e4441515bb13a6f6aeb8332604e4b06520687a3866f1c2e0dd75233e47e942",
+  "consumerLockSha256": "29b73d0fcfa631ecf19e7e681b190f3ce2808ac8fd2a6408b509412dc3d3b1ac",
   "exceptions": [
     {
       "advisory": "GHSA-7mx3-vvmw-hjmv",
