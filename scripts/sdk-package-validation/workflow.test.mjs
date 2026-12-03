@@ -8,6 +8,95 @@ const workflow = readFileSync(
   'utf8',
 );
 
+for (const name of ['sdk-package-publish', 'sdk-package-validation-run']) {
+  const source = readFileSync(
+    new URL(`../../.github/workflows/${name}.yml`, import.meta.url),
+    'utf8',
+  );
+
+  test(`${name} isolates native caches by installed Node version and platform`, () => {
+    const setup = source.match(
+      /- uses: actions\/setup-node@[^\n]+\n([\s\S]*?)(?=\n      -)/,
+    )?.[1];
+    assert(setup, 'Missing Node setup before dependency installation');
+    assert.match(setup, /id: node\n/);
+    const install = source.match(
+      /- uses: backstage\/actions\/yarn-install@[^\n]+\n([\s\S]*?)(?=\n      -)/,
+    )?.[1];
+    assert(install, 'Missing SDK dependency installation');
+    const prefix = install.match(/cache-prefix: (.+)/)?.[1];
+    assert(prefix, 'Native dependency caches require a non-empty prefix');
+    assert.match(prefix, /^sdk-native-v1-/);
+    const render = (os, arch, version) => {
+      const context = {
+        'runner.os': os,
+        'runner.arch': arch,
+        'steps.node.outputs.node-version': version,
+      };
+      return prefix.replace(/\$\{\{ ([^}]+) \}\}/g, (_, key) => {
+        assert(Object.hasOwn(context, key), `Unexpected cache input: ${key}`);
+        return context[key];
+      });
+    };
+    const baseline = render('Linux', 'X64', 'v22.22.3');
+    assert.equal(baseline, 'sdk-native-v1-Linux-X64-v22.22.3');
+    for (const environment of [
+      ['Linux', 'X64', 'v24.22.3'],
+      ['Linux', 'X64', 'v22.22.4'],
+      ['Linux', 'ARM64', 'v22.22.3'],
+      ['macOS', 'X64', 'v22.22.3'],
+    ]) {
+      assert.notEqual(render(...environment), baseline);
+    }
+    assert(source.indexOf('id: node') < source.indexOf('cache-prefix:'));
+  });
+
+  test(`${name} checks SQLite after installation and fails closed on an incompatible binary`, () => {
+    const probePosition = source.indexOf(
+      '- name: Verify native SQLite runtime',
+    );
+    assert(
+      probePosition > source.indexOf('uses: backstage/actions/yarn-install'),
+    );
+    const guardedStep =
+      name === 'sdk-package-publish'
+        ? '- name: Run repository tests'
+        : '- name: Build, pack, audit, and exercise isolated consumers';
+    assert(probePosition < source.indexOf(guardedStep));
+    const probe = source.slice(probePosition).split('\n      - ')[0];
+    assert.doesNotMatch(probe, /continue-on-error|if:/);
+    const script = probe
+      .split("node <<'NODE'\n")[1]
+      .split('\n          NODE')[0]
+      .split('\n')
+      .map(line => line.replace(/^ {10}/, ''))
+      .join('\n');
+    const success = spawnSync(process.execPath, ['-e', script], {
+      encoding: 'utf8',
+    });
+    assert.equal(success.status, 0, success.stderr);
+    assert.match(success.stdout, /SQLite verified on Node/);
+    const broken = spawnSync(
+      process.execPath,
+      [
+        '-e',
+        `
+      const Module = require('node:module');
+      const load = Module._load;
+      Module._load = function(name, ...args) {
+        if (name === 'better-sqlite3') throw new Error('simulated incompatible SQLite ABI');
+        return load.call(this, name, ...args);
+      };
+      ${script}
+    `,
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.notEqual(broken.status, 0);
+    assert.match(broken.stderr, /simulated incompatible SQLite ABI/);
+  });
+}
+
 test('the publisher allows both verification phases and setup/upload headroom', () => {
   const publisher = workflow.split('\n  publish:\n')[1];
   const timeout = publisher.match(/^    timeout-minutes: (\d+)$/m);
