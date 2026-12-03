@@ -182,14 +182,18 @@ Once the open questions above are answered:
 
 The remaining five pickers have no content ownership dependency:
 
-| Picker              | Data source                                    | Ownership after extraction                                                           |
-| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `EETagsPicker`      | User-provided free text                        | Stays in portal-scaffolder                                                           |
-| `PackagesPicker`    | User-provided free text (pip package names)    | Stays in portal-scaffolder                                                           |
-| `MCPServersPicker`  | Static schema enum from template YAML          | Stays in portal-scaffolder                                                           |
-| `AAPResourcePicker` | AAP API (organizations, inventories, projects) | Owned and registered by `@ansible/plugin-aap-module-automation` in the AAP workspace |
-| `ScmSelector`       | Static enum (GitHub, GitLab)                   | Stays in portal-scaffolder; may add Gitea if the content service supports it         |
+| Picker              | Data source                                                                          | Registration owner                                           |
+| ------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `EETagsPicker`      | User-provided free text                                                              | `@ansible/plugin-content-development`                        |
+| `PackagesPicker`    | User-provided free text (pip package names)                                          | `@ansible/plugin-content-development`                        |
+| `MCPServersPicker`  | Static schema enum from template YAML                                                | `@ansible/plugin-content-development`                        |
+| `AAPResourcePicker` | AAP API (organizations, inventories, projects)                                       | `@ansible/plugin-aap-module-automation` in the AAP workspace |
+| `ScmSelector`       | Static enum (GitHub, GitLab), with Gitea possible if the content service supports it | `@ansible/plugin-content-development`                        |
 
 These five pickers require no Content Management ownership agreement.
-`AAPResourcePicker` is AAP-owned. [PR #1202](https://github.com/ansible/ansible-backstage-plugins/pull/1202)
-tracks the separate migration of the other pickers.
+In [PR #1202](https://github.com/ansible/ansible-backstage-plugins/pull/1202),
+`@ansible/plugin-content-development` takes ownership of native Scaffolder
+and Portal field registration for the four Content Development pickers.
+Their widgets and any validators live in `@ansible/portal-scaffolder-react`
+in the same workspace. The `@ansible/portal-scaffolder` plugin still exports
+legacy Backstage field registration adapters for these pickers.
