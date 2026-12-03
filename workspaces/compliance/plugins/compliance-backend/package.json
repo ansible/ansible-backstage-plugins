@@ -35,7 +35,7 @@
   "devDependencies": {
     "@backstage/cli": "^0.36.0",
     "@types/express": "^5.0.3",
-    "typescript": "~5.8.0"
+    "typescript": "~5.9.0"
   },
   "scripts": {
     "build": "backstage-cli package build",
