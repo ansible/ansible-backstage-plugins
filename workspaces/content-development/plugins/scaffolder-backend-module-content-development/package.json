@@ -37,7 +37,7 @@
     "zod": "3.25.76"
   },
   "devDependencies": {
-    "@backstage/backend-test-utils": "1.11.1",
+    "@backstage/backend-test-utils": "1.12.0",
     "@backstage/cli": "0.36.2",
     "@backstage/plugin-scaffolder-node-test-utils": "0.3.11",
     "@types/express": "^5.0.3",
@@ -47,7 +47,7 @@
     "@types/semver": "^7",
     "@types/supertest": "^6.0.3",
     "dedent": "^1.7.0",
-    "msw": "2.4.9",
+    "msw": "2.15.0",
     "supertest": "^7.1.1"
   },
   "configSchema": "config.d.ts",
