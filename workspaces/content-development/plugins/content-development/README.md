@@ -57,6 +57,13 @@ This plugin registers the EE authoring pickers on Backstage's native Scaffolder
 and the Portal contributions provider. Install it in hosts that run EE
 definition templates. Template `ui:field` names stay the same.
 
+Hosts that use Backstage's standard `github.com` and `gitlab.com` OAuth clients
+can set `ansible.ee.usePopupOAuth: true` when `enableExperimentalRedirectFlow`
+is enabled. Native EE publishing then opens a popup and keeps the current
+wizard step and form values in memory. Allow popups from the Portal origin.
+Hosts with custom public SCM auth mappings should use their own SCM auth API
+by leaving `ansible.ee.usePopupOAuth` unset.
+
 On hosts using the Portal Scaffolder module, enabling the new Content
 Development fields alongside the old Portal Scaffolder fields causes `/create`
 to fail. The module validates the full field registry, so the conflict also
@@ -127,6 +134,10 @@ of the rollback. Verify `/create` again after the host reloads.
 - Open `/create` and start a generic template. Confirm that its form loads.
 - Start an EE definition template that uses enabled pickers. Confirm that the
   pickers render and that you can advance to the review step.
+- If you enabled `ansible.ee.usePopupOAuth`, authenticate with GitHub and
+  GitLab during EE publishing. Confirm the popup returns to the same wizard
+  step with the form values preserved, then submit and verify that the native
+  task page opens.
 
 ## Exporting for a dynamic host
 

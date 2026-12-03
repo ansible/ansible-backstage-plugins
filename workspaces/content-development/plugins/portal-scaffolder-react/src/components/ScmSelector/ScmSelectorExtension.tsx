@@ -4,13 +4,15 @@ import {
   useEffect,
   useCallback,
   useRef,
+  createContext,
+  useContext,
   type ChangeEvent,
 } from 'react';
 import {
   type FieldExtensionComponentProps,
   useTemplateSecrets,
 } from '@backstage/plugin-scaffolder-react';
-import { scmAuthApiRef } from '@backstage/integration-react';
+import { scmAuthApiRef, type ScmAuthApi } from '@backstage/integration-react';
 import { useApi } from '@backstage/core-plugin-api';
 import {
   FormControl,
@@ -31,6 +33,10 @@ import ErrorIcon from '@material-ui/icons/Error';
 import { useFieldValidation } from '../../hooks/FieldValidationContext';
 
 type ProviderType = 'github' | 'gitlab';
+
+const ScmSelectorAuthContext = createContext<ScmAuthApi | undefined>(undefined);
+
+export const ScmSelectorAuthProvider = ScmSelectorAuthContext.Provider;
 
 interface ProviderConfig {
   label: string;
@@ -172,7 +178,9 @@ const ScmSelectorExtensionContent = ({
   idSchema,
 }: FieldExtensionComponentProps<ScmSelectorData>) => {
   const classes = useStyles();
-  const scmAuthApi = useApi(scmAuthApiRef);
+  const hostScmAuthApi = useApi(scmAuthApiRef);
+  const overrideScmAuthApi = useContext(ScmSelectorAuthContext);
+  const scmAuthApi = overrideScmAuthApi ?? hostScmAuthApi;
   const { setSecrets } = useTemplateSecrets();
 
   const [isAuthenticating, setIsAuthenticating] = useState(false);
@@ -749,6 +757,7 @@ const ScmSelectorExtensionContent = ({
       {isAuthenticated && selectedProvider && selectedOrg && (
         <Box className={classes.sectionSpacing}>
           <TextField
+            id={`${fieldId}-repository-name`}
             fullWidth
             label="Repository Name"
             variant="outlined"
