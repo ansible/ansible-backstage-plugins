@@ -1,12 +1,5 @@
 import { useEffect } from 'react';
-import {
-  Route,
-  Routes,
-  Navigate,
-  Outlet,
-  useLocation,
-  useParams,
-} from 'react-router-dom';
+import { Route, Routes, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { RequirePermission } from '@backstage/plugin-permission-react';
 import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/alpha';
 import {
@@ -35,21 +28,6 @@ import {
 } from '../notifications';
 import { DynamicExtensionDiscovery } from '@ansible/portal-extension-host';
 import { selfServiceManifest } from '../../selfServiceManifest';
-
-function LegacyEEDetailRedirect() {
-  const { templateName } = useParams<{ templateName: string }>();
-  const { search, hash } = useLocation();
-  return (
-    <Navigate
-      to={{
-        pathname: `/content/ee/definitions/${templateName}`,
-        search,
-        hash,
-      }}
-      replace
-    />
-  );
-}
 
 const RouteViewContent = () => {
   const { notifications, removeNotification } = useNotifications();
@@ -116,10 +94,6 @@ const RouteViewContent = () => {
           <Route path="create" element={<Navigate to="/create" replace />} />
           <Route path="*" element={<Navigate to="catalog" replace />} />
         </Route>
-        <Route
-          path="catalog/:templateName"
-          element={<LegacyEEDetailRedirect />}
-        />
         {/* Default redirects */}
         <Route
           path="/catalog/*"

@@ -4,6 +4,7 @@ import { load } from 'js-yaml';
 import '@testing-library/jest-dom';
 import type { Entity } from '@backstage/catalog-model';
 import {
+  AppRootElementBlueprint,
   createFrontendPlugin,
   createRouteRef,
   PageBlueprint,
@@ -21,6 +22,7 @@ import {
   createPermission,
 } from '@backstage/plugin-permission-common';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import {
   EntityDetailTabBlueprint,
   EntityActionBlueprint,
@@ -143,6 +145,31 @@ function builderFixture() {
 
 beforeEach(() => window.localStorage.clear());
 
+function RouteProbe() {
+  const { pathname, search, hash } = useLocation();
+  return <span data-testid="current-route">{pathname + search + hash}</span>;
+}
+
+const routeProbe = createFrontendPlugin({
+  pluginId: 'route-probe',
+  extensions: [
+    AppRootElementBlueprint.make({ params: { element: <RouteProbe /> } }),
+    PageBlueprint.make({
+      params: {
+        path: '/self-service',
+        loader: async () => (
+          <Routes>
+            <Route
+              path="catalog/:namespace/:templateName"
+              element={<div>Namespaced template detail</div>}
+            />
+          </Routes>
+        ),
+      },
+    }),
+  ],
+});
+
 function renderExecutionEnvironments(
   path: string,
   enabled: 'true' | 'false',
@@ -199,6 +226,7 @@ function renderExecutionEnvironments(
       automationContentPlugin,
       catalogPlugin,
       portal,
+      routeProbe,
       ...(contributedBuild ? [builderFixture()] : []),
     ],
     apis: [
@@ -230,6 +258,38 @@ function renderExecutionEnvironments(
 }
 
 describe('EE discovery developer preview', () => {
+  it.each([
+    [false, '/content/ee/definitions'],
+    [true, '/custom/execution/saved'],
+  ])(
+    'opens a legacy EE task link without portal-scaffolder (custom path: %s)',
+    async (customPath, definitionsPath) => {
+      renderExecutionEnvironments(
+        '/self-service/catalog/saved-definition?from=task#details',
+        'false',
+        customPath,
+      );
+
+      expect(
+        await screen.findByText('Execution environment definition files'),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('current-route')).toHaveTextContent(
+        `${definitionsPath}/saved-definition?from=task#details`,
+      );
+    },
+  );
+
+  it('keeps namespaced template detail links on the templates page', async () => {
+    renderExecutionEnvironments(
+      '/self-service/catalog/team-a/template',
+      'false',
+    );
+
+    expect(
+      await screen.findByText('Namespaced template detail'),
+    ).toBeInTheDocument();
+  });
+
   it('opens Definitions and retains Create when preview is off', async () => {
     renderExecutionEnvironments('/content/ee', 'false');
 

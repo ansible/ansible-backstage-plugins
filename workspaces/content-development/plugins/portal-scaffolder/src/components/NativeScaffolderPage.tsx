@@ -1,10 +1,4 @@
-import {
-  Navigate,
-  Route,
-  Routes,
-  useLocation,
-  useParams,
-} from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { RequirePermission } from '@backstage/plugin-permission-react';
 import { templatesViewPermission } from './permissionRequests';
 import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/alpha';
@@ -29,17 +23,6 @@ function LegacyEEDefinitionsRedirect(): JSX.Element {
   );
 }
 
-function LegacyEEDetailRedirect(): JSX.Element {
-  const { templateName } = useParams<{ templateName: string }>();
-  const { search, hash } = useLocation();
-  return (
-    <Navigate
-      to={{ pathname: `/content/ee/definitions/${templateName}`, search, hash }}
-      replace
-    />
-  );
-}
-
 /** Render the native scaffolder with host-provided fields, APIs and notification boundaries. */
 export function NativeScaffolderPage({
   declarations,
@@ -53,10 +36,6 @@ export function NativeScaffolderPage({
         element={<Navigate to={eeTemplateCatalogPath} replace />}
       />
       <Route path="ee/*" element={<LegacyEEDefinitionsRedirect />} />
-      <Route
-        path="catalog/:templateName"
-        element={<LegacyEEDetailRedirect />}
-      />
       <Route
         path="catalog-import"
         element={

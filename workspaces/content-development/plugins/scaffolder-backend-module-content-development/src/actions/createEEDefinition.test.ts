@@ -126,7 +126,7 @@ describe('createEEDefinition', () => {
     );
     expect(ctx.output).toHaveBeenCalledWith(
       'generatedEntityRef',
-      'http://localhost:3000/self-service/catalog/my-ee',
+      'http://localhost:3000/content/ee/definitions/my-ee',
     );
   });
 
