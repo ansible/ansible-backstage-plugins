@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - release-2.4
   workflow_dispatch:
   workflow_run:
     workflows:

@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - devel
+      - release-2.4
       - 'releases/**'
       - 'stable/**'
   workflow_dispatch:
@@ -28,7 +29,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r .config/requirements.txt
 
+      - name: Build release documentation
+        if: github.ref == 'refs/heads/release-2.4'
+        run: mkdocs build
+
       - name: Deploy to GitHub Pages
+        if: github.ref != 'refs/heads/release-2.4'
         run: mkdocs gh-deploy --force
 
   test:
@@ -63,6 +69,9 @@ jobs:
         uses: backstage/actions/yarn-install@b3c1841fd69e1658ac631afafd0fb140a2309024 # v0.6.17
         with:
           cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+
+      - name: Check quality workflow guards
+        run: node --test scripts/ci/*.test.mjs
 
       - name: Check dependency version pins
         run: |

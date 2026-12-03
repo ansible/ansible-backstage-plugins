@@ -15,7 +15,7 @@ on:
       - 'tsconfig.json'
       - 'LICENSE'
   push:
-    branches: [main]
+    branches: [main, release-2.4]
     paths:
       - '.github/workflows/sdk-package-validation*.yml'
       - '.github/workflows/sdk-package-publish.yml'
@@ -39,7 +39,11 @@ concurrency:
 
 jobs:
   packages:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
+    # Release-branch pushes validate candidates without extending signing trust.
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/release-2.4')
     name: Packed SDK consumer / Node ${{ matrix.node }}
     strategy:
       fail-fast: false
