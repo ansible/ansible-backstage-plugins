@@ -1,4 +1,11 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  useLayoutEffect,
+} from 'react';
 import {
   FieldExtensionComponentProps,
   scaffolderApiRef,
@@ -139,6 +146,9 @@ const CollectionsPickerContent = ({
   const [loadErrors, setLoadErrors] = useState<Partial<Record<Lookup, string>>>(
     {},
   );
+  const collectionInputRef = useRef<HTMLInputElement>(null);
+  const sourceInputRef = useRef<HTMLInputElement>(null);
+  const versionInputRef = useRef<HTMLInputElement>(null);
   const lookupGenerations = useRef<Record<Lookup, number>>({
     collections: 0,
     sources: 0,
@@ -148,10 +158,10 @@ const CollectionsPickerContent = ({
     const generation = ++lookupGenerations.current[lookup];
     return () => lookupGenerations.current[lookup] === generation;
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const generations = lookupGenerations.current;
     return () => {
-      // A completion after unmount must not update state or post a global error.
+      // Invalidate during removal, before deferred passive-effect cleanup runs.
       generations.collections++;
       generations.sources++;
       generations.versions++;
@@ -572,6 +582,7 @@ const CollectionsPickerContent = ({
             renderInput={params => (
               <TextField
                 {...params}
+                inputRef={collectionInputRef}
                 label="Collection"
                 error={Boolean(loadErrors.collections)}
                 helperText={loadErrors.collections}
@@ -595,7 +606,10 @@ const CollectionsPickerContent = ({
           />
           {loadErrors.collections && (
             <Button
-              onClick={() => void fetchCollections()}
+              onClick={() => {
+                collectionInputRef.current?.focus();
+                void fetchCollections();
+              }}
               disabled={disabled || loadingCollections}
             >
               Retry collections
@@ -626,6 +640,7 @@ const CollectionsPickerContent = ({
             renderInput={params => (
               <TextField
                 {...params}
+                inputRef={sourceInputRef}
                 label="Source"
                 error={Boolean(loadErrors.sources)}
                 helperText={loadErrors.sources}
@@ -648,7 +663,10 @@ const CollectionsPickerContent = ({
           />
           {loadErrors.sources && (
             <Button
-              onClick={() => void fetchSources(selectedCollection!)}
+              onClick={() => {
+                sourceInputRef.current?.focus();
+                void fetchSources(selectedCollection!);
+              }}
               disabled={disabled || loadingSources}
             >
               Retry sources
@@ -697,6 +715,7 @@ const CollectionsPickerContent = ({
             renderInput={params => (
               <TextField
                 {...params}
+                inputRef={versionInputRef}
                 label="Version"
                 error={Boolean(loadErrors.versions)}
                 helperText={loadErrors.versions}
@@ -718,9 +737,10 @@ const CollectionsPickerContent = ({
           />
           {loadErrors.versions && (
             <Button
-              onClick={() =>
-                void fetchVersions(selectedCollection!, selectedSource!)
-              }
+              onClick={() => {
+                versionInputRef.current?.focus();
+                void fetchVersions(selectedCollection!, selectedSource!);
+              }}
               disabled={disabled || loadingVersions}
             >
               Retry versions

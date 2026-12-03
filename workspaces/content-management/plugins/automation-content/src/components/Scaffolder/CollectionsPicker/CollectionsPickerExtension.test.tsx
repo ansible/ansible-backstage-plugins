@@ -5,6 +5,7 @@ import {
   fireEvent,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { CollectionsPickerExtension } from './CollectionsPickerExtension';
 import { CollectionItem } from './types';
 import {
@@ -3154,6 +3155,94 @@ describe('CollectionsPickerExtension', () => {
         unmount();
         await act(async () => pending.reject(new Error('Unmounted failure')));
         expect(mockErrorApi.post).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps current collection options when a superseded lookup succeeds while mounted', async () => {
+      const pending = deferredLookup();
+      mockScaffolderApi.autocomplete
+        .mockReturnValueOnce(pending.promise)
+        .mockResolvedValueOnce({ results: [{ name: 'current.collection' }] });
+      const props = createMockProps();
+      const { rerender } = render(<CollectionsPickerExtension {...props} />);
+      await waitFor(() =>
+        expect(mockScaffolderApi.autocomplete).toHaveBeenCalledTimes(1),
+      );
+      // Replacing the API restarts the collection lookup without remounting.
+      mockAapAuth = {
+        getAccessToken: jest.fn().mockResolvedValue('refreshed-token'),
+      };
+      rerender(<CollectionsPickerExtension {...props} />);
+      fireEvent.mouseDown(screen.getByLabelText('Collection'));
+      expect(
+        await screen.findByRole('option', { name: 'current.collection' }),
+      ).toBeInTheDocument();
+      await act(async () =>
+        pending.resolve({ results: [{ name: 'obsolete.collection' }] }),
+      );
+      expect(
+        screen.getByRole('option', { name: 'current.collection' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('option', { name: 'obsolete.collection' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it.each(['collections', 'sources', 'versions'] as const)(
+      'keeps focus on the affected input through %s retry failure and recovery',
+      async lookup => {
+        const user = userEvent.setup();
+        const pending = deferredLookup();
+        if (lookup !== 'collections') {
+          mockScaffolderApi.autocomplete.mockResolvedValueOnce({
+            results: [
+              {
+                name: 'first.collection',
+                ...(lookup === 'versions' ? { sources: ['Galaxy'] } : {}),
+              },
+            ],
+          });
+        }
+        mockScaffolderApi.autocomplete
+          .mockRejectedValueOnce(new Error('Initial failure'))
+          .mockReturnValueOnce(pending.promise)
+          .mockResolvedValueOnce({ results: [{ name: 'recovered-option' }] });
+        render(<CollectionsPickerExtension {...createMockProps()} />);
+        if (lookup !== 'collections')
+          await choose('Collection', 'first.collection');
+        if (lookup === 'versions') await choose(/^Source/, 'Galaxy');
+        const fieldLabels = {
+          collections: 'Collection',
+          sources: /^Source/,
+          versions: 'Version',
+        };
+        const input = screen.getByLabelText(fieldLabels[lookup]);
+        const retry = await screen.findByRole('button', {
+          name: `Retry ${lookup}`,
+        });
+        retry.focus();
+        expect(retry).toHaveFocus();
+        await user.keyboard('{Enter}');
+        expect(input).toHaveFocus();
+        expect(
+          screen.queryByRole('button', { name: `Retry ${lookup}` }),
+        ).not.toBeInTheDocument();
+        await act(async () => pending.reject(new Error('Retry failure')));
+        expect(input).toHaveFocus();
+        const retryAgain = screen.getByRole('button', {
+          name: `Retry ${lookup}`,
+        });
+        retryAgain.focus();
+        await user.keyboard('{Enter}');
+        await waitFor(() =>
+          expect(screen.queryByRole('progressbar')).not.toBeInTheDocument(),
+        );
+        expect(input).toHaveFocus();
+        fireEvent.mouseDown(input);
+        expect(
+          await screen.findByRole('option', { name: 'recovered-option' }),
+        ).toBeInTheDocument();
+        expect(mockErrorApi.post).toHaveBeenCalledTimes(2);
       },
     );
 
