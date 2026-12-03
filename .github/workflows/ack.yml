@@ -12,5 +12,5 @@ on:
 
 jobs:
   ack:
-    uses: ansible/team-devtools/.github/workflows/ack.yml@main
+    uses: ansible/team-devtools/.github/workflows/ack.yml@9ec298c898ced84963afc82f1f097ae09d6bfa3f # main
     secrets: inherit
