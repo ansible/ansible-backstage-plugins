@@ -132,26 +132,33 @@ export async function handleScanLaunch(
   input: LaunchScanRequest & { aapToken?: string },
   { service, database, logger }: HandlerDeps,
 ): Promise<LaunchScanResponse> {
-  const scanRequest: LaunchScanRequest = {
-    profileId: input.profileId,
-    inventoryId: input.inventoryId,
-    limit: input.limit,
-    workflowTemplateId: input.workflowTemplateId ?? undefined,
-    gatherFacts: input.gatherFacts ?? false,
-  };
-
-  logger.info(`Launching scan for profile=${scanRequest.profileId}`);
+  logger.info(`Launching scan for profile=${input.profileId}`);
 
   let scanRecordId: string | undefined;
   try {
     const ingestToken = randomUUID();
 
-    const profile = await database.getProfile(scanRequest.profileId);
+    const profile = await database.getProfile(input.profileId);
+    const scanner = input.scanner || profile?.scanner || 'openscap';
+    const scannerApiEndpoint =
+      scanner === 'openscap'
+        ? ''
+        : input.scannerApiEndpoint || profile?.scannerApiEndpoint || '';
+    const scanRequest: LaunchScanRequest = {
+      profileId: input.profileId,
+      inventoryId: input.inventoryId,
+      limit: input.limit,
+      workflowTemplateId: input.workflowTemplateId ?? undefined,
+      gatherFacts: input.gatherFacts ?? false,
+      scanType: input.scanType,
+      scanner,
+      scannerApiEndpoint,
+    };
     const scanRecord = await database.createScan({
       profileId: scanRequest.profileId,
       profileVersion: profile?.version ?? undefined,
       inventoryId: scanRequest.inventoryId,
-      scanner: 'oscap',
+      scanner: scanner === 'openscap' ? 'oscap' : scanner,
       scanType: input.scanType || 'assessment',
       workflowJobId: null,
       status: 'pending',

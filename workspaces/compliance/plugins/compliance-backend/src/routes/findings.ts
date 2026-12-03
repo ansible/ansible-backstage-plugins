@@ -13,6 +13,7 @@ import {
   fetchLiveFindings,
 } from './helpers';
 import type { ComplianceDatabase } from '../database/ComplianceDatabase';
+import { bindIngestOrganization, sendIngestClaim } from './organization';
 
 const ingestLimiter = rateLimit({
   windowMs: 60_000,
@@ -319,6 +320,15 @@ async function handleJsonIngest(
     return;
   }
 
+  const claim = await bindIngestOrganization(
+    database,
+    scanId,
+    ingestToken,
+    state.ingestTokenTtlMinutes,
+    body.organizationId,
+  );
+  if (sendIngestClaim(res, scanId, claim)) return;
+
   if (findings.length > 50000) {
     res
       .status(400)
@@ -483,6 +493,18 @@ async function handleNdjsonIngest(
           res
             .status(400)
             .json({ error: 'Preamble scanId is required and must be valid' });
+          rl.close();
+          return;
+        }
+
+        const claim = await bindIngestOrganization(
+          database,
+          scanId,
+          ingestToken,
+          state.ingestTokenTtlMinutes,
+          parsed.organizationId,
+        );
+        if (sendIngestClaim(res, scanId, claim)) {
           rl.close();
           return;
         }
