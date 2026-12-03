@@ -12,15 +12,19 @@ const read = name =>
     ),
   );
 const runs = (job, event, ref, inputs = {}) =>
-  runInNewContext(job.if, { github: { event_name: event, ref }, inputs });
+  runInNewContext(job.if.replace(/^\$\{\{\s*|\s*\}\}$/g, ''), {
+    github: { event_name: event, ref },
+    inputs,
+    startsWith: (value, prefix) =>
+      value.toLowerCase().startsWith(prefix.toLowerCase()),
+  });
 
-test('release-2.4 receives pre-commit and matching coverage producer/analysis triggers', () => {
-  assert(read('test').on.pull_request.branches.includes('release-2.4'));
-  for (const name of ['push', 'code-quality', 'sdk-package-validation']) {
+test('shared release CI receives pre-commit and matching coverage producer/analysis triggers', () => {
+  assert(read('test').on.pull_request.branches.includes('release-*'));
+  for (const name of ['push', 'code-quality']) {
     const workflow = read(name);
     assert(workflow.on.push.branches.includes('main'));
-    assert(workflow.on.push.branches.includes('release-2.4'));
-    assert(!workflow.on.push.branches.includes('release-*'));
+    assert(workflow.on.push.branches.includes('release-*'));
     assert.equal(workflow.on.pull_request_target, undefined);
   }
   const push = read('push');
@@ -46,22 +50,33 @@ test('release docs build without replacing the existing GitHub Pages deployment'
   const steps = read('push').jobs.docs.steps;
   const build = steps.find(step => step.run === 'mkdocs build');
   assert(build);
-  assert.equal(runs(build, 'push', 'refs/heads/release-2.4'), true);
   const deployment = steps.find(step => step.run?.includes('mkdocs gh-deploy'));
   assert(deployment);
-  assert.equal(runs(deployment, 'push', 'refs/heads/release-2.4'), false);
-  // Preserve existing deployment behavior outside the new release branch.
+  for (const branch of [
+    'release-2.1',
+    'release-2.3',
+    'release-2.4',
+    'release-2.5',
+  ]) {
+    const ref = `refs/heads/${branch}`;
+    assert.equal(runs(build, 'push', ref), true, ref);
+    assert.equal(runs(deployment, 'push', ref), false, ref);
+  }
+  // Preserve deployment behavior outside the release-* branch family.
   for (const ref of [
     'refs/heads/main',
     'refs/heads/devel',
     'refs/heads/stable/2.3',
   ]) {
+    assert.equal(runs(build, 'push', ref), false);
     assert.equal(runs(deployment, 'push', ref), true);
   }
 });
 
-test('release SDK pushes remain read-only while main keeps signed candidate validation', () => {
+test('SDK pushes stay scoped to main and release-2.4 without extending signing trust', () => {
   const workflow = read('sdk-package-validation');
+  assert.deepEqual(workflow.on.push.branches, ['main', 'release-2.4']);
+  assert.equal(workflow.on.pull_request_target, undefined);
   const unsigned = workflow.jobs.packages;
   const signed = workflow.jobs['attested-packages'];
   const boundary = read('sdk-package-validation-run').jobs.validate.steps.find(
@@ -74,6 +89,8 @@ test('release SDK pushes remain read-only while main keeps signed candidate vali
   assert.equal(signed.with.attest, true);
   for (const [event, ref, expectUnsigned, expectSigned] of [
     ['push', 'refs/heads/release-2.4', true, false],
+    ['push', 'refs/heads/release-2.3', false, false],
+    ['push', 'refs/heads/release-2.5', false, false],
     ['push', 'refs/heads/main', false, true],
     ['pull_request', 'refs/pull/42/merge', true, false],
     ['workflow_dispatch', 'refs/heads/release-2.4', true, false],

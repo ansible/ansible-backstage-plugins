@@ -6,7 +6,7 @@ on:
     branches:
       - main
       - devel
-      - release-2.4
+      - 'release-*'
       - 'releases/**'
       - 'stable/**'
   workflow_dispatch:
@@ -30,11 +30,11 @@ jobs:
         run: pip install -r .config/requirements.txt
 
       - name: Build release documentation
-        if: github.ref == 'refs/heads/release-2.4'
+        if: startsWith(github.ref, 'refs/heads/release-')
         run: mkdocs build
 
       - name: Deploy to GitHub Pages
-        if: github.ref != 'refs/heads/release-2.4'
+        if: ${{ !startsWith(github.ref, 'refs/heads/release-') }}
         run: mkdocs gh-deploy --force
 
   test:
