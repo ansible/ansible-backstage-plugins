@@ -11,5 +11,3 @@ export type {
 } from '@ansible/portal-plugin-sdk';
 
 export { CatalogSyncHeader } from './CatalogSyncHeader';
-export { fetchGitFileContentFromBackend } from './fetchReadme';
-export type { FetchGitFileOutcome } from './fetchReadme';
