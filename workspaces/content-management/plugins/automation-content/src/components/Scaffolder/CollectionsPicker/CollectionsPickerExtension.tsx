@@ -1,4 +1,11 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  useLayoutEffect,
+} from 'react';
 import {
   FieldExtensionComponentProps,
   scaffolderApiRef,
@@ -22,24 +29,22 @@ import Autocomplete from '@material-ui/lab/Autocomplete';
 import AddIcon from '@material-ui/icons/Add';
 import CloseIcon from '@material-ui/icons/Close';
 import { CollectionItem } from './types';
-import { identityApiRef, useApi } from '@backstage/core-plugin-api';
+import {
+  errorApiRef,
+  identityApiRef,
+  useApi,
+} from '@backstage/core-plugin-api';
 import { rhAapAuthApiRef } from '@ansible/portal-extension-api';
-import type { SourceVersionDetail } from '@ansible/automation-content-common';
+import { getCachedVersionOptions, type VersionOption } from './versionOptions';
 
-function isSourceVersionDetail(v: unknown): v is SourceVersionDetail {
-  return (
-    typeof v === 'object' &&
-    v !== null &&
-    'ref' in v &&
-    'label' in v &&
-    'version' in v
-  );
-}
-
-type VersionOption = {
-  name: string;
-  version?: string | null;
-  label?: string;
+type Lookup = 'collections' | 'sources' | 'versions';
+const lookupErrorMessages: Record<Lookup, string> = {
+  collections:
+    'Unable to load collections. Check your sign-in and catalog access, then retry.',
+  sources:
+    'Unable to load collection sources. Check your sign-in and catalog access, then retry.',
+  versions:
+    'Unable to load collection versions. Check your sign-in and catalog access, then retry.',
 };
 
 const useStyles = makeStyles(theme => ({
@@ -122,6 +127,55 @@ const CollectionsPickerContent = ({
   const [loadingSources, setLoadingSources] = useState(false);
   const [loadingVersions, setLoadingVersions] = useState(false);
 
+  const [loadErrors, setLoadErrors] = useState<Partial<Record<Lookup, string>>>(
+    {},
+  );
+  const collectionInputRef = useRef<HTMLInputElement>(null);
+  const sourceInputRef = useRef<HTMLInputElement>(null);
+  const versionInputRef = useRef<HTMLInputElement>(null);
+  const lookupGenerations = useRef<Record<Lookup, number>>({
+    collections: 0,
+    sources: 0,
+    versions: 0,
+  });
+  const startLookup = useCallback((lookup: Lookup) => {
+    const generation = ++lookupGenerations.current[lookup];
+    return () => lookupGenerations.current[lookup] === generation;
+  }, []);
+  useLayoutEffect(() => {
+    const generations = lookupGenerations.current;
+    return () => {
+      // Invalidate during removal, before deferred passive-effect cleanup runs.
+      generations.collections++;
+      generations.sources++;
+      generations.versions++;
+    };
+  }, []);
+  const errorApi = useApi(errorApiRef);
+  const clearLoadError = useCallback((lookup: Lookup) => {
+    setLoadErrors(previous => ({ ...previous, [lookup]: undefined }));
+  }, []);
+  const resetVersionLookup = useCallback(() => {
+    lookupGenerations.current.versions++;
+    setLoadingVersions(false);
+    clearLoadError('versions');
+  }, [clearLoadError]);
+  const resetDependentLookups = useCallback(() => {
+    lookupGenerations.current.sources++;
+    setLoadingSources(false);
+    clearLoadError('sources');
+    resetVersionLookup();
+  }, [clearLoadError, resetVersionLookup]);
+  const reportLoadError = useCallback(
+    (lookup: Lookup) => {
+      const message = lookupErrorMessages[lookup];
+      setLoadErrors(previous => ({ ...previous, [lookup]: message }));
+      // Report safe, actionable text rather than a response that could contain credentials.
+      errorApi.post(new Error(message));
+    },
+    [errorApi],
+  );
+
   // Form state
   const [selectedCollection, setSelectedCollection] = useState<string | null>(
     null,
@@ -142,35 +196,52 @@ const CollectionsPickerContent = ({
 
   // Fetch collections for autocomplete
   const fetchCollections = useCallback(async () => {
+    const isCurrent = startLookup('collections');
+    clearLoadError('collections');
     try {
       setLoadingCollections(true);
       const token = await aapAuth.getAccessToken();
       const backstageIdentityToken = await getBackstageIdentityToken();
-      if (scaffolderApi.autocomplete) {
-        const { results } = await scaffolderApi.autocomplete({
-          token,
-          resource: 'collections',
-          provider: 'portal-catalog',
-          context: {
-            searchQuery: 'spec.type=ansible-collection',
-            backstageIdentityToken,
-          },
-        });
-
-        // Process results to extract unique collections with their versions and sources
-        const processedCollections = results || [];
-        setAvailableCollections(processedCollections);
+      if (!scaffolderApi.autocomplete) {
+        throw new Error('Scaffolder autocomplete is unavailable');
       }
+      const { results } = await scaffolderApi.autocomplete({
+        token,
+        resource: 'collections',
+        provider: 'portal-catalog',
+        context: {
+          searchQuery: 'spec.type=ansible-collection',
+          backstageIdentityToken,
+        },
+      });
+
+      if (!isCurrent()) return;
+      // Process results to extract unique collections with their versions and sources
+      const processedCollections = results || [];
+      setAvailableCollections(processedCollections);
     } catch {
-      setAvailableCollections([]);
+      if (isCurrent()) {
+        setAvailableCollections([]);
+        reportLoadError('collections');
+      }
     } finally {
-      setLoadingCollections(false);
+      if (isCurrent()) setLoadingCollections(false);
     }
-  }, [aapAuth, getBackstageIdentityToken, scaffolderApi]);
+  }, [
+    aapAuth,
+    getBackstageIdentityToken,
+    scaffolderApi,
+    clearLoadError,
+    reportLoadError,
+    startLookup,
+  ]);
 
   // Fetch sources when collection is selected
   const fetchSources = useCallback(
     async (collectionName: string) => {
+      const isCurrent = startLookup('sources');
+      setLoadingSources(false);
+      clearLoadError('sources');
       if (!collectionName) {
         setAvailableSources([]);
         return;
@@ -195,28 +266,43 @@ const CollectionsPickerContent = ({
           setLoadingSources(true);
           const token = await aapAuth.getAccessToken();
           const backstageIdentityToken = await getBackstageIdentityToken();
-          if (scaffolderApi.autocomplete) {
-            const { results } = await scaffolderApi.autocomplete({
-              token,
-              resource: 'collection_sources',
-              provider: 'portal-catalog',
-              context: { collection: collectionName, backstageIdentityToken },
-            });
-            setAvailableSources(results || []);
+          if (!scaffolderApi.autocomplete) {
+            throw new Error('Scaffolder autocomplete is unavailable');
           }
+          const { results } = await scaffolderApi.autocomplete({
+            token,
+            resource: 'collection_sources',
+            provider: 'portal-catalog',
+            context: { collection: collectionName, backstageIdentityToken },
+          });
+          if (isCurrent()) setAvailableSources(results || []);
         } catch {
-          setAvailableSources([]);
+          if (isCurrent()) {
+            setAvailableSources([]);
+            reportLoadError('sources');
+          }
         } finally {
-          setLoadingSources(false);
+          if (isCurrent()) setLoadingSources(false);
         }
       }
     },
-    [aapAuth, getBackstageIdentityToken, scaffolderApi, availableCollections],
+    [
+      aapAuth,
+      getBackstageIdentityToken,
+      scaffolderApi,
+      availableCollections,
+      clearLoadError,
+      reportLoadError,
+      startLookup,
+    ],
   );
 
   // Fetch versions when source is selected
   const fetchVersions = useCallback(
     async (collectionName: string, sourceId: string) => {
+      const isCurrent = startLookup('versions');
+      setLoadingVersions(false);
+      clearLoadError('versions');
       if (!collectionName || !sourceId) {
         setAvailableVersions([]);
         return;
@@ -226,106 +312,57 @@ const CollectionsPickerContent = ({
         (col: any) => col.name === collectionName,
       );
 
-      const rawVersions: unknown[] = foundCollection?.versions ?? [];
-      const details = rawVersions.filter(isSourceVersionDetail);
-      const hasPerSourceMetadata = details.some(
-        (d: SourceVersionDetail) =>
-          typeof d.source === 'string' && d.source.length > 0,
-      );
-      const detailsForSource = hasPerSourceMetadata
-        ? details.filter((d: SourceVersionDetail) => d.source === sourceId)
-        : details;
-      const stringsOnly = rawVersions.filter(
-        (v: unknown): v is string => typeof v === 'string',
-      );
-      const stringsForSource: string[] | undefined =
-        foundCollection?.sourceVersions?.[sourceId];
-
-      if (stringsForSource?.length && detailsForSource.length) {
-        const byVersion = new Map<string, SourceVersionDetail[]>();
-        for (const d of detailsForSource) {
-          const key = d.version ?? '';
-          const list = byVersion.get(key) ?? [];
-          list.push(d);
-          byVersion.set(key, list);
-        }
-        const detailKey = (d: SourceVersionDetail) =>
-          [d.ref, d.version ?? '', d.label].join('\x1e');
-        const usedDetailKeys = new Set<string>();
-        const merged = stringsForSource.flatMap((v: string) => {
-          const matches = byVersion.get(v);
-          if (matches?.length) {
-            return matches.map((d: SourceVersionDetail) => {
-              usedDetailKeys.add(detailKey(d));
-              return {
-                name: d.label,
-                version: d.version,
-              };
-            });
-          }
-          return [{ name: v, version: v }];
-        });
-        const extras = detailsForSource
-          .filter(d => !usedDetailKeys.has(detailKey(d)))
-          .map(d => ({ name: d.label, version: d.version }));
-        setAvailableVersions([...merged, ...extras]);
-      } else if (stringsForSource?.length) {
-        const sourceVersions = foundCollection.sourceVersions[sourceId] || [];
-        setAvailableVersions(
-          sourceVersions.map((version: string) => ({
-            name: version,
-            version: version,
-          })),
-        );
-      } else if (detailsForSource.length) {
-        setAvailableVersions(
-          detailsForSource.map((d: SourceVersionDetail) => ({
-            name: d.label,
-            version: d.version,
-          })),
-        );
-      } else if (stringsOnly.length) {
-        setAvailableVersions(
-          stringsOnly.map((v: string) => ({
-            name: v,
-            version: v,
-          })),
-        );
+      const cachedVersions = getCachedVersionOptions(foundCollection, sourceId);
+      if (cachedVersions) {
+        setAvailableVersions(cachedVersions);
       } else {
         // Fallback to API call
         try {
           setLoadingVersions(true);
           const token = await aapAuth.getAccessToken();
           const backstageIdentityToken = await getBackstageIdentityToken();
-          if (scaffolderApi.autocomplete) {
-            const { results } = await scaffolderApi.autocomplete({
-              token,
-              resource: 'collection_versions',
-              provider: 'portal-catalog',
-              context: {
-                collection: collectionName,
-                source: sourceId,
-                backstageIdentityToken,
-              },
-            });
-            setAvailableVersions(
-              (results || []).map((item: any) => {
-                const rawVersion = item?.version || item?.name || item?.label;
-                return {
-                  name: item?.name || item?.label || rawVersion || '',
-                  version: rawVersion || null,
-                };
-              }),
-            );
+          if (!scaffolderApi.autocomplete) {
+            throw new Error('Scaffolder autocomplete is unavailable');
           }
+          const { results } = await scaffolderApi.autocomplete({
+            token,
+            resource: 'collection_versions',
+            provider: 'portal-catalog',
+            context: {
+              collection: collectionName,
+              source: sourceId,
+              backstageIdentityToken,
+            },
+          });
+          if (!isCurrent()) return;
+          setAvailableVersions(
+            (results || []).map((item: any) => {
+              const rawVersion = item?.version || item?.name || item?.label;
+              return {
+                name: item?.name || item?.label || rawVersion || '',
+                version: rawVersion || null,
+              };
+            }),
+          );
         } catch {
-          setAvailableVersions([]);
+          if (isCurrent()) {
+            setAvailableVersions([]);
+            reportLoadError('versions');
+          }
         } finally {
-          setLoadingVersions(false);
+          if (isCurrent()) setLoadingVersions(false);
         }
       }
     },
-    [aapAuth, getBackstageIdentityToken, scaffolderApi, availableCollections],
+    [
+      aapAuth,
+      getBackstageIdentityToken,
+      scaffolderApi,
+      availableCollections,
+      clearLoadError,
+      reportLoadError,
+      startLookup,
+    ],
   );
   useEffect(() => {
     if (formData !== undefined) {
@@ -387,6 +424,7 @@ const CollectionsPickerContent = ({
     setCollections(updatedCollections);
     onChange(updatedCollections);
 
+    resetDependentLookups();
     setSelectedCollection(null);
     setSelectedSource(null);
     setSelectedVersion(null);
@@ -402,6 +440,8 @@ const CollectionsPickerContent = ({
 
   const handleEditCollection = (index: number) => {
     const collection = collections[index];
+    if (collection.name !== selectedCollection) resetDependentLookups();
+    else if (collection.source !== selectedSource) resetVersionLookup();
     setSelectedCollection(collection.name || null);
     setSelectedSource(collection.source || null);
     setSelectedVersion(collection.version || null);
@@ -430,6 +470,9 @@ const CollectionsPickerContent = ({
       typeof newValue === 'string'
         ? newValue
         : newValue?.name || newValue?.label || null;
+    // Invalidate synchronously: an old promise may settle before effects run.
+    if (value !== selectedCollection) resetDependentLookups();
+    else resetVersionLookup();
     setSelectedCollection(value);
     setSelectedSource(null);
     setAvailableSources(newValue?.sources || []);
@@ -461,7 +504,10 @@ const CollectionsPickerContent = ({
             renderInput={params => (
               <TextField
                 {...params}
+                inputRef={collectionInputRef}
                 label="Collection"
+                error={Boolean(loadErrors.collections)}
+                helperText={loadErrors.collections}
                 placeholder="Search collection e.g., community.general"
                 variant="outlined"
                 className={classes.inputField}
@@ -480,6 +526,17 @@ const CollectionsPickerContent = ({
             )}
             noOptionsText="No collections found"
           />
+          {loadErrors.collections && (
+            <Button
+              onClick={() => {
+                collectionInputRef.current?.focus();
+                void fetchCollections();
+              }}
+              disabled={disabled || loadingCollections}
+            >
+              Retry collections
+            </Button>
+          )}
 
           {/* Source Autocomplete */}
           <Autocomplete
@@ -495,6 +552,7 @@ const CollectionsPickerContent = ({
                 typeof newValue === 'string'
                   ? newValue
                   : newValue?.name || newValue?.label || newValue?.id || null;
+              if (value !== selectedSource) resetVersionLookup();
               setSelectedSource(value);
               setSelectedVersion(null);
             }}
@@ -504,7 +562,10 @@ const CollectionsPickerContent = ({
             renderInput={params => (
               <TextField
                 {...params}
+                inputRef={sourceInputRef}
                 label="Source"
+                error={Boolean(loadErrors.sources)}
+                helperText={loadErrors.sources}
                 placeholder="Select source"
                 variant="outlined"
                 required
@@ -522,6 +583,17 @@ const CollectionsPickerContent = ({
             )}
             noOptionsText="No sources found"
           />
+          {loadErrors.sources && (
+            <Button
+              onClick={() => {
+                sourceInputRef.current?.focus();
+                void fetchSources(selectedCollection!);
+              }}
+              disabled={disabled || loadingSources}
+            >
+              Retry sources
+            </Button>
+          )}
 
           {/* Version Autocomplete */}
           <Autocomplete
@@ -565,7 +637,10 @@ const CollectionsPickerContent = ({
             renderInput={params => (
               <TextField
                 {...params}
+                inputRef={versionInputRef}
                 label="Version"
+                error={Boolean(loadErrors.versions)}
+                helperText={loadErrors.versions}
                 placeholder="Select version"
                 variant="outlined"
                 className={classes.inputField}
@@ -582,6 +657,17 @@ const CollectionsPickerContent = ({
             )}
             noOptionsText="No versions found"
           />
+          {loadErrors.versions && (
+            <Button
+              onClick={() => {
+                versionInputRef.current?.focus();
+                void fetchVersions(selectedCollection!, selectedSource!);
+              }}
+              disabled={disabled || loadingVersions}
+            >
+              Retry versions
+            </Button>
+          )}
 
           {/* Add Collection Button */}
           <Button

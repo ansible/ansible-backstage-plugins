@@ -20,7 +20,7 @@ import {
   AuthorizeResult,
   createPermission,
 } from '@backstage/plugin-permission-common';
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import {
   EntityDetailTabBlueprint,
   EntityActionBlueprint,
@@ -247,19 +247,31 @@ describe('EE discovery developer preview', () => {
 
   it('binds row links and breadcrumbs to overridden parent and subpage paths', async () => {
     renderExecutionEnvironments('/custom/execution/saved', 'false', true);
-    const definition = await screen.findByRole('button', {
-      name: 'saved-definition',
+    // Catalog filters can replace the first rendered table while initializing.
+    // Wait for readiness, then query the live node in the interaction's act scope.
+    await screen.findByRole('button', { name: 'saved-definition' });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'saved-definition' }));
     });
-    fireEvent.click(definition);
-    await screen.findByText('Execution environment definition files');
+    await waitFor(() => {
+      expect(
+        screen.getByText('Execution environment definition files'),
+      ).toBeInTheDocument();
+    });
     const catalog = screen
       .getAllByRole('link', { name: 'Catalog' })
       .find(link => link.getAttribute('href') === '/custom/execution/saved');
     expect(catalog).toBeDefined();
-    fireEvent.click(catalog!);
-    expect(
-      await screen.findByRole('button', { name: 'saved-definition' }),
-    ).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(catalog!);
+    });
+    // Assert inside waitFor so a transient row cannot be returned and detached
+    // before the assertion runs during a subsequent catalog update.
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'saved-definition' }),
+      ).toBeInTheDocument();
+    });
   });
 
   it('composes the real contributed Build item with all details browsing actions in one menu', async () => {
