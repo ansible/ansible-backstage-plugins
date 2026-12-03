@@ -1,5 +1,6 @@
 import {
   ApiBlueprint,
+  AppRootElementBlueprint,
   createFrontendPlugin,
   PageBlueprint,
   PluginHeaderActionBlueprint,
@@ -25,6 +26,7 @@ import {
 import { portalTemplatesRouteRef } from '@ansible/portal-extension-api';
 import { gitRepositoriesCatalogApiFactory } from './components/GitRepositories/gitRepositoriesCatalogApi';
 import { automationContentApiFactory } from './api';
+import { LegacyEEDetailRedirect } from './components/ExecutionEnvironments/definitions/LegacyEEDetailRedirect';
 import {
   automationContentManifest,
   eeCapabilityId,
@@ -102,6 +104,12 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
         routeRef: eeRouteRef,
         title: 'Execution Environments',
         icon: <RiBox3Line />,
+      },
+    }),
+    AppRootElementBlueprint.make({
+      name: 'legacy-ee-detail-redirect',
+      params: {
+        element: <LegacyEEDetailRedirect />,
       },
     }),
     PageBlueprint.make({

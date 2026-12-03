@@ -6,14 +6,12 @@ First page (catalog) is available at `/self-service/catalog`.
 `@ansible/portal-scaffolder` owns template and task authoring, scaffolder
 fields, and EE definition creation forms. Saved EE definition
 browsing and definition detail pages belong to `@ansible/plugin-automation-content`.
-The `/content/ee/definitions` page is contributed by Content Management. It
-redirects the legacy `/self-service/ee/catalog` list and
-`/self-service/catalog/:name` detail URLs there.
-Enable the automation-content frontend contributor to expose the new page, and
-keep portal-scaffolder loaded during the transition if existing links still use
-those legacy paths. EE creation fields remain in portal-scaffolder during their migration. Saved-definition
-build UI belongs to `@ansible/plugin-content-development` and is launched through
-the generic SDK entity-workflow contract.
+The Content Management native frontend serves `/content/ee/definitions` and
+redirects legacy `/self-service/catalog/:name` links from completed EE tasks.
+Portal Scaffolder still redirects the legacy `/self-service/ee/catalog` list.
+EE creation fields remain in portal-scaffolder during their migration.
+Saved-definition build UI belongs to `@ansible/plugin-content-development`
+and is launched through the generic SDK entity-workflow contract.
 
 For native AAP templates, install `@ansible/plugin-aap-module-automation/alpha`
 for the resource picker and token decorator. Legacy hosts import

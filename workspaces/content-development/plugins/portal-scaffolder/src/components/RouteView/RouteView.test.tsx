@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { RouteView } from './RouteView';
 
 // Mock page components
@@ -108,22 +108,6 @@ describe('RouteView', () => {
     );
 
     expect(screen.getByTestId('create-task')).toBeInTheDocument();
-  });
-
-  it('redirects old EE detail links to Content Management', async () => {
-    const Location = () => <div>{useLocation().pathname}</div>;
-    render(
-      <MemoryRouter initialEntries={['/self-service/catalog/ee-one']}>
-        <Routes>
-          <Route path="/self-service/*" element={<RouteView />} />
-          <Route path="/content/ee/definitions/:name" element={<Location />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-
-    expect(
-      await screen.findByText('/content/ee/definitions/ee-one'),
-    ).toBeInTheDocument();
   });
 
   describe('when permission is allowed', () => {
