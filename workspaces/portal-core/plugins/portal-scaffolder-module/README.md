@@ -29,8 +29,9 @@ yarn workspace @ansible/portal-scaffolder-module export-dynamic --clean
 Install the resulting `dist-dynamic` artifact alongside Portal Core and the
 host's stock Scaffolder. Its default export is a frontend module, discovered by
 RHDH 2.1. No extra Templates page or legacy mount-point configuration is needed.
-The module is ignored if Scaffolder is absent. This private workspace is not
-added to the SDK npm release allowlist by this change.
+The module is ignored if Scaffolder is absent. It is included in the coordinated
+SDK npm preview release as an optional host integration. Contributor plugins
+should depend on the SDK contracts they use, not on this host module.
 
 ## Move registration into the Create header
 

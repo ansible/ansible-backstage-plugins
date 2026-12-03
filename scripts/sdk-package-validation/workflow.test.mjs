@@ -8,6 +8,18 @@ const workflow = readFileSync(
   'utf8',
 );
 
+test('the publisher allows both verification phases and setup/upload headroom', () => {
+  const publisher = workflow.split('\n  publish:\n')[1];
+  const timeout = publisher.match(/^    timeout-minutes: (\d+)$/m);
+  assert(timeout, 'The protected publisher needs an explicit job timeout');
+  const verificationPhasesMinutes = 2 * 10;
+  const setupAndUploadsMinutes = 20;
+  assert(
+    Number(timeout[1]) >= verificationPhasesMinutes + setupAndUploadsMinutes,
+    'Publisher timeout must cover both verification budgets plus setup and uploads',
+  );
+});
+
 test('the pre-checkout shell gate rejects differently cased and disallowed refs', () => {
   const block = workflow
     .split('- name: Validate release branch\n')[1]
@@ -105,4 +117,18 @@ test('bootstrap preparation retains review, scans and attestations while skippin
   assert.match(protectedSteps, /Sign archive, SBOM and report provenance/);
   assert.match(protectedSteps, /Upload signed release evidence/);
   assert.doesNotMatch(protectedSteps, /prepare_bootstrap/);
+});
+
+test('exact Scaffolder bootstrap is opt-in and reaches only the protected publisher', () => {
+  assert.match(
+    workflow,
+    /use_bootstrapped_scaffolder:\n\s+description:.*\n\s+required: false\n\s+type: boolean\n\s+default: false/,
+  );
+  const [build, publisher] = workflow.split('\n  publish:\n');
+  assert.doesNotMatch(build, /SDK_USE_BOOTSTRAPPED_SCAFFOLDER:/);
+  assert.match(
+    publisher,
+    /SDK_USE_BOOTSTRAPPED_SCAFFOLDER: \$\{\{ inputs.use_bootstrapped_scaffolder \}\}/,
+  );
+  assert.match(publisher, /environment: npm-preview/);
 });

@@ -10,6 +10,7 @@ import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { permissionApiRef } from '@backstage/plugin-permission-react';
 import scaffolder from '@backstage/plugin-scaffolder/alpha';
+import portalScaffolder from '@ansible/portal-scaffolder-module';
 import * as syncNowPackage from '@ansible/plugin-aap-module-automation';
 import syncNow from '@ansible/plugin-aap-module-automation/alpha';
 import { notificationStore } from '@ansible/portal-plugin-sdk';
@@ -36,7 +37,7 @@ export async function verifyScaffolderHeader() {
     'Expose the default frontend module only through ./alpha for RHDH discovery',
   );
   const app = await renderTestApp({
-    features: [catalog, scaffolder, syncNow],
+    features: [catalog, scaffolder, portalScaffolder, syncNow],
     initialRouteEntries: ['/create/templates'],
     apis: [
       [

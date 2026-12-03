@@ -116,19 +116,31 @@ async function verifyHost() {
     '--no-build',
   ]);
   const frontend = await exportCandidate('@ansible/portal-core', []);
-  const assets = join(frontend.target, 'dist');
-  const federation = readJson(join(assets, 'mf-manifest.json'));
-  const alpha = federation.exposes.find(entry => entry.path === './alpha');
-  assert(alpha?.assets.js.sync.length, 'Portal frontend must expose ./alpha');
-  const remote = federation.metaData.remoteEntry;
-  for (const asset of [
-    join(remote.path, remote.name),
-    ...alpha.assets.js.sync,
+  const scaffolder = await exportCandidate(
+    '@ansible/portal-scaffolder-module',
+    [],
+  );
+  for (const [candidate, entryPoint] of [
+    [frontend, './alpha'],
+    [scaffolder, '.'],
   ]) {
+    const assets = join(candidate.target, 'dist');
+    const federation = readJson(join(assets, 'mf-manifest.json'));
+    const exposed = federation.exposes.find(entry => entry.path === entryPoint);
     assert(
-      readFileSync(join(assets, asset)).length > 0,
-      `Empty frontend asset: ${asset}`,
+      exposed?.assets.js.sync.length,
+      `Missing frontend export: ${entryPoint}`,
     );
+    const remote = federation.metaData.remoteEntry;
+    for (const asset of [
+      join(remote.path, remote.name),
+      ...exposed.assets.js.sync,
+    ]) {
+      assert(
+        readFileSync(join(assets, asset)).length > 0,
+        `Empty frontend asset: ${asset}`,
+      );
+    }
   }
 
   await run(
@@ -150,6 +162,7 @@ async function verifyHost() {
     ).trim(),
     dynamicBackend: backend.identity,
     dynamicFrontend: frontend.identity,
+    dynamicScaffolder: scaffolder.identity,
     frontend: 'packed native field and catalog action composition in jsdom',
     backend:
       'exported alpha loader and required provider registry in a test backend',
@@ -179,12 +192,13 @@ async function verifyScaffolderConsumer() {
   const manifestPath = join(scaffolderConsumer, 'package.json');
   const fixture = readJson(manifestPath);
   fixture.packageManager = rootManifest.packageManager;
-  Object.assign(fixture.dependencies, {
-    [contributor]: 'file:../scaffolder-contributor.tgz',
-    '@ansible/portal-plugin-sdk': 'file:../artifacts/portal-plugin-sdk.tgz',
-  });
-  fixture.resolutions['@ansible/portal-plugin-sdk'] =
-    fixture.dependencies['@ansible/portal-plugin-sdk'];
+  fixture.dependencies[contributor] = 'file:../scaffolder-contributor.tgz';
+  // Force every transitive SDK dependency to the exact candidate archive.
+  for (const { manifest } of packages) {
+    const archive = `file:../artifacts/${manifest.name.split('/')[1]}.tgz`;
+    fixture.dependencies[manifest.name] = archive;
+    fixture.resolutions[manifest.name] = archive;
+  }
   writeFileSync(manifestPath, `${JSON.stringify(fixture, null, 2)}\n`);
   writeFileSync(
     join(scaffolderConsumer, '.yarnrc.yml'),
