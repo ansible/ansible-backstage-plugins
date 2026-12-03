@@ -10,12 +10,6 @@ export const executionEnvironmentsViewPermission: BasicPermission = {
   attributes: {},
 };
 
-export const executionEnvironmentsBuildPermission: BasicPermission = {
-  type: 'basic',
-  name: 'ansible.execution-environments.build',
-  attributes: { action: 'update' },
-};
-
 export const templatesViewPermission: BasicPermission = {
   type: 'basic',
   name: 'ansible.templates.view',
