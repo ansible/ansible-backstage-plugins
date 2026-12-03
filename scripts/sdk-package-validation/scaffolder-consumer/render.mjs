@@ -36,6 +36,11 @@ export async function verifyScaffolderHeader() {
     false,
     'Expose the default frontend module only through ./alpha for RHDH discovery',
   );
+  assert.equal(
+    typeof syncNowPackage.AAPResourcePickerExtension,
+    'function',
+    'Legacy hosts must be able to register the picker from the AAP module',
+  );
   const app = await renderTestApp({
     features: [catalog, scaffolder, portalScaffolder, syncNow],
     initialRouteEntries: ['/create/templates'],

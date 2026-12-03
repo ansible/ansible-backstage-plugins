@@ -6,7 +6,6 @@ export {
   TemplatesSidebarItem,
 } from './components/SidebarItems';
 export { AAPTokenFieldExtension } from './components/Scaffolder/AAPTokenField/extensions';
-export { AAPResourcePickerExtension } from './components/Scaffolder/AAResourcePicker';
 export { ScmSelectorFieldExtension } from './components/Scaffolder/ScmSelector/extensions';
 export { BaseImagePickerFieldExtension } from './components/Scaffolder/BaseImagePicker/extensions';
 export { FileUploadPickerFieldExtension } from './components/Scaffolder/FileUploadPicker/extensions';

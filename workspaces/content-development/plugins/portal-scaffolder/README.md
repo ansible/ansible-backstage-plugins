@@ -15,6 +15,11 @@ those legacy paths. EE creation fields remain in portal-scaffolder during their 
 build UI belongs to `@ansible/plugin-content-development` and is launched through
 the generic SDK entity-workflow contract.
 
+For native AAP templates, install [the AAP automation module](../../../aap/plugins/aap-module-automation/README.md)
+for the resource picker and token decorator. Legacy hosts import
+`AAPResourcePickerExtension` from `@ansible/plugin-aap-module-automation`.
+The legacy `AAPTokenFieldExtension` remains available from this package.
+
 To be fully functional, it requires other plugins for Red Hat Ansible Automation Platform:
 
 - auth--backend-module-rhaap-provider

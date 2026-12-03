@@ -1,10 +1,10 @@
 import { scaffolderPlugin } from '@backstage/plugin-scaffolder';
 import {
   createScaffolderFieldExtension,
-  FieldExtensionComponent,
+  type FieldExtensionComponent,
 } from '@backstage/plugin-scaffolder-react';
 
-import { RJSFSchema, UIOptionsType } from '@rjsf/utils';
+import type { RJSFSchema, UIOptionsType } from '@rjsf/utils';
 
 import { AAPResourcePicker } from './AAPResourcePicker';
 

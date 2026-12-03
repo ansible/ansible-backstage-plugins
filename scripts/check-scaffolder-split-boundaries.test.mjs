@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -88,6 +88,27 @@ test('portal-scaffolder does not depend on the removed backstage-rhaap-common pa
     directDeps(pkg)[rhaap],
     undefined,
     `${pkg.name} must not depend on ${rhaap}`,
+  );
+});
+
+test('portal-scaffolder has no runtime dependencies on AAP workspace packages', () => {
+  const aapPlugins = 'workspaces/aap/plugins';
+  const aapPackages = readdirSync(join(root, aapPlugins))
+    .map(directory => join(aapPlugins, directory, 'package.json'))
+    .filter(path => existsSync(join(root, path)))
+    .map(path => manifest(path).name);
+  const pkg = manifest(
+    'workspaces/content-development/plugins/portal-scaffolder/package.json',
+  );
+  const runtimeDeps = {
+    ...pkg.dependencies,
+    ...pkg.peerDependencies,
+    ...pkg.optionalDependencies,
+  };
+
+  assert.deepEqual(
+    aapPackages.filter(name => Object.hasOwn(runtimeDeps, name)),
+    [],
   );
 });
 

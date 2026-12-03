@@ -11,7 +11,6 @@ export const SELF_SERVICE_API_VERSION = '0.1.0';
 
 /** Stable SDK entry points for custom fields supplied by portal-scaffolder. */
 const scaffolderFieldDefinitions = [
-  ['AAPResourcePicker', 'aap-resource-picker', 'AAP resource picker'],
   ['BaseImagePicker', 'base-image-picker', 'Base image picker'],
   ['FileUploadPicker', 'file-upload-picker', 'File upload picker'],
   ['PackagesPicker', 'packages-picker', 'Packages picker'],
