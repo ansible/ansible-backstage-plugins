@@ -154,6 +154,42 @@ test('push discovery retries startup races and waits only for the selected push 
   assert(result.calls[0].includes('.workflow_runs[0].id'));
 });
 
+for (const branch of ['release-2.3', 'release-2.4', 'release-2.5']) {
+  test(`${branch} analysis accepts only coverage produced for the same branch and source SHA`, t => {
+    const filtered = `/repos/${repository}/actions/workflows/push.yml/runs?head_sha=${sha}&event=push&branch=${branch}&per_page=1`;
+    for (const producerBranch of [branch, 'main']) {
+      const result = execute(
+        t,
+        {
+          [filtered]: [{ value: 123 }],
+          [runPath]: [
+            {
+              value: producer({
+                event: 'push',
+                path: '.github/workflows/push.yml',
+                head_branch: producerBranch,
+                head_repository: { full_name: repository },
+              }),
+            },
+          ],
+        },
+        {
+          EVENT_NAME: 'push',
+          HEAD_BRANCH: branch,
+          HEAD_REPOSITORY: repository,
+        },
+      );
+      assert.equal(result.counts[filtered], 1);
+      if (producerBranch === branch) {
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.output, 'run_id=123\n');
+      } else {
+        assertRejected(result, /identity or attempt does not match/);
+      }
+    }
+  });
+}
+
 for (const [name, overrides] of [
   ['run ID', { id: 999 }],
   ['source SHA', { head_sha: 'b'.repeat(40) }],
