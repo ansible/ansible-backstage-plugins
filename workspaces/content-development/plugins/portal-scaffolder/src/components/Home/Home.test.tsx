@@ -17,6 +17,7 @@ import {
 } from '@backstage/plugin-catalog-react';
 import { MockEntityListContextProvider } from '@backstage/plugin-catalog-react/testUtils';
 import { permissionApiRef } from '@backstage/plugin-permission-react';
+import { Route, Routes } from 'react-router-dom';
 import { HomeComponent, TemplatesRoutesPage } from './Home';
 import { JobTemplatesProvider, useJobTemplates } from './JobTemplatesProvider';
 import { rootRouteRef } from '../../routes';
@@ -32,6 +33,10 @@ const mockUseIsSuperuser = jest.fn(() => ({
 
 jest.mock('../../hooks', () => ({
   useIsSuperuser: () => mockUseIsSuperuser(),
+}));
+
+jest.mock('@backstage/plugin-catalog-import', () => ({
+  CatalogImportPage: () => <button>Analyze</button>,
 }));
 
 jest.mock(
@@ -1453,6 +1458,27 @@ describe('TemplatesRoutesPage notifications', () => {
       },
     );
   };
+
+  it('renders stock registration from the old bookmark on the TemplatesPage mount', async () => {
+    mockUseIsSuperuser.mockReturnValue({
+      isSuperuser: true,
+      loading: false,
+      error: null,
+    });
+    await renderInTestApp(
+      <TestApiProvider apis={[[permissionApiRef, mockApis.permission()]]}>
+        <Routes>
+          <Route path="/self-service/*" element={<TemplatesRoutesPage />} />
+        </Routes>
+      </TestApiProvider>,
+      { routeEntries: ['/self-service/catalog-import'] },
+    );
+
+    expect(
+      await screen.findByRole('button', { name: 'Analyze' }),
+    ).toBeVisible();
+    expect(mockAnsibleApi.getUserJobTemplates).not.toHaveBeenCalled();
+  });
 
   it('preserves the Controller image context on the redirect to the catalog', async () => {
     mockCatalogApi.queryEntities.mockResolvedValue({

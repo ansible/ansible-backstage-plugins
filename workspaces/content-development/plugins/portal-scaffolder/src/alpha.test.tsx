@@ -17,6 +17,10 @@ import { useEffect, useState } from 'react';
 import { compatWrapper } from '@backstage/core-compat-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import catalogImportPlugin from '@backstage/plugin-catalog-import/alpha';
+import {
+  scmAuthApiRef,
+  scmIntegrationsApiRef,
+} from '@backstage/integration-react';
 import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
 import scaffolderFrontendPlugin from '@backstage/plugin-scaffolder/alpha';
 import { formFieldsApiRef } from '@backstage/plugin-scaffolder-react/alpha';
@@ -77,9 +81,6 @@ const mockSuperuser = jest.fn(() => ({ isSuperuser: true, loading: false }));
 jest.mock('./hooks', () => ({
   ...jest.requireActual('./hooks'),
   useIsSuperuser: () => mockSuperuser(),
-}));
-jest.mock('./components/CatalogImport', () => ({
-  CatalogImport: () => <div>Native catalog import</div>,
 }));
 
 jest.mock('./components/CreateTask/formExtraFields', () => ({
@@ -317,7 +318,6 @@ it('discovers native fields on the real Portal wizard route and keeps the existi
 it.each([
   ['/self-service/catalog', 'Portal templates'],
   ['/self-service/catalog/default/example', 'Portal templates'],
-  ['/self-service/catalog-import', 'Native catalog import'],
 ])(
   'discovers the section route %s without falling back to templates',
   async (path, title) => {
@@ -343,5 +343,44 @@ it('does not expose catalog import to a non-superuser', async () => {
     apis: [mockApis.permission()],
   });
   expect(await screen.findByTestId('templates-content')).toBeInTheDocument();
-  expect(screen.queryByText('Native catalog import')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Analyze' }),
+  ).not.toBeInTheDocument();
+});
+
+it('redirects the registration bookmark to the configured native Catalog Import page', async () => {
+  await renderTestApp({
+    features: [portalHost, plugin, catalogImportPlugin],
+    initialRouteEntries: ['/self-service/catalog-import'],
+    config: {
+      backend: { baseUrl: 'http://localhost:7007' },
+      app: {
+        extensions: [
+          { 'page:catalog-import': { config: { path: '/register' } } },
+        ],
+      },
+    },
+    apis: [
+      mockApis.permission(),
+      [catalogApiRef, {}],
+      [scmAuthApiRef, {}],
+      [scmIntegrationsApiRef, {}],
+    ],
+  });
+
+  expect(
+    await screen.findByRole('button', { name: 'Analyze' }),
+  ).toBeInTheDocument();
+}, 10_000);
+
+it('shows a not-found page if the host has no native Catalog Import route', async () => {
+  await renderTestApp({
+    features: [portalHost, plugin],
+    initialRouteEntries: ['/self-service/catalog-import'],
+    apis: [mockApis.permission()],
+  });
+
+  expect(
+    await screen.findByText('ERROR 404: Catalog Import is unavailable'),
+  ).toBeInTheDocument();
 });

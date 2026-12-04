@@ -19,6 +19,9 @@ export const selectedTemplateRouteRef = createSubRouteRef({
   path: portalScaffolderRoutePaths.selectedTemplate,
 });
 
+export const legacyCatalogImportRoute = 'register';
+export const legacyCatalogImportPath = `/self-service/${legacyCatalogImportRoute}`;
+
 /** Host scaffolder catalog filtered to execution environment templates. */
 export const eeTemplateCatalogPath =
   '/create/templates?filters%5Bkind%5D=template&filters%5Btags%5D=execution-environment';
