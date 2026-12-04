@@ -96,7 +96,7 @@
     "ws": "^8.21.0",
     "ip-address": "^10.3.1",
     "handlebars": "^4.7.9",
-    "node-forge": "^1.4.0",
+    "node-forge": "^1.4.4",
     "@backstage/cli-module-build": "^0.1.4",
     "flatted": "^3.4.2",
     "webpack-dev-middleware": "^7.4.6",
