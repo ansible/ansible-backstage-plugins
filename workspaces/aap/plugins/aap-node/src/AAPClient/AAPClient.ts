@@ -566,13 +566,7 @@ export class AAPClient implements IAAPService {
     const response = await eventsResponse.json();
     result = [...result, ...response.results] as never[];
     if (response.next) {
-      return await this.fetchEvents(
-        jobID,
-        token,
-        result,
-        response.next,
-        event,
-      );
+      return await this.fetchEvents(jobID, token, result, response.next, event);
     }
     return result;
   }
@@ -815,10 +809,7 @@ export class AAPClient implements IAAPService {
     if (options?.jobTags) {
       body.job_tags = options.jobTags;
     }
-    if (
-      options?.inventoryId !== undefined &&
-      options.inventoryId !== null
-    ) {
+    if (options?.inventoryId !== undefined && options.inventoryId !== null) {
       body.inventory = options.inventoryId;
     }
     return body;

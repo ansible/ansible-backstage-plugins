@@ -4738,7 +4738,8 @@ describe('AAPClient', () => {
       const secondPage = {
         count: 3,
         next: null,
-        previous: '/api/controller/v2/inventories/1/hosts/?page=1&page_size=200',
+        previous:
+          '/api/controller/v2/inventories/1/hosts/?page=1&page_size=200',
         results: [{ id: 3, name: 'host-c' }],
       };
 
