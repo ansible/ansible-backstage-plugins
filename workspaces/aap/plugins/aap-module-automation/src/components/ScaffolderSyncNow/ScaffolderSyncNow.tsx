@@ -12,6 +12,7 @@ import {
   useIsSuperuser,
   useNotifications,
 } from '@ansible/portal-plugin-sdk';
+import { useRefreshControllerTemplateAccess } from '../../scaffolder/ControllerTemplateAccess';
 import { SyncNowButton, type SyncNowLastSyncTime } from './SyncNowButton';
 import { SyncNowDialog, type SyncNowDialogOption } from './SyncNowDialog';
 
@@ -83,6 +84,7 @@ function createSyncOperation() {
   let revision = 0;
   let status: AapSyncStatus | undefined;
   const listeners = new Set<SyncListener>();
+  const jobTemplateSuccessListeners = new Set<() => void>();
 
   return {
     get revision() {
@@ -104,6 +106,15 @@ function createSyncOperation() {
         listeners.delete(listener);
       };
     },
+    notifyJobTemplateSuccess() {
+      jobTemplateSuccessListeners.forEach(listener => listener());
+    },
+    subscribeToJobTemplateSuccess(listener: () => void) {
+      jobTemplateSuccessListeners.add(listener);
+      return () => {
+        jobTemplateSuccessListeners.delete(listener);
+      };
+    },
   };
 }
 
@@ -119,6 +130,13 @@ function getSyncOperation(fetchApi: FetchApi) {
   const operation = createSyncOperation();
   syncOperations.set(fetchApi, operation);
   return operation;
+}
+
+export function subscribeToJobTemplateSuccess(
+  fetchApi: FetchApi,
+  listener: () => void,
+) {
+  return getSyncOperation(fetchApi).subscribeToJobTemplateSuccess(listener);
 }
 
 async function withSyncRequestDeadline<T>(
@@ -438,6 +456,7 @@ function ScaffolderSyncNowAction() {
   const { notifications, showNotification, removeNotification } =
     useNotifications();
   const { isSuperuser, loading: checkingPermission } = useIsSuperuser();
+  const refreshControllerAccess = useRefreshControllerTemplateAccess();
   const operation = getSyncOperation(fetchApi);
   const [phase, setPhase] = useState(operation.phase);
   const [statusLoading, setStatusLoading] = useState(true);
@@ -593,6 +612,13 @@ function ScaffolderSyncNowAction() {
           description: `${SYNC_LABELS[type]} synced successfully.`,
           severity: 'success',
         });
+        if (type !== 'jobTemplates') return;
+        const refreshList = operation.notifyJobTemplateSuccess;
+        if (refreshControllerAccess) {
+          void refreshControllerAccess().then(refreshList, refreshList);
+        } else {
+          refreshList();
+        }
       };
 
       try {
@@ -635,7 +661,14 @@ function ScaffolderSyncNowAction() {
         operation.update('idle');
       }
     },
-    [errorApi, fetchApi, fetchCurrentStatus, operation, showNotification],
+    [
+      errorApi,
+      fetchApi,
+      fetchCurrentStatus,
+      operation,
+      refreshControllerAccess,
+      showNotification,
+    ],
   );
 
   if (!checkingPermission && !isSuperuser) return null;

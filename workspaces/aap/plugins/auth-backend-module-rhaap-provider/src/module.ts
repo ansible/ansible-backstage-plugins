@@ -10,6 +10,7 @@ import { ansibleServiceRef, userProvisionerRef } from '@ansible/aap-node';
 import { AAPAuthSignInResolvers } from './resolvers';
 import { aapAuthAuthenticator } from './authenticator';
 import { createUserJobTemplatesRouter } from './userJobTemplatesRouter';
+import { createTemplateAccessRouter } from './templateAccessRouter';
 
 export const authModuleRhaapProvider = createBackendModule({
   pluginId: 'auth',
@@ -23,7 +24,9 @@ export const authModuleRhaapProvider = createBackendModule({
         userProvisioner: userProvisionerRef,
         config: coreServices.rootConfig,
         httpRouter: coreServices.httpRouter,
+        auth: coreServices.auth,
         httpAuth: coreServices.httpAuth,
+        cache: coreServices.cache,
         logger: coreServices.logger,
       },
       /** Register the AAP OAuth provider, sign-in resolvers and user-job-template router. */
@@ -33,7 +36,9 @@ export const authModuleRhaapProvider = createBackendModule({
         userProvisioner,
         config,
         httpRouter,
+        auth,
         httpAuth,
+        cache,
         logger,
       }) {
         return Promise.resolve().then(() => {
@@ -63,6 +68,20 @@ export const authModuleRhaapProvider = createBackendModule({
           });
 
           httpRouter.use(userJobTemplatesRouter as any);
+          if (
+            config.getOptionalBoolean('ansible.rhaap.enforceTemplateAccess')
+          ) {
+            httpRouter.use(
+              createTemplateAccessRouter({
+                ansibleService,
+                auth,
+                httpAuth,
+                cache,
+                config,
+                logger,
+              }) as any,
+            );
+          }
           httpRouter.addAuthPolicy({
             path: '/rhaap/user-job-templates',
             allow: 'unauthenticated',

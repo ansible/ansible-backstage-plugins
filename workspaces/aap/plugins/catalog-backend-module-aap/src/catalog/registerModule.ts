@@ -20,7 +20,10 @@ import {
 } from '@backstage/backend-plugin-api';
 import { signalsServiceRef } from '@backstage/plugin-signals-node';
 
-import { ansibleServiceRef } from '@ansible/aap-node';
+import {
+  ansibleServiceRef,
+  templatePermissionsMarker,
+} from '@ansible/aap-node';
 import { portalCatalogStatusSourcesServiceRef } from '@ansible/portal-plugin-node';
 import {
   assertCatalogModuleSliceAllowed,
@@ -45,6 +48,7 @@ import {
 } from './catalogProviderConfig';
 import { InputError } from '@backstage/errors';
 import type { Config } from '@backstage/config';
+import { aapJobTemplateAccessRule } from './templateAccessRule';
 
 function includesAap(slice: CatalogModuleSlice): boolean {
   return slice === 'all' || slice === 'aap';
@@ -150,6 +154,16 @@ export function createCatalogModule(options: CreateCatalogModuleOptions) {
           }
 
           permissionsRegistry.addPermissions(ansiblePermissions);
+          if (
+            config.getOptionalBoolean('ansible.rhaap.enforceTemplateAccess')
+          ) {
+            if (!(templatePermissionsMarker in permissionsApi)) {
+              throw new Error(
+                'AAP template access requires the AAP permissions service. In RHDH, set ENABLE_CORE_PERMISSIONS_OVERRIDE=true.',
+              );
+            }
+            permissionsRegistry.addPermissionRules([aapJobTemplateAccessRule]);
+          }
           catalogModel.setFieldValidators(
             makeValidator({
               isValidEntityName: (value: string) => {

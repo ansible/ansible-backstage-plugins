@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { matchPath, useLocation, useNavigate } from 'react-router-dom';
+import { legacyCatalogImportPath } from '../../routes';
 
 /**
  * LocationListener component that redirects users from standard Backstage
@@ -14,7 +15,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
  * on the Backstage scaffolder route after launch.
  */
 export const LocationListener = () => {
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -57,9 +58,14 @@ export const LocationListener = () => {
       return undefined;
     }
 
-    // Redirect catalog-import
-    if (pathname === '/catalog-import') {
-      navigate('/self-service/catalog-import', { replace: true });
+    // Legacy RHDH mounts Catalog Import with only the Catalog permission.
+    if (matchPath('/catalog-import', pathname)) {
+      navigate(
+        { pathname: legacyCatalogImportPath, search, hash },
+        {
+          replace: true,
+        },
+      );
       return undefined;
     }
 
@@ -87,37 +93,8 @@ export const LocationListener = () => {
       return undefined;
     }
 
-    // Hide specific UI elements on catalog-import page
-    if (pathname === '/self-service/catalog-import') {
-      const linksInterval = setInterval(() => {
-        let element = document.evaluate(
-          '//*[@id="root"]/div/div/main/article/div/div[2]/div/div/div/div[7]/div/div/div/div/ul/div/div/div/div/a[1]',
-          document,
-          null,
-          XPathResult.FIRST_ORDERED_NODE_TYPE,
-          null,
-        ).singleNodeValue as HTMLElement;
-        if (element) {
-          element.style.display = 'none';
-          element = document.evaluate(
-            '//*[@id="root"]/div/div/main/article/div/div[2]/div/div/div/div[7]/div/div/div/div/ul/div/div/div/div/a[2]',
-            document,
-            null,
-            XPathResult.FIRST_ORDERED_NODE_TYPE,
-            null,
-          ).singleNodeValue as HTMLElement;
-          if (element) {
-            element.style.display = 'none';
-          }
-          clearInterval(linksInterval);
-        }
-      }, 500);
-
-      return () => clearInterval(linksInterval);
-    }
-
     return undefined;
-  }, [pathname, navigate]);
+  }, [pathname, search, hash, navigate]);
 
   return null;
 };

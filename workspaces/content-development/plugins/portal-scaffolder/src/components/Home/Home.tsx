@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { useSignal } from '@backstage/plugin-signals-react';
 import { useNavigate } from 'react-router';
-import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
+import { Route, Routes, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Button, Snackbar, Tooltip, Typography } from '@material-ui/core';
 import Alert from '@material-ui/lab/Alert';
 import { Content, Page } from '@backstage/core-components';
@@ -36,6 +36,7 @@ import {
 } from '../common';
 import { CatalogItemsDetails } from '../CatalogItemDetails';
 import { CreateTask } from '../CreateTask';
+import { legacyCatalogImportRoutes } from '../CatalogImport/legacyRoutes';
 import {
   NotificationProvider,
   NotificationStack,
@@ -642,12 +643,44 @@ export const HomeComponent = () => {
 };
 
 const TemplatesRoutesContent = () => {
-  const { search, hash } = useLocation();
   const { notifications, removeNotification } = useNotifications();
 
   return (
     <>
-      <Routes>
+      <Outlet />
+      <NotificationStack
+        notifications={notifications}
+        onClose={removeNotification}
+      />
+    </>
+  );
+};
+
+/**
+ * Standalone route wrapper used by the dynamic plugin mount at /self-service.
+ * Handles legacy Catalog Import and routes gated by ansible.templates.view:
+ *   /self-service/catalog                                    — template catalog
+ *   /self-service/catalog/:namespace/:templateName            — template detail
+ *   /self-service/create/templates/:namespace/:templateName   — run template
+ */
+export const TemplatesRoutesPage = ({
+  legacyRegistration = true,
+}: Readonly<{ legacyRegistration?: boolean }>) => {
+  const { search, hash } = useLocation();
+  return (
+    <Routes>
+      {legacyRegistration && legacyCatalogImportRoutes}
+      <Route
+        element={
+          <RequirePermission permission={templatesViewPermission}>
+            <NotificationProvider>
+              <JobTemplatesProvider>
+                <TemplatesRoutesContent />
+              </JobTemplatesProvider>
+            </NotificationProvider>
+          </RequirePermission>
+        }
+      >
         <Route path="catalog" element={<HomeComponent />} />
         <Route
           path="catalog/:namespace/:templateName"
@@ -663,30 +696,7 @@ const TemplatesRoutesContent = () => {
             <Navigate to={{ pathname: 'catalog', search, hash }} replace />
           }
         />
-      </Routes>
-      <NotificationStack
-        notifications={notifications}
-        onClose={removeNotification}
-      />
-    </>
-  );
-};
-
-/**
- * Standalone route wrapper used by the dynamic plugin mount at /self-service.
- * Handles all routes gated by ansible.templates.view:
- *   /self-service/catalog                                    — template catalog
- *   /self-service/catalog/:namespace/:templateName            — template detail
- *   /self-service/create/templates/:namespace/:templateName   — run template
- */
-export const TemplatesRoutesPage = () => {
-  return (
-    <RequirePermission permission={templatesViewPermission}>
-      <NotificationProvider>
-        <JobTemplatesProvider>
-          <TemplatesRoutesContent />
-        </JobTemplatesProvider>
-      </NotificationProvider>
-    </RequirePermission>
+      </Route>
+    </Routes>
   );
 };

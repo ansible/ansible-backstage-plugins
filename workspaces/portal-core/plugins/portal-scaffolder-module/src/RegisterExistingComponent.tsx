@@ -1,20 +1,15 @@
 import {
-  appTreeApiRef,
-  coreExtensionData,
   createExternalRouteRef,
   createTranslationRef,
-  useApi,
   useRouteRef,
   useTranslationRef,
 } from '@backstage/frontend-plugin-api';
 import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/alpha';
 import { usePermission } from '@backstage/plugin-permission-react';
 import { ButtonLink } from '@backstage/ui';
-import {
-  useLinkClickHandler,
-  useMatch,
-  useResolvedPath,
-} from 'react-router-dom';
+import { useLinkClickHandler, useMatch } from 'react-router-dom';
+import type { RegistrationAccessOptions } from './registrationAccess';
+import { useTemplatesPath } from './useTemplatesPath';
 
 const catalogImportRouteRef = createExternalRouteRef({
   defaultTarget: 'catalog-import.importPage',
@@ -25,15 +20,16 @@ const registrationTranslationRef = createTranslationRef({
   messages: { addTemplate: 'Add template' },
 });
 
-export function RegisterExistingComponent() {
-  const { tree } = useApi(appTreeApiRef).getTree();
-  const templatesPath = tree.nodes
-    .get('sub-page:scaffolder/templates')
-    ?.instance?.getData(coreExtensionData.routePath);
-  const { pathname } = useResolvedPath(
-    templatesPath?.replace(/^\/+/, '') || '.',
-  );
-  const templatesMatch = useMatch(pathname);
+function useUnrestrictedRegistrationAccess() {
+  return { allowed: true, loading: false };
+}
+
+export function RegisterExistingComponent({
+  useRegistrationAccess = useUnrestrictedRegistrationAccess,
+}: Partial<RegistrationAccessOptions>) {
+  const templatesPath = useTemplatesPath();
+  const templatesMatch = useMatch(templatesPath ?? '/');
+  const registrationAccess = useRegistrationAccess();
 
   const importRoute = useRouteRef(catalogImportRouteRef);
   const onImportClick = useLinkClickHandler<Element>(importRoute?.() ?? '');
@@ -46,6 +42,8 @@ export function RegisterExistingComponent() {
     templatesPath === undefined ||
     !templatesMatch ||
     !importRoute ||
+    registrationAccess.loading ||
+    !registrationAccess.allowed ||
     loading ||
     !allowed
   ) {
