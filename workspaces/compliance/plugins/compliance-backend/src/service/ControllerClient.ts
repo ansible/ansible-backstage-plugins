@@ -33,7 +33,10 @@ export interface ControllerClientOptions {
  * status, or 502 when Controller did not respond.
  */
 export class ControllerHttpError extends Error {
-  constructor(message: string, public readonly status: number) {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
     super(message);
     this.name = 'ControllerHttpError';
   }

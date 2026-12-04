@@ -188,10 +188,10 @@ export const ScanLauncher = () => {
   const launchDisabledReason = !canLaunchScan
     ? 'Launch requires the compliance.scan.launch permission.'
     : !profile
-    ? 'Select a compliance profile before launching.'
-    : !inventory
-    ? 'Select an inventory before launching.'
-    : null;
+      ? 'Select a compliance profile before launching.'
+      : !inventory
+        ? 'Select an inventory before launching.'
+        : null;
 
   const [needsFactGather, setNeedsFactGather] = useState(false);
 

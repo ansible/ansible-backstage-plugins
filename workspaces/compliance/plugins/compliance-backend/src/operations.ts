@@ -83,7 +83,10 @@ interface HandlerDeps {
  * `sendOperationError()`.
  */
 export class ComplianceOperationError extends Error {
-  constructor(public readonly status: number, public readonly body: unknown) {
+  constructor(
+    public readonly status: number,
+    public readonly body: unknown,
+  ) {
     super(typeof body === 'string' ? body : JSON.stringify(body));
     this.name = 'ComplianceOperationError';
   }
