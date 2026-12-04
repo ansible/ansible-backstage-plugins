@@ -152,9 +152,7 @@ export const ScanLauncher = () => {
         displayLoadError,
         inventoryLoadError,
       ].filter(Boolean);
-      setResourceLoadError(
-        messages.length ? messages.join('; ') : null,
-      );
+      setResourceLoadError(messages.length ? messages.join('; ') : null);
       setRegisteredProfiles(registeredData);
       if (registeredData.length > 0) {
         setProfiles(
@@ -186,15 +184,14 @@ export const ScanLauncher = () => {
     i => i.id.toString() === selectedInventory,
   );
 
-  const launchDisabled =
-    !profile || !inventory || !canLaunchScan || launching;
+  const launchDisabled = !profile || !inventory || !canLaunchScan || launching;
   const launchDisabledReason = !canLaunchScan
     ? 'Launch requires the compliance.scan.launch permission.'
     : !profile
-      ? 'Select a compliance profile before launching.'
-      : !inventory
-        ? 'Select an inventory before launching.'
-        : null;
+    ? 'Select a compliance profile before launching.'
+    : !inventory
+    ? 'Select an inventory before launching.'
+    : null;
 
   const [needsFactGather, setNeedsFactGather] = useState(false);
 

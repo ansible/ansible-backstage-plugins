@@ -37,6 +37,7 @@ import {
   NotFoundError,
 } from '@backstage/errors';
 import type { PortalOperations } from '@ansible/portal-plugin-node';
+import { ControllerHttpError } from './service/ControllerClient';
 import type {
   ComplianceProfile,
   LaunchRemediationRequest,
@@ -82,10 +83,7 @@ interface HandlerDeps {
  * `sendOperationError()`.
  */
 export class ComplianceOperationError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly body: unknown,
-  ) {
+  constructor(public readonly status: number, public readonly body: unknown) {
     super(typeof body === 'string' ? body : JSON.stringify(body));
     this.name = 'ComplianceOperationError';
   }
@@ -124,6 +122,18 @@ export function sendOperationError(
     return;
   }
   res.status(fallback.status).json(fallback.body);
+}
+
+/**
+ * Map a Controller failure onto the portal HTTP status.
+ * Client statuses pass through. Controller 5xx and no response (status 502
+ * on the typed error) become 502.
+ */
+function portalStatusForController(error: ControllerHttpError): number {
+  if (error.status >= 500) {
+    return 502;
+  }
+  return error.status;
 }
 
 // ── Scan launch ────────────────────────────────────────────────────────────
@@ -180,17 +190,10 @@ export async function handleScanLaunch(
         .catch(() => {});
       await database.updateScanErrorDetails(scanRecordId, msg).catch(() => {});
     }
-    const is403 =
-      /\b403\b/.test(msg) ||
-      /forbidden/i.test(msg) ||
-      /HTTP 403/i.test(msg);
-    const is404 =
-      /\b404\b/.test(msg) || /not found/i.test(msg) || /HTTP 404/i.test(msg);
-    if (is403) {
-      throw new ComplianceOperationError(403, { error: msg });
-    }
-    if (is404) {
-      throw new ComplianceOperationError(404, { error: msg });
+    if (error instanceof ControllerHttpError) {
+      throw new ComplianceOperationError(portalStatusForController(error), {
+        error: msg,
+      });
     }
     throw new ComplianceOperationError(500, {
       error: `Failed to launch compliance scan: ${msg}`,
@@ -308,16 +311,28 @@ export async function handleRemediationLaunch(
       const missing = [...planHosts].filter(h => !inventoryHostSet.has(h));
       if (missing.length > 0) {
         logger.warn(
-          `Host validation: ${missing.length} hosts from plan not found in inventory ${remediateRequest.inventoryId}: ${missing.join(', ')}`,
+          `Host validation: ${
+            missing.length
+          } hosts from plan not found in inventory ${
+            remediateRequest.inventoryId
+          }: ${missing.join(', ')}`,
         );
         throw new ComplianceOperationError(422, {
-          error: `${missing.length} host(s) from scan findings not found in target inventory: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` (+${missing.length - 5} more)` : ''}. The inventory may have changed since the last scan.`,
+          error: `${
+            missing.length
+          } host(s) from scan findings not found in target inventory: ${missing
+            .slice(0, 5)
+            .join(', ')}${
+            missing.length > 5 ? ` (+${missing.length - 5} more)` : ''
+          }. The inventory may have changed since the last scan.`,
         });
       }
     } catch (hostErr) {
       if (hostErr instanceof ComplianceOperationError) throw hostErr;
       logger.debug(
-        `Host validation skipped: ${hostErr instanceof Error ? hostErr.message : hostErr}`,
+        `Host validation skipped: ${
+          hostErr instanceof Error ? hostErr.message : hostErr
+        }`,
       );
     }
   }
@@ -355,6 +370,11 @@ export async function handleRemediationLaunch(
       throw new ComplianceOperationError(422, { error: msg });
     }
     logger.error(`Failed to launch remediation: ${msg}`);
+    if (launchErr instanceof ControllerHttpError) {
+      throw new ComplianceOperationError(portalStatusForController(launchErr), {
+        error: msg,
+      });
+    }
     throw new ComplianceOperationError(500, { error: msg });
   }
 

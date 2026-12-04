@@ -133,8 +133,8 @@ export const LaunchScanDialog: React.FC<LaunchScanDialogProps> = ({
   const launchDisabledReason = !canLaunchScan
     ? 'Launch requires the compliance.scan.launch permission.'
     : !profileId
-      ? 'Select a compliance profile before launching.'
-      : null;
+    ? 'Select a compliance profile before launching.'
+    : null;
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
@@ -234,9 +234,7 @@ export const LaunchScanDialog: React.FC<LaunchScanDialogProps> = ({
               color="primary"
               onClick={handleLaunch}
               disabled={launchDisabled}
-              startIcon={
-                launching ? <CircularProgress size={16} /> : undefined
-              }
+              startIcon={launching ? <CircularProgress size={16} /> : undefined}
             >
               {launching ? 'Launching...' : 'Launch Scan'}
             </Button>

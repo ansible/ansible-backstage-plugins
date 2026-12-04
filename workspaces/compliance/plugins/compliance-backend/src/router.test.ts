@@ -1,6 +1,7 @@
 import http from 'http';
 import express from 'express';
 import { createRouter } from './router';
+import { ControllerHttpError } from './service/ControllerClient';
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
@@ -677,6 +678,44 @@ describe('compliance backend router', () => {
         'Failed to launch compliance scan: Controller unreachable',
       );
     });
+
+    it('returns the Controller status for 401, 403, and 404', async () => {
+      for (const status of [401, 403, 404]) {
+        const { app } = await createApp({
+          launchScan: jest
+            .fn()
+            .mockRejectedValue(
+              new ControllerHttpError(`HTTP ${status} from Controller`, status),
+            ),
+        });
+        const res = await testRequest(app, {
+          method: 'POST',
+          path: '/scan',
+          body: { profileId: 'rhel9-stig', inventoryId: 1 },
+        });
+        expect(res.status).toBe(status);
+        expect((res.body as any).error).toBe(`HTTP ${status} from Controller`);
+      }
+    });
+
+    it('returns 502 when Controller responds 5xx or cannot be reached', async () => {
+      for (const status of [500, 502]) {
+        const { app } = await createApp({
+          launchScan: jest
+            .fn()
+            .mockRejectedValue(
+              new ControllerHttpError(`Controller status ${status}`, status),
+            ),
+        });
+        const res = await testRequest(app, {
+          method: 'POST',
+          path: '/scan',
+          body: { profileId: 'rhel9-stig', inventoryId: 1 },
+        });
+        expect(res.status).toBe(502);
+        expect((res.body as any).error).toBe(`Controller status ${status}`);
+      }
+    });
   });
 
   // ─── POST /compliance-profiles ─────────────────────────────────────────────
@@ -1240,6 +1279,50 @@ describe('compliance backend router', () => {
       expect(body.executionId).toBe('exec-1');
       expect(service.launchRemediation).toHaveBeenCalledTimes(1);
       expect(service.buildRemediationPlan).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns the Controller status for 401 and 403', async () => {
+      for (const status of [401, 403]) {
+        const { app } = await createApp({
+          launchRemediation: jest
+            .fn()
+            .mockRejectedValue(
+              new ControllerHttpError(`HTTP ${status} from Controller`, status),
+            ),
+        });
+        const res = await testRequest(app, {
+          method: 'POST',
+          path: '/remediate',
+          body: {
+            profileId: 'rhel9-stig',
+            inventoryId: 1,
+            selections: [{ ruleId: 'rule-1', enabled: true }],
+          },
+        });
+        expect(res.status).toBe(status);
+        expect((res.body as any).error).toBe(`HTTP ${status} from Controller`);
+      }
+    });
+
+    it('returns 502 when Controller cannot be reached', async () => {
+      const { app } = await createApp({
+        launchRemediation: jest
+          .fn()
+          .mockRejectedValue(
+            new ControllerHttpError('Failed POST job template launch', 502),
+          ),
+      });
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/remediate',
+        body: {
+          profileId: 'rhel9-stig',
+          inventoryId: 1,
+          selections: [{ ruleId: 'rule-1', enabled: true }],
+        },
+      });
+      expect(res.status).toBe(502);
+      expect((res.body as any).error).toBe('Failed POST job template launch');
     });
   });
 

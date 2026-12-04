@@ -67,7 +67,9 @@ export function registerScanRoutes(
             );
           } catch (err) {
             logger.debug(
-              `WJT status failed for scan ${scan.id}, falling back to JT: ${err instanceof Error ? err.message : String(err)}`,
+              `WJT status failed for scan ${scan.id}, falling back to JT: ${
+                err instanceof Error ? err.message : String(err)
+              }`,
             );
             status = await service.getJobStatus(scan.workflowJobId!, userToken);
           }
@@ -90,7 +92,9 @@ export function registerScanRoutes(
           }
         } catch (err) {
           logger.debug(
-            `Stale scan check failed for ${scan.id}: ${err instanceof Error ? err.message : String(err)}`,
+            `Stale scan check failed for ${scan.id}: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
           );
         }
       }),
@@ -386,7 +390,9 @@ export function registerScanRoutes(
             }
           } catch (err) {
             logger.debug(
-              `Error details fetch failed for scan ${scanId}: ${err instanceof Error ? err.message : String(err)}`,
+              `Error details fetch failed for scan ${scanId}: ${
+                err instanceof Error ? err.message : String(err)
+              }`,
             );
           }
         }
@@ -396,7 +402,9 @@ export function registerScanRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get scan ${scanId}: ${msg}`);
-      res.status(500).json({ error: `Failed to retrieve scan details: ${msg}` });
+      res
+        .status(500)
+        .json({ error: `Failed to retrieve scan details: ${msg}` });
     }
   });
 
@@ -463,7 +471,9 @@ export function registerScanRoutes(
         await database.upsertRuleMetadata(metadataRecords);
       } catch (metaErr) {
         logger.warn(
-          `Backfill metadata upsert failed: ${metaErr instanceof Error ? metaErr.message : String(metaErr)}`,
+          `Backfill metadata upsert failed: ${
+            metaErr instanceof Error ? metaErr.message : String(metaErr)
+          }`,
         );
       }
 
@@ -478,7 +488,9 @@ export function registerScanRoutes(
         );
       } catch (err) {
         logger.debug(
-          `Backfill posture snapshot failed: ${err instanceof Error ? err.message : String(err)}`,
+          `Backfill posture snapshot failed: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
         );
       }
 
@@ -490,7 +502,9 @@ export function registerScanRoutes(
         );
       } catch (err) {
         logger.warn(
-          `Backfill finding states failed: ${err instanceof Error ? err.message : String(err)}`,
+          `Backfill finding states failed: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
         );
       }
 

@@ -47,7 +47,9 @@ export function registerControllerRoutes(
         status = await service.getWorkflowJobStatus(jobId, userToken);
       } catch (err) {
         logger.debug(
-          `WJT status failed for ${jobId}, falling back to JT: ${err instanceof Error ? err.message : String(err)}`,
+          `WJT status failed for ${jobId}, falling back to JT: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
         );
         status = await service.getJobStatus(jobId, userToken);
       }
@@ -89,7 +91,9 @@ export function registerControllerRoutes(
         nodes = await service.getWorkflowNodes(jobId, userToken);
       } catch (err) {
         logger.debug(
-          `Workflow nodes failed for ${jobId} (likely a JT, not WJT): ${err instanceof Error ? err.message : String(err)}`,
+          `Workflow nodes failed for ${jobId} (likely a JT, not WJT): ${
+            err instanceof Error ? err.message : String(err)
+          }`,
         );
         nodes = [];
       }
@@ -128,11 +132,9 @@ export function registerControllerRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to list job templates: ${msg}`);
-      res
-        .status(500)
-        .json({
-          error: `Failed to retrieve job templates from Controller: ${msg}`,
-        });
+      res.status(500).json({
+        error: `Failed to retrieve job templates from Controller: ${msg}`,
+      });
     }
   });
 

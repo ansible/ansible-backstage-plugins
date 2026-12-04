@@ -774,9 +774,8 @@ export const ResultsViewer = () => {
 
   const [scanFailed, setScanFailed] = useState<string | null>(null);
   const [scanCompletedEmpty, setScanCompletedEmpty] = useState(false);
-  const [zeroFindingsExplanation, setZeroFindingsExplanation] = useState<
-    ReturnType<typeof explainComplianceFailure> | null
-  >(null);
+  const [zeroFindingsExplanation, setZeroFindingsExplanation] =
+    useState<ReturnType<typeof explainComplianceFailure> | null>(null);
 
   const triggerFetch = useCallback(() => {
     if (!jobId) return;
@@ -984,8 +983,8 @@ export const ResultsViewer = () => {
             {compareToScanId
               ? 'Scan Comparison'
               : isVerification
-                ? 'Verification Results'
-                : 'Assessment Results'}
+              ? 'Verification Results'
+              : 'Assessment Results'}
           </Typography>
         </Breadcrumbs>
         <Box mt={2} />
@@ -1035,8 +1034,8 @@ export const ResultsViewer = () => {
             {compareToScanId
               ? 'Scan Comparison'
               : isVerification
-                ? 'Verification Results'
-                : 'Assessment Results'}
+              ? 'Verification Results'
+              : 'Assessment Results'}
           </Typography>
         </Breadcrumbs>
         <Box mt={2} />
@@ -1074,8 +1073,8 @@ export const ResultsViewer = () => {
           {compareToScanId
             ? 'Scan Comparison'
             : isVerification
-              ? 'Verification Results'
-              : 'Assessment Results'}
+            ? 'Verification Results'
+            : 'Assessment Results'}
         </Typography>
       </Breadcrumbs>
 
@@ -1195,23 +1194,23 @@ export const ResultsViewer = () => {
           beforeScanLabel={(() => {
             if (!compareToScanId) return undefined;
             const id = compareSwapped
-              ? (meta.resolvedWorkflowJobId ?? jobId)
-              : (compareWorkflowJobId ?? compareToScanId);
+              ? meta.resolvedWorkflowJobId ?? jobId
+              : compareWorkflowJobId ?? compareToScanId;
             return `Scan #${id}`;
           })()}
           afterScanLabel={(() => {
             if (!compareToScanId) return undefined;
             const id = compareSwapped
-              ? (compareWorkflowJobId ?? compareToScanId)
-              : (meta.resolvedWorkflowJobId ?? jobId);
+              ? compareWorkflowJobId ?? compareToScanId
+              : meta.resolvedWorkflowJobId ?? jobId;
             return `Scan #${id}`;
           })()}
           onBeforeScanClick={
             compareToScanId
               ? () => {
                   const id = compareSwapped
-                    ? (meta.resolvedWorkflowJobId ?? jobId)
-                    : (compareWorkflowJobId ?? compareToScanId);
+                    ? meta.resolvedWorkflowJobId ?? jobId
+                    : compareWorkflowJobId ?? compareToScanId;
                   navigate(`/compliance/results/${id}`);
                 }
               : undefined
@@ -1220,8 +1219,8 @@ export const ResultsViewer = () => {
             compareToScanId
               ? () => {
                   const id = compareSwapped
-                    ? (compareWorkflowJobId ?? compareToScanId)
-                    : (meta.resolvedWorkflowJobId ?? jobId);
+                    ? compareWorkflowJobId ?? compareToScanId
+                    : meta.resolvedWorkflowJobId ?? jobId;
                   navigate(`/compliance/results/${id}`);
                 }
               : undefined

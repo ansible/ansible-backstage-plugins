@@ -28,6 +28,17 @@ export interface ControllerClientOptions {
   checkSSL: boolean;
 }
 
+/**
+ * Controller HTTP or connectivity failure. `status` is the upstream HTTP
+ * status, or 502 when Controller did not respond.
+ */
+export class ControllerHttpError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = 'ControllerHttpError';
+  }
+}
+
 export class ControllerClient {
   private static readonly LOG_PREFIX = 'compliance-controller-client';
 
@@ -105,9 +116,9 @@ export class ControllerClient {
     return 'Controller API';
   }
 
-  private async readShortErrorDetail(
-    response: { json: () => Promise<unknown> },
-  ): Promise<string> {
+  private async readShortErrorDetail(response: {
+    json: () => Promise<unknown>;
+  }): Promise<string> {
     try {
       const errorBody = (await response.json()) as Record<string, unknown>;
       const detail = errorBody.detail;
@@ -132,7 +143,9 @@ export class ControllerClient {
     detail?: string,
   ): string {
     const hint = this.endpointResourceHint(normalizedEndpoint);
-    const base = `${method} ${hint} failed: HTTP ${status}${statusText ? ` ${statusText}` : ''}`;
+    const base = `${method} ${hint} failed: HTTP ${status}${
+      statusText ? ` ${statusText}` : ''
+    }`;
     if (detail) {
       return `${base}. ${detail}`;
     }
@@ -165,7 +178,7 @@ export class ControllerClient {
       this.logger.error(
         `[${ControllerClient.LOG_PREFIX}]: Failed GET ${hint}: ${msg}`,
       );
-      throw new Error(`Failed GET ${hint}: ${msg}`);
+      throw new ControllerHttpError(`Failed GET ${hint}: ${msg}`, 502);
     }
 
     if (!response.ok) {
@@ -178,9 +191,11 @@ export class ControllerClient {
         detail || undefined,
       );
       this.logger.error(
-        `[${ControllerClient.LOG_PREFIX}]: GET ${this.endpointResourceHint(normalizedEndpoint)} returned ${response.status}: ${detail || response.statusText}`,
+        `[${ControllerClient.LOG_PREFIX}]: GET ${this.endpointResourceHint(
+          normalizedEndpoint,
+        )} returned ${response.status}: ${detail || response.statusText}`,
       );
-      throw new Error(message);
+      throw new ControllerHttpError(message, response.status);
     }
 
     return (await response.json()) as T;
@@ -212,7 +227,7 @@ export class ControllerClient {
       this.logger.error(
         `[${ControllerClient.LOG_PREFIX}]: Failed POST ${hint}: ${msg}`,
       );
-      throw new Error(`Failed POST ${hint}: ${msg}`);
+      throw new ControllerHttpError(`Failed POST ${hint}: ${msg}`, 502);
     }
 
     if (!response.ok) {
@@ -233,9 +248,11 @@ export class ControllerClient {
         // body not parseable
       }
       this.logger.error(
-        `[${ControllerClient.LOG_PREFIX}]: POST ${this.endpointResourceHint(normalizedEndpoint)} returned ${response.status}: ${logDetail || response.statusText}`,
+        `[${ControllerClient.LOG_PREFIX}]: POST ${this.endpointResourceHint(
+          normalizedEndpoint,
+        )} returned ${response.status}: ${logDetail || response.statusText}`,
       );
-      throw new Error(
+      throw new ControllerHttpError(
         this.buildHttpErrorMessage(
           'POST',
           normalizedEndpoint,
@@ -243,6 +260,7 @@ export class ControllerClient {
           response.statusText,
           shortDetail || undefined,
         ),
+        response.status,
       );
     }
 
