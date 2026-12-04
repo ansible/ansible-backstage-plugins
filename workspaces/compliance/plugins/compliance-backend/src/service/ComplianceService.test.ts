@@ -1538,6 +1538,19 @@ describe('ComplianceService', () => {
       expect(details).toContain('web02: [Check SSH] SSH timeout');
     });
 
+    it('keeps the end of job stdout when there are no failure events', async () => {
+      const tail =
+        'All 1 POST requests to https://portal.example/api/compliance/findings/ingest failed.';
+      mockGetJobStdout.mockResolvedValue({
+        content: `START_MARKER_UNIQUE${'x'.repeat(3000)}\n${tail}`,
+      });
+
+      const details = await service.fetchScanErrorDetails(100);
+
+      expect(details).toContain('All 1 POST requests');
+      expect(details).not.toContain('START_MARKER_UNIQUE');
+    });
+
     it('returns null when no errors are found', async () => {
       const details = await service.fetchScanErrorDetails(100);
 

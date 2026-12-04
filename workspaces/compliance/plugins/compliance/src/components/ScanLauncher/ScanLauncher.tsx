@@ -21,6 +21,7 @@ import {
   Card,
   CardContent,
   Chip,
+  Tooltip,
   makeStyles,
 } from '@material-ui/core';
 import SecurityIcon from '@material-ui/icons/Security';
@@ -118,22 +119,40 @@ export const ScanLauncher = () => {
   const [registeredProfiles, setRegisteredProfiles] = useState<
     ComplianceProfile[]
   >([]);
+  const [resourceLoadError, setResourceLoadError] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
+    let profileLoadError: string | null = null;
+    let displayLoadError: string | null = null;
+    let inventoryLoadError: string | null = null;
     Promise.all([
       api.getRegisteredProfiles().catch(err => {
+        profileLoadError =
+          err instanceof Error ? err.message : 'Failed to load profiles';
         console.error('Failed to load registered profiles:', err);
         return [] as ComplianceProfile[];
       }),
       api.getProfiles().catch(err => {
+        displayLoadError =
+          err instanceof Error ? err.message : 'Failed to load profiles';
         console.error('Failed to load display profiles:', err);
         return [];
       }),
       api.getInventories().catch(err => {
+        inventoryLoadError =
+          err instanceof Error ? err.message : 'Failed to load inventories';
         console.error('Failed to load inventories:', err);
         return [] as Array<{ id: number; name: string; hostCount: number }>;
       }),
     ]).then(([registeredData, displayData, inventoryData]) => {
+      const messages = [
+        profileLoadError,
+        displayLoadError,
+        inventoryLoadError,
+      ].filter(Boolean);
+      setResourceLoadError(messages.length ? messages.join('; ') : null);
       setRegisteredProfiles(registeredData);
       if (registeredData.length > 0) {
         setProfiles(
@@ -164,6 +183,15 @@ export const ScanLauncher = () => {
   const inventory = inventories.find(
     i => i.id.toString() === selectedInventory,
   );
+
+  const launchDisabled = !profile || !inventory || !canLaunchScan || launching;
+  const launchDisabledReason = !canLaunchScan
+    ? 'Launch requires the compliance.scan.launch permission.'
+    : !profile
+      ? 'Select a compliance profile before launching.'
+      : !inventory
+        ? 'Select an inventory before launching.'
+        : null;
 
   const [needsFactGather, setNeedsFactGather] = useState(false);
 
@@ -372,21 +400,23 @@ export const ScanLauncher = () => {
                 </Typography>
               </Box>
             ) : (
-              <Button
-                variant="contained"
-                color="primary"
-                size="large"
-                className={classes.launchButton}
-                onClick={handleLaunch}
-                disabled={!profile || !inventory || !canLaunchScan}
-                title={
-                  !canLaunchScan
-                    ? 'You do not have permission to launch scans'
-                    : undefined
-                }
+              <Tooltip
+                title={launchDisabledReason ?? ''}
+                disableHoverListener={!launchDisabledReason}
               >
-                {launchError ? 'Retry Scan' : 'Launch Scan'}
-              </Button>
+                <span>
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    size="large"
+                    className={classes.launchButton}
+                    onClick={handleLaunch}
+                    disabled={launchDisabled}
+                  >
+                    {launchError ? 'Retry Scan' : 'Launch Scan'}
+                  </Button>
+                </span>
+              </Tooltip>
             )}
           </div>
         );
@@ -425,6 +455,20 @@ export const ScanLauncher = () => {
       </Breadcrumbs>
 
       <Box mt={3} />
+
+      {resourceLoadError && (
+        <Box
+          mb={2}
+          p={2}
+          borderRadius={4}
+          border={`1px solid ${STATUS_COLORS.error}`}
+          bgcolor="#FAEAE5"
+        >
+          <Typography variant="body2" style={{ color: STATUS_COLORS.error }}>
+            Could not load scan resources: {resourceLoadError}
+          </Typography>
+        </Box>
+      )}
 
       <Grid container spacing={3}>
         <Grid item xs={12}>

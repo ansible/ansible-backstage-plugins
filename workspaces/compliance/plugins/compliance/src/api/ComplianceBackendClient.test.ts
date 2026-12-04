@@ -130,8 +130,21 @@ describe('ComplianceBackendClient', () => {
       fetchApi.fetch.mockResolvedValue(
         errorResponse(500, 'Internal Server Error', 'db down'),
       );
+      await expect(client.getProfiles()).rejects.toThrow('500: db down');
+    });
+
+    it('throws JSON error field instead of raw body', async () => {
+      const { client, fetchApi } = createClient();
+      fetchApi.fetch.mockResolvedValue({
+        ok: false,
+        status: 403,
+        statusText: 'Forbidden',
+        json: () => Promise.resolve({ error: 'No launch permission' }),
+        text: () =>
+          Promise.resolve(JSON.stringify({ error: 'No launch permission' })),
+      } as unknown as Response);
       await expect(client.getProfiles()).rejects.toThrow(
-        '500 Internal Server Error: db down',
+        '403: No launch permission',
       );
     });
   });

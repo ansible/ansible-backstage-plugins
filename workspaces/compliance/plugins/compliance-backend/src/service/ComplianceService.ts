@@ -740,7 +740,8 @@ export class ComplianceService {
           this.logger.info(
             `Fetched stdout for job ${targetJobId} as error detail`,
           );
-          return stdout.content.slice(0, 2000);
+          // Ingest and play failures are at the end of a successful job log.
+          return stdout.content.slice(-2000);
         }
       } catch {
         // stdout fetch failed — best-effort
