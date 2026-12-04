@@ -128,7 +128,7 @@ host's RBAC policy.
 With enforcement enabled, the AAP Catalog module checks that the service has
 been installed at startup. See [RHDH core service override documentation](https://redhat-developer.github.io/red-hat-developers-documentation-rhdh/release-2.1/product_product/#:~:text=Override%20Core%20Backend%20Service%20Configuration).
 For Add template, direct Catalog Import, and returning to Templates after
-unregister, see the [Portal Scaffolder module's host composition](../../workspaces/portal-core/plugins/portal-scaffolder-module/README.md#require-aap-superuser-access-for-registration).
+unregister, see the [Portal Scaffolder module's host composition](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/portal-core/plugins/portal-scaffolder-module/README.md#require-aap-superuser-access-for-registration).
 
 ## AAP Sync Now in native Scaffolder
 
