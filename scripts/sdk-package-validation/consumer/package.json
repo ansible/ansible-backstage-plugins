@@ -7,6 +7,7 @@
     "@backstage/catalog-model": "1.10.2",
     "@backstage/core-components": "0.18.13",
     "@backstage/core-plugin-api": "1.12.9",
+    "@backstage/plugin-catalog": "2.0.8",
     "@backstage/plugin-catalog-react": "3.2.2",
     "@backstage/plugin-permission-common": "0.9.10",
     "@backstage/plugin-permission-react": "0.5.4",
