@@ -20,7 +20,7 @@ function readMultiOrgEnabled(config?: Config): boolean {
   return isAapMultiOrgEnabled(config);
 }
 
-function catalogUserName(
+export function catalogUserName(
   username: string,
   id: number,
   config?: Config,

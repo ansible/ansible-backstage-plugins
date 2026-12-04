@@ -87,11 +87,55 @@ preservation of field schemas and asynchronous validation.
 The separate scaffolder permission suite checks catalog-import denial without
 reusing the route-parity suite's cached permission decisions.
 
+## AAP template access in native Catalog and Scaffolder
+
+The source app enables `ansible.rhaap.enforceTemplateAccess`. The AAP backend
+services, AAP Catalog module, AAP auth provider, and native AAP automation
+module must come from the same revision. Grant `ansible.templates.view` to the
+roles that can browse or launch templates, in addition to existing Catalog and
+Scaffolder permissions. The example policy grants it to AAP admins and Portal
+users.
+
+Catalog applies this permission and the signed-in user's Controller job
+template visibility before filtering, counting and paginating. Catalog entity
+details and Scaffolder schema and task requests use the same access check. Git
+templates remain available to users with the Templates view and stock
+permissions if Controller access cannot be resolved.
+
+The app confirms the user's Controller access after sign-in, on window focus,
+and after a confirmed job-template sync. While the app is open it also refreshes
+the check once a minute and clears access when the AAP session signs out. The
+auth backend verifies the OAuth user against the signed Backstage identity and
+caches the authorized IDs for up to 90 seconds against the signed user token.
+When Backstage rotates that token, Controller access is available after the next
+refresh. Configure a shared Backstage `backend.cache` for multiple backend replicas.
+
+For RHDH 2.1, install the matching dynamic AAP backend, Catalog, AAP auth
+provider, AAP app auth, and AAP automation packages. The automation artifact
+declares both the Scaffolder `./alpha` module and the app `./template-access`
+module. Set `ENABLE_CORE_PERMISSIONS_OVERRIDE=true` in the backend environment
+and add the following configuration to the host.
+
+```yaml
+ansible:
+  rhaap:
+    enforceTemplateAccess: true
+```
+
+The flag lets the AAP backend service apply the Catalog template rule to native
+Catalog and Search. The service delegates the underlying decisions to the
+host's RBAC policy.
+With enforcement enabled, the AAP Catalog module checks that the service has
+been installed at startup. See [RHDH core service override documentation](https://redhat-developer.github.io/red-hat-developers-documentation-rhdh/release-2.1/product_product/#:~:text=Override%20Core%20Backend%20Service%20Configuration).
+For Add template, direct Catalog Import, and returning to Templates after
+unregister, see the [Portal Scaffolder module's host composition](../../workspaces/portal-core/plugins/portal-scaffolder-module/README.md#require-aap-superuser-access-for-registration).
+
 ## AAP Sync Now in native Scaffolder
 
 `@ansible/plugin-aap-module-automation` contributes **Sync Now** to the
 stock Scaffolder header through `PluginHeaderActionBlueprint`. It appears for
 AAP superusers on the Templates list, whose default path is `/create/templates`.
+A confirmed job-template sync refreshes the list and keeps its active filters.
 
 In a source-composed Backstage app, add the default export of
 `@ansible/plugin-aap-module-automation/alpha` alongside the Scaffolder

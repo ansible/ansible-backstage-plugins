@@ -1,0 +1,183 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
+import {
+  createFrontendPlugin,
+  createRouteRef,
+  PageBlueprint,
+} from '@backstage/frontend-plugin-api';
+import catalogPlugin from '@backstage/plugin-catalog/alpha';
+import { catalogApiRef } from '@backstage/plugin-catalog-react';
+import scaffolderPlugin from '@backstage/plugin-scaffolder/alpha';
+import { createPortalTemplateUnregisterModule } from './index';
+
+// React Aria uses CSS.escape when moving focus, which JSDOM does not expose.
+const cssDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
+beforeAll(() => {
+  if (!globalThis.CSS?.escape) {
+    Object.defineProperty(globalThis, 'CSS', {
+      configurable: true,
+      value: { escape: (value: string) => value.replace(/[^\w-]/g, '\\$&') },
+    });
+  }
+});
+afterAll(() => {
+  if (cssDescriptor) Object.defineProperty(globalThis, 'CSS', cssDescriptor);
+  else Reflect.deleteProperty(globalThis, 'CSS');
+});
+
+const template = {
+  apiVersion: 'scaffolder.backstage.io/v1beta3',
+  kind: 'Template',
+  metadata: { name: 'example', title: 'Example template', uid: 'template-uid' },
+  spec: { type: 'service', owner: 'group:default/platform' },
+};
+const component = {
+  apiVersion: 'backstage.io/v1alpha1',
+  kind: 'Component',
+  metadata: {
+    name: 'example',
+    title: 'Example component',
+    uid: 'component-uid',
+  },
+  spec: {
+    type: 'service',
+    owner: 'group:default/platform',
+    lifecycle: 'experimental',
+  },
+};
+const deniedTemplate = {
+  ...template,
+  metadata: { name: 'denied', title: 'Protected template', uid: 'denied-uid' },
+};
+const returnRoute = createRouteRef();
+const catalogReturn = createFrontendPlugin({
+  pluginId: 'catalog-return',
+  routes: { index: returnRoute },
+  extensions: [
+    PageBlueprint.make({
+      params: {
+        path: '/catalog-return',
+        routeRef: returnRoute,
+        loader: async () => <div>Catalog return page</div>,
+      },
+    }),
+  ],
+});
+
+async function renderCatalog(path: string) {
+  const removeEntityByUid = jest.fn(async () => {});
+  await renderTestApp({
+    features: [
+      catalogPlugin,
+      scaffolderPlugin,
+      catalogReturn,
+      createPortalTemplateUnregisterModule(catalogPlugin),
+    ],
+    initialRouteEntries: [path],
+    config: {
+      app: {
+        baseUrl: 'http://localhost:3000',
+        routes: {
+          bindings: { 'catalog.unregisterRedirect': 'catalog-return.index' },
+        },
+        extensions: [
+          { 'sub-page:scaffolder/templates': { config: { path: '/library' } } },
+        ],
+      },
+      backend: { baseUrl: 'http://localhost:7007' },
+    },
+    apis: [
+      mockApis.permission({
+        authorize: ({ permission, resourceRef }) =>
+          permission.name === 'catalog.entity.delete' &&
+          resourceRef === 'template:default/denied'
+            ? 'DENY'
+            : 'ALLOW',
+      }),
+      [
+        catalogApiRef,
+        {
+          getEntities: async () => ({ items: [template, deniedTemplate] }),
+          getEntitiesByRefs: async () => ({ items: [] }),
+          getEntityFacets: async () => ({ facets: {} }),
+          getEntityAncestors: async ({ entityRef }) => ({
+            rootEntityRef: entityRef,
+            items: [],
+          }),
+          getEntityByRef: async ref =>
+            [template, component, deniedTemplate].find(
+              entity =>
+                typeof ref !== 'string' &&
+                entity.kind.toLowerCase() === ref.kind &&
+                entity.metadata.name === ref.name,
+            ),
+          getLocationByRef: async () => undefined,
+          removeEntityByUid,
+          async *streamEntities() {
+            yield [template, deniedTemplate];
+          },
+        },
+      ],
+    ],
+  });
+  return removeEntityByUid;
+}
+
+async function openUnregisterMenu() {
+  fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+  return screen.findByRole('menuitem', { name: 'Unregister entity' });
+}
+
+async function deleteEntity() {
+  await openUnregisterMenu();
+  const action = await waitFor(() => {
+    const item = screen.getByRole('menuitem', { name: 'Unregister entity' });
+    expect(item.getAttribute('aria-disabled')).toBeNull();
+    return item;
+  });
+  fireEvent.click(action);
+  const dialog = await screen.findByRole('dialog');
+  const confirm = await within(dialog).findByRole('button', {
+    name: 'Delete Entity',
+  });
+  fireEvent.click(confirm);
+}
+
+it('opens the native Template details from the card and returns to the configured Templates list after deletion', async () => {
+  const removeEntityByUid = await renderCatalog('/create/library');
+  const details = await screen.findAllByRole('button', {
+    name: 'Show template entity details',
+  });
+  const detailLink = within(details[0]).getByRole('link');
+  expect(detailLink.getAttribute('href')).toBe(
+    '/catalog/default/template/example',
+  );
+  fireEvent.click(detailLink);
+  await deleteEntity();
+  expect(
+    await screen.findAllByRole('button', {
+      name: 'Show template entity details',
+    }),
+  ).toHaveLength(2);
+  expect(removeEntityByUid).toHaveBeenCalledWith('template-uid');
+}, 10_000);
+
+it('keeps the host Catalog unregister destination for a Component', async () => {
+  const removeEntityByUid = await renderCatalog(
+    '/catalog/default/component/example',
+  );
+  await deleteEntity();
+  expect(await screen.findByText('Catalog return page')).toBeTruthy();
+  expect(removeEntityByUid).toHaveBeenCalledWith('component-uid');
+}, 10_000);
+
+it('keeps a Template unregister action disabled when catalog.entity.delete is denied', async () => {
+  const removeEntityByUid = await renderCatalog(
+    '/catalog/default/template/denied',
+  );
+  const action = await openUnregisterMenu();
+  expect(action.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(action);
+  expect(screen.queryByRole('button', { name: 'Delete Entity' })).toBeNull();
+  expect(removeEntityByUid).not.toHaveBeenCalled();
+}, 10_000);
