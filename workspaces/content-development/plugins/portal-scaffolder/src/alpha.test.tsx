@@ -9,11 +9,14 @@ import {
 import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
 import {
   createFrontendPlugin,
+  createRouteRef,
   PageBlueprint,
+  SubPageBlueprint,
   type FrontendFeature,
 } from '@backstage/frontend-plugin-api';
 import { useApi } from '@backstage/core-plugin-api';
 import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { compatWrapper } from '@backstage/core-compat-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import catalogImportPlugin from '@backstage/plugin-catalog-import/alpha';
@@ -313,6 +316,155 @@ it('discovers native fields on the real Portal wizard route and keeps the existi
   );
   expect(contributionRegistry.getScaffolderFields()).toEqual([]);
 });
+
+const controllerTemplatePath = '/create/templates/team-a/register-ee';
+const controllerPrefill = {
+  name: 'my-ee',
+  image: 'registry.example/my-ee:latest',
+};
+const controllerRepository = {
+  registry: 'registry.example',
+  repository: 'my-ee',
+};
+const nativeTemplate = createRouteRef({
+  params: ['namespace', 'templateName'],
+});
+
+function NativeControllerDestination() {
+  const { search, state } = useLocation();
+  return (
+    <output data-testid="native-controller-destination">
+      {JSON.stringify({
+        prefill: JSON.parse(
+          new URLSearchParams(search).get('formData') ?? '{}',
+        ),
+        state,
+      })}
+    </output>
+  );
+}
+
+const controllerScaffolder = createFrontendPlugin({
+  pluginId: 'scaffolder',
+  routes: { selectedTemplate: nativeTemplate },
+  extensions: [
+    PageBlueprint.make({ params: { path: '/create', title: 'Create' } }),
+    SubPageBlueprint.make({
+      name: 'templates',
+      attachTo: { id: 'page:scaffolder', input: 'pages' },
+      params: {
+        path: 'templates',
+        title: 'Templates',
+        loader: async () => <div>Native templates</div>,
+      },
+    }),
+    PageBlueprint.make({
+      name: 'wizard',
+      params: {
+        path: '/create/templates/:namespace/:templateName',
+        routeRef: nativeTemplate,
+        loader: async () => <NativeControllerDestination />,
+      },
+    }),
+  ],
+});
+
+const controllerPageWait = { timeout: 15_000 };
+
+async function launchController(prefill: { name?: string; image?: string }) {
+  function Launch() {
+    const navigate = useNavigate();
+    return (
+      <button
+        onClick={() =>
+          navigate(`/self-service${controllerTemplatePath}`, {
+            state: {
+              initialFormData: { ...prefill, extra: 'discard' },
+              controllerRepository,
+            },
+          })
+        }
+      >
+        Launch Controller template
+      </button>
+    );
+  }
+  await renderTestApp({
+    features: [
+      portalHost,
+      plugin,
+      controllerScaffolder,
+      createFrontendPlugin({
+        pluginId: 'controller-launch-fixture',
+        extensions: [
+          PageBlueprint.make({
+            params: {
+              path: '/launch-controller',
+              loader: async () => <Launch />,
+            },
+          }),
+        ],
+      }),
+    ],
+    initialRouteEntries: ['/launch-controller'],
+    apis: [
+      mockApis.permission(),
+      [
+        scaffolderApiRef,
+        {
+          getTemplateParameterSchema: async () => ({
+            title: 'Legacy template',
+            steps: [],
+          }),
+        },
+      ],
+      [catalogApiRef, { getEntityByRef: async () => undefined }],
+    ],
+  });
+  fireEvent.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Launch Controller template' },
+      controllerPageWait,
+    ),
+  );
+}
+
+it('hands a complete Controller prefill off to the configured native wizard', async () => {
+  await launchController(controllerPrefill);
+  const destination = await screen.findByTestId(
+    'native-controller-destination',
+    {},
+    controllerPageWait,
+  );
+  expect(JSON.parse(destination.textContent!)).toEqual({
+    prefill: controllerPrefill,
+    state: { controllerRepository },
+  });
+}, 40_000);
+
+it.each([
+  { scenario: 'empty name', prefill: { ...controllerPrefill, name: '' } },
+  { scenario: 'missing name', prefill: { image: controllerPrefill.image } },
+  { scenario: 'empty image', prefill: { ...controllerPrefill, image: '' } },
+  { scenario: 'missing image', prefill: { name: controllerPrefill.name } },
+])(
+  'keeps the legacy wizard for a Controller handoff with $scenario',
+  async ({ prefill }) => {
+    await launchController(prefill);
+    expect(
+      await screen.findByRole(
+        'button',
+        { name: 'Submit test task' },
+        controllerPageWait,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('native-controller-destination'),
+    ).not.toBeInTheDocument();
+  },
+  40_000,
+);
 
 it.each([
   ['/self-service/catalog', 'Portal templates'],

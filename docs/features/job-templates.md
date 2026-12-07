@@ -109,26 +109,25 @@ metadata:
     backstage.io/managed-by-location: 'url:https://aap.example.com/execution/templates/job-template/123/details'
     backstage.io/managed-by-origin-location: 'url:https://aap.example.com/execution/templates/job-template/123/details'
 spec:
-  type: service
+  type: automation-template
+  formDecorators:
+    - id: ansible.aap-user-token
   parameters:
     - title: 'Job Configuration'
-      required:
-        - token
       properties:
-        token:
-          title: Token
+        limit:
+          title: Host limit
           type: string
-          ui:field: AAPTokenField
-          ui:widget: hidden
         # Additional parameters based on job template configuration
   steps:
     - id: launch-job
       name: 'My Job Template'
       action: rhaap:launch-job-template
       input:
-        token: '{% raw %}'${{ parameters.token }}'{% endraw %}'
+        token: {% raw %}${{ secrets.aapToken }}{% endraw %}
         values:
           template: 'My Job Template'
+          limit: {% raw %}${{ parameters.limit }}{% endraw %}
           # Additional input values
   output:
     text:
@@ -153,9 +152,8 @@ The plugin automatically generates forms based on job template configuration:
 
 ### Standard Parameters
 
-All job templates include these parameters:
+Job templates can include these parameters:
 
-- **Token**: OAuth2 token (automatically populated, hidden from user)
 - **Job Type**: Run or Check mode (if `ask_job_type_on_launch` is enabled)
 - **Inventory**: Target inventory (if `ask_inventory_on_launch` is enabled)
 - **Credentials**: Required credentials (if `ask_credential_on_launch` is enabled)
@@ -418,9 +416,9 @@ If you call the catalog backend **manually** to trigger AAP sync (for example fr
 
 These replace the previous `/aap/sync_orgs_users_teams` and `/aap/sync_job_templates` paths. The bundled Ansible Self-Service UI uses the new routes automatically.
 
-### AAP OAuth token in templates (Create Task)
+### AAP OAuth token in native Scaffolder
 
-When users run job templates from **Self-Service → Create Task**, the portal passes the AAP OAuth token to the scaffolder in **`secrets`** (for example `aapToken`). Template steps that invoke `rhaap:*` actions should pass the token from secrets, for example:
+Load the `@ansible/plugin-aap-module-automation/alpha` frontend feature and add `ansible.aap-user-token` to `spec.formDecorators`. Scaffolder runs the decorator at submission and gives the signed-in user's token to task actions as `secrets.aapToken`.
 
 {% raw %}
 
@@ -430,7 +428,7 @@ token: ${{ secrets.aapToken }}
 
 {% endraw %}
 
-Do not rely on a `token` field in plain template **parameters** / **values** for that credential. See the [project CHANGELOG](https://github.com/ansible/ansible-backstage-plugins/blob/main/CHANGELOG.md) for rationale.
+When migrating an `AAPTokenField` template, remove the `token` parameter and its required entry, then update every action or nested input that references it to use `secrets.aapToken`.
 
 ### From Manual Job Template Management
 

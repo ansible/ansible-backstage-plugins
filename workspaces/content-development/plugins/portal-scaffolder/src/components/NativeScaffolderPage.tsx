@@ -5,6 +5,12 @@ import {
   useLocation,
   useParams,
 } from 'react-router-dom';
+import {
+  appTreeApiRef,
+  coreExtensionData,
+  useApi,
+  useRouteRef,
+} from '@backstage/frontend-plugin-api';
 import { RequirePermission } from '@backstage/plugin-permission-react';
 import { templatesViewPermission } from './permissionRequests';
 import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/alpha';
@@ -15,9 +21,67 @@ import { formExtraFields } from './CreateTask/formExtraFields';
 import { TemplatesRoutesPage } from './Home';
 import { CatalogImport } from './CatalogImport';
 import { RequireSuperuser } from './CatalogImport/RequireSuperuser';
-import { eeTemplateCatalogPath } from '../routes';
+import {
+  eeTemplateCatalogPath,
+  nativeScaffolderTemplateRouteRef,
+} from '../routes';
+import type { controllerTemplateNavigationState } from './controllerTemplateSource';
 
 const reservedLegacyFieldNames = formExtraFields.map(field => field.name);
+
+type WizardProps = Readonly<{
+  declarations: readonly ScaffolderFieldDescriptor[];
+}>;
+
+function PortalTemplateWizard({ declarations }: WizardProps) {
+  const { state } = useLocation();
+  const { namespace, templateName } = useParams();
+  const { tree } = useApi(appTreeApiRef).getTree();
+  // The sub-route can resolve from /create even when the Templates tab is off.
+  const nativeTemplatesPath = tree.nodes
+    .get('sub-page:scaffolder/templates')
+    ?.instance?.getData(coreExtensionData.routePath);
+  const nativeTemplateRoute = useRouteRef(nativeScaffolderTemplateRouteRef);
+  const source = state as ReturnType<
+    typeof controllerTemplateNavigationState
+  > | null;
+  const { name, image } = source?.initialFormData ?? {};
+
+  if (
+    nativeTemplatesPath !== undefined &&
+    nativeTemplateRoute &&
+    namespace &&
+    templateName &&
+    typeof name === 'string' &&
+    name &&
+    typeof image === 'string' &&
+    image
+  ) {
+    // The native stepper reads its initial form values from the URL query.
+    const query = new URLSearchParams({
+      formData: JSON.stringify({ name, image }),
+    });
+    return (
+      <Navigate
+        to={{
+          pathname: nativeTemplateRoute({ namespace, templateName }),
+          search: query.toString(),
+        }}
+        state={{ controllerRepository: source?.controllerRepository }}
+        replace
+      />
+    );
+  }
+
+  return (
+    <NativeScaffolderFields
+      declarations={declarations}
+      reservedNames={reservedLegacyFieldNames}
+    >
+      {fields => <CreateTask nativeFields={fields} />}
+    </NativeScaffolderFields>
+  );
+}
 
 function LegacyEEDefinitionsRedirect(): JSX.Element {
   const { search, hash } = useLocation();
@@ -41,11 +105,7 @@ function LegacyEEDetailRedirect(): JSX.Element {
 }
 
 /** Render the native scaffolder with host-provided fields, APIs and notification boundaries. */
-export function NativeScaffolderPage({
-  declarations,
-}: Readonly<{
-  declarations: readonly ScaffolderFieldDescriptor[];
-}>) {
+export function NativeScaffolderPage({ declarations }: WizardProps) {
   return (
     <Routes>
       <Route
@@ -71,12 +131,7 @@ export function NativeScaffolderPage({
         path="create/templates/:namespace/:templateName"
         element={
           <RequirePermission permission={templatesViewPermission}>
-            <NativeScaffolderFields
-              declarations={declarations}
-              reservedNames={reservedLegacyFieldNames}
-            >
-              {fields => <CreateTask nativeFields={fields} />}
-            </NativeScaffolderFields>
+            <PortalTemplateWizard declarations={declarations} />
           </RequirePermission>
         }
       />
