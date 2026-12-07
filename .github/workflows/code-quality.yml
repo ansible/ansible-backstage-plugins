@@ -330,6 +330,20 @@ jobs:
           test "$(git rev-parse HEAD)" = "${HEAD_SHA}"
           rm -f sonar-project.properties .sonarcloud.properties sonar-project.json
 
+      - name: Select Sonar plugin roots
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -d workspaces/aap/plugins ]]; then
+            ROOTS=workspaces/aap/plugins,workspaces/apme/plugins,workspaces/content-management/plugins,workspaces/portal-core/plugins,workspaces/content-development/plugins
+          elif [[ -d plugins ]]; then
+            ROOTS=plugins
+          else
+            echo '::error::No plugin source directory found for Sonar analysis'
+            exit 1
+          fi
+          echo "SONAR_PLUGIN_ROOTS=${ROOTS}" >> "${GITHUB_ENV}"
+
       - name: SonarCloud Scan (Pull Request)
         if: github.event_name == 'workflow_run'
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6
@@ -341,8 +355,8 @@ jobs:
             -Dsonar.organization=${{ env.REPO_OWNER }}
             -Dsonar.projectKey=${{ env.REPO_OWNER }}_${{ env.REPO_NAME }}
             -Dsonar.projectName='ansible-backstage-plugins'
-            -Dsonar.sources=workspaces/aap/plugins,workspaces/apme/plugins,workspaces/content-management/plugins,workspaces/portal-core/plugins,workspaces/content-development/plugins
-            -Dsonar.tests=workspaces/aap/plugins,workspaces/apme/plugins,workspaces/content-management/plugins,workspaces/portal-core/plugins,workspaces/content-development/plugins
+            -Dsonar.sources=${{ env.SONAR_PLUGIN_ROOTS }}
+            -Dsonar.tests=${{ env.SONAR_PLUGIN_ROOTS }}
             -Dsonar.test.inclusions=**/*.test.ts,**/*.test.tsx,**/*.test.js,**/*.test.jsx
             -Dsonar.exclusions=**/*.test.ts,**/*.test.tsx,**/*.test.js,**/*.test.jsx,**/.eslintrc.js,**/node_modules/**,**/dist/**,**/dist-dynamic/**,**/coverage/**
             -Dsonar.javascript.lcov.reportPaths=./coverage/lcov-plugins.info
@@ -365,8 +379,8 @@ jobs:
             -Dsonar.organization=${{ env.REPO_OWNER }}
             -Dsonar.projectKey=${{ env.REPO_OWNER }}_${{ env.REPO_NAME }}
             -Dsonar.projectName='ansible-backstage-plugins'
-            -Dsonar.sources=workspaces/aap/plugins,workspaces/apme/plugins,workspaces/content-management/plugins,workspaces/portal-core/plugins,workspaces/content-development/plugins
-            -Dsonar.tests=workspaces/aap/plugins,workspaces/apme/plugins,workspaces/content-management/plugins,workspaces/portal-core/plugins,workspaces/content-development/plugins
+            -Dsonar.sources=${{ env.SONAR_PLUGIN_ROOTS }}
+            -Dsonar.tests=${{ env.SONAR_PLUGIN_ROOTS }}
             -Dsonar.test.inclusions=**/*.test.ts,**/*.test.tsx,**/*.test.js,**/*.test.jsx
             -Dsonar.exclusions=**/*.test.ts,**/*.test.tsx,**/*.test.js,**/*.test.jsx,**/.eslintrc.js,**/node_modules/**,**/dist/**,**/dist-dynamic/**,**/coverage/**
             -Dsonar.javascript.lcov.reportPaths=./coverage/lcov-plugins.info
