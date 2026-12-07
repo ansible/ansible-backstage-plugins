@@ -5,13 +5,10 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import {
-  ApmeAddRepositoryHeaderAction,
-  APME_REGISTER_GIT_REPOSITORY_TEMPLATE_PATH,
-} from './ApmeAddRepositoryHeaderAction';
+import { ApmeAddRepositoryHeaderAction } from './ApmeAddRepositoryHeaderAction';
 
 describe('ApmeAddRepositoryHeaderAction', () => {
-  it('links to the Self-service register template', () => {
+  it('links to the native repository registration wizard', () => {
     render(
       <MemoryRouter>
         <ApmeAddRepositoryHeaderAction />
@@ -21,6 +18,9 @@ describe('ApmeAddRepositoryHeaderAction', () => {
     // LinkButton is an <a> with MUI button styles (role=button + href).
     expect(
       screen.getByRole('button', { name: /add repository/i }),
-    ).toHaveAttribute('href', APME_REGISTER_GIT_REPOSITORY_TEMPLATE_PATH);
+    ).toHaveAttribute(
+      'href',
+      '/create/templates/default/apme-register-git-repository',
+    );
   });
 });

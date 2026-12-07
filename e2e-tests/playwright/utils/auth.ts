@@ -70,7 +70,7 @@ export async function loginAAP(page: Page, credentials?: AAPCredentials) {
   if (!signInMethodVisible) {
     const url = page.url();
     if (
-      url.includes('/self-service') &&
+      (url.includes('/self-service') || url.includes('/create')) &&
       (await page
         .locator('main')
         .isVisible()
@@ -277,10 +277,11 @@ export async function loginAAP(page: Page, credentials?: AAPCredentials) {
     .isVisible()
     .catch(() => false);
 
-  // OAuth often lands on /self-service/catalog (or similar) — treat as logged in
+  // OAuth often lands on a Templates route — treat as logged in
   // when main is visible and the sign-in gate is not shown (label may not be "Templates" on all routes)
   const url = page.url();
-  const onSelfService = url.includes('/self-service');
+  const onSelfService =
+    url.includes('/create') || url.includes('/self-service');
   const mainVisible = await page
     .locator('main')
     .isVisible()
@@ -317,6 +318,7 @@ export async function loginAAP(page: Page, credentials?: AAPCredentials) {
     .getByText('Templates', { exact: true })
     .first()
     .or(page.getByRole('link', { name: /templates/i }))
+    .or(page.locator('[href="/create"], [href="/create/templates"]'))
     .or(page.locator('[href*="/self-service"]'))
     .first();
 

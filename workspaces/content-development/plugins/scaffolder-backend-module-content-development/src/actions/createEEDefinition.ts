@@ -372,7 +372,10 @@ export function createEEDefinitionAction(options: {
 
         ctx.output(
           'generatedEntityRef',
-          `${frontendUrl}/self-service/catalog/${eeFileName}`,
+          `${frontendUrl.replace(
+            /\/+$/,
+            '',
+          )}/content/ee/definitions/${encodeURIComponent(eeFileName)}`,
         );
         logger.info(
           '[ansible:create:ee-definition] successfully created all Execution Environment files',

@@ -347,7 +347,7 @@ describe('APME NFS entry point', () => {
             <NativeCatalogHeaderActions
               contentType="playbook-repository"
               templatePath={(namespace, name) =>
-                `/self-service/create/templates/${namespace}/${name}`
+                `/create/templates/${namespace}/${name}`
               }
             />
             <PortalEntitySurface
@@ -393,7 +393,7 @@ describe('APME NFS entry point', () => {
       await screen.findByRole('button', { name: 'Add repository' }),
     ).toHaveAttribute(
       'href',
-      '/self-service/create/templates/default/apme-register-git-repository',
+      '/create/templates/default/apme-register-git-repository',
     );
     fireEvent.click(
       await screen.findByRole('tab', { name: 'Quality activity' }),

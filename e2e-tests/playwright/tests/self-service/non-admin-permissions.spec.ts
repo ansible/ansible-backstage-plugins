@@ -1,4 +1,5 @@
 import { test, expect } from '../../fixtures/auth-context-user';
+import { nativeTemplatesPath } from '../../utils/native-scaffolder';
 
 test.describe('Non-admin user: Permission boundaries', () => {
   test.skip(
@@ -9,7 +10,7 @@ test.describe('Non-admin user: Permission boundaries', () => {
   test('Non-admin user is authenticated and can access portal', async ({
     page,
   }) => {
-    await page.goto('/self-service', { waitUntil: 'networkidle' });
+    await page.goto(nativeTemplatesPath, { waitUntil: 'networkidle' });
     await page.locator('main').waitFor({ state: 'visible', timeout: 30000 });
 
     const signInPrompt = await page
@@ -18,13 +19,13 @@ test.describe('Non-admin user: Permission boundaries', () => {
       .catch(() => false);
     expect(signInPrompt).toBeFalsy();
 
-    await expect(page).toHaveURL(/\/self-service/);
+    await expect(page).toHaveURL(nativeTemplatesPath);
   });
 
   test('Non-admin user does not see "Sync now" on Templates page', async ({
     page,
   }) => {
-    await page.goto('/self-service', { waitUntil: 'networkidle' });
+    await page.goto(nativeTemplatesPath, { waitUntil: 'networkidle' });
     await page.locator('main').waitFor({ state: 'visible', timeout: 30000 });
 
     const syncBtn = page.getByRole('button', { name: 'Sync Now' });
@@ -34,33 +35,19 @@ test.describe('Non-admin user: Permission boundaries', () => {
   test('Non-admin user does not see "Add Template" button', async ({
     page,
   }) => {
-    await page.goto('/self-service', { waitUntil: 'networkidle' });
+    await page.goto(nativeTemplatesPath, { waitUntil: 'networkidle' });
     await page.locator('main').waitFor({ state: 'visible', timeout: 30000 });
 
-    const addTemplateBtn = page.locator('[data-testid="add-template-button"]');
-    await expect(addTemplateBtn).not.toBeVisible();
-  });
-
-  test('Non-admin user does not see "Add Template" button on EE page', async ({
-    page,
-  }) => {
-    await page.goto('/self-service/ee', { waitUntil: 'networkidle' });
-    await page.locator('main').waitFor({ state: 'visible', timeout: 30000 });
-
-    const createTab = page.getByRole('tab', { name: /^Create$/i });
-    if (await createTab.isVisible().catch(() => false)) {
-      await createTab.click();
-      await page.waitForLoadState('networkidle');
-    }
-
-    const addTemplateBtn = page.locator('[data-testid="add-template-button"]');
+    const addTemplateBtn = page
+      .getByRole('button', { name: 'Add template', exact: true })
+      .or(page.getByRole('link', { name: 'Add template', exact: true }));
     await expect(addTemplateBtn).not.toBeVisible();
   });
 
   test('Non-admin user does not see Administration/RBAC page in sidebar', async ({
     page,
   }) => {
-    await page.goto('/self-service', { waitUntil: 'networkidle' });
+    await page.goto(nativeTemplatesPath, { waitUntil: 'networkidle' });
     await page.locator('main').waitFor({ state: 'visible', timeout: 30000 });
 
     const adminLink = page

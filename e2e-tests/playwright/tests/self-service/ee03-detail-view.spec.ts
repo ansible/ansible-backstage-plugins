@@ -9,13 +9,11 @@ import { handleGitLabLoginOnPage } from '../../utils/auth';
 test.describe('Execution Environment Catalog and Detail View Tests', () => {
   test.beforeEach(async ({ page }) => {
     await page.waitForTimeout(500);
-    await page.goto('/self-service/ee', { waitUntil: 'networkidle' });
-    await expect(page).toHaveURL(/\/self-service\/ee/);
+    await page.goto('/content/ee/definitions', {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(page).toHaveURL('/content/ee/definitions');
     await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
-    if ((await page.locator('body').innerText()).includes('Catalog')) {
-      await page.getByText('Catalog').first().click({ force: true });
-      await page.waitForLoadState('networkidle');
-    }
     const table = page.locator('table').first();
     if ((await table.count()) > 0) {
       await table.waitFor({ state: 'attached', timeout: 15000 });
@@ -160,7 +158,7 @@ test.describe('Execution Environment Catalog and Detail View Tests', () => {
       await nameEl.click();
       await page.waitForLoadState('networkidle');
       const url = page.url();
-      if (url.includes('/catalog/') || url.includes('/self-service/catalog/')) {
+      if (url.includes('/content/ee/definitions/')) {
         await expect(page.locator('body')).toBeVisible({ timeout: 15000 });
       }
     }
@@ -492,7 +490,9 @@ test.describe('Execution Environment Catalog and Detail View Tests', () => {
       // menu as a portal at the body level, not inside the row.
       const bodyText = await page.locator('body').innerText();
       console.log(
-        `[EE Test] Body contains "Build": ${bodyText.includes('Build')} (attempt ${attempt + 1}/${BUILD_MENU_RETRIES})`,
+        `[EE Test] Body contains "Build": ${bodyText.includes(
+          'Build',
+        )} (attempt ${attempt + 1}/${BUILD_MENU_RETRIES})`,
       );
       if (bodyText.includes('Build')) {
         buildFound = true;
@@ -500,7 +500,9 @@ test.describe('Execution Environment Catalog and Detail View Tests', () => {
       }
 
       console.log(
-        `[EE Test] Build option not in menu (attempt ${attempt + 1}/${BUILD_MENU_RETRIES}), waiting for catalog refresh...`,
+        `[EE Test] Build option not in menu (attempt ${
+          attempt + 1
+        }/${BUILD_MENU_RETRIES}), waiting for catalog refresh...`,
       );
       await page.keyboard.press('Escape');
       await page.waitForTimeout(BUILD_MENU_WAIT_MS);

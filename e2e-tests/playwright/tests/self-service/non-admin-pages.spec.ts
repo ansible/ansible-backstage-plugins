@@ -1,4 +1,8 @@
 import { test, expect } from '../../fixtures/auth-context-user';
+import {
+  nativeTemplatesPath,
+  nativeTemplateTitles,
+} from '../../utils/native-scaffolder';
 
 test.describe('Non-admin user: Portal pages accessibility', () => {
   test.skip(
@@ -7,35 +11,28 @@ test.describe('Non-admin user: Portal pages accessibility', () => {
   );
 
   test.describe('Execution Environments', () => {
-    test('Non-admin user can access EE catalog page', async ({ page }) => {
-      await page.goto('/self-service/ee', { waitUntil: 'networkidle' });
-      await page.locator('main').waitFor({ state: 'visible', timeout: 30000 });
-
-      const catalogTab = page.getByRole('tab', { name: /^Catalog$/i });
-      const createTab = page.getByRole('tab', { name: /^Create$/i });
-
-      const hasCatalogTab = await catalogTab.isVisible().catch(() => false);
-      const hasCreateTab = await createTab.isVisible().catch(() => false);
-
-      expect(hasCatalogTab || hasCreateTab).toBeTruthy();
-
-      const bodyText = (await page.locator('body').textContent()) ?? '';
-      expect(bodyText).not.toContain('Insufficient privileges');
+    test('Non-admin user can access EE Definitions', async ({ page }) => {
+      await page.goto('/content/ee/definitions');
+      await expect(
+        page
+          .getByRole('tab', { name: 'Definitions', exact: true })
+          .or(page.getByRole('link', { name: 'Definitions', exact: true })),
+      ).toBeVisible();
+      await expect(page.getByText('Insufficient privileges')).not.toBeVisible();
     });
 
-    test('Non-admin user can view EE Create tab', async ({ page }) => {
-      await page.goto('/self-service/ee', { waitUntil: 'networkidle' });
-      await page.locator('main').waitFor({ state: 'visible', timeout: 30000 });
-
-      const createTab = page.getByRole('tab', { name: /^Create$/i });
-      const isVisible = await createTab.isVisible().catch(() => false);
-      if (!isVisible) {
-        test.skip();
-        return;
-      }
-      await createTab.click();
-      await page.waitForLoadState('networkidle');
-      await expect(page.locator('main')).toBeVisible();
+    test('Non-admin user can browse EE templates in native Scaffolder', async ({
+      page,
+    }) => {
+      const filters = new URLSearchParams({
+        'filters[tags]': 'execution-environment',
+      });
+      await page.goto(`${nativeTemplatesPath}?${filters}`);
+      await expect(
+        nativeTemplateTitles(page)
+          .first()
+          .or(page.getByText(/No templates found/i)),
+      ).toBeVisible();
     });
   });
 
@@ -67,7 +64,7 @@ test.describe('Non-admin user: Portal pages accessibility', () => {
     test('Non-admin user can access Git Repositories page', async ({
       page,
     }) => {
-      await page.goto('/self-service/git-repositories', {
+      await page.goto('/self-service/repositories', {
         waitUntil: 'domcontentloaded',
       });
       await page.locator('main').waitFor({ state: 'visible', timeout: 30000 });

@@ -1,4 +1,10 @@
 import { test, expect } from '../../fixtures/auth-context';
+import {
+  nativeTemplatesPath,
+  openNativeTemplate,
+  openNativeTemplateImport,
+  submitNativeWizard,
+} from '../../utils/native-scaffolder';
 import { Page } from '@playwright/test';
 import { handleGitLabLoginOnPage } from '../../utils/auth';
 
@@ -83,7 +89,7 @@ async function handleGitLabOAuthDialog(
           url =>
             url.hostname === 'gitlab.com' ||
             (!url.pathname.includes('/api/auth/') &&
-              url.pathname.includes('/self-service')),
+              url.pathname.startsWith('/create/templates')),
           { timeout: 30000 },
         )
         .catch(() => {
@@ -117,7 +123,7 @@ async function handleGitLabOAuthDialog(
         '[EE GitLab Test] Still on auth handler, navigating to portal...',
       );
       await page
-        .goto('/self-service/ee', {
+        .goto(nativeTemplatesPath, {
           waitUntil: 'domcontentloaded',
           timeout: 15000,
         })
@@ -307,50 +313,6 @@ async function fillWizardCommonFields(page: Page): Promise<void> {
     .fill('execution environment');
 }
 
-async function findAndStartTemplate(page: Page): Promise<boolean> {
-  await page.goto(
-    '/self-service/ee/create?filters%5Btype%5D=execution-environment&filters%5Bkind%5D=template&filters%5Buser%5D=all',
-    { waitUntil: 'domcontentloaded' },
-  );
-  await page.waitForTimeout(2000);
-  await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
-
-  const body = await page.locator('body').innerText();
-  if (!body.includes(EE_TEMPLATE_TITLE)) {
-    console.log(
-      `[EE GitLab Test] Template "${EE_TEMPLATE_TITLE}" not found on page`,
-    );
-    return false;
-  }
-
-  await page
-    .locator('[data-testid="template--title"]')
-    .first()
-    .waitFor({ state: 'visible', timeout: 15000 });
-  const titleLink = page
-    .locator('[data-testid="template--title"]')
-    .getByText(EE_TEMPLATE_TITLE, { exact: true });
-  if ((await titleLink.count()) === 0) {
-    console.log(
-      `[EE GitLab Test] Template card "${EE_TEMPLATE_TITLE}" not found`,
-    );
-    return false;
-  }
-  const card = titleLink.locator(
-    'xpath=ancestor::div[contains(@class,"MuiCard-root")]',
-  );
-  const startBtn = card.locator(
-    '[data-testid="template-card-actions--create"]',
-  );
-  if ((await startBtn.count()) === 0) {
-    console.log('[EE GitLab Test] Start button not found on template card');
-    return false;
-  }
-  await startBtn.click({ force: true });
-  await page.waitForTimeout(2500);
-  return true;
-}
-
 async function waitForTaskCompletion(
   page: Page,
   opts: { expectGitLabLinks?: boolean } = {},
@@ -363,19 +325,14 @@ async function waitForTaskCompletion(
     throw new Error(`Expected task page but URL is: ${page.url()}`);
   }
 
-  // Wait for all steps to finish — the button row appears only after completion
-  const buttonRow = page.locator('[data-testid="button-row"]');
-  await expect(buttonRow).toBeVisible({ timeout: 120_000 });
-  console.log('[EE GitLab Test] Task completed, button row visible');
+  const outputs = page.getByTestId('output-box');
+  await expect(outputs).toBeVisible({ timeout: 120_000 });
+  console.log('[EE GitLab Test] Task completed, outputs visible');
 
   if (opts.expectGitLabLinks) {
-    const buttonRowText = await buttonRow.innerText();
-    console.log('[EE GitLab Test] Button row text:', buttonRowText);
-
     // Pipeline link is expected in both new repo and existing repo flows
-    const pipelineLink = buttonRow
-      .locator('a, button')
-      .filter({ hasText: /pipeline/i })
+    const pipelineLink = outputs
+      .getByRole('link', { name: /pipeline/i })
       .first();
     await expect(pipelineLink).toBeVisible({ timeout: 10000 });
     const pipelineHref = await pipelineLink.getAttribute('href');
@@ -383,13 +340,9 @@ async function waitForTaskCompletion(
     expect(pipelineHref).toContain('gitlab');
 
     // New repo → Repository link, existing repo → Merge Request link
-    const repoLink = buttonRow
-      .locator('a, button')
-      .filter({ hasText: /repository/i })
-      .first();
-    const mrLink = buttonRow
-      .locator('a, button')
-      .filter({ hasText: /merge request/i })
+    const repoLink = outputs.getByRole('link', { name: /repository/i }).first();
+    const mrLink = outputs
+      .getByRole('link', { name: /merge request/i })
       .first();
 
     const hasRepoLink = await repoLink
@@ -467,28 +420,14 @@ async function fillPublishFields(page: Page): Promise<void> {
 
   await enableBuildExecutionEnvironment(page);
 
-  await page.waitForTimeout(2000);
-  const nextBtn = page.getByRole('button', { name: /^Next$/i }).first();
-  if ((await nextBtn.count()) > 0) {
-    await expect(nextBtn).toBeEnabled({ timeout: 15000 });
-    await nextBtn.click({ force: true });
-    await page.waitForTimeout(1500);
-  }
-  const createBtn = page.getByRole('button', { name: /create/i }).first();
-  if ((await createBtn.count()) > 0) {
-    await createBtn.click({ force: true });
-    await waitForTaskCompletion(page, { expectGitLabLinks: true });
-  } else {
-    throw new Error(
-      'Create button not found — wizard may be in unexpected state',
-    );
-  }
+  await submitNativeWizard(page);
+  await waitForTaskCompletion(page, { expectGitLabLinks: true });
 }
 
 test.describe('Execution Environment GitLab Template Execution Tests', () => {
   test.setTimeout(180_000);
 
-  test('Imports EE template via kebab menu and executes it with GitLab as provider', async ({
+  test('Imports and executes an EE template with GitLab in native Scaffolder', async ({
     page,
   }) => {
     if (!process.env.GL_USER_ID || !process.env.GL_USER_PASS) {
@@ -498,47 +437,8 @@ test.describe('Execution Environment GitLab Template Execution Tests', () => {
       );
     }
 
-    let wizardOpened = false;
-    await test.step('Open EE Create tab', async () => {
-      await page.goto('/self-service/ee', { waitUntil: 'domcontentloaded' });
-      await expect(page).toHaveURL(/\/self-service\/ee/);
-      await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
-      if ((await page.locator('body').innerText()).includes('Create')) {
-        await page.getByText('Create').first().click({ force: true });
-        await page.waitForTimeout(1500);
-      }
-    });
-
-    await page.waitForLoadState('networkidle').catch(() => {});
-    await page.waitForTimeout(2000);
-
-    const kebabCount = await page
-      .locator('[data-testid="kebab-menu-button"]')
-      .count();
-    console.log('[EE GitLab Test] Kebab menu button count:', kebabCount);
-
-    if (kebabCount === 0) {
-      console.log('[EE GitLab Test] Kebab menu not found - test will skip');
-      test.skip();
-    }
-
-    await test.step('Kebab → Import Template → catalog-import', async () => {
-      await page
-        .locator('[data-testid="kebab-menu-button"]')
-        .click({ force: true });
-      await page.waitForTimeout(400);
-      await page
-        .locator('[data-testid="import-template-button"]')
-        .click({ force: true });
-      await expect(page).toHaveURL(
-        /\/(catalog-import|self-service\/register)$/,
-        {
-          timeout: 15000,
-        },
-      );
-      await expect(
-        page.getByRole('button', { name: /analyze/i }),
-      ).toBeVisible();
+    await test.step('Open native Catalog Import from Templates', async () => {
+      await openNativeTemplateImport(page);
     });
 
     await test.step('Fill template URL and Analyze', async () => {
@@ -571,12 +471,11 @@ test.describe('Execution Environment GitLab Template Execution Tests', () => {
       }
     });
 
-    await test.step('Return to EE Create and Start template', async () => {
-      wizardOpened = await findAndStartTemplate(page);
+    await test.step('Open the imported template in native Scaffolder', async () => {
+      await openNativeTemplate(page, EE_TEMPLATE_TITLE);
     });
 
     await test.step('Wizard: Next steps + GitLab provider + EE definition (with Git)', async () => {
-      if (!wizardOpened) return;
       await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
 
       await fillWizardCommonFields(page);
@@ -604,7 +503,7 @@ test.describe('Execution Environment GitLab Template Execution Tests', () => {
             console.log(
               '[EE GitLab Test] Wizard state lost after redirect, re-opening...',
             );
-            if (!(await findAndStartTemplate(page))) return;
+            await openNativeTemplate(page, EE_TEMPLATE_TITLE);
             await fillWizardCommonFields(page);
           }
         }
@@ -613,9 +512,7 @@ test.describe('Execution Environment GitLab Template Execution Tests', () => {
     });
 
     await test.step('Second run: Start template, wizard without Git publish', async () => {
-      if (!wizardOpened) return;
-
-      if (!(await findAndStartTemplate(page))) return;
+      await openNativeTemplate(page, EE_TEMPLATE_TITLE);
 
       await fillWizardCommonFields(page);
 
@@ -652,17 +549,8 @@ test.describe('Execution Environment GitLab Template Execution Tests', () => {
       }
       await page.waitForTimeout(500);
 
-      const nextBtn2 = page.getByRole('button', { name: /^Next$/i }).first();
-      if ((await nextBtn2.count()) > 0) {
-        await expect(nextBtn2).toBeEnabled({ timeout: 15000 });
-        await nextBtn2.click({ force: true });
-        await page.waitForTimeout(1500);
-      }
-      const createBtn2 = page.getByRole('button', { name: /create/i }).first();
-      if ((await createBtn2.count()) > 0) {
-        await createBtn2.click({ force: true });
-        await waitForTaskCompletion(page);
-      }
+      await submitNativeWizard(page);
+      await waitForTaskCompletion(page);
     });
   });
 });

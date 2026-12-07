@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { loginAAP } from './auth';
+import { nativeTemplatesPath } from './native-scaffolder';
 
 function signInPicker(page: Page) {
   return page
@@ -8,7 +9,7 @@ function signInPicker(page: Page) {
 }
 
 async function reloadTemplatesIndex(page: Page): Promise<void> {
-  await page.goto('/self-service', {
+  await page.goto(nativeTemplatesPath, {
     waitUntil: 'domcontentloaded',
   });
   await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });

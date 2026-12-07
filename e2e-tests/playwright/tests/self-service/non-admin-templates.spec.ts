@@ -1,3 +1,4 @@
+import { nativeTemplatesPath } from '../../utils/native-scaffolder';
 import { test, expect } from '../../fixtures/auth-context-user';
 
 const templateCardSelector = '.MuiCard-root, article';
@@ -9,9 +10,9 @@ test.describe('Non-admin user: Templates page', () => {
   );
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/self-service/catalog', { waitUntil: 'networkidle' });
+    await page.goto(nativeTemplatesPath, { waitUntil: 'networkidle' });
     await page.locator('main').waitFor({ state: 'visible', timeout: 30000 });
-    await expect(page).toHaveURL(/\/self-service/, { timeout: 15000 });
+    await expect(page).toHaveURL(nativeTemplatesPath, { timeout: 15000 });
   });
 
   test('Templates page loads without "Insufficient privileges" error', async ({

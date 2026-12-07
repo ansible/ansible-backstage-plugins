@@ -189,7 +189,7 @@ permissions.
 Choose **Use in Controller** from an image’s actions menu in either Images view
 to use its representative version. To choose a different version, open image
 details, select the version, and choose **Use in Controller**. Start **Add
-execution environment to Controller** from the filtered Templates list.
+execution environment to Controller** from the list of Controller templates.
 The wizard prefills the execution environment name and tag. The **Tags**
 picker lists the selected repository’s tags and shows the resulting pull
 reference and image digest. If you start the template directly from Templates,
@@ -199,8 +199,8 @@ Controller.
 
 Administrators register the template from [ansible-rhdh-templates][templates-repo].
 For a disconnected deployment, mirror the repository and register the local
-SCM location. The **Create** actions resolve the templates destination through
-the shared `portalTemplatesRouteRef` contract.
+SCM location. **Use in Controller** opens the Content Management template
+picker, which launches the selected template in native Scaffolder.
 
 [templates-repo]: https://github.com/ansible/ansible-rhdh-templates
 

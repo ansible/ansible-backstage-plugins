@@ -65,6 +65,7 @@ import { normalizeRepoUrlFromEntity } from '@ansible/backstage-apme-common/catal
 import { GitHubRepoUrlFieldExtension } from '../components/Scaffolder/GitHubRepoUrlField/GitHubRepoUrlFieldExtension';
 import { GitHubRepoUrlFieldFieldSchema } from '../components/Scaffolder/GitHubRepoUrlField/schema';
 import { githubRepoUrlValidation } from '../components/Scaffolder/GitHubRepoUrlField/validation';
+import { APME_REGISTER_GIT_REPOSITORY_TEMPLATE_PATH } from '../components/ApmeAddRepositoryHeaderAction/ApmeAddRepositoryHeaderAction';
 
 // ── Lazy component imports ────────────────────────────────────────────────────
 // Each import is lazy so APME's bundle only loads when the user navigates to a
@@ -243,7 +244,7 @@ export function registerApmeExtensions(): void {
     id: 'apme.register-repository',
     permission: apmeRepositoryRegisterPermission,
     label: 'Add repository',
-    to: '/self-service/create/templates/default/apme-register-git-repository',
+    to: APME_REGISTER_GIT_REPOSITORY_TEMPLATE_PATH,
     priority: 10,
   });
 }

@@ -21,8 +21,8 @@ import {
 import {
   createPortalScaffolderFieldBlueprints,
   EntityDetailTabBlueprint,
+  useNativeTemplateRoute,
 } from '@ansible/portal-extension-api/alpha';
-import { portalTemplatesRouteRef } from '@ansible/portal-extension-api';
 import { gitRepositoriesCatalogApiFactory } from './components/GitRepositories/gitRepositoriesCatalogApi';
 import { automationContentApiFactory } from './api';
 import {
@@ -37,6 +37,8 @@ import {
 import {
   eeRouteRef,
   eeDefinitionsRouteRef,
+  controllerTemplatesRouteRef,
+  nativeTemplateRouteRef,
   collectionsRouteRef,
   gitRepositoriesRouteRef,
   COLLECTIONS_ROUTE_PATH,
@@ -83,10 +85,11 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
   routes: {
     ee: eeRouteRef,
     eeDefinitions: eeDefinitionsRouteRef,
+    controllerTemplates: controllerTemplatesRouteRef,
     collections: nativeCollectionsRouteRef,
     gitRepositories: nativeGitRepositoriesRouteRef,
   },
-  externalRoutes: { templates: portalTemplatesRouteRef },
+  externalRoutes: { template: nativeTemplateRouteRef },
   extensions: [
     ApiBlueprint.make({
       params: define => define(automationContentApiFactory),
@@ -94,6 +97,20 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
     ApiBlueprint.make({
       name: 'git-repositories-catalog',
       params: define => define(gitRepositoriesCatalogApiFactory),
+    }),
+    PageBlueprint.make({
+      name: 'controller-templates',
+      params: {
+        path: '/content/ee/use-in-controller',
+        routeRef: controllerTemplatesRouteRef,
+        title: 'Use an execution environment in Controller',
+        loader: async () => {
+          const { ControllerTemplatePicker } = await import(
+            './components/ExecutionEnvironments/ControllerTemplatePicker'
+          );
+          return <ControllerTemplatePicker />;
+        },
+      },
     }),
     PageBlueprint.make({
       name: 'ee',
@@ -142,11 +159,21 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
           const { GitRepositoriesRoutesPage } = await import(
             './components/GitRepositories'
           );
-          return (
-            <ContentCatalogBoundary>
-              <GitRepositoriesRoutesPage />
-            </ContentCatalogBoundary>
-          );
+          function NativeGitRepositoriesPage() {
+            const wizardRoute = useNativeTemplateRoute(nativeTemplateRouteRef);
+            return (
+              <ContentCatalogBoundary>
+                <GitRepositoriesRoutesPage
+                  templatePath={
+                    wizardRoute &&
+                    ((namespace, name) =>
+                      wizardRoute({ namespace, templateName: name }))
+                  }
+                />
+              </ContentCatalogBoundary>
+            );
+          }
+          return <NativeGitRepositoriesPage />;
         },
       },
     }),

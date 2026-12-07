@@ -7,9 +7,9 @@
 import AddIcon from '@material-ui/icons/Add';
 import { LinkButton } from '@backstage/core-components';
 
-/** Self-service Create path for the APME register-git-repository template. */
+/** Default Scaffolder URL for legacy hosts without native route bindings. */
 export const APME_REGISTER_GIT_REPOSITORY_TEMPLATE_PATH =
-  '/self-service/create/templates/default/apme-register-git-repository';
+  '/create/templates/default/apme-register-git-repository';
 
 export const ApmeAddRepositoryHeaderAction = () => {
   return (

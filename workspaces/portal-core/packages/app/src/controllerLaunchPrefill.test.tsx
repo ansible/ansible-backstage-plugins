@@ -81,8 +81,24 @@ afterEach(() => {
   window.history.replaceState(originalState, '', originalPath);
 });
 
-async function launchControllerTemplate(nativeTemplatesEnabled: boolean) {
-  window.history.replaceState(null, '', '/launch-controller');
+async function launchControllerTemplate(
+  nativeTemplatesEnabled: boolean,
+  legacy = true,
+) {
+  const pickerQuery = new URLSearchParams({
+    create: 'use-in-controller',
+    eeName: 'network-ee',
+    eeImage: image,
+    eeRegistry: registry,
+    eeRepository: repository,
+  });
+  window.history.replaceState(
+    null,
+    '',
+    legacy
+      ? '/launch-controller'
+      : `/content/ee/use-in-controller?${pickerQuery}`,
+  );
   const scaffold = jest
     .fn()
     .mockResolvedValue({ taskId: 'controller-ee-task' });
@@ -113,14 +129,32 @@ async function launchControllerTemplate(nativeTemplatesEnabled: boolean) {
       catalog,
       scaffolder,
       portalScaffolderModule,
-      portalScaffolder,
+      ...(legacy ? [portalScaffolder] : []),
       automationContent,
       aapModuleAutomation,
     ],
     apis: [
       mockApis.permission(),
       [rhAapAuthApiRef, { getAccessToken: async () => userToken }],
-      [catalogApiRef, { getEntityByRef: async () => undefined }],
+      [
+        catalogApiRef,
+        {
+          getEntityByRef: async () => undefined,
+          getEntities: async () => ({
+            items: [
+              {
+                apiVersion: 'scaffolder.backstage.io/v1beta3',
+                kind: 'Template',
+                metadata: {
+                  name: template,
+                  namespace: 'team-a',
+                  title: 'Controller EE registration',
+                },
+              },
+            ],
+          }),
+        },
+      ],
       [automationContentApiRef, { getEERepository }],
       [
         scaffolderApiRef,
@@ -158,17 +192,27 @@ async function launchControllerTemplate(nativeTemplatesEnabled: boolean) {
   fireEvent.click(
     await screen.findByRole(
       'button',
-      { name: 'Launch Controller template' },
+      {
+        name: legacy
+          ? 'Launch Controller template'
+          : 'Controller EE registration',
+      },
       wizardWait,
     ),
   );
   return { getEERepository, scaffold };
 }
 
-it(
-  'opens the native Controller wizard with the EE name, image and repository context',
-  async () => {
-    const { getEERepository, scaffold } = await launchControllerTemplate(true);
+it.each([
+  ['the legacy link', true],
+  ['Content Management with the old plugin absent', false],
+] as const)(
+  'submits a native Controller task with image prefill from %s',
+  async (_source, legacy) => {
+    const { getEERepository, scaffold } = await launchControllerTemplate(
+      true,
+      legacy,
+    );
 
     // Only the native wizard has Review. The legacy form can render the same
     // fields, so waiting for an input alone does not prove that we handed off.
