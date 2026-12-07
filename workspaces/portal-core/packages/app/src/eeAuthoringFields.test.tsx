@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { compatWrapper } from '@backstage/core-compat-api';
 import { useApi } from '@backstage/core-plugin-api';
@@ -9,6 +15,7 @@ import {
   PageBlueprint,
 } from '@backstage/frontend-plugin-api';
 import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
+import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import scaffolderPlugin from '@backstage/plugin-scaffolder/alpha';
 import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
@@ -123,6 +130,7 @@ it('submits an EE definition through native Scaffolder without portal-scaffolder
   await renderTestApp({
     features: [
       portalHost,
+      catalogPlugin,
       scaffolderPlugin,
       portalScaffolderModule,
       contentDevelopment,
@@ -196,6 +204,7 @@ it.each([
 ])(
   'preserves the native EE wizard through %s OAuth',
   async (providerLabel, provider, host) => {
+    const wizardWait = { timeout: 10_000 };
     const providerToken = 'ee-provider-test-token';
     const backendOrigin = 'http://localhost:7007';
     const backendResponse = (data: unknown, status = 200) => ({
@@ -233,6 +242,7 @@ it.each([
       await renderTestApp({
         features: [
           portalHost,
+          catalogPlugin,
           scaffolderPlugin,
           portalScaffolderModule,
           contentDevelopment,
@@ -314,12 +324,15 @@ it.each([
       fireEvent.click(
         await screen.findByRole('option', { name: providerLabel }),
       );
+      const authDialog = await screen.findByRole('dialog', {}, wizardWait);
       expect(
-        await screen.findByText(
+        within(authDialog).getByText(
           `Sign in to ${providerLabel} in a popup to publish this execution environment.`,
         ),
       ).toBeInTheDocument();
-      fireEvent.click(await screen.findByRole('button', { name: 'Log in' }));
+      fireEvent.click(
+        within(authDialog).getByRole('button', { name: 'Log in' }),
+      );
       await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
       const authorizationUrl = new URL(String(open.mock.calls[0][0]));
       expect(authorizationUrl.pathname).toBe(`/api/auth/${provider}/start`);
@@ -344,13 +357,24 @@ it.each([
           }),
         );
       });
-      expect(
-        await screen.findByText(`Authenticated with ${host}`),
-      ).toBeInTheDocument();
-      expect(description).toHaveValue('My EE draft');
-      fireEvent.mouseDown(
-        await screen.findByRole('button', { name: 'Namespace' }),
+      // The dialog still hides the wizard from the accessibility tree during
+      // its exit transition, even after the provider token has been accepted.
+      await waitFor(
+        () => expect(authDialog).not.toBeInTheDocument(),
+        wizardWait,
       );
+      expect(
+        await screen.findByText(`Authenticated with ${host}`, {}, wizardWait),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('textbox', { name: 'Publish description' }),
+      ).toHaveValue('My EE draft');
+      const namespace = await waitFor(() => {
+        const select = screen.getByRole('button', { name: 'Namespace' });
+        expect(select).not.toHaveAttribute('aria-disabled', 'true');
+        return select;
+      }, wizardWait);
+      fireEvent.mouseDown(namespace);
       fireEvent.click(
         await screen.findByRole('option', { name: 'test-user (personal)' }),
       );
@@ -378,6 +402,11 @@ it.each([
           secrets: { USER_OAUTH_TOKEN: providerToken },
         }),
       );
+      await waitFor(() =>
+        expect(screen.getByTestId('current-path')).toHaveTextContent(
+          '/create/tasks/published-ee-task',
+        ),
+      );
       expect(JSON.stringify(window.sessionStorage)).not.toContain(
         providerToken,
       );
@@ -389,5 +418,5 @@ it.each([
       window.sessionStorage.removeItem('scaffolder-oauth-pending');
     }
   },
-  20000,
+  30_000,
 );
