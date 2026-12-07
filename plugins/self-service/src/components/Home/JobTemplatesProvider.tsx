@@ -69,13 +69,12 @@ export const JobTemplatesProvider = ({ children }: PropsWithChildren) => {
           name: item.name,
         }));
 
-        if (requestId === fetchRequestIdRef.current) {
-          setJobTemplates(nextTemplates);
-          setLoadState('ready');
-          if (background) {
-            setErrorMessage(null);
-          }
+        if (requestId !== fetchRequestIdRef.current) {
+          return nextTemplates;
         }
+        setJobTemplates(nextTemplates);
+        setLoadState('ready');
+        setErrorMessage(null);
         return nextTemplates;
       } catch (error) {
         if (requestId !== fetchRequestIdRef.current) {
@@ -97,12 +96,10 @@ export const JobTemplatesProvider = ({ children }: PropsWithChildren) => {
           return undefined;
         }
 
-        if (background) {
-          setErrorMessage(message);
-        } else {
+        if (!background) {
           setLoadState('error');
-          setErrorMessage(message);
         }
+        setErrorMessage(message);
         return undefined;
       }
     },
