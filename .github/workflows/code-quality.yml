@@ -346,6 +346,13 @@ jobs:
              [ -d workspaces/portal-core/plugins ] &&
              [ -d workspaces/content-development/plugins ]; then
             echo "sources=${WORKSPACE_SOURCES}" >> "${GITHUB_OUTPUT}"
+          elif [ -d workspaces/aap/plugins ] ||
+               [ -d workspaces/apme/plugins ] ||
+               [ -d workspaces/content-management/plugins ] ||
+               [ -d workspaces/portal-core/plugins ] ||
+               [ -d workspaces/content-development/plugins ]; then
+            echo '::error::Partial workspace plugin layout found'
+            exit 1
           elif [ -d plugins ]; then
             echo 'sources=plugins' >> "${GITHUB_OUTPUT}"
           else
