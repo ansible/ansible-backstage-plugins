@@ -45,7 +45,7 @@
   },
   "peerDependencies": {
     "@ansible/portal-extension-api": "workspace:^",
-    "@material-ui/core": "^4.9.13",
+    "@mui/material": "^5.0.0",
     "@material-ui/icons": "^4.9.1",
     "@material-ui/lab": "^4.0.0-alpha.61",
     "react": "^18.3.1",
