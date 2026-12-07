@@ -8,7 +8,8 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
-import { useApi } from '@backstage/core-plugin-api';
+import { identityApiRef, useApi } from '@backstage/core-plugin-api';
+import { AuthenticationError } from '@backstage/errors';
 import { ansibleApiRef } from '../../apis';
 
 export type JobTemplateSummary = { id: number; name: string };
@@ -43,6 +44,7 @@ export const useJobTemplates = (): JobTemplatesContextValue => {
 
 export const JobTemplatesProvider = ({ children }: PropsWithChildren) => {
   const ansibleApi = useApi(ansibleApiRef);
+  const identityApi = useApi(identityApiRef);
   const [jobTemplates, setJobTemplates] = useState<JobTemplateSummary[]>([]);
   const [loadState, setLoadState] = useState<JobTemplatesLoadState>('loading');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -76,19 +78,35 @@ export const JobTemplatesProvider = ({ children }: PropsWithChildren) => {
         }
         return nextTemplates;
       } catch (error) {
+        if (requestId !== fetchRequestIdRef.current) {
+          return undefined;
+        }
+
         const message = error instanceof Error ? error.message : String(error);
-        if (requestId === fetchRequestIdRef.current) {
-          if (background) {
-            setErrorMessage(message);
-          } else {
-            setLoadState('error');
-            setErrorMessage(message);
+        if (error instanceof AuthenticationError) {
+          setJobTemplates([]);
+          setLoadState('error');
+          setErrorMessage(message);
+          try {
+            await identityApi.signOut();
+          } catch {
+            setErrorMessage(
+              `${message} Automatic sign-out failed; sign out manually.`,
+            );
           }
+          return undefined;
+        }
+
+        if (background) {
+          setErrorMessage(message);
+        } else {
+          setLoadState('error');
+          setErrorMessage(message);
         }
         return undefined;
       }
     },
-    [ansibleApi],
+    [ansibleApi, identityApi],
   );
 
   useEffect(() => {

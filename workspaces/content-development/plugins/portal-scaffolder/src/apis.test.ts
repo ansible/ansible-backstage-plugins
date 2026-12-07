@@ -1,4 +1,5 @@
 import { AnsibleApiClient, AAPApis, ansibleApiRef } from './apis.ts';
+import { AuthenticationError } from '@backstage/errors';
 import { _resetSplitOnlyCache } from '@ansible/portal-plugin-sdk';
 
 const mockRhaapAuthApi = {
@@ -318,6 +319,64 @@ describe('Ansible API module', () => {
     await expect(client.getUserJobTemplates()).rejects.toThrow(
       'Your AAP sign-in session expired. Sign out and sign in again.',
     );
+  });
+
+  it('classifies a missing AAP token as session expiry', async () => {
+    mockRhaapAuthApi.getAccessToken.mockResolvedValueOnce('');
+    const client = createAnsibleApiClient({
+      discoveryApi: { getBaseUrl: jest.fn() },
+      fetchApi: { fetch: jest.fn() },
+    });
+
+    await expect(client.getUserJobTemplates()).rejects.toBeInstanceOf(
+      AuthenticationError,
+    );
+  });
+
+  it('classifies a Templates 401 as session expiry', async () => {
+    const client = createAnsibleApiClient({
+      discoveryApi: {
+        getBaseUrl: jest.fn().mockResolvedValue('http://example.com'),
+      },
+      fetchApi: {
+        fetch: jest.fn().mockResolvedValue({
+          ok: false,
+          status: 401,
+          json: jest.fn().mockResolvedValue({ error: 'token revoked' }),
+        }),
+      },
+    });
+
+    await expect(client.getUserJobTemplates()).rejects.toBeInstanceOf(
+      AuthenticationError,
+    );
+  });
+
+  it('classifies confirmed invalid_grant refresh failure as session expiry', async () => {
+    mockRhaapAuthApi.getAccessToken.mockRejectedValueOnce(
+      new Error('OAuth refresh failed: invalid_grant'),
+    );
+    const client = createAnsibleApiClient({
+      discoveryApi: { getBaseUrl: jest.fn() },
+      fetchApi: { fetch: jest.fn() },
+    });
+
+    await expect(client.getUserJobTemplates()).rejects.toBeInstanceOf(
+      AuthenticationError,
+    );
+  });
+
+  it('preserves transient AAP refresh failures', async () => {
+    const failure = new Error(
+      'Auth refresh request failed, network unavailable',
+    );
+    mockRhaapAuthApi.getAccessToken.mockRejectedValueOnce(failure);
+    const client = createAnsibleApiClient({
+      discoveryApi: { getBaseUrl: jest.fn() },
+      fetchApi: { fetch: jest.fn() },
+    });
+
+    await expect(client.getUserJobTemplates()).rejects.toBe(failure);
   });
 
   it('AnsibleApiClient.getUserJobTemplates surfaces generic API failures', async () => {

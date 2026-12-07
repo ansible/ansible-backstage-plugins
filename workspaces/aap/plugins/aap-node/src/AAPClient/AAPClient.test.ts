@@ -519,6 +519,17 @@ describe('AAPClient', () => {
     });
 
     describe('executeGetRequest', () => {
+      it('reports Controller 401 as an authentication failure', async () => {
+        mockFetch.mockResolvedValue({ ok: false, status: 401 });
+
+        await expect(
+          client.executeGetRequest(
+            'api/controller/v2/job_templates/',
+            'expired-token',
+          ),
+        ).rejects.toBeInstanceOf(AuthenticationError);
+      });
+
       it('should successfully execute a GET request', async () => {
         const mockResponse = {
           ok: true,
