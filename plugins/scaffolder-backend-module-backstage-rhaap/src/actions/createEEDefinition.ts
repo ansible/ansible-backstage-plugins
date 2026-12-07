@@ -30,7 +30,7 @@ import {
 import { generateReadme } from './templates/readmeTemplate';
 import { generateEETemplate } from './templates/eeTemplate';
 import { eeDefinitionInputSchema } from './schemas/rhaapActionSchemas';
-import type { ZodType } from 'zod';
+import type { ZodType } from 'zod/v3';
 
 const eeInputSchema: ZodType = eeDefinitionInputSchema;
 const PAH_SOURCE_PREFIX = 'Private Automation Hub';

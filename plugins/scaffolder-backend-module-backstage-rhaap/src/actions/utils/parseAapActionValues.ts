@@ -15,7 +15,7 @@
  */
 
 import { InputError } from '@backstage/errors';
-import type { ZodType } from 'zod';
+import type { ZodType } from 'zod/v3';
 
 export function parseAapActionValues<T>(
   schema: ZodType<T>,

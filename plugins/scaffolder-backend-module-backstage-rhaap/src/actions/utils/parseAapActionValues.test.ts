@@ -5,7 +5,7 @@
  */
 
 import { InputError } from '@backstage/errors';
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import {
   parseAapActionValues,
   rethrowPreservingInputError,
