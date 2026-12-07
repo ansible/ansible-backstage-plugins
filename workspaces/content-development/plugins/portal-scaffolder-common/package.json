@@ -28,7 +28,7 @@
     "postpack": "backstage-cli package postpack"
   },
   "devDependencies": {
-    "@backstage/cli": "0.36.5",
+    "@backstage/cli": "0.36.8",
     "@jest/globals": "29.7.0",
     "typescript": "5.8.3"
   },

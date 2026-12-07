@@ -26,7 +26,7 @@
   "sideEffects": false,
   "dependencies": {
     "@ansible/portal-extension-common": "workspace:^",
-    "@backstage/frontend-plugin-api": "0.18.0"
+    "@backstage/frontend-plugin-api": "0.18.2"
   },
   "scripts": {
     "start": "backstage-cli package start",
@@ -41,17 +41,17 @@
     "@backstage/catalog-model": "^1.10.2",
     "@backstage/core-plugin-api": "^1.12.9",
     "@backstage/plugin-permission-common": "^0.9.10",
-    "@backstage/plugin-permission-react": "0.5.4",
+    "@backstage/plugin-permission-react": "0.5.7",
     "@backstage/plugin-scaffolder-react": "^2.0.3",
     "react": "^18.3.1"
   },
   "devDependencies": {
     "@backstage/catalog-model": "1.10.2",
-    "@backstage/cli": "0.36.5",
+    "@backstage/cli": "0.36.8",
     "@backstage/config": "1.3.8",
     "@backstage/core-plugin-api": "1.12.9",
-    "@backstage/plugin-permission-common": "0.9.10",
-    "@backstage/plugin-permission-react": "0.5.4",
+    "@backstage/plugin-permission-common": "0.9.13",
+    "@backstage/plugin-permission-react": "0.5.7",
     "@backstage/plugin-scaffolder-react": "2.0.3",
     "@backstage/test-utils": "1.7.21",
     "@testing-library/jest-dom": "^6.0.0",
