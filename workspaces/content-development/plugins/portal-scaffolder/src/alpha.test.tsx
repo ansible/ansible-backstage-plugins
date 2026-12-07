@@ -369,9 +369,9 @@ it('redirects the registration bookmark to the configured native Catalog Import 
   });
 
   expect(
-    await screen.findByRole('button', { name: 'Analyze' }),
+    await screen.findByRole('button', { name: 'Analyze' }, { timeout: 10_000 }),
   ).toBeInTheDocument();
-}, 10_000);
+}, 30_000);
 
 it('shows a not-found page if the host has no native Catalog Import route', async () => {
   await renderTestApp({

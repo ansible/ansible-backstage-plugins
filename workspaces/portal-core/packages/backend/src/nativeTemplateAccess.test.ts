@@ -138,11 +138,9 @@ it('enforces the same per-user access on Catalog, wizard schemas, and new tasks'
       username: token,
       displayName: token,
     }));
-  const getResourceData = jest
-    .spyOn(AAPClient.prototype, 'getResourceData')
-    .mockImplementation(async (_, token) => ({
-      results: [{ id: token === 'alice' ? 12 : 34 }],
-    }));
+  const getVisibleJobTemplateIds = jest
+    .spyOn(AAPClient.prototype, 'getVisibleJobTemplateIds')
+    .mockImplementation(async token => [token === 'alice' ? 12 : 34]);
   try {
     const backend = await startTestBackend({
       features: [
@@ -283,7 +281,7 @@ it('enforces the same per-user access on Catalog, wizard schemas, and new tasks'
         .set('Authorization', auth('bob'))
         .expect(404);
 
-      getResourceData.mockRejectedValueOnce(
+      getVisibleJobTemplateIds.mockRejectedValueOnce(
         new Error('Controller unavailable'),
       );
       await api
@@ -300,14 +298,12 @@ it('enforces the same per-user access on Catalog, wizard schemas, and new tasks'
         .set('Authorization', auth('alice'))
         .expect(200);
 
-      let finishRefresh: (result: {
-        results: { id: number }[];
-      }) => void = () => {};
-      const slowResult = new Promise<{ results: { id: number }[] }>(resolve => {
+      let finishRefresh: (result: number[]) => void = () => {};
+      const slowResult = new Promise<number[]>(resolve => {
         finishRefresh = resolve;
       });
       const started = new Promise<void>(resolve => {
-        getResourceData.mockImplementationOnce(async () => {
+        getVisibleJobTemplateIds.mockImplementationOnce(async () => {
           resolve();
           return slowResult;
         });
@@ -319,7 +315,7 @@ it('enforces the same per-user access on Catalog, wizard schemas, and new tasks'
         .then(response => response.status);
       await started;
       await api.post(access).set('Authorization', auth('alice')).expect(204);
-      finishRefresh({ results: [{ id: 12 }] });
+      finishRefresh([12]);
       await expect(slowRequest).resolves.toBe(204);
       await api
         .get(schema('alice-controller'))
@@ -330,7 +326,7 @@ it('enforces the same per-user access on Catalog, wizard schemas, and new tasks'
     }
   } finally {
     fetchProfile.mockRestore();
-    getResourceData.mockRestore();
+    getVisibleJobTemplateIds.mockRestore();
     resetCatalogModuleSliceGuardForTests();
   }
 }, 15_000);

@@ -11,8 +11,25 @@ import {
   PageBlueprint,
   SessionState,
 } from '@backstage/frontend-plugin-api';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useRefreshControllerTemplateAccess } from './ControllerTemplateAccess';
 import templateAccessModule from '../templateAccessModule';
+
+const mockRefreshFinished = jest.fn();
+
+function Templates() {
+  const refresh = useRefreshControllerTemplateAccess();
+  return (
+    <>
+      <h1>Templates</h1>
+      {refresh && (
+        <button onClick={() => void refresh().then(mockRefreshFinished)}>
+          Refresh access
+        </button>
+      )}
+    </>
+  );
+}
 
 const templatePage = createFrontendPlugin({
   pluginId: 'scaffolder',
@@ -21,7 +38,7 @@ const templatePage = createFrontendPlugin({
       params: {
         path: '/create',
         title: 'Create',
-        loader: async () => <h1>Templates</h1>,
+        loader: async () => <Templates />,
       },
     }),
   ],
@@ -99,4 +116,37 @@ it('leaves Git templates available in a host with Controller authorization disab
   ).toBeVisible();
   expect(getAccessToken).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it('coalesces requests for fresh access into a new lookup after an in-flight background refresh', async () => {
+  mockRefreshFinished.mockClear();
+  const { fetch } = await renderTemplateAccess(true);
+  const refreshButton = await screen.findByRole('button', {
+    name: 'Refresh access',
+  });
+  let completeBackground!: (result: { ok: boolean }) => void;
+  let completeFresh!: (result: { ok: boolean }) => void;
+  fetch.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        completeBackground = resolve;
+      }),
+  );
+  fetch.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        completeFresh = resolve;
+      }),
+  );
+  act(() => window.dispatchEvent(new Event('focus')));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+
+  fireEvent.click(refreshButton);
+  fireEvent.click(refreshButton);
+  await act(async () => completeBackground({ ok: true }));
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(mockRefreshFinished).not.toHaveBeenCalled();
+
+  await act(async () => completeFresh({ ok: true }));
+  expect(mockRefreshFinished).toHaveBeenCalledTimes(2);
 });

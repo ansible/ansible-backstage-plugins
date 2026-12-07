@@ -1,38 +1,38 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import type {
   AuthService,
   BackstageCredentials,
   BackstageUserPrincipal,
-  CacheService,
   HttpAuthService,
   LoggerService,
 } from '@backstage/backend-plugin-api';
 import { stringifyEntityRef } from '@backstage/catalog-model';
 import type { Config } from '@backstage/config';
 import { AuthenticationError } from '@backstage/errors';
-import { type IAAPService, isAapJobTemplateId } from '@ansible/aap-node';
+import type { IAAPService } from '@ansible/aap-node';
 import Router from 'express-promise-router';
 import { catalogUserName } from './resolvers';
+import type { TemplateAccessStore } from './templateAccessStore';
 
 const TEMPLATE_ACCESS_PATH = '/rhaap/user-job-template-access';
-const TEMPLATE_ACCESS_TTL_MS = 90_000;
 const LOOKUP_TIMEOUT_MS = 7_000;
-
-type RefreshAttempt = { id: string; previousId?: string };
 
 export function createTemplateAccessRouter({
   ansibleService,
   auth,
   httpAuth,
-  cache,
+  store,
   config,
   logger,
 }: {
-  ansibleService: Pick<IAAPService, 'fetchProfile' | 'getResourceData'>;
+  ansibleService: Pick<
+    IAAPService,
+    'fetchProfile' | 'getVisibleJobTemplateIds'
+  >;
   auth: AuthService;
   httpAuth: HttpAuthService;
-  cache: CacheService;
+  store: TemplateAccessStore;
   config: Config;
   logger: LoggerService;
 }) {
@@ -67,23 +67,7 @@ export function createTemplateAccessRouter({
     }
     signal.throwIfAborted();
 
-    const { results } = await ansibleService.getResourceData(
-      'job_templates',
-      token,
-    );
-    if (!Array.isArray(results))
-      throw new Error('Invalid Controller template list');
-    return [
-      ...new Set(
-        results
-          .map((item: { id?: unknown }) => item.id)
-          .filter(isAapJobTemplateId),
-      ),
-    ];
-  }
-
-  function readAttempt(key: string, id: string) {
-    return cache.get<number[]>(`${key}:${id}`);
+    return ansibleService.getVisibleJobTemplateIds(token);
   }
 
   router.post(TEMPLATE_ACCESS_PATH, async (req, res) => {
@@ -94,21 +78,9 @@ export function createTemplateAccessRouter({
     const key = await getAccessKey(credentials);
     const token = req.get('x-rhaap-access-token');
 
-    // Each refresh writes its own result. An earlier request that finishes late
-    // cannot restore access after a newer refresh has failed.
-    const previous = await cache.get<RefreshAttempt>(key);
-    const previousId =
-      previous && (await readAttempt(key, previous.id)) !== undefined
-        ? previous.id
-        : undefined;
-    const id = randomUUID();
-    await cache.set(
-      key,
-      { id, ...(previousId && { previousId }) },
-      { ttl: TEMPLATE_ACCESS_TTL_MS + LOOKUP_TIMEOUT_MS },
-    );
+    const attempt = await store.begin(key);
     if (!token) {
-      await cache.set(`${key}:${id}`, [], { ttl: TEMPLATE_ACCESS_TTL_MS });
+      await store.complete(key, attempt, []);
       res.status(204).end();
       return;
     }
@@ -126,10 +98,10 @@ export function createTemplateAccessRouter({
           throw new Error('Controller template access lookup timed out');
         }),
       ]);
-      await cache.set(`${key}:${id}`, ids, { ttl: TEMPLATE_ACCESS_TTL_MS });
+      await store.complete(key, attempt, ids);
       res.status(204).end();
     } catch (error) {
-      await cache.set(`${key}:${id}`, [], { ttl: TEMPLATE_ACCESS_TTL_MS });
+      await store.complete(key, attempt, []);
       if (error instanceof AuthenticationError) throw error;
       logger.warn('Unable to refresh the user’s Controller template access');
       res
@@ -146,14 +118,7 @@ export function createTemplateAccessRouter({
       allow: ['user'],
     });
     const key = await getAccessKey(credentials);
-    const latest = await cache.get<RefreshAttempt>(key);
-    const ids =
-      latest &&
-      ((await readAttempt(key, latest.id)) ??
-        (latest.previousId
-          ? await readAttempt(key, latest.previousId)
-          : undefined));
-    res.json({ ids: ids ?? [] });
+    res.json({ ids: await store.read(key) });
   });
 
   return router;

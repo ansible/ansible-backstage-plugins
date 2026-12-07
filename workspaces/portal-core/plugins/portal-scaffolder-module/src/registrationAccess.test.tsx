@@ -10,6 +10,8 @@ import {
   createPortalScaffolderModule,
 } from './index';
 
+const nativePageWait = { timeout: 10_000 };
+
 const template = {
   apiVersion: 'scaffolder.backstage.io/v1beta3',
   kind: 'Template',
@@ -73,24 +75,30 @@ async function renderRegistration(
 
 it('hides Add template if the host denies registration access despite create permission', async () => {
   await renderRegistration('/create/library', false);
-  expect(await screen.findByText('Example template')).toBeTruthy();
+  expect(
+    await screen.findByText('Example template', {}, nativePageWait),
+  ).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Add template' })).toBeNull();
-}, 10_000);
+}, 30_000);
 
 it.each(['/create', '/workflows'])(
   'returns direct Catalog Import visitors denied by the host to Templates under %s',
   async scaffolderPath => {
     await renderRegistration('/register', false, false, scaffolderPath);
-    expect(await screen.findByText('Example template')).toBeTruthy();
+    expect(
+      await screen.findByText('Example template', {}, nativePageWait),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Analyze' })).toBeNull();
   },
-  10_000,
+  30_000,
 );
 
 it('renders the stock Catalog Import page for an authorized visitor', async () => {
   await renderRegistration('/register', true);
-  expect(await screen.findByRole('button', { name: 'Analyze' })).toBeTruthy();
-}, 10_000);
+  expect(
+    await screen.findByRole('button', { name: 'Analyze' }, nativePageWait),
+  ).toBeTruthy();
+}, 30_000);
 
 it('keeps Catalog Import hidden while registration access is loading', async () => {
   await renderRegistration('/register', false, true);

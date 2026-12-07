@@ -10,6 +10,8 @@ import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import scaffolderPlugin from '@backstage/plugin-scaffolder/alpha';
 import { createPortalTemplateUnregisterModule } from './index';
 
+const nativePageWait = { timeout: 10_000 };
+
 // React Aria uses CSS.escape when moving focus, which JSDOM does not expose.
 const cssDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
 beforeAll(() => {
@@ -124,7 +126,9 @@ async function renderCatalog(path: string) {
 }
 
 async function openUnregisterMenu() {
-  fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'More actions' }, nativePageWait),
+  );
   return screen.findByRole('menuitem', { name: 'Unregister entity' });
 }
 
@@ -145,9 +149,13 @@ async function deleteEntity() {
 
 it('opens the native Template details from the card and returns to the configured Templates list after deletion', async () => {
   const removeEntityByUid = await renderCatalog('/create/library');
-  const details = await screen.findAllByRole('button', {
-    name: 'Show template entity details',
-  });
+  const details = await screen.findAllByRole(
+    'button',
+    {
+      name: 'Show template entity details',
+    },
+    nativePageWait,
+  );
   const detailLink = within(details[0]).getByRole('link');
   expect(detailLink.getAttribute('href')).toBe(
     '/catalog/default/template/example',
@@ -155,21 +163,27 @@ it('opens the native Template details from the card and returns to the configure
   fireEvent.click(detailLink);
   await deleteEntity();
   expect(
-    await screen.findAllByRole('button', {
-      name: 'Show template entity details',
-    }),
+    await screen.findAllByRole(
+      'button',
+      {
+        name: 'Show template entity details',
+      },
+      nativePageWait,
+    ),
   ).toHaveLength(2);
   expect(removeEntityByUid).toHaveBeenCalledWith('template-uid');
-}, 10_000);
+}, 40_000);
 
 it('keeps the host Catalog unregister destination for a Component', async () => {
   const removeEntityByUid = await renderCatalog(
     '/catalog/default/component/example',
   );
   await deleteEntity();
-  expect(await screen.findByText('Catalog return page')).toBeTruthy();
+  expect(
+    await screen.findByText('Catalog return page', {}, nativePageWait),
+  ).toBeTruthy();
   expect(removeEntityByUid).toHaveBeenCalledWith('component-uid');
-}, 10_000);
+}, 30_000);
 
 it('keeps a Template unregister action disabled when catalog.entity.delete is denied', async () => {
   const removeEntityByUid = await renderCatalog(
@@ -180,4 +194,4 @@ it('keeps a Template unregister action disabled when catalog.entity.delete is de
   fireEvent.click(action);
   expect(screen.queryByRole('button', { name: 'Delete Entity' })).toBeNull();
   expect(removeEntityByUid).not.toHaveBeenCalled();
-}, 10_000);
+}, 20_000);

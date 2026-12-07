@@ -106,9 +106,12 @@ The app confirms the user's Controller access after sign-in, on window focus,
 and after a confirmed job-template sync. While the app is open it also refreshes
 the check once a minute and clears access when the AAP session signs out. The
 auth backend verifies the OAuth user against the signed Backstage identity and
-caches the authorized IDs for up to 90 seconds against the signed user token.
-When Backstage rotates that token, Controller access is available after the next
-refresh. Configure a shared Backstage `backend.cache` for multiple backend replicas.
+keys the authorized IDs by a digest of the signed user token. Each snapshot
+expires after 90 seconds. A refresh queries the Controller under the signed-in user's token
+without applying catalog ingestion filters. The auth backend stores snapshots
+in its Backstage plugin database so replicas agree on which refresh result can
+be used. When Backstage rotates the signed user token, Controller access is
+available after the next refresh.
 
 For RHDH 2.1, install the matching dynamic AAP backend, Catalog, AAP auth
 provider, AAP app auth, and AAP automation packages. The automation artifact

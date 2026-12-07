@@ -45,6 +45,7 @@ function ControllerTemplateAccess({ children }: PropsWithChildren) {
     let closed = false;
     let controller: AbortController | undefined;
     let pending: Promise<void> | undefined;
+    let queued: Promise<void> | undefined;
     let hasPublishedAccess = false;
 
     async function refreshAccess(signal: AbortSignal, clear: boolean) {
@@ -98,7 +99,17 @@ function ControllerTemplateAccess({ children }: PropsWithChildren) {
     const refreshOnFocus = () => {
       void refreshOnce();
     };
-    refreshRef.current = refreshOnce;
+    refreshRef.current = () => {
+      if (!pending) return refreshOnce();
+      // Explicit refreshes follow sync completion and need a lookup that
+      // started after that event. Background refreshes still share pending.
+      queued ??= pending.then(() => {
+        queued = undefined;
+        if (!closed) return refreshOnce();
+        return undefined;
+      });
+      return queued;
+    };
     refreshOnFocus();
     const interval = window.setInterval(refreshOnFocus, REFRESH_INTERVAL_MS);
     window.addEventListener('focus', refreshOnFocus);
