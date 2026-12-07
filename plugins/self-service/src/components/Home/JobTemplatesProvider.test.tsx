@@ -97,6 +97,57 @@ describe('JobTemplatesProvider', () => {
     expect(screen.getByTestId('template-count')).toHaveTextContent('1');
   });
 
+  it('does not replace current templates with a superseded success', async () => {
+    let resolveOldRequest: (value: {
+      items: { id: number; name: string }[];
+    }) => void = () => {};
+    mockAnsibleApi.getUserJobTemplates
+      .mockResolvedValueOnce({ items: [{ id: 1, name: 'Initial' }] })
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveOldRequest = resolve;
+          }),
+      )
+      .mockResolvedValueOnce({
+        items: [
+          { id: 2, name: 'Current' },
+          { id: 3, name: 'Also current' },
+        ],
+      });
+
+    let refresh: ReturnType<typeof useJobTemplates>['refreshJobTemplates'];
+    function Capture() {
+      refresh = useJobTemplates().refreshJobTemplates;
+      return <Probe />;
+    }
+    render(
+      <TestApiProvider
+        apis={[
+          [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockIdentityApi],
+        ]}
+      >
+        <JobTemplatesProvider>
+          <Capture />
+        </JobTemplatesProvider>
+      </TestApiProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('load-state')).toHaveTextContent('ready'),
+    );
+
+    await act(async () => {
+      const old = refresh!({ background: true });
+      await refresh!({ background: true });
+      resolveOldRequest({ items: [{ id: 4, name: 'Outdated' }] });
+      await old;
+    });
+
+    expect(screen.getByTestId('template-count')).toHaveTextContent('2');
+    expect(mockIdentityApi.signOut).not.toHaveBeenCalled();
+  });
+
   it('leaves a recoverable error when automatic sign-out fails', async () => {
     mockAnsibleApi.getUserJobTemplates.mockRejectedValueOnce(
       new AuthenticationError('AAP session expired'),
