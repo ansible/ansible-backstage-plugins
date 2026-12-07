@@ -4,7 +4,7 @@
  * Licensed under the Apache License, Version 2.0 (the "License");
  */
 
-import type { ZodError } from 'zod';
+import type { ZodError } from 'zod/v3';
 import { eeDefinitionInputSchema } from './rhaapActionSchemas';
 
 describe('rhaapActionSchemas', () => {
