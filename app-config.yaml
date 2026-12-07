@@ -52,8 +52,11 @@ portal:
       - id: ansible
         page: page:ansible
         title: Ansible
+      # Must match discovered page href exactly (/self-service). Subpath
+      # /self-service/catalog is not a nav page, so it was dropped from the sidebar.
+      # RouteView / TemplatesRoutesPage redirect /self-service → .../catalog.
       - id: templates
-        path: /create
+        path: /self-service
         title: Self-service
       - id: execution-environments
         page: page:automation-content/ee

@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MockEntityListContextProvider } from '@backstage/plugin-catalog-react/testUtils';
 import type { TemplateEntityV1beta3 } from '@backstage/plugin-scaffolder-common';
@@ -7,6 +8,31 @@ import { toRefreshOffset } from './offsetRefresh';
 jest.mock('../TemplateCard', () => ({
   WizardCard: ({ template }: { template: { metadata: { name: string } } }) => (
     <div data-testid={`card-${template.metadata.name}`} />
+  ),
+}));
+
+jest.mock('@backstage/plugin-scaffolder-react/alpha', () => ({
+  TemplateGroup: ({
+    templates,
+    components,
+  }: {
+    templates: Array<{ template: { metadata: { name: string } } }>;
+    components?: {
+      CardComponent?: ComponentType<{
+        template: { metadata: { name: string } };
+      }>;
+    };
+  }) => (
+    <div data-testid="stock-template-group">
+      {templates.map(({ template }) => {
+        const Card = components?.CardComponent;
+        return Card ? (
+          <Card key={template.metadata.name} template={template} />
+        ) : (
+          <div key={template.metadata.name}>{template.metadata.name}</div>
+        );
+      })}
+    </div>
   ),
 }));
 

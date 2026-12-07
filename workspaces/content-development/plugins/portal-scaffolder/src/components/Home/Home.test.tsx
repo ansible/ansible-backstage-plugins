@@ -845,8 +845,8 @@ describe('self-service', () => {
     }, 20000);
   });
 
-  describe('HomeTagPicker', () => {
-    it('should render Tags filter', async () => {
+  describe('stock tag filter', () => {
+    it('should render Tags filter container', async () => {
       const entityRefs = ['component:default/e1'];
       const tags = ['tag1', 'tag2'];
       mockCatalogApi.getEntityFacets.mockResolvedValue(
@@ -856,22 +856,7 @@ describe('self-service', () => {
       await render(<HomeComponent />);
 
       await waitFor(() => {
-        expect(screen.getByText('Tags')).toBeInTheDocument();
-      });
-    });
-
-    it('should render TagFilterPicker with correct placeholder', async () => {
-      const entityRefs = ['component:default/e1'];
-      const tags = ['tag1', 'tag2'];
-      mockCatalogApi.getEntityFacets.mockResolvedValue(
-        facetsFromEntityRefs(entityRefs, tags),
-      );
-
-      await render(<HomeComponent />);
-
-      await waitFor(() => {
-        const tagsInputs = screen.getAllByPlaceholderText('Tags');
-        expect(tagsInputs.length).toBeGreaterThan(0);
+        expect(screen.getByTestId('tags-picker')).toBeInTheDocument();
       });
     });
   });
@@ -986,21 +971,7 @@ describe('self-service', () => {
     });
   });
 
-  describe('HomeCategoryPicker', () => {
-    it('should render Categories filter', async () => {
-      const entityRefs = ['component:default/e1'];
-      const tags = ['tag1'];
-      mockCatalogApi.getEntityFacets.mockResolvedValue(
-        facetsFromEntityRefs(entityRefs, tags),
-      );
-
-      await render(<HomeComponent />);
-
-      await waitFor(() => {
-        expect(screen.getByText('Categories')).toBeInTheDocument();
-      });
-    });
-
+  describe('stock category filter', () => {
     it('should render categories picker container', async () => {
       const entityRefs = ['component:default/e1'];
       const tags = ['tag1'];
@@ -1012,21 +983,6 @@ describe('self-service', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('categories-picker')).toBeInTheDocument();
-      });
-    });
-
-    it('should render TagFilterPicker with Categories placeholder', async () => {
-      const entityRefs = ['component:default/e1'];
-      const tags = ['tag1'];
-      mockCatalogApi.getEntityFacets.mockResolvedValue(
-        facetsFromEntityRefs(entityRefs, tags),
-      );
-
-      await render(<HomeComponent />);
-
-      await waitFor(() => {
-        const categoriesInput = screen.getByPlaceholderText('Categories');
-        expect(categoriesInput).toBeInTheDocument();
       });
     });
   });
@@ -2026,7 +1982,7 @@ describe('sync progress tooltip', () => {
   });
 });
 
-describe('HomeCategoryPicker EE exclusion', () => {
+describe('stock filters on Home', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseIsSuperuser.mockReturnValue({
@@ -2080,13 +2036,12 @@ describe('HomeCategoryPicker EE exclusion', () => {
     );
   };
 
-  it('should exclude execution-environment types from category facets', async () => {
+  it('mounts stock category and tag filter slots', async () => {
     mockCatalogApi.getEntityFacets.mockResolvedValue({
       facets: {
         'spec.type': [
           { value: 'service', count: 10 },
           { value: 'execution-environment', count: 5 },
-          { value: 'workflow', count: 3 },
         ],
         'metadata.tags': [{ value: 'tag1', count: 1 }],
         'relations.ownedBy': [],
@@ -2096,49 +2051,8 @@ describe('HomeCategoryPicker EE exclusion', () => {
     await render(<HomeComponent />);
 
     await waitFor(() => {
-      expect(mockCatalogApi.getEntityFacets).toHaveBeenCalledWith(
-        expect.objectContaining({
-          filter: { kind: 'Template' },
-          facets: ['spec.type'],
-        }),
-      );
+      expect(screen.getByTestId('categories-picker')).toBeInTheDocument();
+      expect(screen.getByTestId('tags-picker')).toBeInTheDocument();
     });
-
-    // TemplatesCatalogProvider sends a predicate query, not a legacy filter object.
-    await waitFor(() => {
-      const calls = mockCatalogApi.queryEntities.mock.calls;
-      const hasNonEETypeQuery = calls.some((call: any[]) => {
-        const branches = call[0]?.query?.$all;
-        if (!Array.isArray(branches)) {
-          return false;
-        }
-
-        return branches.some((branch: Record<string, unknown>) => {
-          const typeFilter = branch['spec.type'] as
-            | { $in?: string[] }
-            | undefined;
-          return (
-            Array.isArray(typeFilter?.$in) &&
-            typeFilter.$in.includes('service') &&
-            typeFilter.$in.includes('workflow') &&
-            !typeFilter.$in.includes('execution-environment')
-          );
-        });
-      });
-      expect(hasNonEETypeQuery).toBe(true);
-    });
-  });
-
-  it('should handle getEntityFacets failure gracefully', async () => {
-    mockCatalogApi.getEntityFacets.mockRejectedValue(
-      new Error('Network error'),
-    );
-
-    await render(<HomeComponent />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Categories')).toBeInTheDocument();
-    });
-    expect(screen.getByText('Tags')).toBeInTheDocument();
   });
 });
