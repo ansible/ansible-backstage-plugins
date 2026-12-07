@@ -23,7 +23,7 @@
     "@mui/material": "5.18.0",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.0",
-    "@types/react": "18.3.23",
+    "@types/react": "18.3.32",
     "css.escape": "1.5.1",
     "esbuild": "0.25.8",
     "jsdom": "20.0.3",
