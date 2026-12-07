@@ -18,7 +18,7 @@ historical architecture documents are not instructions for the native app.
 
 ## Internal developer-preview readiness
 
-The [internal developer-preview contract](portal-sdk-plugin-author-guide.md#internal-developer-preview-contract)
+The [internal developer-preview contract](portal-sdk-plugin-author-guide.md#developer-preview-contract)
 defines the proposed API boundary, supported launch subset, backend
 responsibilities, exclusions, and compatibility policy for consuming teams.
 Its implemented behavior is distinct from the policy awaiting joint agreement.
@@ -55,8 +55,8 @@ lockfile:
 
 - `portal-core/packages/app` and `portal-core/packages/backend`: development harnesses.
 - `portal-core/plugins`: shared Portal contracts, host, SDK, operations, and health.
-- `self-service/plugins/portal-scaffolder`: `@ansible/portal-scaffolder`, including
-  templates, tasks, and the content pages awaiting extraction.
+- `content-development/plugins`: native EE fields, workflows, and actions.
+- `content-management/plugins`: EE, collection, and repository catalog pages.
 - `aap/plugins`: AAP integration clients, authentication, catalog providers,
   user provisioning, and scaffolder actions.
 - `apme/plugins`: the third-party contribution example and its backend modules.
@@ -201,7 +201,7 @@ It is still a proposal, not a jointly frozen production contract.
 
 ### Production contracts and delivery
 
-Use the [preview contract](portal-sdk-plugin-author-guide.md#internal-developer-preview-contract)
+Use the [preview contract](portal-sdk-plugin-author-guide.md#developer-preview-contract)
 for the bounded internal authoring surface. Its proposed `0.1.x` compatibility
 policy is not a jointly approved supported-release commitment.
 

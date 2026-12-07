@@ -295,8 +295,7 @@ support when testing dynamic loading.
 
 ### Field declarations and optional templates adapters
 
-Contribute any custom picker through the generic field API; the picker does not
-need to belong to `portal-scaffolder` or be an EE-specific field. Add a
+Contribute custom pickers through the generic field API. Add a
 `scaffolder-field` entry point to your plugin manifest, then pair its Portal
 declaration with a native Scaffolder field blueprint:
 
@@ -321,22 +320,20 @@ const extensions = [...teamPickerFields];
 
 The template's `ui:field` name must match `fieldName`. Declare supported
 content types and any required permission in the manifest entry point. The
-Blueprint attaches metadata to Portal's shared contribution provider, not to a
-`portal-scaffolder` page. The provider validates ownership, manifests, version
+Blueprint attaches metadata to Portal's shared contribution provider. The provider validates ownership, manifests, version
 compatibility, and duplicate IDs/names without loading the widget.
 
 An installed templates host uses `createPortalScaffolderPage` and
 `NativeScaffolderFields` from `@ansible/portal-extension-host/alpha` to consume
 accepted declarations and apply runtime gates before loading widgets. The same
-field declaration can be consumed by the existing Portal wizard and native
+field declaration can be consumed by a custom template page and native
 Scaffolder through the paired blueprints. Field names, value/UI schemas,
 component props, and validation functions are unchanged.
 Without a templates consumer, declarations remain inspectable but unused and
 widget loaders do not run. Declaring a field does not install a templates page
 or make its workflow available.
 
-Contributor code does not import the optional portal-scaffolder implementation
-or choose its page ID. Rebuild/re-export the host and contributors together,
+Rebuild/re-export the host and contributors together,
 remove old templates-page attachment overrides, and follow the
 [field attachment migration](portal-sdk-nfs-composition.md#migrating-field-attachments).
 No imperative module resolution, global registration fallback, or npm publication

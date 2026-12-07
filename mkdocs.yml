@@ -88,7 +88,7 @@ nav:
           - catalog-backend-module-apme: plugins/catalog-apme.md
           - scaffolder-backend-module-apme: plugins/scaffolder-apme.md
       - Self-service:
-          - portal-scaffolder: plugins/self-service.md
+          - Native self-service: plugins/self-service.md
   - Portal SDK:
       - SDK architecture: next/portal-sdk-architecture.md
       - Third-party plugin authors: next/portal-sdk-plugin-author-guide.md

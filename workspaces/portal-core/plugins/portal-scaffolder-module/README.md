@@ -109,13 +109,11 @@ optional Catalog unregister module alongside stock Catalog.
 ## Keep legacy Self-service bookmarks
 
 On a native frontend host with the wizard and Catalog permissions configured,
-enable the redirect page and disable the old Portal Scaffolder Templates page.
-The source Portal enables these entries by default.
+enable the redirect page. The source Portal enables it by default.
 
 ```yaml
 app:
   extensions:
-    - page:portal-scaffolder/templates: false
     - page:scaffolder/legacy-self-service: true
 ```
 
@@ -130,9 +128,9 @@ AAP automation module contributes the legacy Controller wizard prefill. The
 source app and dynamic hosts get these mappings when they install the owning
 features. The generic bookmarks also work with neither contribution installed.
 
-Leave the old mounts in place on Janus hosts. Their legacy listener directs
-default `/create/templates/:namespace/:templateName` links through the legacy
-permission-filtered wizard until the host moves to the native frontend system.
+For deployments upgrading from Janus, see the
+[native self-service migration](../../../../docs/plugins/self-service.md) for
+the replacement features and authorization settings.
 
 ## Preserve an existing host override
 
