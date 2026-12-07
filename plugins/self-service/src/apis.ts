@@ -18,6 +18,7 @@ import {
 } from '@backstage/core-plugin-api';
 import { OAuth2 } from '@backstage/core-app-api';
 import { Config } from '@backstage/config';
+import { AuthenticationError } from '@backstage/errors';
 
 type CustomAuthApiRefType = OAuthApi &
   OpenIdConnectApi &
@@ -221,9 +222,19 @@ export class AnsibleApiClient implements AnsibleApi {
 
   async getUserJobTemplates(): Promise<{ items: UserJobTemplate[] }> {
     const baseUrl = await this.discoveryApi.getBaseUrl('auth');
-    const accessToken = (await this.rhaapAuthApi.getAccessToken())?.trim();
+    let accessToken: string | undefined;
+    try {
+      accessToken = (await this.rhaapAuthApi.getAccessToken())?.trim();
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('invalid_grant')) {
+        throw new AuthenticationError(
+          'Your AAP sign-in session expired. Sign out and sign in again.',
+        );
+      }
+      throw error;
+    }
     if (!accessToken) {
-      throw new Error(
+      throw new AuthenticationError(
         'Your AAP sign-in session expired. Sign out and sign in again.',
       );
     }
@@ -244,6 +255,9 @@ export class AnsibleApiClient implements AnsibleApi {
       const message = rawMessage.includes('invalid_grant')
         ? 'Your AAP sign-in session expired. Sign out and sign in again.'
         : rawMessage;
+      if (response.status === 401 || rawMessage.includes('invalid_grant')) {
+        throw new AuthenticationError(message);
+      }
       throw new Error(message);
     }
     return data as { items: UserJobTemplate[] };

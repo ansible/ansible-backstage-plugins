@@ -1,18 +1,22 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { TestApiProvider } from '@backstage/test-utils';
+import { identityApiRef } from '@backstage/core-plugin-api';
+import { AuthenticationError } from '@backstage/errors';
 import { ansibleApiRef } from '../../apis';
 import { JobTemplatesProvider, useJobTemplates } from './JobTemplatesProvider';
 
 const mockAnsibleApi = {
   getUserJobTemplates: jest.fn(),
 };
+const mockIdentityApi = { signOut: jest.fn().mockResolvedValue(undefined) };
 
 function Probe() {
-  const { jobTemplates, loadState } = useJobTemplates();
+  const { jobTemplates, loadState, errorMessage } = useJobTemplates();
   return (
     <div>
       <span data-testid="load-state">{loadState}</span>
       <span data-testid="template-count">{jobTemplates.length}</span>
+      <span data-testid="probe-error-message">{errorMessage}</span>
     </div>
   );
 }
@@ -25,9 +29,112 @@ describe('JobTemplatesProvider', () => {
     });
   });
 
+  it('signs out when the current Templates request detects an expired AAP session', async () => {
+    mockAnsibleApi.getUserJobTemplates.mockRejectedValueOnce(
+      new AuthenticationError('AAP session expired'),
+    );
+
+    render(
+      <TestApiProvider
+        apis={[
+          [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockIdentityApi],
+        ]}
+      >
+        <JobTemplatesProvider>
+          <Probe />
+        </JobTemplatesProvider>
+      </TestApiProvider>,
+    );
+
+    await waitFor(() =>
+      expect(mockIdentityApi.signOut).toHaveBeenCalledTimes(1),
+    );
+    expect(screen.getByTestId('load-state')).toHaveTextContent('error');
+  });
+
+  it('does not sign out for a superseded session-expiry response', async () => {
+    let rejectOldRequest: (error: Error) => void = () => {};
+    mockAnsibleApi.getUserJobTemplates
+      .mockResolvedValueOnce({ items: [{ id: 1, name: 'Demo' }] })
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectOldRequest = reject;
+          }),
+      )
+      .mockResolvedValueOnce({ items: [{ id: 2, name: 'Current' }] });
+
+    let refresh: ReturnType<typeof useJobTemplates>['refreshJobTemplates'];
+    function Capture() {
+      refresh = useJobTemplates().refreshJobTemplates;
+      return <Probe />;
+    }
+    render(
+      <TestApiProvider
+        apis={[
+          [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockIdentityApi],
+        ]}
+      >
+        <JobTemplatesProvider>
+          <Capture />
+        </JobTemplatesProvider>
+      </TestApiProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('load-state')).toHaveTextContent('ready'),
+    );
+
+    await act(async () => {
+      const old = refresh!({ background: true });
+      await refresh!({ background: true });
+      rejectOldRequest(new AuthenticationError('AAP session expired'));
+      await old;
+    });
+
+    expect(mockIdentityApi.signOut).not.toHaveBeenCalled();
+    expect(screen.getByTestId('template-count')).toHaveTextContent('1');
+  });
+
+  it('leaves a recoverable error when automatic sign-out fails', async () => {
+    mockAnsibleApi.getUserJobTemplates.mockRejectedValueOnce(
+      new AuthenticationError('AAP session expired'),
+    );
+    mockIdentityApi.signOut.mockRejectedValueOnce(new Error('sign-out failed'));
+
+    render(
+      <TestApiProvider
+        apis={[
+          [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockIdentityApi],
+        ]}
+      >
+        <JobTemplatesProvider>
+          <Probe />
+        </JobTemplatesProvider>
+      </TestApiProvider>,
+    );
+
+    await waitFor(() =>
+      expect(mockIdentityApi.signOut).toHaveBeenCalledTimes(1),
+    );
+    expect(screen.getByTestId('load-state')).toHaveTextContent('error');
+    await waitFor(() =>
+      expect(screen.getByTestId('probe-error-message')).toHaveTextContent(
+        'Automatic sign-out failed; sign out manually.',
+      ),
+    );
+  });
+
   it('keeps loaded job templates when the consumer remounts', async () => {
     const { rerender } = render(
-      <TestApiProvider apis={[[ansibleApiRef, mockAnsibleApi]]}>
+      <TestApiProvider
+        apis={[
+          [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockIdentityApi],
+        ]}
+      >
         <JobTemplatesProvider>
           <Probe />
         </JobTemplatesProvider>
@@ -42,7 +149,12 @@ describe('JobTemplatesProvider', () => {
     expect(mockAnsibleApi.getUserJobTemplates).toHaveBeenCalledTimes(1);
 
     rerender(
-      <TestApiProvider apis={[[ansibleApiRef, mockAnsibleApi]]}>
+      <TestApiProvider
+        apis={[
+          [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockIdentityApi],
+        ]}
+      >
         <JobTemplatesProvider>
           <div />
         </JobTemplatesProvider>
@@ -50,7 +162,12 @@ describe('JobTemplatesProvider', () => {
     );
 
     rerender(
-      <TestApiProvider apis={[[ansibleApiRef, mockAnsibleApi]]}>
+      <TestApiProvider
+        apis={[
+          [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockIdentityApi],
+        ]}
+      >
         <JobTemplatesProvider>
           <Probe />
         </JobTemplatesProvider>
@@ -82,7 +199,12 @@ describe('JobTemplatesProvider', () => {
     }
 
     render(
-      <TestApiProvider apis={[[ansibleApiRef, mockAnsibleApi]]}>
+      <TestApiProvider
+        apis={[
+          [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockIdentityApi],
+        ]}
+      >
         <JobTemplatesProvider>
           <RefreshCapture />
         </JobTemplatesProvider>
@@ -108,7 +230,12 @@ describe('JobTemplatesProvider', () => {
     );
 
     render(
-      <TestApiProvider apis={[[ansibleApiRef, mockAnsibleApi]]}>
+      <TestApiProvider
+        apis={[
+          [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockIdentityApi],
+        ]}
+      >
         <JobTemplatesProvider>
           <Probe />
         </JobTemplatesProvider>
@@ -124,7 +251,12 @@ describe('JobTemplatesProvider', () => {
     mockAnsibleApi.getUserJobTemplates.mockRejectedValue('plain failure');
 
     render(
-      <TestApiProvider apis={[[ansibleApiRef, mockAnsibleApi]]}>
+      <TestApiProvider
+        apis={[
+          [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockIdentityApi],
+        ]}
+      >
         <JobTemplatesProvider>
           <Probe />
         </JobTemplatesProvider>
@@ -157,7 +289,12 @@ describe('JobTemplatesProvider', () => {
     }
 
     render(
-      <TestApiProvider apis={[[ansibleApiRef, mockAnsibleApi]]}>
+      <TestApiProvider
+        apis={[
+          [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockIdentityApi],
+        ]}
+      >
         <JobTemplatesProvider>
           <RefreshCapture />
         </JobTemplatesProvider>
