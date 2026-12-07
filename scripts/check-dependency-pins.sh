@@ -31,9 +31,26 @@ if v:
     [ -z "$range" ] && continue
     found=1
 
-    resolved=$(grep -A1 "\"${pkg}@npm:${range}\":" yarn.lock \
-      | grep 'version:' \
-      | sed 's/.*version: //')
+    resolved=$(awk -v descriptor="${pkg}@npm:${range}" '
+      /^"/ && /:$/ {
+        header = $0
+        sub(/:$/, "", header)
+        gsub(/"/, "", header)
+        count = split(header, descriptors, /, /)
+        matched = 0
+        for (i = 1; i <= count; i++) {
+          if (descriptors[i] == descriptor) {
+            matched = 1
+          }
+        }
+        next
+      }
+      matched && /^  version: / {
+        sub(/^  version: /, "")
+        print
+        exit
+      }
+    ' yarn.lock)
 
     if [ -z "$resolved" ]; then
       echo "FAIL: ${pkg}@${range} (from ${pkg_json}) not found in yarn.lock"
