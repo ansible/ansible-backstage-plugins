@@ -1,4 +1,5 @@
 /** NFS adapters only. Importing this entry point never registers a plugin. */
+export { useNativeTemplateRoute } from './nfs/useNativeTemplateRoute';
 export {
   AppProfileMenuItemBlueprint,
   appProfileMenuItemDataRef,

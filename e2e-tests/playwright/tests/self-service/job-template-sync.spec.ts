@@ -1,3 +1,4 @@
+import { nativeTemplatesPath } from '../../utils/native-scaffolder';
 import { test, expect } from '../../fixtures/auth-context';
 
 /**
@@ -6,8 +7,8 @@ import { test, expect } from '../../fixtures/auth-context';
 
 test.describe('Job Template Sync Tests - Fixed', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/self-service', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/self-service/);
+    await page.goto(nativeTemplatesPath, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(nativeTemplatesPath);
     await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
   });
 
@@ -15,7 +16,7 @@ test.describe('Job Template Sync Tests - Fixed', () => {
     test('Should handle catalog loading flow with skeleton loader', async ({
       page,
     }) => {
-      await page.goto('/self-service/catalog', {
+      await page.goto(nativeTemplatesPath, {
         waitUntil: 'domcontentloaded',
       });
 
@@ -48,7 +49,7 @@ test.describe('Job Template Sync Tests - Fixed', () => {
     test('Should handle template access permissions gracefully', async ({
       page,
     }) => {
-      await page.goto('/self-service/catalog', {
+      await page.goto(nativeTemplatesPath, {
         waitUntil: 'domcontentloaded',
       });
       await page.waitForTimeout(2000);
@@ -72,7 +73,7 @@ test.describe('Job Template Sync Tests - Fixed', () => {
   test.describe('Job Template Sync Performance', () => {
     test('Should load catalog within reasonable time', async ({ page }) => {
       const start = Date.now();
-      await page.goto('/self-service/catalog', {
+      await page.goto(nativeTemplatesPath, {
         waitUntil: 'domcontentloaded',
       });
       await expect(page.locator('main')).toBeVisible({ timeout: 30000 });
@@ -83,17 +84,17 @@ test.describe('Job Template Sync Tests - Fixed', () => {
     test('Should handle multiple navigation attempts gracefully', async ({
       page,
     }) => {
-      await page.goto('/self-service/catalog', {
+      await page.goto(nativeTemplatesPath, {
         waitUntil: 'domcontentloaded',
       });
       await page.waitForTimeout(1500);
       await expect(page.locator('main')).toBeVisible();
 
-      await page.goto('/self-service', { waitUntil: 'domcontentloaded' });
+      await page.goto(nativeTemplatesPath, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(1000);
       await expect(page.locator('main')).toBeVisible();
 
-      await page.goto('/self-service/catalog', {
+      await page.goto(nativeTemplatesPath, {
         waitUntil: 'domcontentloaded',
       });
       await page.waitForTimeout(1500);
@@ -103,7 +104,7 @@ test.describe('Job Template Sync Tests - Fixed', () => {
 
   test.describe('API Request Monitoring', () => {
     test('Should monitor catalog page loading', async ({ page }) => {
-      await page.goto('/self-service/catalog', {
+      await page.goto(nativeTemplatesPath, {
         waitUntil: 'domcontentloaded',
       });
       await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
@@ -111,7 +112,7 @@ test.describe('Job Template Sync Tests - Fixed', () => {
     });
 
     test('Should handle API request failures gracefully', async ({ page }) => {
-      await page.goto('/self-service/catalog', {
+      await page.goto(nativeTemplatesPath, {
         waitUntil: 'domcontentloaded',
       });
       await page.waitForTimeout(5000);

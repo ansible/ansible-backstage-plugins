@@ -1,6 +1,7 @@
 import {
   ApiBlueprint,
   PageBlueprint,
+  createExternalRouteRef,
   createFrontendPlugin,
   type FrontendPlugin,
 } from '@backstage/frontend-plugin-api';
@@ -15,6 +16,7 @@ import {
   ScaffolderWorkflowBlueprint,
   CatalogTabBlueprint,
   CatalogTableColumnBlueprint,
+  useNativeTemplateRoute,
 } from '@ansible/portal-extension-api/alpha';
 import { apmeApiFactory } from './api/apmeApiFactory';
 import { apmeManifest } from './apmeManifest';
@@ -196,8 +198,14 @@ export const apmeScanAction = EntityActionBlueprint.make({
   },
 });
 
+const apmeTemplateRouteRef = createExternalRouteRef({
+  params: ['namespace', 'templateName'],
+  defaultTarget: 'scaffolder.selectedTemplate',
+});
+
 const apmePlugin: FrontendPlugin = createFrontendPlugin({
   pluginId: 'apme',
+  externalRoutes: { template: apmeTemplateRouteRef },
   extensions: [
     PageBlueprint.make({
       name: 'content-quality',
@@ -298,17 +306,27 @@ const apmePlugin: FrontendPlugin = createFrontendPlugin({
           const { FleetQualityTab } = await import(
             './components/FleetQualityTab'
           );
-          return compatWrapper(
-            <FleetQualityTab
-              repositoryDetailPath={(name, rule) =>
-                entityDetailPath(
-                  name,
-                  qualityEntry.id,
-                  rule ? { rule } : undefined,
-                )
-              }
-            />,
-          );
+          function NativeFleetQualityTab() {
+            const templateRoute = useNativeTemplateRoute(apmeTemplateRouteRef);
+            return compatWrapper(
+              <FleetQualityTab
+                registerRepositoryPath={
+                  templateRoute?.({
+                    namespace: 'default',
+                    templateName: 'apme-register-git-repository',
+                  }) ?? null
+                }
+                repositoryDetailPath={(name, rule) =>
+                  entityDetailPath(
+                    name,
+                    qualityEntry.id,
+                    rule ? { rule } : undefined,
+                  )
+                }
+              />,
+            );
+          }
+          return <NativeFleetQualityTab />;
         },
       },
     }),

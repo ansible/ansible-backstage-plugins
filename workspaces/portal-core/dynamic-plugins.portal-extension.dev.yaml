@@ -92,7 +92,7 @@ plugins:
 #   registerGitRepoDetailAction({ id: 'apme.deregister', label: 'Deregister repository', ... })
 #   registerGitRepoDetailAction({ id: 'apme.run-scan', label: 'Run scan', ... })
 #   registerGitRepoListAction({ id: 'apme.register-repository', label: 'Add repository',
-#                               to: '/self-service/create/templates/default/apme-register-git-repository' })
+#                               to: '/create/templates/default/apme-register-git-repository' })
 #
 # GitRepositoriesPage (self-service) renders these via:
 #   useExtensionTabs(EXTENSION_POINTS.GIT_REPO_LIST_TABS)     → extra tab strip entries

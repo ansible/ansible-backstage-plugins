@@ -1,3 +1,7 @@
+import {
+  nativeTemplatesPath,
+  nativeTemplateTitles,
+} from '../../utils/native-scaffolder';
 import { test, expect } from '../../fixtures/auth-context';
 import {
   getBackstageToken,
@@ -107,63 +111,18 @@ test('Template org metadata: annotations and namespaces', async ({ page }) => {
 async function getTemplateCount(
   page: import('@playwright/test').Page,
 ): Promise<number> {
-  await page.goto('/self-service/catalog', {
+  await page.goto(nativeTemplatesPath, {
     waitUntil: 'domcontentloaded',
   });
   await page.waitForLoadState('networkidle', { timeout: 30000 });
 
-  const container = page.getByTestId('templates-container');
-  const loading = page.getByTestId('loading-templates');
-  await expect
-    .poll(
-      async () =>
-        (await container.isVisible().catch(() => false)) ||
-        (await page
-          .getByText(/No templates/i)
-          .isVisible()
-          .catch(() => false)),
-      { timeout: 30000 },
-    )
-    .toBe(true);
-  await expect(loading).toHaveCount(0, { timeout: 15000 });
-
-  const empty = await page
-    .getByText(/No templates/i)
-    .isVisible()
-    .catch(() => false);
-  if (empty) {
-    return 0;
-  }
-
-  const templateTitles = page.locator(
-    '[data-testid="templates-container"] [data-testid="template--title"]',
-  );
-  await expect(templateTitles.first()).toBeVisible({ timeout: 15000 });
-
-  // Pagination caps page-1 title count; sum across all pages so admin vs
-  // normal-user comparisons reflect total visible templates, not page size.
-  const pagination = page.getByTestId('templates-pagination');
-  if (!(await pagination.isVisible().catch(() => false))) {
-    return templateTitles.count();
-  }
-
-  let total = 0;
-  const pageIndicator = page.getByTestId('templates-page-indicator');
-  // eslint-disable-next-line no-constant-condition
-  while (true) {
-    total += await templateTitles.count();
-    const next = pagination.getByLabel('Next page').first();
-    if ((await next.count()) === 0 || (await next.isDisabled())) {
-      break;
-    }
-    const indicatorBefore = await pageIndicator.textContent();
-    await next.click();
-    await expect
-      .poll(async () => pageIndicator.textContent(), { timeout: 15000 })
-      .not.toBe(indicatorBefore);
-    await expect(templateTitles.first()).toBeVisible({ timeout: 15000 });
-  }
-  return total;
+  const titles = nativeTemplateTitles(page);
+  await expect(
+    titles.first().or(page.getByText(/No templates found/i)),
+  ).toBeVisible({
+    timeout: 30_000,
+  });
+  return titles.count();
 }
 
 test('Template visibility: admin sees >= normal user templates', async ({

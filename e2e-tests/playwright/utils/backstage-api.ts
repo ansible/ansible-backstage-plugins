@@ -1,3 +1,4 @@
+import { nativeTemplatesPath } from './native-scaffolder';
 import { Page } from '@playwright/test';
 import { loginAAP } from './auth';
 
@@ -13,9 +14,10 @@ export async function getBackstageToken(page: Page): Promise<string> {
   const currentUrl = page.url();
   if (
     !currentUrl.includes('/self-service') &&
+    !currentUrl.includes('/create') &&
     !currentUrl.includes('/catalog')
   ) {
-    await page.goto('/self-service/catalog', { waitUntil: 'domcontentloaded' });
+    await page.goto(nativeTemplatesPath, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1000); // Wait for session to establish
   }
 
@@ -68,7 +70,7 @@ export async function getBackstageToken(page: Page): Promise<string> {
 
   try {
     // Navigate to force a fresh page load that triggers auth refresh
-    await page.goto('/self-service/catalog', {
+    await page.goto(nativeTemplatesPath, {
       waitUntil: 'domcontentloaded',
       timeout: 20000,
     });
@@ -199,47 +201,6 @@ export async function discoverOrgNamespaces(
 ): Promise<string[]> {
   const groups = await discoverOrgGroups(page, token);
   return [...new Set(groups.map(g => g.namespace))];
-}
-
-/**
- * Fetches the signed-in user's AAP-scoped job template ids via the same
- * `/api/auth/rhaap/user-job-templates` endpoint Home uses to filter
- * catalog templates (see AnsibleApiClient.getUserJobTemplates). Raw catalog
- * read permissions can be broader than this AAP-scoped list, so this is the
- * correct visibility oracle for "what templates does this user see" tests —
- * not a catalog entity filter.
- */
-export async function getUserJobTemplateIds(page: Page): Promise<number[]> {
-  const authProvider = process.env.BACKSTAGE_AUTH_PROVIDER ?? 'rhaap';
-  const authEnv = process.env.BACKSTAGE_AUTH_ENV ?? 'production';
-
-  return page.evaluate(
-    async ({ provider, env }) => {
-      const refreshRes = await fetch(
-        `/api/auth/${provider}/refresh?scope=read%20write&env=${env}`,
-        {
-          credentials: 'include',
-          headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        },
-      );
-      if (!refreshRes.ok) return [];
-      const refreshData = await refreshRes.json();
-      const accessToken: string | undefined = refreshData?.accessToken;
-      if (!accessToken) return [];
-
-      const jtRes = await fetch(`/api/auth/${provider}/user-job-templates`, {
-        credentials: 'include',
-        headers: { 'X-RHAAP-Access-Token': accessToken },
-      });
-      if (!jtRes.ok) return [];
-      const jtData = await jtRes.json();
-      const items: any[] = Array.isArray(jtData?.items) ? jtData.items : [];
-      return items
-        .map(item => item.id)
-        .filter((id): id is number => typeof id === 'number');
-    },
-    { provider: authProvider, env: authEnv },
-  );
 }
 
 export async function findCatalogUserByAapUsername(

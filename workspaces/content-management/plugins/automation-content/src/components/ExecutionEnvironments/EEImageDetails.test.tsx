@@ -3,6 +3,7 @@ import {
   createFrontendPlugin,
   createRouteRef,
   PageBlueprint,
+  SubPageBlueprint,
 } from '@backstage/frontend-plugin-api';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import automationContentPlugin from '../../alpha';
@@ -13,26 +14,41 @@ const digest = 'sha256:0123456789abcdef';
 const image = 'registry.example.com/team/network-ee';
 const enumeration = { status: 'unknown', source: 'labels' } as const;
 const artifactRef = `registry/team/network-ee@${digest}`;
-const templatesRoute = createRouteRef();
+const selectedTemplate = createRouteRef({
+  params: ['namespace', 'templateName'],
+});
 
 it.each([
   ['tag=stable', `${image}:stable`],
   [`digest=${digest}`, `${image}@${digest}`],
 ])(
-  'passes the selected image from %s to Templates',
+  'passes the selected image from %s to the Controller template picker',
   async (query, reference) => {
     renderTestApp({
       features: [
         automationContentPlugin,
         createFrontendPlugin({
-          pluginId: 'portal-scaffolder',
-          routes: { root: templatesRoute },
+          pluginId: 'scaffolder',
+          routes: { selectedTemplate },
           extensions: [
             PageBlueprint.make({
+              params: { path: '/workflows', title: 'Workflows' },
+            }),
+            SubPageBlueprint.make({
+              name: 'templates',
+              attachTo: { id: 'page:scaffolder', input: 'pages' },
               params: {
-                path: '/custom-templates',
-                routeRef: templatesRoute,
+                path: 'templates',
+                title: 'Templates',
                 loader: async () => <div>Templates</div>,
+              },
+            }),
+            PageBlueprint.make({
+              name: 'wizard',
+              params: {
+                path: '/workflows/templates/:namespace/:templateName',
+                routeRef: selectedTemplate,
+                loader: async () => <div>Wizard</div>,
               },
             }),
           ],
@@ -119,8 +135,7 @@ it.each([
     });
     expect(screen.getByRole('button', { name: /Tags$/ })).toBeTruthy();
     const destination = new URL(link.href);
-    expect(destination.pathname).toBe('/custom-templates');
-    expect(destination.searchParams.get('create')).toBe('use-in-controller');
+    expect(destination.pathname).toBe('/content/ee/use-in-controller');
     expect(destination.searchParams.get('eeName')).toBe('network-ee');
     expect(destination.searchParams.get('eeImage')).toBe(reference);
     expect(destination.searchParams.get('eeRegistry')).toBe('registry');

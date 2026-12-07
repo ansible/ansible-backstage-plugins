@@ -1,9 +1,9 @@
-import { test, expect } from '../../fixtures/auth-context';
 import {
-  getBackstageToken,
-  catalogFetch,
-  getUserJobTemplateIds,
-} from '../../utils/backstage-api';
+  nativeTemplatesPath,
+  nativeTemplateTitles,
+} from '../../utils/native-scaffolder';
+import { test, expect } from '../../fixtures/auth-context';
+import { getBackstageToken, catalogFetch } from '../../utils/backstage-api';
 import { loginAAP } from '../../utils/auth';
 
 /**
@@ -26,12 +26,12 @@ function catalogItems(body: unknown): any[] {
   return Array.isArray(body) ? body : ((body as any)?.items ?? []);
 }
 
-function templateCardTestId(template: {
+function templateCardRef(template: {
   metadata?: { namespace?: string; name?: string };
 }): string {
   const namespace = template.metadata?.namespace ?? 'default';
   const name = template.metadata?.name ?? '';
-  return `${namespace}-${name}`;
+  return `template:${namespace}/${name}`;
 }
 
 test('Same team name in different orgs both exist', async ({ page }) => {
@@ -121,14 +121,12 @@ test('Same job template name in different orgs both exist', async ({
     'Deploy templates should belong to different organizations',
   ).toBeGreaterThanOrEqual(2);
 
-  await page.goto('/self-service/catalog', {
+  await page.goto(nativeTemplatesPath, {
     waitUntil: 'networkidle',
     timeout: 30000,
   });
 
-  const templateTitles = page.locator(
-    '[data-testid="templates-container"] [data-testid="template--title"]',
-  );
+  const templateTitles = nativeTemplateTitles(page);
   await expect(templateTitles.first()).toBeVisible({ timeout: 30000 });
 
   const searchBox = page.locator('input[placeholder*="Search"]').first();
@@ -146,7 +144,12 @@ test('Same job template name in different orgs both exist', async ({
     'At least two exactly "Deploy" templates should be visible on the catalog page',
   ).toBeGreaterThanOrEqual(2);
 
-  await exactDeployTitles.first().click({ timeout: 10000 });
+  await exactDeployTitles
+    .first()
+    .locator('xpath=ancestor::div[contains(@class,"MuiCard-root")][1]')
+    .getByRole('button', { name: 'Show template entity details' })
+    .getByRole('link')
+    .click();
 
   await page.waitForURL(/\/catalog\/.*\/aap-jt-\d+/, { timeout: 10000 });
 
@@ -163,14 +166,12 @@ test('Same job template name in different orgs both exist', async ({
 test('Case-only job template collision (Hello World vs hello world)', async ({
   page,
 }) => {
-  await page.goto('/self-service/catalog', {
+  await page.goto(nativeTemplatesPath, {
     waitUntil: 'networkidle',
     timeout: 30000,
   });
 
-  const templateTitles = page.locator(
-    '[data-testid="templates-container"] [data-testid="template--title"]',
-  );
+  const templateTitles = nativeTemplateTitles(page);
   await expect(templateTitles.first()).toBeVisible({ timeout: 30000 });
 
   const titles = (await templateTitles.allTextContents()).map(t => t.trim());
@@ -227,14 +228,12 @@ test('Special character org/team/user names handled', async ({ page }) => {
 });
 
 test('Display names preserved, refs use IDs', async ({ page }) => {
-  await page.goto('/self-service/catalog', {
+  await page.goto(nativeTemplatesPath, {
     waitUntil: 'networkidle',
     timeout: 30000,
   });
 
-  const templateTitles = page.locator(
-    '[data-testid="templates-container"] [data-testid="template--title"]',
-  );
+  const templateTitles = nativeTemplateTitles(page);
   await expect(templateTitles.first()).toBeVisible({ timeout: 30000 });
 
   const allTitles = (await templateTitles.allTextContents()).map(t => t.trim());
@@ -252,7 +251,11 @@ test('Display names preserved, refs use IDs', async ({ page }) => {
     'Deploy template should have a display title',
   ).toBeGreaterThan(0);
 
-  await deployTemplate.click({ timeout: 10000 });
+  await deployTemplate
+    .locator('xpath=ancestor::div[contains(@class,"MuiCard-root")][1]')
+    .getByRole('button', { name: 'Show template entity details' })
+    .getByRole('link')
+    .click();
 
   await page.waitForURL(/\/catalog\/.*\/aap-jt-\d+/, { timeout: 10000 });
   const url = page.url();
@@ -302,32 +305,43 @@ test('Normal user sees scoped templates only', async ({ page, browser }) => {
       password: normalUserPass,
     });
 
-    await normalPage.goto('/self-service/catalog', {
-      waitUntil: 'networkidle',
-      timeout: 30000,
+    const accessPath = '/api/auth/rhaap/user-job-template-access';
+    const [refresh] = await Promise.all([
+      normalPage.waitForResponse(
+        response =>
+          new URL(response.url()).pathname === accessPath &&
+          response.request().method() === 'POST',
+        { timeout: 30_000 },
+      ),
+      normalPage.goto(nativeTemplatesPath, { waitUntil: 'domcontentloaded' }),
+    ]);
+    expect(refresh.ok(), 'Controller access refresh should succeed').toBe(true);
+    const authorization = await refresh.request().headerValue('authorization');
+    expect(authorization).toBeTruthy();
+    const scope = await normalPage.request.get(accessPath, {
+      headers: { Authorization: authorization! },
     });
+    expect(
+      scope.ok(),
+      'Should read the active Controller access snapshot',
+    ).toBe(true);
+    const { ids } = await scope.json();
+    const normalJobTemplateIds = new Set(ids.map(String));
 
-    const templateCards = normalPage.locator(
-      '[data-testid="templates-container"] .MuiCard-root[data-testid]',
-    );
-    await expect(templateCards.first()).toBeVisible({ timeout: 30000 });
-    const visibleCardIds = await templateCards.evaluateAll(cards =>
-      cards
-        .map(card => card.getAttribute('data-testid'))
-        .filter((id): id is string => Boolean(id)),
+    const detailButtons = normalPage.getByRole('button', {
+      name: 'Show template entity details',
+    });
+    await expect(detailButtons.first()).toBeVisible({ timeout: 30_000 });
+    const visibleCardIds = await detailButtons.evaluateAll(buttons =>
+      buttons
+        .map(button => button.id.replace(/^viewDetail-/, ''))
+        .filter(ref => /\/aap-jt-\d+$/.test(ref)),
     );
     expect(
       visibleCardIds.length,
-      'Normal user should see at least one permitted template card',
+      'Normal user should see a permitted Controller template',
     ).toBeGreaterThan(0);
 
-    // Home filters AAP templates using the signed-in user's AAP-scoped
-    // job-template list, not raw catalog read permissions (which may be
-    // broader under the default portal-users policy). Use that same
-    // endpoint as the visibility oracle instead of a raw catalog filter.
-    const normalJobTemplateIds = new Set(
-      (await getUserJobTemplateIds(normalPage)).map(String),
-    );
     const normalTemplates = adminTemplates.filter((t: any) =>
       normalJobTemplateIds.has(String(t.metadata?.aapJobTemplateId)),
     );
@@ -338,7 +352,7 @@ test('Normal user sees scoped templates only', async ({ page, browser }) => {
     ).toBeLessThanOrEqual(adminTemplates.length);
 
     const permittedCardIds = new Set(
-      normalTemplates.map((t: any) => templateCardTestId(t)),
+      normalTemplates.map((t: any) => templateCardRef(t)),
     );
     for (const cardId of visibleCardIds) {
       expect(
@@ -350,7 +364,7 @@ test('Normal user sees scoped templates only', async ({ page, browser }) => {
     const adminOnly = adminTemplates.filter(
       (t: any) =>
         !normalTemplates.some(
-          (n: any) => templateCardTestId(n) === templateCardTestId(t),
+          (n: any) => templateCardRef(n) === templateCardRef(t),
         ),
     );
     expect(
@@ -358,7 +372,7 @@ test('Normal user sees scoped templates only', async ({ page, browser }) => {
       'Fixture should include templates visible to admin but not the normal user',
     ).toBeGreaterThan(0);
 
-    const adminOnlyCardIds = adminOnly.map((t: any) => templateCardTestId(t));
+    const adminOnlyCardIds = adminOnly.map((t: any) => templateCardRef(t));
     for (const cardId of adminOnlyCardIds) {
       expect(
         visibleCardIds,
