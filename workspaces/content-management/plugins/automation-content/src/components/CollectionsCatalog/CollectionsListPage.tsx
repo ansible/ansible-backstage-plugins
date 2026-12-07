@@ -6,20 +6,20 @@ import {
   CircularProgress,
   FormControlLabel,
   IconButton,
-  InputAdornment,
   Paper,
   TextField,
   Typography,
 } from '@material-ui/core';
 import Autocomplete from '@material-ui/lab/Autocomplete';
-import SearchIcon from '@material-ui/icons/Search';
-import ClearIcon from '@material-ui/icons/Clear';
 import NavigateBeforeIcon from '@material-ui/icons/NavigateBefore';
 import NavigateNextIcon from '@material-ui/icons/NavigateNext';
 import {
   CatalogFilterLayout,
   EntityKindFilter,
   EntityListProvider,
+  EntityOwnerPicker,
+  EntitySearchBar,
+  EntityTagPicker,
   EntityTypeFilter,
   UserListPicker,
   catalogApiRef,
@@ -104,63 +104,49 @@ interface CollectionsListPageProps {
 }
 
 interface CollectionsFiltersProps {
-  searchQuery: string;
-  setSearchQuery: (q: string) => void;
   initialLoading: boolean;
   allSources: string[];
   sourceFilter: string;
   setSourceFilter: (f: string) => void;
-  allTags: string[];
-  tagFilter: string;
-  setTagFilter: (f: string) => void;
   showLatestOnly: boolean;
   setShowLatestOnly: (v: boolean) => void;
 }
 
+function readFilterText(filters: { text?: { value?: string } }): string {
+  return typeof filters.text?.value === 'string' ? filters.text.value : '';
+}
+
+function readFilterValues(filter: { values?: unknown } | undefined): string[] {
+  if (!filter || !Array.isArray(filter.values)) {
+    return [];
+  }
+  return filter.values.filter(
+    (value): value is string => typeof value === 'string',
+  );
+}
+
+type CatalogListFilters = {
+  text?: { value?: string };
+  tags?: { values?: string[] };
+  owners?: { values?: string[] };
+  user?: { value?: string };
+};
+
 const CollectionsFilters = ({
-  searchQuery,
-  setSearchQuery,
   initialLoading,
   allSources,
   sourceFilter,
   setSourceFilter,
-  allTags,
-  tagFilter,
-  setTagFilter,
   showLatestOnly,
   setShowLatestOnly,
 }: CollectionsFiltersProps) => {
   const classes = useCollectionsStyles();
   return (
     <CatalogFilterLayout.Filters>
-      <TextField
-        className={classes.searchInput}
-        placeholder="Search"
-        variant="standard"
-        fullWidth
-        value={searchQuery}
-        onChange={e => setSearchQuery(e.target.value)}
-        disabled={initialLoading}
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchIcon color="disabled" />
-            </InputAdornment>
-          ),
-          endAdornment: searchQuery ? (
-            <InputAdornment position="end">
-              <IconButton
-                size="small"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-              >
-                <ClearIcon fontSize="small" />
-              </IconButton>
-            </InputAdornment>
-          ) : null,
-        }}
-      />
+      <EntitySearchBar />
       <UserListPicker availableFilters={['starred', 'all']} />
+      <EntityOwnerPicker />
+      <EntityTagPicker />
 
       <Typography
         style={{
@@ -191,40 +177,6 @@ const CollectionsFilters = ({
             />
           )}
           disableClearable={sourceFilter === 'All'}
-          size="small"
-          fullWidth
-        />
-      </Paper>
-
-      <Typography
-        style={{
-          marginTop: 16,
-          fontWeight: 600,
-          fontSize: '0.875rem',
-        }}
-      >
-        Tags
-      </Typography>
-      <Paper className={classes.paper}>
-        <Autocomplete
-          options={allTags}
-          value={tagFilter}
-          onChange={(_event, newValue) => setTagFilter(newValue || 'All')}
-          openOnFocus
-          disabled={initialLoading}
-          renderInput={params => (
-            <TextField
-              {...params}
-              placeholder="Search tags..."
-              variant="standard"
-              InputProps={{
-                ...params.InputProps,
-                disableUnderline: true,
-                style: { fontSize: '0.875rem' },
-              }}
-            />
-          )}
-          disableClearable={tagFilter === 'All'}
           size="small"
           fullWidth
         />
@@ -455,12 +407,10 @@ export const CollectionsListPage = ({
     syncStatusMap,
     hasConfiguredSources,
     allSources,
-    allTags,
     sourceFilter,
     setSourceFilter,
-    tagFilter,
     setTagFilter,
-    searchQuery,
+    setOwnerRefs,
     setSearchQuery,
     showLatestOnly,
     setShowLatestOnly,
@@ -477,8 +427,32 @@ export const CollectionsListPage = ({
     }
   }, [hasConfiguredSources, onSourcesStatusChange]);
 
+  const catalogFilters = filters as CatalogListFilters;
+  const listSearch = readFilterText(catalogFilters);
+  const listTags = readFilterValues(catalogFilters.tags);
+  const listOwners = readFilterValues(catalogFilters.owners);
+  const listTagKey = listTags.join('\0');
+  const listOwnerKey = listOwners.join('\0');
+
+  useEffect(() => {
+    setSearchQuery(listSearch);
+  }, [listSearch, setSearchQuery]);
+
+  useEffect(() => {
+    if (!listTagKey) {
+      setTagFilter('All');
+      return;
+    }
+    const tags = listTagKey.split('\0');
+    setTagFilter(tags.length === 1 ? tags[0] : tags);
+  }, [listTagKey, setTagFilter]);
+
+  useEffect(() => {
+    setOwnerRefs(listOwnerKey ? listOwnerKey.split('\0') : []);
+  }, [listOwnerKey, setOwnerRefs]);
+
   const isStarredFilter =
-    !filterByRepositoryEntity && filters.user?.value === 'starred';
+    !filterByRepositoryEntity && catalogFilters.user?.value === 'starred';
 
   const displayedEntities = getDisplayedEntities(
     paginatedEntities,
@@ -549,15 +523,10 @@ export const CollectionsListPage = ({
           <CatalogFilterLayout>
             {!filterByRepositoryEntity && (
               <CollectionsFilters
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
                 initialLoading={initialLoading}
                 allSources={allSources}
                 sourceFilter={sourceFilter}
                 setSourceFilter={setSourceFilter}
-                allTags={allTags}
-                tagFilter={tagFilter}
-                setTagFilter={setTagFilter}
                 showLatestOnly={showLatestOnly}
                 setShowLatestOnly={setShowLatestOnly}
               />

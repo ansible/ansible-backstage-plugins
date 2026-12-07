@@ -444,6 +444,35 @@ describe('usePaginatedCollections', () => {
       expect(callWithTag).toBeDefined();
     });
 
+    it('passes owner filter to queryEntities', async () => {
+      const { result } = renderHook(
+        () =>
+          usePaginatedCollections({
+            catalogApi: mockCatalogApi as any,
+            discoveryApi: mockDiscoveryApi as any,
+            fetchApi: mockFetchApi as any,
+          }),
+        { wrapper },
+      );
+
+      await waitFor(() => {
+        expect(result.current.initialLoading).toBe(false);
+      });
+
+      act(() => {
+        result.current.setOwnerRefs(['group:default/platform']);
+      });
+
+      await waitFor(() => {
+        const calls = mockCatalogApi.queryEntities.mock.calls;
+        const callWithOwner = calls.find(
+          (c: any[]) =>
+            c[0]?.filter?.['relations.ownedBy'] === 'group:default/platform',
+        );
+        expect(callWithOwner).toBeDefined();
+      });
+    });
+
     it('resets to page 1 when filters change', async () => {
       mockCatalogApi.queryEntities.mockResolvedValue({
         items: [mockEntity],
