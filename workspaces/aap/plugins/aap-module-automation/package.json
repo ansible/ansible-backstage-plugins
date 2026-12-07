@@ -63,8 +63,8 @@
     "@ansible/portal-extension-host": "workspace:^",
     "@backstage/cli": "0.36.5",
     "@backstage/frontend-test-utils": "0.6.3",
-    "@backstage/plugin-scaffolder": "1.38.2",
-    "@backstage/test-utils": "1.7.21",
+    "@backstage/plugin-scaffolder": "1.41.0",
+    "@backstage/test-utils": "1.8.0",
     "@backstage/ui": "0.17.1",
     "@mui/icons-material": "5.18.0",
     "@mui/material": "5.18.0",
@@ -82,7 +82,7 @@
     "react-dom": "^18.3.1",
     "react-router": "^6.30.4",
     "react-router-dom": "^6.30.5",
-    "typescript": "~5.8.0"
+    "typescript": "~5.9.0"
   },
   "files": [
     "dist"

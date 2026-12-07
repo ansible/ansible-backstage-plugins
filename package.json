@@ -50,7 +50,7 @@
   "devDependencies": {
     "@backstage/cli": "0.36.5",
     "@backstage/cli-defaults": "0.1.5",
-    "@backstage/config-loader": "1.11.2",
+    "@backstage/config-loader": "1.11.5",
     "@backstage/e2e-test-utils": "0.1.2",
     "@backstage/frontend-test-utils": "0.6.3",
     "@playwright/test": "^1.32.3",
@@ -71,7 +71,7 @@
     "prettier": "^2.3.2",
     "sonarqube-scanner": "^4.3.2",
     "ts-morph": "24.0.0",
-    "typescript": "~5.8.0"
+    "typescript": "~5.9.0"
   },
   "resolutions": {
     "@backstage/core-app-api": "1.20.4",

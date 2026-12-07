@@ -74,9 +74,9 @@
     "@ansible/portal-extension-host": "workspace:^",
     "@backstage/cli": "0.36.5",
     "@backstage/frontend-test-utils": "0.6.3",
-    "@backstage/plugin-catalog": "2.0.8",
-    "@backstage/test-utils": "1.7.21",
-    "@red-hat-developer-hub/cli": "1.10.8",
+    "@backstage/plugin-catalog": "2.1.0",
+    "@backstage/test-utils": "1.8.0",
+    "@red-hat-developer-hub/cli": "1.11.4",
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^16.0.0",
     "@testing-library/user-event": "^14.6.1",
@@ -84,7 +84,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.30.5",
-    "typescript": "~5.8.0"
+    "typescript": "~5.9.0"
   },
   "typesVersions": {
     "*": {
