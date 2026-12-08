@@ -23,7 +23,7 @@ import { loginAAP } from '../../utils/auth';
  */
 
 function catalogItems(body: unknown): any[] {
-  return Array.isArray(body) ? body : (body as any)?.items ?? [];
+  return Array.isArray(body) ? body : ((body as any)?.items ?? []);
 }
 
 function templateCardRef(template: {
