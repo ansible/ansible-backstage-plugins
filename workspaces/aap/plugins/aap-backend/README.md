@@ -8,7 +8,8 @@ in `@ansible/aap-node`. Shared types, constants and permissions live in
 ## Exports
 
 - Default backend feature loader: installs the AAP client and trusted organization
-  membership service factories together.
+  membership service factories. It also registers the `aap` plugin and its
+  template access service when Controller template access enforcement is enabled.
 - `ansibleServiceFactory`: the existing plugin-scoped AAP client factory.
 - `rhaapOrganizationServiceFactory`: the root-scoped Portal organization resolver.
 
@@ -35,6 +36,21 @@ package loaders need the same explicit owner. A custom host factory can be
 installed instead; do not install competing explicit factories for the same
 service. Dynamic deployments must separately enable the exported backend
 artifact; embedding code is not service registration.
+
+### Controller template access
+
+With `ansible.rhaap.enforceTemplateAccess` enabled, the default loader mounts the
+user-authenticated `GET` and `POST` endpoint at
+`/api/aap/user-job-template-access`. Use the same loader registration in source
+hosts and enable the exported AAP backend artifact in dynamic hosts.
+The AAP plugin owns the snapshot database and cleanup schedule. Replicas of
+that plugin must share its database.
+
+The AAP frontend publishes access to the endpoint. Catalog and Search read the
+snapshot using Backstage credentials delegated on behalf of the signed-in user.
+Deploy the updated AAP frontend, backend and RHAAP OAuth module together when
+upgrading from a build that registered the endpoint under `/api/auth`.
+Existing sessions republish their snapshots through the frontend refresh.
 
 ## Compatibility and packaging
 

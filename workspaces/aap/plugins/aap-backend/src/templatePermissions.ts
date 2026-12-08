@@ -1,4 +1,8 @@
 import {
+  AAP_BACKEND_PLUGIN_ID,
+  AAP_TEMPLATE_ACCESS_PATH,
+} from '@ansible/aap-common/constants';
+import {
   coreServices,
   createServiceFactory,
   type BackstageCredentials,
@@ -161,20 +165,22 @@ export const templatePermissionsServiceFactory = createServiceFactory({
       isUser: credentials => auth.isPrincipal(credentials, 'user'),
       async loadTemplateIds(credentials) {
         try {
-          const baseUrl = await discovery.getBaseUrl('auth');
+          const baseUrl = await discovery.getBaseUrl(AAP_BACKEND_PLUGIN_ID);
           const { token } = await auth.getPluginRequestToken({
-            targetPluginId: 'auth',
+            targetPluginId: AAP_BACKEND_PLUGIN_ID,
             onBehalfOf: credentials,
           });
           const response = await fetch(
-            `${baseUrl}/rhaap/user-job-template-access`,
+            `${baseUrl}${AAP_TEMPLATE_ACCESS_PATH}`,
             {
               headers: { Authorization: `Bearer ${token}` },
               signal: AbortSignal.timeout(5_000),
             },
           );
           if (!response.ok)
-            throw new Error(`Auth endpoint returned ${response.status}`);
+            throw new Error(
+              `AAP template access endpoint returned ${response.status}`,
+            );
           const { ids } = await response.json();
           if (!Array.isArray(ids) || !ids.every(isAapJobTemplateId))
             throw new Error('Invalid template access response');

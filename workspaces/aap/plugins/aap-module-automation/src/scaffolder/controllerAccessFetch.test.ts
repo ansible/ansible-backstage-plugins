@@ -6,7 +6,7 @@ import { createControllerAccessFetchApi } from './controllerAccessFetch';
 
 const backend = 'https://portal.example';
 const catalog = `${backend}/api/catalog/entities`;
-const access = `${backend}/api/auth/rhaap/user-job-template-access`;
+const access = `${backend}/api/aap/user-job-template-access`;
 
 function setup(enabled = true, discoverySuffix = '') {
   let backstageToken: string | undefined = 'backstage-alice-original';

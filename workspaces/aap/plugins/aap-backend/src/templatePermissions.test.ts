@@ -163,8 +163,8 @@ describe('AAP template permissions', () => {
 });
 
 describe('template permissions service factory', () => {
-  const authUrl = 'https://portal.test/api/auth';
-  const accessUrl = `${authUrl}/rhaap/user-job-template-access`;
+  const aapUrl = 'https://portal.test/api/aap';
+  const accessUrl = `${aapUrl}/user-job-template-access`;
 
   function createTester() {
     const logger = mockServices.logger.mock();
@@ -222,7 +222,7 @@ describe('template permissions service factory', () => {
       headers: {
         Authorization: `Bearer ${mockCredentials.service.token({
           onBehalfOf: alice,
-          targetPluginId: 'auth',
+          targetPluginId: 'aap',
         })}`,
       },
       signal: expect.any(AbortSignal),
@@ -230,7 +230,7 @@ describe('template permissions service factory', () => {
   });
 
   it.each([
-    ['an auth endpoint error', () => new Response(null, { status: 503 })],
+    ['an AAP endpoint error', () => new Response(null, { status: 503 })],
     ['a malformed response', () => Response.json({ ids: null })],
     ['an invalid template ID', () => Response.json({ ids: ['12'] })],
   ] as const)(

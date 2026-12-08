@@ -9,12 +9,13 @@ import { ConfigReader } from '@backstage/config';
 import express from 'express';
 import request from 'supertest';
 import { createTemplateAccessRouter } from './templateAccessRouter';
+import { createTemplateAccessService } from './templateAccessService';
 
-const path = '/rhaap/user-job-template-access';
+const path = '/user-job-template-access';
 const alice = 'user:default/alice';
 const aliceAuthorization = mockCredentials.user.header(alice);
 
-function setup() {
+function setup(config = new ConfigReader({})) {
   const auth = mockServices.auth();
   const limitedToken = auth.getLimitedUserToken.bind(auth);
   jest
@@ -45,17 +46,20 @@ function setup() {
     read: (key: string) => Promise.resolve(snapshots.get(key) ?? []),
     deleteExpired: jest.fn().mockResolvedValue(undefined),
   };
+  const templateAccess = createTemplateAccessService({
+    ansibleService: { fetchProfile, getVisibleJobTemplateIds },
+    auth,
+    store,
+    config,
+    logger,
+  });
   const app = express();
   app.use(
     createTemplateAccessRouter({
-      ansibleService: { fetchProfile, getVisibleJobTemplateIds },
-      auth,
+      templateAccess,
       httpAuth: mockServices.httpAuth({
         defaultCredentials: mockCredentials.none(),
       }),
-      store,
-      config: new ConfigReader({}),
-      logger,
     }),
   );
   app.use(mockErrorHandler() as unknown as express.ErrorRequestHandler);
@@ -136,9 +140,56 @@ it('clears previous access and reports a gateway error when Controller lookup fa
   expect(logger.warn).toHaveBeenCalledTimes(1);
 });
 
+it('clears previous access when the Controller lookup times out', async () => {
+  const { app, fetchProfile, getVisibleJobTemplateIds } = setup();
+  const publish = () =>
+    request(app)
+      .post(path)
+      .set('Authorization', aliceAuthorization)
+      .set('X-RHAAP-Access-Token', 'controller-token');
+  await publish().expect(204);
+  fetchProfile.mockReturnValueOnce(new Promise(() => {}));
+
+  await publish().expect(502);
+  const snapshot = await request(app)
+    .get(path)
+    .set('Authorization', aliceAuthorization)
+    .expect(200);
+  expect(snapshot.body).toEqual({ ids: [] });
+  expect(getVisibleJobTemplateIds).toHaveBeenCalledTimes(1);
+}, 12_000);
+
 it('requires user credentials for both publishing and reading access', async () => {
   const { app, store } = setup();
   await request(app).post(path).expect(401);
   await request(app).get(path).expect(401);
   expect(store.begin).not.toHaveBeenCalled();
+});
+
+it('binds Controller access to the numeric Catalog identity in multi-org mode', async () => {
+  const { app, fetchProfile, getVisibleJobTemplateIds } = setup(
+    new ConfigReader({
+      catalog: {
+        providers: { aap: { development: { multiOrgEnabled: true } } },
+      },
+    }),
+  );
+  const publish = (userRef: string) =>
+    request(app)
+      .post(path)
+      .set('Authorization', mockCredentials.user.header(userRef))
+      .set('X-RHAAP-Access-Token', 'controller-token');
+
+  await publish('user:default/alice').expect(401);
+  await publish('user:default/aap-user-12').expect(204);
+  fetchProfile.mockResolvedValueOnce({ username: 'alice' });
+  await publish('user:default/aap-user-12').expect(401);
+  await request(app)
+    .get(path)
+    .set(
+      'Authorization',
+      mockCredentials.user.header('user:default/aap-user-12'),
+    )
+    .expect(200, { ids: [] });
+  expect(getVisibleJobTemplateIds).toHaveBeenCalledTimes(1);
 });

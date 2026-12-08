@@ -183,7 +183,7 @@ it('enforces the same per-user access on Catalog, wizard schemas, and new tasks'
       const auth = (user: string) =>
         mockCredentials.user.header(`user:default/${user}`);
       const list = '/api/catalog/entities/by-query';
-      const access = '/api/auth/rhaap/user-job-template-access';
+      const access = '/api/aap/user-job-template-access';
       const detail = (name: string) =>
         `/api/catalog/entities/by-name/template/default/${name}`;
       const schema = (name: string) =>

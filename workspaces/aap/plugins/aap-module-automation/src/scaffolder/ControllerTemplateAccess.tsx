@@ -1,4 +1,8 @@
 import {
+  AAP_BACKEND_PLUGIN_ID,
+  AAP_TEMPLATE_ACCESS_PATH,
+} from '@ansible/aap-common/constants';
+import {
   createContext,
   useCallback,
   useContext,
@@ -60,9 +64,9 @@ function ControllerTemplateAccess({ children }: PropsWithChildren) {
               .getAccessToken(undefined, { optional: true })
               .catch(() => undefined);
         if (signal.aborted || (!token && !clear && !hasPublishedAccess)) return;
-        const authUrl = await discovery.getBaseUrl('auth');
+        const aapUrl = await discovery.getBaseUrl(AAP_BACKEND_PLUGIN_ID);
         const response = await fetchApi.fetch(
-          `${authUrl}/rhaap/user-job-template-access`,
+          `${aapUrl}${AAP_TEMPLATE_ACCESS_PATH}`,
           {
             method: 'POST',
             headers: token ? { 'X-RHAAP-Access-Token': token } : undefined,

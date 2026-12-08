@@ -13,7 +13,8 @@ export interface Config {
       useHostOrganizationResolver?: boolean;
       /**
        * Enforce Templates view permission and Controller visibility on native
-       * Catalog and Scaffolder reads. Requires the AAP frontend and auth modules.
+       * Catalog and Scaffolder reads. Registers the AAP template access
+       * endpoint and requires the AAP frontend module to publish access.
        * @visibility frontend
        */
       enforceTemplateAccess?: boolean;

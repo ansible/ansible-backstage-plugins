@@ -48,7 +48,7 @@ async function renderTemplateAccess(enabled: boolean) {
   const getAccessToken = jest.fn().mockResolvedValue('controller-test-token');
   const fetch = jest
     .fn()
-    .mockRejectedValue(new Error('Auth endpoint unavailable'));
+    .mockRejectedValue(new Error('AAP endpoint unavailable'));
   let changeSession = (_state: SessionState) => {};
   const sessionState: ReturnType<AapAuthApi['sessionState$']> = {
     [Symbol.observable]() {
@@ -71,7 +71,10 @@ async function renderTemplateAccess(enabled: boolean) {
       [rhAapAuthApiRef, { getAccessToken, sessionState$: () => sessionState }],
       [
         discoveryApiRef,
-        { getBaseUrl: async () => 'https://portal.test/api/auth' },
+        {
+          getBaseUrl: (pluginId: string) =>
+            Promise.resolve(`https://portal.test/api/${pluginId}`),
+        },
       ],
       [fetchApiRef, { fetch }],
     ],
@@ -87,7 +90,7 @@ it('loads native content when the authorization endpoint is unavailable', async 
   ).toBeVisible();
   expect(getAccessToken).toHaveBeenCalledWith(undefined, { optional: true });
   expect(fetch).toHaveBeenCalledWith(
-    'https://portal.test/api/auth/rhaap/user-job-template-access',
+    'https://portal.test/api/aap/user-job-template-access',
     expect.objectContaining({
       method: 'POST',
       headers: { 'X-RHAAP-Access-Token': 'controller-test-token' },
@@ -103,7 +106,7 @@ it('clears the active scope after AAP signs out', async () => {
   act(() => changeSession(SessionState.SignedOut));
   await waitFor(() =>
     expect(fetch).toHaveBeenLastCalledWith(
-      'https://portal.test/api/auth/rhaap/user-job-template-access',
+      'https://portal.test/api/aap/user-job-template-access',
       expect.objectContaining({ method: 'POST', headers: undefined }),
     ),
   );

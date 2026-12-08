@@ -1,3 +1,7 @@
+import {
+  AAP_BACKEND_PLUGIN_ID,
+  AAP_TEMPLATE_ACCESS_PATH,
+} from '@ansible/aap-common/constants';
 import type { AapAuthApi } from '@ansible/portal-extension-api';
 import {
   createFetchApi,
@@ -15,7 +19,6 @@ const protectedPlugins = ['catalog', 'scaffolder', 'search'];
 const refreshEveryMs = 60_000;
 const retryAfterMs = 5_000;
 const refreshTimeoutMs = 8_000;
-const accessPath = '/rhaap/user-job-template-access';
 
 export function createControllerAccessFetchApi({
   config,
@@ -94,10 +97,10 @@ function createControllerAccessFetchMiddleware({
             optional: true,
           });
           if (!token || signal.aborted) return false;
-          const authUrl = await discoveryApi.getBaseUrl('auth');
+          const aapUrl = await discoveryApi.getBaseUrl(AAP_BACKEND_PLUGIN_ID);
           if (signal.aborted) return false;
           const response = await next(
-            `${trimTrailingSlashes(authUrl)}${accessPath}`,
+            `${trimTrailingSlashes(aapUrl)}${AAP_TEMPLATE_ACCESS_PATH}`,
             {
               method: 'POST',
               headers: {
@@ -161,16 +164,22 @@ function createControllerAccessFetchMiddleware({
         const bearer = request.headers.get('authorization');
         if (bearer?.startsWith('Bearer ') && !request.signal.aborted) {
           const url = new URL(request.url);
-          if (request.method === 'POST' && url.pathname.endsWith(accessPath)) {
-            const authUrl = await discoveryApi
-              .getBaseUrl('auth')
+          if (
+            request.method === 'POST' &&
+            url.pathname.endsWith(AAP_TEMPLATE_ACCESS_PATH)
+          ) {
+            const aapUrl = await discoveryApi
+              .getBaseUrl(AAP_BACKEND_PLUGIN_ID)
               .then(
-                base => new URL(`${trimTrailingSlashes(base)}${accessPath}`),
+                base =>
+                  new URL(
+                    `${trimTrailingSlashes(base)}${AAP_TEMPLATE_ACCESS_PATH}`,
+                  ),
               )
               .catch(() => undefined);
             if (
-              authUrl?.origin === url.origin &&
-              authUrl.pathname === url.pathname
+              aapUrl?.origin === url.origin &&
+              aapUrl.pathname === url.pathname
             ) {
               const response = await next(request);
               // The initial and periodic refreshes already published access

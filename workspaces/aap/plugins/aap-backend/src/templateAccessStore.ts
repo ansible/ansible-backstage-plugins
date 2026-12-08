@@ -20,7 +20,7 @@ export async function createTemplateAccessStore(db: KnexClient) {
         table.bigInteger('updated_at').notNullable().index();
       });
     } catch (error) {
-      // Another auth backend replica may have created the table concurrently.
+      // Another AAP backend replica may have created the table concurrently.
       if (!(await db.schema.hasTable(tableName))) throw error;
     }
   }

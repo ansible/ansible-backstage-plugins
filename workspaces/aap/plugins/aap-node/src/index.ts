@@ -22,6 +22,8 @@ export {
   AAP_JOB_TEMPLATE_ID_RULE,
   isAapJobTemplateId,
   templatePermissionsMarker,
+  aapTemplateAccessServiceRef,
+  type AapTemplateAccessService,
 } from './templateAccess';
 
 export { RhaapOrganizationResolver } from './rhaapOrganizationResolver';
@@ -33,4 +35,5 @@ export {
   assertNoConflictingAapIdentityMode,
   getResolvedAapProvidersConfig,
   isAapMultiOrgEnabled,
+  resolveAapCatalogUserName,
 } from './aapIdentityConfig';
