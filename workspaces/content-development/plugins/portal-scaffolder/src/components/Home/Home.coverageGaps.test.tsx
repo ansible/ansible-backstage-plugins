@@ -12,6 +12,7 @@ import {
 } from '@backstage/plugin-catalog-react';
 import { MockEntityListContextProvider } from '@backstage/plugin-catalog-react/testUtils';
 import { permissionApiRef } from '@backstage/plugin-permission-react';
+import { identityApiRef } from '@backstage/core-plugin-api';
 import { HomeComponent } from './Home';
 import { JobTemplatesProvider } from './JobTemplatesProvider';
 import { rootRouteRef } from '../../routes';
@@ -126,6 +127,7 @@ describe('Home coverage gaps', () => {
         apis={[
           [catalogApiRef, mockCatalogApi],
           [ansibleApiRef, ansibleApi],
+          [identityApiRef, mockApis.identity()],
           [starredEntitiesApiRef, new MockStarredEntitiesApi()],
           [permissionApiRef, mockApis.permission()],
         ]}
@@ -199,6 +201,7 @@ describe('Home coverage gaps', () => {
         apis={[
           [catalogApiRef, mockCatalogApi],
           [ansibleApiRef, reloadedApi as typeof mockAnsibleApi],
+          [identityApiRef, mockApis.identity()],
           [starredEntitiesApiRef, new MockStarredEntitiesApi()],
           [permissionApiRef, mockApis.permission()],
         ]}

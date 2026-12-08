@@ -17,6 +17,7 @@ import {
 } from '@backstage/plugin-catalog-react';
 import { MockEntityListContextProvider } from '@backstage/plugin-catalog-react/testUtils';
 import { permissionApiRef } from '@backstage/plugin-permission-react';
+import { identityApiRef } from '@backstage/core-plugin-api';
 import { HomeComponent, TemplatesRoutesPage } from './Home';
 import { JobTemplatesProvider, useJobTemplates } from './JobTemplatesProvider';
 import { rootRouteRef } from '../../routes';
@@ -160,6 +161,7 @@ describe('self-service', () => {
         apis={[
           [catalogApiRef, mockCatalogApi],
           [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockApis.identity()],
           [starredEntitiesApiRef, new MockStarredEntitiesApi()],
           [permissionApiRef, mockApis.permission()],
         ]}
@@ -1439,6 +1441,7 @@ describe('TemplatesRoutesPage notifications', () => {
         apis={[
           [catalogApiRef, mockCatalogApi],
           [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockApis.identity()],
           [starredEntitiesApiRef, new MockStarredEntitiesApi()],
           [permissionApiRef, mockApis.permission()],
         ]}
@@ -1521,6 +1524,7 @@ describe('sync signal integration', () => {
         apis={[
           [catalogApiRef, mockCatalogApi],
           [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockApis.identity()],
           [starredEntitiesApiRef, new MockStarredEntitiesApi()],
           [permissionApiRef, mockApis.permission()],
         ]}
@@ -1637,6 +1641,7 @@ describe('sync progress tooltip', () => {
         apis={[
           [catalogApiRef, mockCatalogApi],
           [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockApis.identity()],
           [starredEntitiesApiRef, new MockStarredEntitiesApi()],
           [permissionApiRef, mockApis.permission()],
         ]}
@@ -2059,6 +2064,7 @@ describe('HomeCategoryPicker EE exclusion', () => {
         apis={[
           [catalogApiRef, mockCatalogApi],
           [ansibleApiRef, mockAnsibleApi],
+          [identityApiRef, mockApis.identity()],
           [starredEntitiesApiRef, new MockStarredEntitiesApi()],
           [permissionApiRef, mockApis.permission()],
         ]}
