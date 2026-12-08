@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { useLocation } from 'react-router-dom';
 import { compatWrapper } from '@backstage/core-compat-api';
 import { useApi } from '@backstage/core-plugin-api';
 import {
+  AppRootElementBlueprint,
   createFrontendPlugin,
   PageBlueprint,
 } from '@backstage/frontend-plugin-api';
 import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
+import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import scaffolderPlugin from '@backstage/plugin-scaffolder/alpha';
 import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
@@ -63,10 +66,23 @@ function FieldProbe() {
   );
 }
 
+function CurrentPath() {
+  const { pathname } = useLocation();
+  return (
+    <span data-testid="current-path" hidden>
+      {pathname}
+    </span>
+  );
+}
+
 const portalHost = createFrontendPlugin({
   pluginId: 'portal',
   extensions: [
     createPortalContributionProvider(),
+    AppRootElementBlueprint.make({
+      name: 'current-path',
+      params: { element: <CurrentPath /> },
+    }),
     PageBlueprint.make({
       params: {
         path: '/field-probe',
@@ -108,6 +124,7 @@ it('submits an EE definition through native Scaffolder without portal-scaffolder
   await renderTestApp({
     features: [
       portalHost,
+      catalogPlugin,
       scaffolderPlugin,
       portalScaffolderModule,
       contentDevelopment,
@@ -151,6 +168,7 @@ it('submits an EE definition through native Scaffolder without portal-scaffolder
             ],
           }),
           scaffold,
+          getTask: () => new Promise<never>(() => {}),
         },
       ],
     ],
@@ -165,6 +183,11 @@ it('submits an EE definition through native Scaffolder without portal-scaffolder
         templateRef: 'template:default/ee-definition',
         values: { baseImage, eeFileName: 'my-ee' },
       }),
+    ),
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId('current-path')).toHaveTextContent(
+      '/create/tasks/ee-task',
     ),
   );
 });

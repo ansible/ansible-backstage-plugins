@@ -10,7 +10,7 @@ import {
 import { createPortalScaffolderPage } from '@ansible/portal-extension-host/alpha';
 import { portalScaffolderRoutePaths } from '@ansible/portal-scaffolder-common';
 import { AAPApis } from './apis';
-import { rootRouteRef } from './routes';
+import { nativeScaffolderTemplateRouteRef, rootRouteRef } from './routes';
 import HomeIcon from '@material-ui/icons/Home';
 
 /** Native discovery and lifecycle around the existing Portal wizard. */
@@ -21,6 +21,7 @@ const portalScaffolderPlugin: FrontendPlugin = createFrontendPlugin({
   routes: {
     root: convertLegacyRouteRef(rootRouteRef),
   },
+  externalRoutes: { nativeTemplate: nativeScaffolderTemplateRouteRef },
   extensions: [
     ApiBlueprint.make({ name: 'aap', params: define => define(AAPApis) }),
     createPortalScaffolderPage({
