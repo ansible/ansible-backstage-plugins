@@ -210,7 +210,7 @@ async function launchControllerTemplate(
 
   fireEvent.click(
     await screen.findByRole(
-      'button',
+      wizardLink ? 'button' : 'link',
       {
         name: wizardLink
           ? 'Launch Controller template'

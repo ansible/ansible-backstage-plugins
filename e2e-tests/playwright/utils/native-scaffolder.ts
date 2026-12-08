@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 export const nativeTemplatesPath = '/create/templates';
 
 export function nativeTemplateTitles(page: Page) {
-  return page.locator('.MuiCard-root .BackstageItemCardHeader-root h4');
+  return page.locator('.MuiCard-root h4');
 }
 
 export function nativeTemplateCard(page: Page, title: string) {

@@ -79,13 +79,17 @@ it('looks up visible Controller templates and opens the configured native wizard
     ],
     apis: [[catalogApiRef, { getEntities }]],
   });
-  fireEvent.click(
-    await screen.findByRole(
-      'button',
-      { name: 'Register in Controller' },
-      { timeout: 10_000 },
-    ),
+  const link = await screen.findByRole(
+    'link',
+    { name: 'Register in Controller' },
+    { timeout: 10_000 },
   );
+  const href = new URL(link.getAttribute('href')!, 'https://portal.example');
+  expect(href.pathname).toBe('/workflows/templates/automation/use-ee');
+  expect(href.searchParams.get('formData')).toBe(
+    JSON.stringify({ name: 'image', image }),
+  );
+  fireEvent.click(link);
   expect(getEntities).toHaveBeenCalledWith({
     filter: { kind: 'template', 'metadata.tags': 'use-in-controller' },
   });

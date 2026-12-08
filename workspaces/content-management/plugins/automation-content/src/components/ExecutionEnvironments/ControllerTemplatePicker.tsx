@@ -6,15 +6,14 @@ import {
 } from '@backstage/frontend-plugin-api';
 import { useNativeTemplateRoute } from '@ansible/portal-extension-api/alpha';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
-import { Alert, Button, Container, Flex, Text } from '@backstage/ui';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Alert, Container, Flex, Text } from '@backstage/ui';
+import { Link, useSearchParams } from 'react-router-dom';
 import useAsync from 'react-use/lib/useAsync';
 import { nativeTemplateRouteRef } from '../../routes';
 
 export function ControllerTemplatePicker() {
   const catalog = useApi(catalogApiRef);
   const wizardRoute = useNativeTemplateRoute(nativeTemplateRouteRef);
-  const navigate = useNavigate();
   const [search] = useSearchParams();
   const name = search.get('eeName')?.trim();
   const image = search.get('eeImage')?.trim();
@@ -45,27 +44,22 @@ export function ControllerTemplatePicker() {
             const ref = stringifyEntityRef(entity);
             const { namespace, name: templateName } = parseEntityRef(ref);
             return (
-              <Button
+              <Link
                 key={ref}
-                onPress={() =>
-                  navigate(
-                    {
-                      pathname: wizardRoute({ namespace, templateName }),
-                      search: new URLSearchParams({
-                        formData: JSON.stringify({ name, image }),
-                      }).toString(),
-                    },
-                    {
-                      state:
-                        registry && repository
-                          ? { controllerRepository: { registry, repository } }
-                          : undefined,
-                    },
-                  )
+                to={{
+                  pathname: wizardRoute({ namespace, templateName }),
+                  search: new URLSearchParams({
+                    formData: JSON.stringify({ name, image }),
+                  }).toString(),
+                }}
+                state={
+                  registry && repository
+                    ? { controllerRepository: { registry, repository } }
+                    : undefined
                 }
               >
                 {entity.metadata.title ?? templateName}
-              </Button>
+              </Link>
             );
           })
         ) : (

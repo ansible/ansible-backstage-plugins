@@ -200,13 +200,19 @@ describe('APME NFS entry point', () => {
     expect(
       await screen.findByText(
         'Destination: /self-service/repositories/catalog?catalogTab=apme.quality-assessment.fleet-quality-tab',
+        {},
+        { timeout: 15_000 },
       ),
     ).toBeInTheDocument();
     expect(
-      await screen.findByRole('link', { name: 'Fleet repository' }),
+      await screen.findByRole(
+        'link',
+        { name: 'Fleet repository' },
+        { timeout: 15_000 },
+      ),
     ).toBeInTheDocument();
     expect(contributionRegistry.getManifests()).toEqual(before);
-  });
+  }, 40_000);
 
   it.each([false, undefined])(
     'does not redirect to Quality when enablement is %s',

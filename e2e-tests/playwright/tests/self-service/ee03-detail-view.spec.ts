@@ -8,30 +8,29 @@ import { handleGitLabLoginOnPage } from '../../utils/auth';
 
 test.describe('Execution Environment Catalog and Detail View Tests', () => {
   test.beforeEach(async ({ page }) => {
-    await page.waitForTimeout(500);
     await page.goto('/content/ee/definitions', {
       waitUntil: 'domcontentloaded',
     });
     await expect(page).toHaveURL('/content/ee/definitions');
-    await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
-    const table = page.locator('table').first();
-    if ((await table.count()) > 0) {
-      await table.waitFor({ state: 'attached', timeout: 15000 });
-      await page.waitForLoadState('networkidle');
-    }
+    const main = page.getByRole('main');
+    const firstRow = main.locator('table tbody tr').first();
+    const empty = main.getByText('No saved EE definitions were found.', {
+      exact: true,
+    });
+    await expect(firstRow.or(empty)).toBeVisible({ timeout: 15000 });
   });
 
   test('Validates Catalog tab: empty state or table content', async ({
     page,
   }) => {
-    await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
-    const text = await page.locator('body').innerText();
-    if (text.includes('No Execution Environment definition files, yet')) {
-      return;
-    }
-    if ((await page.locator('table').count()) > 0) {
-      await expect(page.locator('table').first()).toBeAttached();
-      await page.locator('table').first().scrollIntoViewIfNeeded();
+    const main = page.getByRole('main');
+    const empty = main.getByText('No saved EE definitions were found.', {
+      exact: true,
+    });
+    if (await empty.isVisible()) {
+      await expect(empty).toBeVisible();
+    } else {
+      await expect(main.locator('table tbody tr').first()).toBeVisible();
     }
   });
 
@@ -78,7 +77,7 @@ test.describe('Execution Environment Catalog and Detail View Tests', () => {
     await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
     const body = page.locator('body');
     const text = await body.innerText();
-    if (text.includes('No Execution Environment definition files, yet')) {
+    if (text.includes('No saved EE definitions were found.')) {
       return;
     }
     const table = page.locator('table').first();
@@ -443,7 +442,7 @@ test.describe('Execution Environment Catalog and Detail View Tests', () => {
   }) => {
     await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
     const bodyText = await page.locator('body').innerText();
-    if (bodyText.includes('No Execution Environment definition files, yet')) {
+    if (bodyText.includes('No saved EE definitions were found.')) {
       test.skip(true, 'No EE definitions found');
       return;
     }
@@ -623,7 +622,7 @@ test.describe('Execution Environment Catalog and Detail View Tests', () => {
     const text = await page.locator('body').innerText();
 
     // Skip if no data or empty state
-    if (text.includes('No Execution Environment definition files, yet')) {
+    if (text.includes('No saved EE definitions were found.')) {
       return;
     }
 
