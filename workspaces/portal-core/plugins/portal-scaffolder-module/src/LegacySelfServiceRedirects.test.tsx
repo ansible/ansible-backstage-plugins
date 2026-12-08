@@ -91,6 +91,16 @@ const fixtureRedirects = createFrontendModule({
               <Redirect pathname="/self-service/same-page/" />
             ),
           },
+          {
+            path: 'relative-target',
+            component: ({ Redirect }) => <Redirect pathname="register" />,
+          },
+          {
+            path: 'external-target',
+            component: ({ Redirect }) => (
+              <Redirect pathname="//portal.example.com/register" />
+            ),
+          },
         ],
         templates: {
           matches: search => new URLSearchParams(search).has('feature'),
@@ -257,7 +267,12 @@ it.each([
   20_000,
 );
 
-it.each(['/self-service/missing-feature', '/self-service/same-page'])(
+it.each([
+  '/self-service/missing-feature',
+  '/self-service/same-page',
+  '/self-service/relative-target',
+  '/self-service/external-target',
+])(
   'handles an unavailable or self-referencing contribution at %s',
   async path => {
     await renderBookmark(path, true, true, true);

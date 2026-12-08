@@ -73,9 +73,12 @@ describe('createEEDefinition', () => {
     } as any;
   }
 
-  function makeAction(cfg?: ConfigReader) {
+  function makeAction(
+    cfg?: ConfigReader,
+    frontendUrl = 'http://localhost:3000',
+  ) {
     return createEEDefinitionAction({
-      frontendUrl: 'http://localhost:3000',
+      frontendUrl,
       eeLifecycle: mockEeLifecycle as any,
       config: cfg ?? config,
     });
@@ -127,6 +130,25 @@ describe('createEEDefinition', () => {
     expect(ctx.output).toHaveBeenCalledWith(
       'generatedEntityRef',
       'http://localhost:3000/content/ee/definitions/my-ee',
+    );
+  });
+
+  it('keeps the frontend base path and removes trailing slashes from the generated link', async () => {
+    const action = makeAction(
+      config,
+      'https://portal.example.com/backstage///',
+    );
+    const ctx = makeCtx({
+      eeFileName: 'my-ee',
+      baseImage: 'quay.io/ansible/ee-base:latest',
+      publishToSCM: true,
+    });
+
+    await action.handler(ctx);
+
+    expect(ctx.output).toHaveBeenCalledWith(
+      'generatedEntityRef',
+      'https://portal.example.com/backstage/content/ee/definitions/my-ee',
     );
   });
 

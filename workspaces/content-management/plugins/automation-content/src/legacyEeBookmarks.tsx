@@ -10,15 +10,13 @@ function EeDefinitionsRedirect({ Redirect }: LegacyScaffolderRedirectProps) {
   const definitions = useRouteRef(eeDefinitionsRouteRef);
   const { templateName } = useParams();
   const path = definitions?.();
+  if (!path || !templateName) {
+    return <Redirect pathname={path} />;
+  }
+  const separator = path.endsWith('/') ? '' : '/';
   return (
     <Redirect
-      pathname={
-        path && templateName
-          ? `${path.endsWith('/') ? path : `${path}/`}${encodeURIComponent(
-              templateName,
-            )}`
-          : path
-      }
+      pathname={`${path}${separator}${encodeURIComponent(templateName)}`}
     />
   );
 }

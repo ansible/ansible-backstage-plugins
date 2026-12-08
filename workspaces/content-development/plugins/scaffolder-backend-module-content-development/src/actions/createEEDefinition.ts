@@ -370,11 +370,15 @@ export function createEEDefinitionAction(options: {
           );
         }
 
+        let end = frontendUrl.length;
+        while (end > 0 && frontendUrl[end - 1] === '/') {
+          end -= 1;
+        }
         ctx.output(
           'generatedEntityRef',
-          `${frontendUrl.replace(
-            /\/+$/,
-            '',
+          `${frontendUrl.slice(
+            0,
+            end,
           )}/content/ee/definitions/${encodeURIComponent(eeFileName)}`,
         );
         logger.info(
