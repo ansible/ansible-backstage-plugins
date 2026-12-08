@@ -10,6 +10,8 @@ import { ansibleServiceRef, userProvisionerRef } from '@ansible/aap-node';
 import { AAPAuthSignInResolvers } from './resolvers';
 import { aapAuthAuthenticator } from './authenticator';
 import { createUserJobTemplatesRouter } from './userJobTemplatesRouter';
+import { createTemplateAccessRouter } from './templateAccessRouter';
+import { createTemplateAccessStore } from './templateAccessStore';
 
 export const authModuleRhaapProvider = createBackendModule({
   pluginId: 'auth',
@@ -23,7 +25,10 @@ export const authModuleRhaapProvider = createBackendModule({
         userProvisioner: userProvisionerRef,
         config: coreServices.rootConfig,
         httpRouter: coreServices.httpRouter,
+        auth: coreServices.auth,
         httpAuth: coreServices.httpAuth,
+        database: coreServices.database,
+        scheduler: coreServices.scheduler,
         logger: coreServices.logger,
       },
       /** Register the AAP OAuth provider, sign-in resolvers and user-job-template router. */
@@ -33,10 +38,13 @@ export const authModuleRhaapProvider = createBackendModule({
         userProvisioner,
         config,
         httpRouter,
+        auth,
         httpAuth,
+        database,
+        scheduler,
         logger,
       }) {
-        return Promise.resolve().then(() => {
+        return Promise.resolve().then(async () => {
           providers.registerProvider({
             providerId: 'rhaap',
             factory: createOAuthProviderFactory({
@@ -63,6 +71,29 @@ export const authModuleRhaapProvider = createBackendModule({
           });
 
           httpRouter.use(userJobTemplatesRouter as any);
+          if (
+            config.getOptionalBoolean('ansible.rhaap.enforceTemplateAccess')
+          ) {
+            const store = await createTemplateAccessStore(
+              await database.getClient(),
+            );
+            await scheduler.scheduleTask({
+              id: 'aap-template-access-cleanup',
+              frequency: { minutes: 5 },
+              timeout: { seconds: 30 },
+              fn: store.deleteExpired,
+            });
+            httpRouter.use(
+              createTemplateAccessRouter({
+                ansibleService,
+                auth,
+                httpAuth,
+                store,
+                config,
+                logger,
+              }) as any,
+            );
+          }
           httpRouter.addAuthPolicy({
             path: '/rhaap/user-job-templates',
             allow: 'unauthenticated',

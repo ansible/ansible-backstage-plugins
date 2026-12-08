@@ -2154,6 +2154,36 @@ describe('AAPClient', () => {
       });
     });
 
+    it('reads all pages of the signed-in user’s visible job templates without catalog filters', async () => {
+      const next = '/api/controller/v2/job_templates/?page=2&page_size=200';
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ results: [{ id: 12 }], next }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            results: [{ id: 34 }, { id: 12 }, { id: '42' }],
+          }),
+        });
+
+      await expect(
+        client.getVisibleJobTemplateIds('user-token'),
+      ).resolves.toEqual([12, 34]);
+      const requests = mockFetch.mock.calls.map(([url, options]) => ({
+        path: new URL(url).pathname + new URL(url).search,
+        token: options.headers.Authorization,
+      }));
+      expect(requests).toEqual([
+        {
+          path: '/api/controller/v2/job_templates/?page_size=200',
+          token: 'Bearer user-token',
+        },
+        { path: next, token: 'Bearer user-token' },
+      ]);
+    });
+
     describe('getResourceData', () => {
       it('should fetch resource data', async () => {
         const mockResponse = {

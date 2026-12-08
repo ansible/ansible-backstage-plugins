@@ -8,7 +8,6 @@ import {
   useParams,
 } from 'react-router-dom';
 import { RequirePermission } from '@backstage/plugin-permission-react';
-import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/alpha';
 import {
   useApi,
   discoveryApiRef,
@@ -21,8 +20,7 @@ import {
 
 import { HomeComponent } from '../Home';
 import { JobTemplatesProvider } from '../Home/JobTemplatesProvider';
-import { CatalogImport } from '../CatalogImport';
-import { RequireSuperuser } from '../CatalogImport/RequireSuperuser';
+import { legacyCatalogImportRoutes } from '../CatalogImport/legacyRoutes';
 import { CreateTask } from '../CreateTask';
 import { FeedbackFooter } from '../feedback/FeedbackFooter';
 import { CatalogItemsDetails } from '../CatalogItemDetails';
@@ -83,16 +81,7 @@ const RouteViewContent = () => {
             element={<CatalogItemsDetails />}
           />
         </Route>
-        <Route
-          path="catalog-import"
-          element={
-            <RequirePermission permission={catalogEntityCreatePermission}>
-              <RequireSuperuser>
-                <CatalogImport />
-              </RequireSuperuser>
-            </RequirePermission>
-          }
-        />
+        {legacyCatalogImportRoutes}
         <Route path="create">
           <Route
             path="templates/:namespace/:templateName"

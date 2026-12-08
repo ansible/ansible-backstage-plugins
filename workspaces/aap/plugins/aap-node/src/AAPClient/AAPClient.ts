@@ -42,6 +42,7 @@ import { buildLaunchPayload } from './utils/jobTemplateHelpers';
 import { normalizeJobTemplateExtraVariables } from './utils/jobTemplateExtraVariables';
 import { parseAndLogStdoutMessages } from './utils/jobStdoutHelpers';
 import type { IAAPService } from '../IAAPService';
+import { isAapJobTemplateId } from '../templateAccess';
 
 export type { IAAPService } from '../IAAPService';
 
@@ -813,6 +814,18 @@ export class AAPClient implements IAAPService {
     throw new Error(
       'Controller availability check returned an unexpected payload',
     );
+  }
+
+  public async getVisibleJobTemplateIds(token: string): Promise<number[]> {
+    const templates = await this.executeCatalogRequest<{ id: unknown }>(
+      'api/controller/v2/job_templates/?page_size=200',
+      token,
+    );
+    return [
+      ...new Set(
+        templates.map(template => template.id).filter(isAapJobTemplateId),
+      ),
+    ];
   }
 
   public async getResourceData(resource: string, token: string): Promise<any> {

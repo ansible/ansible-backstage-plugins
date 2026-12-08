@@ -44,10 +44,12 @@
     "@backstage/plugin-catalog-common": "1.1.10",
     "@backstage/plugin-catalog-node": "2.2.4",
     "@backstage/plugin-permission-common": "0.9.10",
+    "@backstage/plugin-permission-node": "0.11.3",
     "@backstage/plugin-signals-node": "0.2.4",
     "@backstage/types": "1.2.2",
     "express": "^5.1.0",
-    "express-promise-router": "^4.1.1"
+    "express-promise-router": "^4.1.1",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@ansible/aap-backend": "workspace:^",
