@@ -41,7 +41,6 @@
     "export-dynamic": "yarn run -T rhdh-cli plugin export"
   },
   "dependencies": {
-    "@ansible/aap-common": "workspace:^",
     "@ansible/portal-plugin-sdk": "workspace:^",
     "@backstage/core-app-api": "1.20.4",
     "@backstage/core-plugin-api": "1.12.9",

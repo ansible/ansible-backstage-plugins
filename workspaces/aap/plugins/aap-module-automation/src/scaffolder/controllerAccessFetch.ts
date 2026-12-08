@@ -1,7 +1,3 @@
-import {
-  AAP_BACKEND_PLUGIN_ID,
-  AAP_TEMPLATE_ACCESS_PATH,
-} from '@ansible/aap-common/constants';
 import type { AapAuthApi } from '@ansible/portal-extension-api';
 import {
   createFetchApi,
@@ -14,6 +10,10 @@ import {
   type DiscoveryApi,
   type IdentityApi,
 } from '@backstage/core-plugin-api';
+import {
+  AAP_BACKEND_PLUGIN_ID,
+  AAP_TEMPLATE_ACCESS_PATH,
+} from './templateAccessEndpoint';
 
 const protectedPlugins = ['catalog', 'scaffolder', 'search'];
 const refreshEveryMs = 60_000;

@@ -1,8 +1,4 @@
 import {
-  AAP_BACKEND_PLUGIN_ID,
-  AAP_TEMPLATE_ACCESS_PATH,
-} from '@ansible/aap-common/constants';
-import {
   createContext,
   useCallback,
   useContext,
@@ -22,6 +18,10 @@ import {
 import { AppRootWrapperBlueprint } from '@backstage/plugin-app-react';
 import type { ExtensionDefinition } from '@backstage/frontend-plugin-api';
 import { rhAapAuthApiRef } from '@ansible/portal-extension-api';
+import {
+  AAP_BACKEND_PLUGIN_ID,
+  AAP_TEMPLATE_ACCESS_PATH,
+} from './templateAccessEndpoint';
 
 const REFRESH_INTERVAL_MS = 60_000;
 const ControllerTemplateAccessContext = createContext<
