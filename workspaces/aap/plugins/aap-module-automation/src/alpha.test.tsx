@@ -10,6 +10,7 @@ import syncModule from './alpha';
 
 jest.mock('./components/ScaffolderSyncNow/ScaffolderSyncNow', () => ({
   ScaffolderSyncNow: () => <button type="button">Sync Now</button>,
+  subscribeToJobTemplateSuccess: () => () => {},
 }));
 
 const scaffolder = createFrontendPlugin({
@@ -46,6 +47,7 @@ describe('Scaffolder Sync Now header action', () => {
       features: [scaffolder, syncModule],
       initialRouteEntries: [url],
       config: {
+        backend: { baseUrl: 'http://localhost:7007' },
         app: {
           extensions: [
             { 'page:scaffolder': { config: { path: '/self-service' } } },

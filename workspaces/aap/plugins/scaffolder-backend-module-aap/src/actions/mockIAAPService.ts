@@ -23,6 +23,7 @@ export const mockAnsibleService: jest.Mocked<IAAPService> = {
   cleanUp: jest.fn(),
   checkControllerAvailability: jest.fn(),
   getResourceData: jest.fn(),
+  getVisibleJobTemplateIds: jest.fn(),
   getJobTemplatesByName: jest.fn(),
   setLogger: jest.fn(),
   rhAAPAuthenticate: jest.fn(),

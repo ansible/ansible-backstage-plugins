@@ -134,6 +134,8 @@ export interface IAAPService {
 
   getResourceData(resource: string, token: string): Promise<any>;
 
+  getVisibleJobTemplateIds(token: string): Promise<number[]>;
+
   getJobTemplatesByName(
     templateNames: string[],
     organization: Organization,

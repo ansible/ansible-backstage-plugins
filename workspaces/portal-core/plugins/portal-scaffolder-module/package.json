@@ -54,12 +54,19 @@
   },
   "peerDependencies": {
     "@backstage/frontend-plugin-api": "^0.18.0",
+    "@backstage/plugin-catalog": "^2.0.8",
     "@backstage/plugin-catalog-common": "^1.1.10",
+    "@backstage/plugin-catalog-react": "^3.2.2",
     "@backstage/plugin-permission-react": "^0.5.4",
     "@backstage/plugin-scaffolder-react": "^2.0.3",
     "@backstage/ui": "^0.17.1",
     "react": "^18.3.1",
     "react-router-dom": "^6.30.5"
+  },
+  "peerDependenciesMeta": {
+    "@backstage/plugin-catalog": {
+      "optional": true
+    }
   },
   "files": [
     "dist"

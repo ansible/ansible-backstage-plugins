@@ -24,6 +24,8 @@ export const nativeScaffolderTemplateRouteRef = createExternalRouteRef({
   params: ['namespace', 'templateName'],
   defaultTarget: 'scaffolder.selectedTemplate',
 });
+export const legacyCatalogImportRoute = 'register';
+export const legacyCatalogImportPath = `/self-service/${legacyCatalogImportRoute}`;
 
 /** Host scaffolder catalog filtered to execution environment templates. */
 export const eeTemplateCatalogPath =

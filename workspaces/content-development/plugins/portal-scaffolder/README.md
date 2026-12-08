@@ -48,11 +48,23 @@ Fragment for `app-config.local.yaml`:
 ```yaml
 dynamicPlugins:
   frontend:
-    ansible.plugin-backstage-self-service:
+    ansible.portal-scaffolder:
       dynamicRoutes:
         - importName: SelfServicePage
           path: /self-service/*
+      mountPoints:
+        - mountPoint: application/listener
+          importName: LocationListener
 ```
+
+On legacy RHDH, `/self-service/catalog-import` and the built-in `/catalog-import`
+redirect to `/self-service/register` with their query and fragment. That route
+renders Backstage Catalog Import after checking `catalog.entity.create` and AAP
+superuser access. Keep `LocationListener` mounted as shown above for the built-in
+route redirect.
+Native frontend hosts continue to mount the stock Catalog Import plugin with
+the Portal registration guard. The bookmark resolves the configured native
+Catalog Import route.
 
 Task runs open the Backstage Scaffolder task page at `/create/tasks/:taskId`.
 Task history is available from the native Scaffolder Tasks tab. The legacy

@@ -8,19 +8,18 @@ import {
 import {
   appTreeApiRef,
   coreExtensionData,
+  createExternalRouteRef,
   useApi,
   useRouteRef,
 } from '@backstage/frontend-plugin-api';
 import { RequirePermission } from '@backstage/plugin-permission-react';
 import { templatesViewPermission } from './permissionRequests';
-import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/alpha';
 import type { ScaffolderFieldDescriptor } from '@ansible/portal-extension-api/alpha';
 import { NativeScaffolderFields } from '@ansible/portal-extension-host/alpha';
 import { CreateTask } from './CreateTask/CreateTask';
 import { formExtraFields } from './CreateTask/formExtraFields';
 import { TemplatesRoutesPage } from './Home';
-import { CatalogImport } from './CatalogImport';
-import { RequireSuperuser } from './CatalogImport/RequireSuperuser';
+import { CatalogImportRedirect } from './CatalogImport/CatalogImportRedirect';
 import {
   eeTemplateCatalogPath,
   nativeScaffolderTemplateRouteRef,
@@ -28,6 +27,14 @@ import {
 import type { controllerTemplateNavigationState } from './controllerTemplateSource';
 
 const reservedLegacyFieldNames = formExtraFields.map(field => field.name);
+const catalogImportRouteRef = createExternalRouteRef({
+  defaultTarget: 'catalog-import.importPage',
+});
+
+function NativeCatalogImportRedirect() {
+  const importRoute = useRouteRef(catalogImportRouteRef);
+  return <CatalogImportRedirect to={importRoute?.()} />;
+}
 
 type WizardProps = Readonly<{
   declarations: readonly ScaffolderFieldDescriptor[];
@@ -117,16 +124,7 @@ export function NativeScaffolderPage({ declarations }: WizardProps) {
         path="catalog/:templateName"
         element={<LegacyEEDetailRedirect />}
       />
-      <Route
-        path="catalog-import"
-        element={
-          <RequirePermission permission={catalogEntityCreatePermission}>
-            <RequireSuperuser>
-              <CatalogImport />
-            </RequireSuperuser>
-          </RequirePermission>
-        }
-      />
+      <Route path="catalog-import" element={<NativeCatalogImportRedirect />} />
       <Route
         path="create/templates/:namespace/:templateName"
         element={
@@ -135,7 +133,10 @@ export function NativeScaffolderPage({ declarations }: WizardProps) {
           </RequirePermission>
         }
       />
-      <Route path="*" element={<TemplatesRoutesPage />} />
+      <Route
+        path="*"
+        element={<TemplatesRoutesPage legacyRegistration={false} />}
+      />
     </Routes>
   );
 }

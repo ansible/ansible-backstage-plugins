@@ -62,6 +62,12 @@ jest.mock('@ansible/plugin-aap-module-automation/alpha', () => ({
     .requireActual('@backstage/frontend-plugin-api')
     .createFrontendModule({ pluginId: 'scaffolder', extensions: [] }),
 }));
+jest.mock('@ansible/plugin-aap-module-automation/template-access', () => ({
+  __esModule: true,
+  default: jest
+    .requireActual('@backstage/frontend-plugin-api')
+    .createFrontendModule({ pluginId: 'app', extensions: [] }),
+}));
 
 describe('development contributor selection', () => {
   beforeEach(() => {
@@ -97,6 +103,7 @@ describe('development contributor selection', () => {
         'portal-scaffolder',
         'content-development',
         'scaffolder',
+        'app',
         'apme',
         'ansible',
         'compliance',
@@ -111,6 +118,7 @@ describe('development contributor selection', () => {
         'portal-scaffolder',
         'content-development',
         'scaffolder',
+        'app',
         'apme',
         'ansible',
         'compliance',
@@ -121,7 +129,7 @@ describe('development contributor selection', () => {
     ],
     [
       'scaffolder',
-      ['portal-scaffolder', 'content-development', 'scaffolder'],
+      ['portal-scaffolder', 'content-development', 'scaffolder', 'app'],
       1,
       0,
       0,
