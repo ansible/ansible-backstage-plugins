@@ -105,22 +105,32 @@ describe('SignInPage', () => {
 
   it('allows retrying after an OAuth redirect error', async () => {
     const authApi = createAuthApi();
+    const consoleError = jest.spyOn(console, 'error').mockImplementation();
     authApi.getBackstageIdentity
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(identity);
 
-    const { onSignInSuccess } = await render(authApi, jest.fn(), [
-      '/?error=access_denied&error_description=Login%20denied',
-    ]);
+    try {
+      const { onSignInSuccess } = await render(authApi, jest.fn(), [
+        '/?error=access_denied&error_description=Login%20denied',
+      ]);
 
-    expect(await screen.findByText('access_denied')).toBeInTheDocument();
-    expect(authApi.getBackstageIdentity).toHaveBeenCalledTimes(1);
+      expect(
+        await screen.findByText(
+          'We could not sign you in with Ansible Automation Platform. Please try again.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('access_denied')).not.toBeInTheDocument();
+      expect(authApi.getBackstageIdentity).toHaveBeenCalledTimes(1);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
 
-    await waitFor(() => expect(onSignInSuccess).toHaveBeenCalledTimes(1));
-    expect(authApi.getBackstageIdentity).toHaveBeenNthCalledWith(2, {
-      instantPopup: true,
-    });
+      await waitFor(() => expect(onSignInSuccess).toHaveBeenCalledTimes(1));
+      expect(authApi.getBackstageIdentity).toHaveBeenNthCalledWith(2, {
+        instantPopup: true,
+      });
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 });
