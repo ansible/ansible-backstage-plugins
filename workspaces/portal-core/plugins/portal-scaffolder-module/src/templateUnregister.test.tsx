@@ -177,8 +177,8 @@ async function deleteEntity() {
   fireEvent.click(confirm);
 }
 
-it('opens the native Template details from the card and returns to the configured Templates list after deletion', async () => {
-  const removeEntityByUid = await renderCatalog('/create/library');
+it('links the template card to native Catalog entity details', async () => {
+  await renderCatalog('/create/library');
   const details = await screen.findAllByRole(
     'button',
     {
@@ -190,7 +190,12 @@ it('opens the native Template details from the card and returns to the configure
   expect(detailLink.getAttribute('href')).toBe(
     '/catalog/default/template/example',
   );
-  fireEvent.click(detailLink);
+});
+
+it('returns to the configured Templates list after unregistering a Template from Catalog', async () => {
+  const removeEntityByUid = await renderCatalog(
+    '/catalog/default/template/example',
+  );
   await deleteEntity();
   expect(
     await screen.findAllByRole(

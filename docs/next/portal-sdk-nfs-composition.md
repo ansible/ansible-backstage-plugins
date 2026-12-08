@@ -104,13 +104,16 @@ permissions if Controller access cannot be resolved.
 
 The app confirms the user's Controller access after sign-in, on window focus,
 and after a confirmed job-template sync. While the app is open it also refreshes
-the check once a minute and clears access when the AAP session signs out. The
-auth backend verifies the OAuth user against the signed Backstage identity and
-keys the authorized IDs by a digest of the signed user token. Each snapshot
-expires after 90 seconds. A refresh queries the Controller under the signed-in user's token
-without applying catalog ingestion filters. The auth backend stores snapshots
-in its Backstage plugin database so replicas agree on which refresh result can
-be used. With enforcement enabled, the app's Fetch API refreshes Controller
+the check once a minute and clears access when the AAP session signs out.
+The OAuth provider handles sign-in. The AAP backend exposes
+`/api/aap/user-job-template-access`, where its template-access service verifies
+that the Controller token belongs to the signed-in Backstage user. A refresh
+queries Controller with that user's token without applying catalog ingestion
+filters. The service stores snapshots in the AAP plugin database, keyed by a
+digest of the session's limited Backstage user token. Replicas use the shared
+database to track which refresh owns the snapshot. Snapshots expire after
+90 seconds, and the AAP backend schedules cleanup. With enforcement enabled,
+the app's Fetch API refreshes Controller
 access with the same Backstage bearer before its first request to Catalog,
 Scaffolder, or Search with a renewed credential. The new snapshot is verified
 against the AAP session and stored under the renewed token's own key.
