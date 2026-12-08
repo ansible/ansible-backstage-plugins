@@ -14,9 +14,10 @@ import portalScaffolderModule from '@ansible/portal-scaffolder-module';
 const features = [scaffolderPlugin, portalScaffolderModule];
 ```
 
-The same module can be created with `createPortalScaffolderModule()` from
-`@ansible/portal-extension-host/alpha`. The existing
-`createPortalScaffolderPlugin()` wrapper remains supported. Choose one approach.
+The field validation layer is also available through
+`createPortalScaffolderModule()` from `@ansible/portal-extension-host/alpha`.
+Hosts can continue to use the existing `createPortalScaffolderPlugin()` wrapper.
+Install a single field validation module or wrapper per host.
 
 ## RHDH native dynamic hosts
 
@@ -54,6 +55,56 @@ The route binding suppresses the stock button below the tabs. Portal Core
 provides the intentionally unmounted route because the native router in this
 Backstage version falls back to the default target when the binding is `false`.
 Remove both entries together to restore the stock placement.
+
+## Require AAP superuser access for registration
+
+Source hosts can add the existing AAP superuser check to **Add template** and
+direct visits to Catalog Import. Supply the same check to both modules in
+the app's feature list. Keep the header configuration above.
+
+```tsx
+import { useIsSuperuser } from '@ansible/portal-plugin-sdk';
+import {
+  createPortalCatalogImportModule,
+  createPortalScaffolderModule,
+  createPortalTemplateUnregisterModule,
+} from '@ansible/portal-scaffolder-module';
+import catalogPlugin from '@backstage/plugin-catalog/alpha';
+import catalogImportPlugin from '@backstage/plugin-catalog-import/alpha';
+import scaffolderPlugin from '@backstage/plugin-scaffolder/alpha';
+
+function useRegistrationAccess() {
+  const { isSuperuser, loading, error } = useIsSuperuser();
+  return { allowed: isSuperuser && !error, loading };
+}
+
+const features = [
+  catalogPlugin,
+  catalogImportPlugin,
+  scaffolderPlugin,
+  createPortalScaffolderModule({ useRegistrationAccess }),
+  createPortalCatalogImportModule({ useRegistrationAccess }),
+  createPortalTemplateUnregisterModule(catalogPlugin),
+];
+```
+
+Both registration surfaces still require `catalog.entity.create`. A denied
+superuser check on Catalog Import returns the visitor to the host's Templates
+list. Catalog Import continues to use Backstage permissions for its API calls.
+
+The optional unregister module uses the native Catalog dialog and
+`catalog.entity.delete` check. On a Scaffolder card, open **Show template entity
+details**, then **More actions → Unregister entity**. After success, the module
+returns the user to Templates. Other entities follow the catalog's configured
+unregister destination.
+
+For RHDH native dynamic hosts, export each desired factory result as the
+default feature of a host integration package. Use the
+`frontend-plugin-module` Backstage role and the target plugin ID
+(`scaffolder`, `catalog-import`, or `catalog`) in each package. Deploy the
+configured Scaffolder module in place of the generic artifact and install the
+Catalog Import module alongside the stock Catalog Import plugin. Install the
+optional Catalog unregister module alongside stock Catalog.
 
 ## Preserve an existing host override
 

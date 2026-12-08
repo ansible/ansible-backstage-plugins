@@ -9,6 +9,7 @@ p, role:default/aap-admins, catalog.location.read, read, allow
 p, role:default/aap-admins, catalog.location.update, update, allow
 p, role:default/aap-admins, catalog.location.delete, delete, allow
 # Grant permission to execute/launch any scaffolder template
+p, role:default/aap-admins, ansible.templates.view, use, allow
 p, role:default/aap-admins, scaffolder.template.parameter.read, read, allow
 p, role:default/aap-admins, scaffolder.template.step.read, read, allow
 p, role:default/aap-admins, scaffolder.action.execute, use, allow
@@ -32,6 +33,7 @@ p, role:default/aap-admins, policy.entity.create, create, allow
 g, group:default/aap-admins, role:default/aap-admins
 
 p, role:default/portal-users, catalog-entity, read, allow
+p, role:default/portal-users, ansible.templates.view, use, allow
 p, role:default/portal-users, scaffolder.template.parameter.read, read, allow
 p, role:default/portal-users, scaffolder.template.step.read, read, allow
 p, role:default/portal-users, scaffolder.action.execute, use, allow

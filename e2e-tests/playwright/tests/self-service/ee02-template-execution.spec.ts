@@ -358,14 +358,15 @@ test.describe('Execution Environment Template Execution Tests', () => {
       await page
         .locator('[data-testid="import-template-button"]')
         .click({ force: true });
-      await page.waitForTimeout(2500);
-      const url = page.url();
-      if (!url.includes('/self-service/catalog-import')) {
-        throw new Error(
-          `Catalog import page was not reached; current URL: ${url}`,
-        );
-      }
-      await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
+      await expect(page).toHaveURL(
+        /\/(catalog-import|self-service\/register)$/,
+        {
+          timeout: 15000,
+        },
+      );
+      await expect(
+        page.getByRole('button', { name: /analyze/i }),
+      ).toBeVisible();
     });
 
     await test.step('Fill template URL and Analyze', async () => {

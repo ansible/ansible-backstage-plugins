@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom';
 const mockNavigate = jest.fn();
 
 jest.mock('react-router-dom', () => ({
+  ...jest.requireActual('react-router-dom'),
   useNavigate: () => mockNavigate,
   useLocation: jest.fn(),
 }));
@@ -66,42 +67,32 @@ describe('LocationListener', () => {
     });
   });
 
-  it('redirects /catalog-import correctly', () => {
-    (useLocation as jest.Mock).mockReturnValue({ pathname: '/catalog-import' });
-    render(<LocationListener />);
-    expect(mockNavigate).toHaveBeenCalledWith('/self-service/catalog-import', {
-      replace: true,
-    });
-  });
-
-  it('hides links for /self-service/catalog-import', () => {
-    jest.useFakeTimers();
-
-    // Mock document.evaluate to return fake elements
-    const element1 = document.createElement('div');
-    const element2 = document.createElement('div');
-    const evaluateMock = jest
-      .spyOn(document, 'evaluate')
-      .mockImplementation(xpath => {
-        return {
-          singleNodeValue: xpath.toString().includes('a[1]')
-            ? element1
-            : element2,
-        } as any;
+  it.each(['/catalog-import', '/CATALOG-IMPORT/'])(
+    'redirects the legacy stock route %s to guarded registration',
+    pathname => {
+      (useLocation as jest.Mock).mockReturnValue({
+        pathname,
+        search: '?step=1',
+        hash: '#import',
       });
+      render(<LocationListener />);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        {
+          pathname: '/self-service/register',
+          search: '?step=1',
+          hash: '#import',
+        },
+        { replace: true },
+      );
+    },
+  );
 
+  it('leaves the guarded registration route in place', () => {
     (useLocation as jest.Mock).mockReturnValue({
-      pathname: '/self-service/catalog-import',
+      pathname: '/self-service/register',
     });
     render(<LocationListener />);
-
-    jest.advanceTimersByTime(500);
-
-    expect(element1.style.display).toBe('none');
-    expect(element2.style.display).toBe('none');
-
-    jest.useRealTimers();
-    evaluateMock.mockRestore();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('redirects bare /catalog to /self-service/catalog', () => {

@@ -13,26 +13,10 @@ import {
   stringifyEntityRef,
 } from '@backstage/catalog-model';
 import type { Config } from '@backstage/config';
-import { toUserEntityName } from '@ansible/aap-common';
-import { isAapMultiOrgEnabled, type IUserProvisioner } from '@ansible/aap-node';
-
-function readMultiOrgEnabled(config?: Config): boolean {
-  return isAapMultiOrgEnabled(config);
-}
-
-function catalogUserName(
-  username: string,
-  id: number,
-  config?: Config,
-): string {
-  const multiOrgEnabled = readMultiOrgEnabled(config);
-  if (multiOrgEnabled && (!Number.isSafeInteger(id) || id < 1)) {
-    throw new AuthenticationError(
-      'AAP user ID is required when multi-org mode is enabled',
-    );
-  }
-  return toUserEntityName(username, id, { multiOrgEnabled });
-}
+import {
+  resolveAapCatalogUserName,
+  type IUserProvisioner,
+} from '@ansible/aap-node';
 
 const AAP_ADMINS_GROUP = 'group:default/aap-admins';
 const SUPERUSER_ANNOTATION = 'aap.platform/is_superuser';
@@ -90,7 +74,7 @@ export namespace AAPAuthSignInResolvers {
             );
           }
 
-          const name = catalogUserName(
+          const name = resolveAapCatalogUserName(
             username,
             Number(result.fullProfile.id),
             config,
@@ -164,7 +148,7 @@ export namespace AAPAuthSignInResolvers {
             );
           }
 
-          const name = catalogUserName(username, userID, config);
+          const name = resolveAapCatalogUserName(username, userID, config);
 
           // Check if user already exists in catalog.
           let userExists = false;

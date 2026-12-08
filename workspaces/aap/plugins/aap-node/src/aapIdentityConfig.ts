@@ -14,10 +14,26 @@
  * limitations under the License.
  */
 import type { Config } from '@backstage/config';
-import { InputError } from '@backstage/errors';
+import { AuthenticationError, InputError } from '@backstage/errors';
+import { toUserEntityName } from '@ansible/aap-common';
 
 export const CATALOG_PROVIDERS_RHAAP = 'catalog.providers.rhaap';
 export const CATALOG_PROVIDERS_AAP = 'catalog.providers.aap';
+
+/** Resolve the Catalog name shared by AAP sign-in and Controller access checks. */
+export function resolveAapCatalogUserName(
+  username: string,
+  id: number,
+  config?: Config,
+): string {
+  const multiOrgEnabled = isAapMultiOrgEnabled(config);
+  if (multiOrgEnabled && (!Number.isSafeInteger(id) || id < 1)) {
+    throw new AuthenticationError(
+      'AAP user ID is required when multi-org mode is enabled',
+    );
+  }
+  return toUserEntityName(username, id, { multiOrgEnabled });
+}
 
 export function envPublishesAapIdentity(env: Config): boolean {
   if (typeof env.has !== 'function' || !env.has('sync.orgsUsersTeams')) {

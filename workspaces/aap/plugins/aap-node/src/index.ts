@@ -18,6 +18,13 @@ export {
   findMissingConfiguredOrganizations,
 } from './AAPClient/utils/config';
 export { assertAapScaffolderModuleIsUnique } from './scaffolderModuleOwnership';
+export {
+  AAP_JOB_TEMPLATE_ID_RULE,
+  isAapJobTemplateId,
+  templatePermissionsMarker,
+  aapTemplateAccessServiceRef,
+  type AapTemplateAccessService,
+} from './templateAccess';
 
 export { RhaapOrganizationResolver } from './rhaapOrganizationResolver';
 export {
@@ -28,4 +35,5 @@ export {
   assertNoConflictingAapIdentityMode,
   getResolvedAapProvidersConfig,
   isAapMultiOrgEnabled,
+  resolveAapCatalogUserName,
 } from './aapIdentityConfig';
