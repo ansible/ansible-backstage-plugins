@@ -36,7 +36,7 @@ export const authModuleRhaapProvider = createBackendModule({
         httpAuth,
         logger,
       }) {
-        return Promise.resolve().then(async () => {
+        return Promise.resolve().then(() => {
           providers.registerProvider({
             providerId: 'rhaap',
             factory: createOAuthProviderFactory({
