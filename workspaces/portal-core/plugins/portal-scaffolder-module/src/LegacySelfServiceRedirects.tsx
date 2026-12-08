@@ -1,6 +1,11 @@
+import {
+  legacyScaffolderRedirectDataRef,
+  type LegacyScaffolderRedirect,
+} from '@ansible/portal-extension-api/alpha';
 import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/alpha';
 import { RequirePermission } from '@backstage/plugin-permission-react';
 import {
+  createExtensionInput,
   createExternalRouteRef,
   NotFoundErrorPage,
   PageBlueprint,
@@ -26,12 +31,6 @@ const templateDetailsRef = createExternalRouteRef({
   defaultTarget: 'catalog.catalogEntity',
   params: ['namespace', 'kind', 'name'],
 });
-const eeDefinitionsRef = createExternalRouteRef({
-  defaultTarget: 'automation-content.eeDefinitions',
-});
-const controllerPickerRef = createExternalRouteRef({
-  defaultTarget: 'automation-content.controllerTemplates',
-});
 const importRef = createExternalRouteRef({
   defaultTarget: 'catalog-import.importPage',
 });
@@ -43,107 +42,98 @@ const tasksRef = createExternalRouteRef({
   defaultTarget: 'scaffolder.listTasks',
 });
 
+function stripTrailingSlashes(path: string) {
+  let end = path.length;
+  while (path[end - 1] === '/') end -= 1;
+  return path.slice(0, end);
+}
+
 function Redirect({
-  resolve,
-  eeFilter = false,
-  wizard = false,
-}: Readonly<{
-  resolve: (params: Readonly<Params<string>>) => string | undefined;
-  eeFilter?: boolean;
-  wizard?: boolean;
-}>) {
-  const params = useParams();
+  pathname,
+  search,
+  state,
+}: Readonly<{ pathname?: string; search?: string; state?: unknown }>) {
   const location = useLocation();
-  const pathname = resolve(params);
   if (
     !pathname ||
-    pathname.replace(/\/+$/, '') === location.pathname.replace(/\/+$/, '')
+    !pathname.startsWith('/') ||
+    pathname.startsWith('//') ||
+    stripTrailingSlashes(pathname) === stripTrailingSlashes(location.pathname)
   ) {
     return <NotFoundErrorPage />;
-  }
-
-  let { search } = location;
-  let state:
-    | { controllerRepository: { registry: string; repository: string } }
-    | undefined;
-  if (eeFilter) {
-    const filters = new URLSearchParams(search);
-    filters.delete('filters[type]');
-    filters.set('filters[kind]', 'template');
-    filters.set('filters[tags]', 'execution-environment');
-    search = filters.toString();
-  }
-  if (wizard) {
-    const prefill = location.state?.initialFormData;
-    const repo = location.state?.controllerRepository;
-    if (
-      typeof prefill?.name === 'string' &&
-      typeof prefill.image === 'string'
-    ) {
-      const query = new URLSearchParams(search);
-      query.set(
-        'formData',
-        JSON.stringify({ name: prefill.name, image: prefill.image }),
-      );
-      search = query.toString();
-      if (
-        typeof repo?.registry === 'string' &&
-        typeof repo.repository === 'string'
-      ) {
-        state = {
-          controllerRepository: {
-            registry: repo.registry,
-            repository: repo.repository,
-          },
-        };
-      }
-    }
   }
 
   return (
     <Navigate
       replace
-      to={{ pathname, search, hash: location.hash }}
+      to={{ pathname, search: search ?? location.search, hash: location.hash }}
       state={state}
     />
   );
 }
 
+function ParamRedirect({
+  resolve,
+}: Readonly<{
+  resolve: (params: Readonly<Params<string>>) => string | undefined;
+}>) {
+  return <Redirect pathname={resolve(useParams())} />;
+}
+
+function WizardRedirect({
+  resolve,
+  redirects,
+}: Readonly<{
+  resolve: (params: Readonly<Params<string>>) => string | undefined;
+  redirects: readonly LegacyScaffolderRedirect[];
+}>) {
+  const pathname = resolve(useParams());
+  const { search, state } = useLocation();
+
+  for (const contribution of redirects) {
+    const handoff = contribution.wizard?.({ search, state });
+    if (handoff) return <Redirect pathname={pathname} {...handoff} />;
+  }
+
+  return <Redirect pathname={pathname} />;
+}
+
 function CatalogImportRedirect({
   useRegistrationAccess,
   templatesPath,
-}: RegistrationAccessOptions & { templatesPath?: string }) {
+}: Readonly<RegistrationAccessOptions & { templatesPath?: string }>) {
   const access = useRegistrationAccess();
   const importPage = useRouteRef(importRef);
   if (access.loading) return <Progress />;
   return (
     <RequirePermission permission={catalogEntityCreatePermission}>
-      <Redirect
-        resolve={() => (access.allowed ? importPage?.() : templatesPath)}
-      />
+      <Redirect pathname={access.allowed ? importPage?.() : templatesPath} />
     </RequirePermission>
   );
 }
 
 function LegacySelfServiceRedirects({
   useRegistrationAccess,
-}: Partial<RegistrationAccessOptions>) {
+  redirects,
+}: Readonly<
+  Partial<RegistrationAccessOptions> & {
+    redirects: readonly LegacyScaffolderRedirect[];
+  }
+>) {
   const templatesPath = useTemplatesPath();
   const wizard = useRouteRef(wizardRef);
   const templateDetails = useRouteRef(templateDetailsRef);
-  const eeDefinitions = useRouteRef(eeDefinitionsRef);
-  const controllerPicker = useRouteRef(controllerPickerRef);
   const task = useRouteRef(taskRef);
   const tasks = useRouteRef(tasksRef);
   const { search } = useLocation();
-  const catalog = (
-    <Redirect
-      resolve={() =>
-        new URLSearchParams(search).get('create') === 'use-in-controller'
-          ? controllerPicker?.()
-          : templatesPath
-      }
-    />
+  const TemplatesOverride = redirects.find(contribution =>
+    contribution.templates?.matches(search),
+  )?.templates?.component;
+  const props = { templatesPath, Redirect };
+  const catalog = TemplatesOverride ? (
+    <TemplatesOverride {...props} />
+  ) : (
+    <Redirect pathname={templatesPath} />
   );
   const registration = useRegistrationAccess ? (
     <CatalogImportRedirect
@@ -164,8 +154,8 @@ function LegacySelfServiceRedirects({
       <Route
         path="create/templates/:namespace/:templateName"
         element={
-          <Redirect
-            wizard
+          <WizardRedirect
+            redirects={redirects}
             resolve={({ namespace, templateName }) =>
               namespace && templateName && templatesPath
                 ? wizard?.({ namespace, templateName })
@@ -177,19 +167,16 @@ function LegacySelfServiceRedirects({
       <Route
         path="create/tasks/:taskId"
         element={
-          <Redirect
+          <ParamRedirect
             resolve={({ taskId }) => (taskId ? task?.({ taskId }) : undefined)}
           />
         }
       />
-      <Route
-        path="create/tasks"
-        element={<Redirect resolve={() => tasks?.()} />}
-      />
+      <Route path="create/tasks" element={<Redirect pathname={tasks?.()} />} />
       <Route
         path="catalog/:namespace/:templateName"
         element={
-          <Redirect
+          <ParamRedirect
             resolve={({ namespace, templateName }) =>
               namespace && templateName
                 ? templateDetails?.({
@@ -202,28 +189,11 @@ function LegacySelfServiceRedirects({
           />
         }
       />
-      <Route
-        path="catalog/:templateName"
-        element={
-          <Redirect
-            resolve={({ templateName }) =>
-              eeDefinitions && templateName
-                ? `${eeDefinitions().replace(/\/+$/, '')}/${encodeURIComponent(
-                    templateName,
-                  )}`
-                : undefined
-            }
-          />
-        }
-      />
-      <Route
-        path="ee/create"
-        element={<Redirect eeFilter resolve={() => templatesPath} />}
-      />
-      <Route
-        path="ee/*"
-        element={<Redirect resolve={() => eeDefinitions?.()} />}
-      />
+      {redirects.flatMap(contribution =>
+        (contribution.routes ?? []).map(({ path, component: Component }) => (
+          <Route key={path} path={path} element={<Component {...props} />} />
+        )),
+      )}
       <Route path="*" element={<NotFoundErrorPage />} />
     </Routes>
   );
@@ -232,14 +202,25 @@ function LegacySelfServiceRedirects({
 export function createLegacySelfServiceRedirects(
   options: Partial<RegistrationAccessOptions>,
 ) {
-  return PageBlueprint.make({
+  return PageBlueprint.makeWithOverrides({
     name: 'legacy-self-service',
     disabled: true,
-    params: {
-      path: '/self-service',
-      title: 'Self-service bookmarks',
-      noHeader: true,
-      loader: async () => <LegacySelfServiceRedirects {...options} />,
+    inputs: {
+      redirects: createExtensionInput([legacyScaffolderRedirectDataRef]),
+    },
+    factory(originalFactory, { inputs }) {
+      const redirects = inputs.redirects.map(input =>
+        input.get(legacyScaffolderRedirectDataRef),
+      );
+      return originalFactory({
+        path: '/self-service',
+        title: 'Self-service bookmarks',
+        noHeader: true,
+        loader: () =>
+          Promise.resolve(
+            <LegacySelfServiceRedirects {...options} redirects={redirects} />,
+          ),
+      });
     },
   });
 }

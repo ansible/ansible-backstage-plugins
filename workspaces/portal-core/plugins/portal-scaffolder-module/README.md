@@ -120,11 +120,15 @@ app:
 ```
 
 The redirects resolve the host's Templates, wizard, Catalog details, task, and
-Catalog Import routes. EE bookmarks go to Content Management's Definitions page.
-Old Controller image handoff links resolve the Content Management template picker
-before opening the native wizard. The import bookmark uses the same host
-registration check as **Add template**, along with `catalog.entity.create`.
-Collection and repository pages retain their own mounts.
+Catalog Import routes. The import bookmark uses the same host registration
+check as **Add template**, along with `catalog.entity.create`. Collection and
+repository pages retain their own mounts.
+
+With the bookmark page enabled, the native Content Management plugin contributes
+EE Definitions, filtered Templates, and Controller picker redirects. The native
+AAP automation module contributes the legacy Controller wizard prefill. The
+source app and dynamic hosts get these mappings when they install the owning
+features. The generic bookmarks also work with neither contribution installed.
 
 Leave the old mounts in place on Janus hosts. Their legacy listener directs
 default `/create/templates/:namespace/:templateName` links through the legacy

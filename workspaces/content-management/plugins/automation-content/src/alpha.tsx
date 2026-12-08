@@ -25,6 +25,7 @@ import {
 } from '@ansible/portal-extension-api/alpha';
 import { gitRepositoriesCatalogApiFactory } from './components/GitRepositories/gitRepositoriesCatalogApi';
 import { automationContentApiFactory } from './api';
+import { legacyEeBookmarks } from './legacyEeBookmarks';
 import {
   automationContentManifest,
   eeCapabilityId,
@@ -91,6 +92,7 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
   },
   externalRoutes: { template: nativeTemplateRouteRef },
   extensions: [
+    legacyEeBookmarks,
     ApiBlueprint.make({
       params: define => define(automationContentApiFactory),
     }),

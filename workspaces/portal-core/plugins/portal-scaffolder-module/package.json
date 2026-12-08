@@ -30,6 +30,7 @@
     "export-dynamic": "yarn run -T rhdh-cli plugin export"
   },
   "dependencies": {
+    "@ansible/portal-extension-api": "workspace:^",
     "@ansible/portal-extension-host": "workspace:^"
   },
   "devDependencies": {

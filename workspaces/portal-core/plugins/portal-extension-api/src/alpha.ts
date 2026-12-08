@@ -78,3 +78,9 @@ export {
   entityWorkflowDataRef,
 } from './nfs/EntityWorkflowBlueprint';
 export type { EntityWorkflowDescriptor } from './nfs/EntityWorkflowBlueprint';
+export {
+  LegacyScaffolderRedirectBlueprint,
+  legacyScaffolderRedirectDataRef,
+  type LegacyScaffolderRedirect,
+  type LegacyScaffolderRedirectProps,
+} from './nfs/LegacyScaffolderRedirectBlueprint';

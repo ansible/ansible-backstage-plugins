@@ -1203,6 +1203,7 @@ __metadata:
   resolution: "@ansible/portal-scaffolder-module@workspace:workspaces/portal-core/plugins/portal-scaffolder-module"
   dependencies:
     "@ansible/portal-core": "workspace:^"
+    "@ansible/portal-extension-api": "workspace:^"
     "@ansible/portal-extension-host": "workspace:^"
     "@backstage/cli": "npm:0.36.5"
     "@backstage/frontend-plugin-api": "npm:0.18.0"

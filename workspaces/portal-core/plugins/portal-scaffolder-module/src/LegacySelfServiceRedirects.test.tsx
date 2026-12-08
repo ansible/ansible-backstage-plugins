@@ -7,6 +7,7 @@ import {
   SubPageBlueprint,
 } from '@backstage/frontend-plugin-api';
 import { Link, useLocation } from 'react-router-dom';
+import { LegacyScaffolderRedirectBlueprint } from '@ansible/portal-extension-api/alpha';
 import { SWRConfig } from 'swr';
 import { AppRootWrapperBlueprint } from '@backstage/plugin-app-react';
 import { createFrontendModule } from '@backstage/frontend-plugin-api';
@@ -67,28 +68,35 @@ const catalogImport = createFrontendPlugin({
     }),
   ],
 });
-const eeDefinitions = createRouteRef();
-const controllerTemplates = createRouteRef();
-const content = createFrontendPlugin({
-  pluginId: 'automation-content',
-  routes: { eeDefinitions, controllerTemplates },
+const fixtureRedirects = createFrontendModule({
+  pluginId: 'scaffolder',
   extensions: [
-    PageBlueprint.make({
-      name: 'definitions',
+    LegacyScaffolderRedirectBlueprint.make({
+      name: 'bookmarks',
       params: {
-        path: '/environments/definitions',
-        routeRef: eeDefinitions,
-        title: 'Definitions',
-        loader: async () => <Destination />,
-      },
-    }),
-    PageBlueprint.make({
-      name: 'controllers',
-      params: {
-        path: '/environments/use-in-controller',
-        routeRef: controllerTemplates,
-        title: 'Controller templates',
-        loader: async () => <Destination />,
+        routes: [
+          {
+            path: 'legacy-feature',
+            component: ({ Redirect }) => (
+              <Redirect pathname="/register" search="source=feature" />
+            ),
+          },
+          {
+            path: 'missing-feature',
+            component: ({ Redirect }) => <Redirect />,
+          },
+          {
+            path: 'same-page',
+            component: ({ Redirect }) => (
+              <Redirect pathname="/self-service/same-page/" />
+            ),
+          },
+        ],
+        templates: {
+          matches: search => new URLSearchParams(search).has('feature'),
+          component: ({ Redirect }) => <Redirect pathname="/register" />,
+        },
+        wizard: ({ search }) => ({ search, state: { approved: true } }),
       },
     }),
   ],
@@ -139,13 +147,18 @@ const isolatePermissions = createFrontendModule({
   ],
 });
 
-async function renderBookmark(path: string, allowed = true, canCreate = true) {
+async function renderBookmark(
+  path: string,
+  allowed = true,
+  canCreate = true,
+  withRedirects = false,
+) {
   await renderTestApp({
     features: [
       isolatePermissions,
       scaffolder,
       catalogImport,
-      content,
+      ...(withRedirects ? [fixtureRedirects] : []),
       launcher,
       createPortalScaffolderModule({
         useRegistrationAccess: () => ({ allowed, loading: false }),
@@ -184,22 +197,31 @@ it('redirects old template lists to the configured native list and keeps filters
   });
 }, 20_000);
 
-it('keeps only the Controller handoff values in the native wizard and preserves bookmark context', async () => {
-  await renderBookmark('/launch');
-  fireEvent.click(await screen.findByRole('link', { name: 'Launch old link' }));
-  const dest = await getDestination();
-  expect(dest).toMatchObject({
-    pathname: '/workflows/templates/team/controller',
-    hash: '#step',
-    state: {
-      controllerRepository: { registry: 'hub', repository: 'team/image' },
-    },
-  });
-  expect(Object.fromEntries(new URLSearchParams(dest.search))).toEqual({
-    keep: 'value',
-    formData: JSON.stringify({ name: 'example', image: 'image:latest' }),
-  });
-}, 20_000);
+it('does not recognize feature bookmarks without a redirect contribution', async () => {
+  await renderBookmark('/self-service/ee/catalog?keep=value#section');
+  expect(await screen.findByText(/page not found/i)).toBeTruthy();
+  expect(screen.queryByTestId('destination')).toBeNull();
+});
+
+it.each([
+  [false, null],
+  [true, { approved: true }],
+] as const)(
+  'passes only contributed state to the wizard (feature installed: %s)',
+  async (withRedirects, state) => {
+    await renderBookmark('/launch', true, true, withRedirects);
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Launch old link' }),
+    );
+    expect(await getDestination()).toEqual({
+      pathname: '/workflows/templates/team/controller',
+      hash: '#step',
+      search: '?keep=value',
+      state,
+    });
+  },
+  20_000,
+);
 
 it.each([
   ['/self-service/catalog-import', true, '/register'],
@@ -220,35 +242,27 @@ it('keeps the Catalog create permission on the legacy import link', async () => 
 });
 
 it.each([
-  [
-    '/self-service/ee/catalog?keep=value#definitions',
-    '/environments/definitions',
-    '?keep=value',
-    '#definitions',
-  ],
-  [
-    '/self-service/catalog/network-ee?keep=value#build',
-    '/environments/definitions/network-ee',
-    '?keep=value',
-    '#build',
-  ],
-  [
-    '/self-service/catalog?create=use-in-controller&eeName=network-ee#pick',
-    '/environments/use-in-controller',
-    '?create=use-in-controller&eeName=network-ee',
-    '#pick',
-  ],
-  [
-    '/self-service/ee/create?filters%5Btype%5D=execution-environment&keep=value#create',
-    '/workflows/templates',
-    '?keep=value&filters%5Bkind%5D=template&filters%5Btags%5D=execution-environment',
-    '#create',
-  ],
+  ['/self-service/legacy-feature?keep=value#section', '?source=feature'],
+  ['/self-service/catalog?feature=true#section', '?feature=true'],
 ])(
-  'redirects %s with its bookmark context',
-  async (path, pathname, search, hash) => {
-    await renderBookmark(path);
-    expect(await getDestination()).toMatchObject({ pathname, search, hash });
+  'applies the contribution for %s',
+  async (path, search) => {
+    await renderBookmark(path, true, true, true);
+    expect(await getDestination()).toMatchObject({
+      pathname: '/register',
+      search,
+      hash: '#section',
+    });
+  },
+  20_000,
+);
+
+it.each(['/self-service/missing-feature', '/self-service/same-page'])(
+  'handles an unavailable or self-referencing contribution at %s',
+  async path => {
+    await renderBookmark(path, true, true, true);
+    expect(await screen.findByText(/page not found/i)).toBeTruthy();
+    expect(screen.queryByTestId('destination')).toBeNull();
   },
   20_000,
 );
