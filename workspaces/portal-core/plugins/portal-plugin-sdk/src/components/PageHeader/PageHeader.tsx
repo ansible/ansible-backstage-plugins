@@ -7,6 +7,8 @@ export interface PageHeaderProps {
   title: string;
   description?: ReactNode;
   tooltip?: string;
+  /** Optional leading icon beside the title (e.g. plugin icon for hybrid headers). */
+  icon?: ReactNode;
   /** Consumer-owned controls, including their visibility and permission checks. */
   actions?: ReactNode;
 }
@@ -16,6 +18,7 @@ export const PageHeader = ({
   title,
   description,
   tooltip,
+  icon,
   actions,
 }: PageHeaderProps) => {
   const classes = usePageHeaderStyles();
@@ -24,6 +27,11 @@ export const PageHeader = ({
     <Box className={classes.pageHeader}>
       <Box className={classes.headerRow}>
         <Box className={classes.headerTitle}>
+          {icon !== undefined && icon !== null && (
+            <Box className={classes.headerIcon} aria-hidden>
+              {icon}
+            </Box>
+          )}
           <Typography
             variant="h4"
             component="h1"

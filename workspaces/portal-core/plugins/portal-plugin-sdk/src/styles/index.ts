@@ -17,6 +17,15 @@ export const usePageHeaderStyles = makeStyles(theme => ({
     alignItems: 'center',
     gap: '8px',
   },
+  headerIcon: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    color: theme.palette.text.secondary,
+    lineHeight: 0,
+    '& > svg': {
+      fontSize: '1.75rem',
+    },
+  },
   headerTitleText: {
     fontWeight: 700,
     fontSize: '1.75rem',

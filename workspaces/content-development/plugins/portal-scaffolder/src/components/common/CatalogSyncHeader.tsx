@@ -23,6 +23,10 @@ export interface CatalogSyncHeaderProps {
   syncProgress?: SyncProgressEntry[];
   /** Per-source last sync timestamps shown when idle. */
   lastSyncTimes?: Array<{ label: string; time: string | null }>;
+  /** Optional leading icon beside the title. */
+  icon?: ReactNode;
+  /** Sync button label. Defaults to Sync Now. */
+  syncLabel?: string;
   /** Extra action buttons rendered alongside the sync button. */
   actions?: ReactNode;
   /** Content rendered below the description (e.g. a "Learn more" link). */
@@ -55,6 +59,7 @@ export const CatalogSyncHeader = (props: CatalogSyncHeaderProps) => {
     <PageHeader
       title={props.title}
       tooltip={props.tooltip}
+      icon={props.icon}
       description={
         <>
           {props.description}
@@ -73,6 +78,7 @@ export const CatalogSyncHeader = (props: CatalogSyncHeaderProps) => {
               tooltip={hint}
               detailed={detailed}
               placement="bottom-end"
+              label={props.syncLabel}
             />
           )}
         </>

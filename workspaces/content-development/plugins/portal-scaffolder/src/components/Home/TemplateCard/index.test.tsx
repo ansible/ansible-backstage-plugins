@@ -51,7 +51,7 @@ const makeTemplate = (
       owner: 'team-a',
       ...specOverrides,
     },
-  }) as unknown as TemplateEntityV1beta3;
+  } as unknown as TemplateEntityV1beta3);
 
 describe('WizardCard', () => {
   beforeEach(() => {
@@ -98,14 +98,14 @@ describe('WizardCard', () => {
     expect(screen.getByTestId('default-')).toBeInTheDocument();
   });
 
-  it('renders Start button when user has task create permission', () => {
+  it('renders Choose button when user has task create permission', () => {
     renderWithTheme(<WizardCard template={makeTemplate()} />);
     expect(
       screen.getByTestId('template-card-actions--create'),
     ).toBeInTheDocument();
   });
 
-  it('does not render Start button when permission is denied', () => {
+  it('does not render Choose button when permission is denied', () => {
     mockUsePermission.mockReturnValue({ allowed: false });
     renderWithTheme(<WizardCard template={makeTemplate()} />);
     expect(
@@ -126,7 +126,7 @@ describe('WizardCard', () => {
     );
   });
 
-  it('navigates to create wizard when Start is clicked', () => {
+  it('navigates to create wizard when Choose is clicked', () => {
     renderWithTheme(<WizardCard template={makeTemplate()} />);
     fireEvent.click(screen.getByTestId('template-card-actions--create'));
     expect(mockNavigate).toHaveBeenCalledWith(
@@ -149,7 +149,7 @@ describe('WizardCard', () => {
         controllerSource={{ ...initialFormData, controllerRepository }}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose' }));
     expect(mockNavigate).toHaveBeenCalledWith(
       '/self-service/create/templates/default/test-template',
       { state: { initialFormData, controllerRepository } },

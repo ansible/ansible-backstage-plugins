@@ -2,10 +2,16 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { useSignal } from '@backstage/plugin-signals-react';
 import { useNavigate } from 'react-router';
 import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
-import { Button, Snackbar, Tooltip, Typography } from '@material-ui/core';
+import {
+  Button as MuiButton,
+  Snackbar,
+  Tooltip,
+  Typography,
+} from '@material-ui/core';
 import Alert from '@material-ui/lab/Alert';
 import { Content, Page } from '@backstage/core-components';
 import { useApi, useRouteRef } from '@backstage/core-plugin-api';
+import { Button } from '@backstage/ui';
 import {
   usePermission,
   RequirePermission,
@@ -14,10 +20,11 @@ import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/
 import {
   CatalogFilterLayout,
   EntityKindPicker,
-  EntityOwnerPicker,
   EntitySearchBar,
+  EntityTagPicker,
   UserListPicker,
 } from '@backstage/plugin-catalog-react';
+import { TemplateCategoryPicker } from '@backstage/plugin-scaffolder-react/alpha';
 import { templatesViewPermission } from '../permissionRequests';
 
 import { useIsSuperuser } from '../../hooks';
@@ -42,7 +49,6 @@ import {
   useNotifications,
 } from '../notifications';
 import { SourcePicker } from '../utils/SourcePicker';
-import { HomeCategoryPicker, HomeTagPicker } from './filters';
 import { JobTemplatesProvider, useJobTemplates } from './JobTemplatesProvider';
 import { LoadingTemplatesPlaceholder } from './LoadingTemplatesPlaceholder';
 import { SyncConfirmationDialog } from './SyncConfirmationDialog';
@@ -52,6 +58,7 @@ import {
   invalidateTemplatesCatalog,
 } from './templatesCatalog';
 import { ControllerTemplateGuidance } from './ControllerTemplateGuidance';
+import { TemplatesChromeTabs } from './TemplatesChromeTabs';
 import { TemplatesPageHeaderSection } from './TemplatesPageHeaderSection';
 
 /** When the first post sync AAP list matches pre sync, a second fetch may still be stale, wait before retrying. */
@@ -125,23 +132,30 @@ function HomeCatalogPanel({
           </div>
           <EntityKindPicker initialFilter="template" hidden />
           <div data-testid="user-picker-container">
+            {/* L1 stock All/Starred. Owned omitted: Deliverables Q3 AAP-persona filter direction. */}
             <UserListPicker
               initialFilter="all"
               availableFilters={['all', 'starred']}
             />
           </div>
           <div data-testid="categories-picker">
-            <HomeCategoryPicker syncKey={syncKey} />
+            {/* L1 stock scaffolder category filter. */}
+            <TemplateCategoryPicker />
           </div>
-          <HomeTagPicker syncKey={syncKey} />
+          <div data-testid="tags-picker">
+            {/* L1 stock tags filter. */}
+            <EntityTagPicker showCounts />
+          </div>
+          {/* Product Source filter (AAP/catalog source) — separate from stock L1 body. */}
           <SourcePicker
             syncKey={syncKey}
             selectedSources={selectedSources}
             onSourceChange={onSourceChange}
           />
-          <EntityOwnerPicker />
+          {/* Owner filter intentionally omitted (Desired UI / Deliverables direction). Stock TemplateListPage still shows it. */}
         </CatalogFilterLayout.Filters>
         <CatalogFilterLayout.Content>
+          {/* L1 stock card grid via TemplateGroup; L2 WizardCard face (no Owners/Tech Docs). */}
           <TemplateGrid
             externalLoading={externalLoading}
             controllerSource={controllerSource}
@@ -552,13 +566,13 @@ export const HomeComponent = () => {
       >
         {jobTemplatesErrorMessage ||
           'Could not load your AAP job templates. Try signing in again or use Retry below.'}
-        <Button
+        <MuiButton
           color="primary"
           onClick={() => void refreshJobTemplates()}
           style={{ display: 'block', margin: '16px auto 0' }}
         >
           Retry
-        </Button>
+        </MuiButton>
       </Typography>
     );
   } else {
@@ -604,17 +618,17 @@ export const HomeComponent = () => {
                   <Button
                     data-testid="add-template-button"
                     onClick={() => navigate(`${rootLink()}/catalog-import`)}
-                    variant="contained"
-                    color="primary"
-                    disabled={addTemplateDisabled}
+                    variant="primary"
+                    isDisabled={addTemplateDisabled}
                   >
-                    Add Template
+                    Add template
                   </Button>
                 </span>
               </Tooltip>
             ) : undefined
           }
         />
+        <TemplatesChromeTabs />
         <Snackbar
           anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
           open={controllerSnackbar.status === 'error'}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Typography } from '@material-ui/core';
-import { ItemCardGrid } from '@backstage/core-components';
 import { useEntityList } from '@backstage/plugin-catalog-react';
+import { TemplateGroup } from '@backstage/plugin-scaffolder-react/alpha';
 import { TemplateEntityV1beta3 } from '@backstage/plugin-scaffolder-common';
 import type { ControllerTemplateSource } from '../../controllerTemplateSource';
 import { WizardCard } from '../TemplateCard';
@@ -18,7 +18,10 @@ type TemplateGridProps = {
 };
 
 /**
- * Templates card grid + pagination with stale-while-revalidate during soft refresh.
+ * Stock scaffolder list body (TemplateGroup + card slot) with Portal pagination
+ * and stale-while-revalidate. Uses TemplateGroup instead of TemplateGroups so
+ * soft refresh does not flash the stock Progress spinner (TemplateGroups gates
+ * on EntityListProvider.loading).
  */
 export const TemplateGrid = ({
   externalLoading,
@@ -67,6 +70,17 @@ export const TemplateGrid = ({
     [displayEntities],
   );
 
+  const CardComponent = useMemo(() => {
+    const PortalTemplateCard = ({
+      template,
+    }: {
+      template: TemplateEntityV1beta3;
+    }) => (
+      <WizardCard template={template} controllerSource={controllerSource} />
+    );
+    return PortalTemplateCard;
+  }, [controllerSource]);
+
   if (showInitialSkeleton) {
     return <LoadingTemplatesPlaceholder />;
   }
@@ -86,15 +100,16 @@ export const TemplateGrid = ({
 
   return (
     <div data-testid="templates-container">
-      <ItemCardGrid>
-        {visibleEntities.map(template => (
-          <WizardCard
-            key={template.metadata.uid}
-            template={template}
-            controllerSource={controllerSource}
-          />
-        ))}
-      </ItemCardGrid>
+      <TemplateGroup
+        // Empty title skips ContentHeader; Choose is owned by WizardCard.
+        title={null}
+        onSelected={() => undefined}
+        templates={visibleEntities.map(template => ({
+          template,
+          additionalLinks: [],
+        }))}
+        components={{ CardComponent }}
+      />
       <TemplatesPagination
         totalCount={displayTotalCount}
         pageLimit={pageLimit}
