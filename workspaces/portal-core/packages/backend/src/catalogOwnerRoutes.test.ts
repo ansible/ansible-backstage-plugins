@@ -67,13 +67,15 @@ async function createRouter(
 ): Promise<express.Router> {
   const router = express.Router();
   const statusSources = new PortalCatalogStatusSources();
-  statusSources.register({
-    id: 'content.catalog-sync',
-    source: {
-      isReady: () => true,
-      getStatus: () => getContentSyncStatus(options),
-    },
-  });
+  if (options.slice !== 'aap') {
+    statusSources.register({
+      id: 'content.catalog-sync',
+      source: {
+        isReady: () => true,
+        getStatus: () => getContentSyncStatus(options),
+      },
+    });
+  }
   const ownerRouters: express.Router[] = [];
   if (['all', 'aap', 'split'].includes(options.slice)) {
     ownerRouters.push(
@@ -262,14 +264,18 @@ describe('createRouter', () => {
     jest.clearAllMocks();
   });
 
-  it.each([
-    '',
-    '?aap_entities=true',
-    '?ansible_contents=true',
-    '?aap_entities=true&ansible_contents=true',
-  ])(
-    'preserves combined status with the split owner routers: %s',
-    async query => {
+  it.each(
+    [false, true].flatMap(contentFirst =>
+      [
+        '',
+        '?aap_entities=true',
+        '?ansible_contents=true',
+        '?aap_entities=true&ansible_contents=true',
+      ].map(query => [contentFirst, query] as const),
+    ),
+  )(
+    'preserves combined status with split owners (content first: %s): %s',
+    async (contentFirst, query) => {
       const router = await createRouter(
         {
           slice: 'split',
@@ -286,11 +292,14 @@ describe('createRouter', () => {
           catalogClient: mockCatalogClient,
           permissions: mockPermissions,
         },
-        true,
+        contentFirst,
       );
       const path = `/ansible/sync/status${query}`;
       const { body } = await request(app).get(path).expect(200);
-      await request(express().use(router)).get(path).expect(200, body);
+      const response = await request(express().use(router))
+        .get(path)
+        .expect(200);
+      expect(response.body).toEqual(body);
     },
   );
 
@@ -347,7 +356,7 @@ describe('createRouter', () => {
         'aap',
         ['/ansible/sync/status/aap'],
         ['/ansible/sync/status/content', '/ansible/sync/status/self-service'],
-        { status: 404, hasContent: false },
+        { status: 200, hasContent: false },
       ],
       [
         'content',
@@ -763,13 +772,17 @@ describe('createRouter', () => {
       const testApp = express().use(router);
 
       const monolithic = await request(testApp).get('/ansible/sync/status');
-      expect(monolithic.status).toBe(404);
+      expect(monolithic.status).toBe(200);
 
       const split = await request(testApp).get('/ansible/sync/status/aap');
       expect(split.status).toBe(200);
       expect(split.body.aap.orgsUsersTeams.lastSync).toBe(
         '2024-01-15T10:00:00Z',
       );
+      expect(monolithic.body).toEqual(split.body);
+      await request(testApp)
+        .get('/ansible/sync/status?aap_entities=true')
+        .expect(200, split.body);
     });
 
     it('serves /ansible/sync/status/content only when slice is content', async () => {

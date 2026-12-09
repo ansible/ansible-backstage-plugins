@@ -86,14 +86,25 @@ registrations. For JIT deployments, select the AAP catalog `/alpha` entry and
 retain `@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner`.
 Do not load both the retired combined artifact and the split modules.
 
-Before replacing the artifact, check for identity sync configured under
-`catalog.providers.rhaap` alongside an existing `catalog.providers.aap` root
-containing only job-template settings. The old combined module can accept that
-layout, but the split AAP module rejects it at startup. Move the complete identity
-configuration (`sync.orgsUsersTeams`, its schedule, `orgs`, and
-`multiOrgEnabled`) into `aap`, preserving its existing job-template settings.
-Alternatively, consolidate the intended AAP settings under `rhaap` and remove the
-`aap` root to use the legacy fallback. Owner roots are selected, not merged.
+Prepare the target configuration before the rollout, keeping the running shim's
+`catalog.providers.rhaap` settings intact. If selecting `catalog.providers.aap`,
+include the complete identity settings (`sync.orgsUsersTeams`, its schedule,
+`orgs`, and `multiOrgEnabled`) and every intended legacy job-template environment.
+Reconcile those with deliberate settings already under `aap`; do not overwrite
+those settings or leave required environments only under `rhaap`. The whole root
+is selected, not merged. The split module rejects an `aap` root containing only
+job-template settings when identity remains exclusively under `rhaap`.
+
+Apply the configuration change together with the artifact replacement, not as an
+earlier live configuration change. Retain matching identity settings under `rhaap`
+while an old shim instance might still restart. Remove obsolete legacy settings
+only after the split deployment is verified and old instances are gone.
+Do not expose a new `catalog.providers.content` root to an old shim: its loader
+rejects that root. Keep configuration revisions paired with their matching
+artifacts during rollout and rollback.
+Alternatively, consolidate all intended AAP settings under `rhaap` and omit the
+`aap` root to use the legacy fallback. See the [catalog migration guide](../../../../docs/plugins/catalog.md#migrating-from-the-retired-catalog-shim)
+for status URL compatibility and removed, unused showcase configuration spellings.
 
 Keep the previous complete deployment configuration available for rollback.
 Mixing an older catalog artifact that installs its own organization resolver with

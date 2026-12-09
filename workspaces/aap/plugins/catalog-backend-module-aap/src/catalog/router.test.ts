@@ -375,17 +375,40 @@ describe('createRouter', () => {
     expect(statusSources.get('aap.catalog-sync').getStatus()).toEqual(
       response.body.aap,
     );
-    await request(app).get('/ansible/sync/status').expect(404);
+    await request(app).get('/ansible/sync/status').expect(200, response.body);
   });
 
-  it('denies status without the catalog read permission', async () => {
+  it.each([
+    '/ansible/sync/status/aap',
+    '/ansible/sync/status?aap_entities=true',
+  ])('denies status without the catalog read permission: %s', async path => {
     mockPermissions.authorizeConditional.mockResolvedValue([
       { result: AuthorizeResult.DENY },
     ]);
-    await request(app).get('/ansible/sync/status/aap').expect(403, {
+    const response = await request(app).get(path).expect(403);
+    expect(response.body).toEqual({
       error: 'Forbidden: insufficient permissions',
     });
   });
+
+  it.each([
+    ['', true],
+    ['?aap_entities=true', true],
+    ['?aap_entities=true&ansible_contents=true', true],
+    ['?ansible_contents=true', false],
+    ['?aap_entities=false', false],
+  ])(
+    'preserves legacy AAP-only status filtering: %s',
+    async (query, includeAap) => {
+      const canonical = await request(app)
+        .get('/ansible/sync/status/aap')
+        .expect(200);
+      const response = await request(app)
+        .get(`/ansible/sync/status${query}`)
+        .expect(200);
+      expect(response.body).toEqual(includeAap ? canonical.body : {});
+    },
+  );
 
   describe('combined status', () => {
     function combinedOptions(): AapRouterOptions {

@@ -46,7 +46,10 @@ where versioned packages apply.
   Install the split AAP and Content Management catalog modules with explicit
   `@ansible/aap-backend` services. JIT deployments retain the separate
   user-provisioner module and select the AAP catalog `/alpha` entry. Legacy
-  configuration fallback and HTTP paths remain supported. See the
+  configuration fallback and HTTP paths remain supported, including the legacy
+  AAP-only status URL. Unused showcase schema keys `githubBranch`, `githubUser`,
+  and `githubEmail` are removed; delete them or use the runtime's `gitBranch`,
+  `gitUser`, and `gitEmail` spellings. See the
   [catalog migration guide](docs/plugins/catalog.md#migrating-from-the-retired-catalog-shim).
 
 - **Content development workspace** renames `workspaces/portal-scaffolder` to `workspaces/content-development` and its workspace manifest to `@ansible/content-development-workspace`, with matching configuration, CI, lockfile, ownership, and documentation paths. Plugin directories, package names, and runtime identifiers remain unchanged.

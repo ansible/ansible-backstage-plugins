@@ -94,3 +94,35 @@ it('validates the EE build service allowlist in its Content Development owner', 
     ]),
   ).toThrow(/allowedServiceSubjects/);
 });
+
+it('accepts canonical showcase keys and rejects removed spellings in strict schema mode', async () => {
+  const schema = await loadConfigSchema({
+    dependencies: [],
+    packagePaths: [
+      resolve(__dirname, '../../../../aap/plugins/aap-node/package.json'),
+    ],
+    excludePackageDependencies: true,
+    noUndeclaredProperties: true,
+  });
+  const input = (showCaseLocation: Record<string, string>) => [
+    {
+      context: 'test',
+      data: {
+        ansible: { rhaap: { showCaseLocation } },
+      },
+    },
+  ];
+  const canonical = {
+    type: 'file',
+    target: '/tmp/showcase',
+    gitBranch: 'showcase',
+    gitUser: 'example',
+    gitEmail: 'example@example.com',
+  };
+  expect(() => schema.process(input(canonical))).not.toThrow();
+  for (const key of ['githubBranch', 'githubUser', 'githubEmail']) {
+    expect(() =>
+      schema.process(input({ ...canonical, [key]: 'unused' })),
+    ).toThrow(new RegExp(key));
+  }
+});

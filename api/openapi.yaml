@@ -1137,7 +1137,9 @@ paths:
       summary: Get sync status across all providers
       description: |
         Returns the current synchronization status for AAP entities and/or Ansible content providers.
-        If neither query parameter is provided, both sections are returned.
+        If neither query parameter is provided, all available sections are returned.
+        AAP-only hosts retain this legacy URL for AAP status. With both split catalog
+        modules installed, Content Management aggregates the registered AAP and content sources.
         **Permissions**: Requires the Backstage catalog **entity read** permission (`catalog.entity.read`), evaluated via the permission framework.
       tags:
         - Ansible Content Sync

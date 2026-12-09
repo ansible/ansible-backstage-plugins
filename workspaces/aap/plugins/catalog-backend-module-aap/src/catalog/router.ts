@@ -322,20 +322,46 @@ export function createRouter(
   }
 
   if (aapEntityProvider || jobTemplateProvider) {
+    const sendAapStatus: express.RequestHandler = (request, response) => {
+      const perms = response.locals.permissions as Record<string, boolean>;
+      if (!perms[catalogEntityReadPermission.name]) {
+        response
+          .status(403)
+          .json({ error: 'Forbidden: insufficient permissions' });
+        return;
+      }
+      const includeAap =
+        request.path !== '/ansible/sync/status' ||
+        request.query.aap_entities === 'true' ||
+        (request.query.aap_entities === undefined &&
+          request.query.ansible_contents === undefined);
+      response
+        .status(200)
+        .json(includeAap ? { aap: buildAapSyncStatusPayload() } : {});
+    };
+
     router.get(
       '/ansible/sync/status/aap',
       syncStatusPermissionMiddleware,
-      (_request, response) => {
-        const perms = response.locals.permissions as Record<string, boolean>;
-        if (!perms[catalogEntityReadPermission.name]) {
-          response
-            .status(403)
-            .json({ error: 'Forbidden: insufficient permissions' });
-          return;
-        }
-        response.status(200).json({ aap: buildAapSyncStatusPayload() });
-      },
+      sendAapStatus,
     );
+
+    if (slice === 'aap') {
+      router.get(
+        '/ansible/sync/status',
+        (_request, _response, next) => {
+          // Content owns aggregation at this URL. Check at request time so
+          // either module initialization and router mount order works.
+          if (statusSources?.getOptional('content.catalog-sync')) {
+            next('route');
+            return;
+          }
+          next();
+        },
+        syncStatusPermissionMiddleware,
+        sendAapStatus,
+      );
+    }
   }
 
   return Promise.resolve(router);
