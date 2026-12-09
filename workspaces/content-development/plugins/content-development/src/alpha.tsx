@@ -47,6 +47,14 @@ export default createFrontendPlugin({
           );
           return getEEAuthoringField(fieldName);
         },
+        ...(fieldName === 'ScmSelector' && {
+          nativeLoader: async () => {
+            const { loadNativeScmSelector } = await import(
+              './eePublishingAuth'
+            );
+            return loadNativeScmSelector();
+          },
+        }),
       }),
     ),
     AppRootElementBlueprint.make({
