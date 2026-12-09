@@ -8,8 +8,11 @@ copyright: Copyright © 2025 Red Hat, Inc.
 docs_dir: docs
 strict: true
 
-# extra_css:
-#   - stylesheets/extra.css
+extra_css:
+  - stylesheets/ui-decision-rubric.css
+extra_javascript:
+  - javascript/ui-decision-rubric-model.js
+  - javascript/ui-decision-rubric.js
 
 theme:
   name: ansible
@@ -100,7 +103,7 @@ nav:
       - Quickstart (legacy compatibility): next/portal-sdk-quickstart.md
       - Dynamic plugins (legacy notes): next/portal-sdk-rhdh-dynamic-plugin.md
   - Architecture:
-      - UI decision tree (BUI): architecture/bui-ui-decision-tree.md
+      - Automation Portal UI Customization Decision Rubric: architecture/bui-ui-decision-tree.md
       - UI glossary: architecture/bui-ui-glossary.md
       - UI implementation reference: architecture/bui-ui-reference.md
       - Historical architecture and planning:
