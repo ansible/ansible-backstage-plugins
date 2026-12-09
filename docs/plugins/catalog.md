@@ -155,18 +155,22 @@ These read-only routes require `catalogEntityReadPermission`, not superuser
 status. Non-superusers with catalog-read permission can retrieve source names
 and sync data. All paths are relative to the catalog service base URL.
 
-| Method | Path                                | Purpose                                                                                                                                                                                                                                          |
-| ------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET`  | `/ansible/sync/status`              | AAP status for AAP-only hosts; aggregated AAP and content status with both split modules (served by Content Management). Custom combined routers use registered status sources. Supports `aap_entities` and `ansible_contents` query parameters. |
-| `GET`  | `/ansible/sync/status/aap`          | AAP-only sync status when an AAP provider is configured.                                                                                                                                                                                         |
-| `GET`  | `/ansible/sync/status/content`      | PAH/SCM content sync status.                                                                                                                                                                                                                     |
-| `GET`  | `/ansible/sync/status/self-service` | Placeholder only: always returns `syncInProgress: false` and `lastSyncStatus: 'idle'`. Does not report live EE activity and must not be used to monitor EE syncs.                                                                                |
+| Method | Path                                | Purpose                                                                                                                                                                                                                                                             |
+| ------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/ansible/sync/status`              | AAP status for AAP-only hosts; aggregated AAP and content status from registered sources, including contributor-only Content installations. Custom combined routers use registered status sources. Supports `aap_entities` and `ansible_contents` query parameters. |
+| `GET`  | `/ansible/sync/status/aap`          | AAP-only sync status when an AAP provider is configured.                                                                                                                                                                                                            |
+| `GET`  | `/ansible/sync/status/content`      | PAH/SCM content sync status.                                                                                                                                                                                                                                        |
+| `GET`  | `/ansible/sync/status/self-service` | Placeholder only: always returns `syncInProgress: false` and `lastSyncStatus: 'idle'`. Does not report live EE activity and must not be used to monitor EE syncs.                                                                                                   |
 
 AAP-only hosts can keep using `/ansible/sync/status?aap_entities=true`; the AAP
-module also exposes `/ansible/sync/status/aap`. With both split modules installed,
-Content Management serves the legacy URL and aggregates the registered AAP and
-content sources regardless of module initialization or router mount order.
-Both paths retain the catalog-read permission requirement.
+module also exposes `/ansible/sync/status/aap` when a provider is configured.
+The legacy URL remains available and returns `{}` when no AAP providers or
+content source are configured. With both split modules installed, the router
+serving the legacy URL aggregates the registered AAP and content sources
+regardless of router mount order. The AAP router reads the Content status source
+directly, so this also works with the `content-contributor` profile, which does
+not mount a legacy status route. Both paths retain the catalog-read permission
+requirement; a registered but unavailable source returns an error.
 
 Portal UI clients try the legacy `/ansible/sync/status` route first, then fall
 back to the matching per-module route on a 404 or malformed status payload.

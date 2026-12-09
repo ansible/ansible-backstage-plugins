@@ -396,6 +396,9 @@ describe('createRouter', () => {
     ['?aap_entities=true', true],
     ['?aap_entities=true&ansible_contents=true', true],
     ['?ansible_contents=true', false],
+    ['/?ansible_contents=true', false],
+    ['/?aap_entities=true', true],
+    ['/?aap_entities=false', false],
     ['?aap_entities=false', false],
   ])(
     'preserves legacy AAP-only status filtering: %s',
@@ -409,6 +412,63 @@ describe('createRouter', () => {
       expect(response.body).toEqual(includeAap ? canonical.body : {});
     },
   );
+
+  describe('disabled AAP providers', () => {
+    async function disabledApp() {
+      return express().use(
+        await createRouter({
+          slice: 'aap',
+          logger: mockLogger,
+          config: mockConfig,
+          scheduler: mockScheduler,
+          httpAuth: mockHttpAuth,
+          userInfo: mockUserInfo,
+          auth: mockAuth,
+          catalogClient: mockCatalogClient,
+          permissions: mockPermissions,
+          statusSources: new PortalCatalogStatusSources(),
+        }),
+      );
+    }
+
+    it.each(['', '?aap_entities=true', '/?ansible_contents=true'])(
+      'keeps the legacy URL available with no configured providers: %s',
+      async query => {
+        const disabled = await disabledApp();
+        const response = await request(disabled).get(
+          `/ansible/sync/status${query}`,
+        );
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual({});
+        await request(disabled).get('/ansible/sync/status/aap').expect(404);
+      },
+    );
+
+    it('still requires catalog read permission when no providers are configured', async () => {
+      const disabled = await disabledApp();
+      mockPermissions.authorizeConditional.mockResolvedValue([
+        { result: AuthorizeResult.DENY },
+      ]);
+      const response = await request(disabled).get('/ansible/sync/status');
+      expect(response.status).toBe(403);
+    });
+  });
+
+  it('reports a registered but unavailable content contribution instead of hiding failure', async () => {
+    statusSources.register({
+      id: 'content.catalog-sync',
+      source: { isReady: () => false, getStatus: jest.fn() },
+    });
+    const response = await request(app).get(
+      '/ansible/sync/status?ansible_contents=true',
+    );
+    expect(response.status).toBe(500);
+    expect(response.body).toMatchObject({
+      error: expect.stringContaining('not ready'),
+      aap: { orgsUsersTeams: null, jobTemplates: null },
+      content: null,
+    });
+  });
 
   describe('combined status', () => {
     function combinedOptions(): AapRouterOptions {

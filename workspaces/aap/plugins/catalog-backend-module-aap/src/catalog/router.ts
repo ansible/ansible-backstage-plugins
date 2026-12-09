@@ -262,67 +262,14 @@ export function createRouter(
     },
   });
 
-  if (slice === 'all' && statusSources) {
-    router.get(
-      '/ansible/sync/status',
-      createPermissionCheckMiddleware({ httpAuth, permissions }, [
-        catalogEntityReadPermission,
-      ]),
-      (request, response) => {
-        const perms = response.locals.permissions as Record<string, boolean>;
-        if (!perms[catalogEntityReadPermission.name]) {
-          response
-            .status(403)
-            .json({ error: 'Forbidden: insufficient permissions' });
-          return;
-        }
-
-        logger.info('Getting sync status');
-        const aapEntities = request.query.aap_entities === 'true';
-        const ansibleContents = request.query.ansible_contents === 'true';
-        const noQueryParams =
-          request.query.aap_entities === undefined &&
-          request.query.ansible_contents === undefined;
-
-        try {
-          const result: { aap?: AapSyncStatusPayload; content?: JsonObject } =
-            {};
-
-          // Include aap block if aap_entities=true or no query params
-          if (
-            (aapEntities || noQueryParams) &&
-            (aapEntityProvider || jobTemplateProvider)
-          ) {
-            result.aap = buildAapSyncStatusPayload();
-          }
-
-          if (ansibleContents || noQueryParams) {
-            result.content = statusSources
-              .get('content.catalog-sync')
-              .getStatus();
-          }
-
-          response.status(200).json(result);
-        } catch (error) {
-          const errorMessage =
-            error instanceof Error ? error.message : String(error);
-          logger.error(`Failed to get sync status: ${errorMessage}`);
-
-          response.status(500).json({
-            error: `Failed to get sync status: ${errorMessage}`,
-            aap: {
-              orgsUsersTeams: null,
-              jobTemplates: null,
-            },
-            content: null,
-          });
-        }
-      },
-    );
-  }
-
-  if (aapEntityProvider || jobTemplateProvider) {
-    const sendAapStatus: express.RequestHandler = (request, response) => {
+  // Serve the compatibility URL even when no providers are enabled. Read
+  // contributions directly: a registered source need not own an HTTP route.
+  router.get(
+    '/ansible/sync/status',
+    createPermissionCheckMiddleware({ httpAuth, permissions }, [
+      catalogEntityReadPermission,
+    ]),
+    (request, response) => {
       const perms = response.locals.permissions as Record<string, boolean>;
       if (!perms[catalogEntityReadPermission.name]) {
         response
@@ -330,14 +277,61 @@ export function createRouter(
           .json({ error: 'Forbidden: insufficient permissions' });
         return;
       }
-      const includeAap =
-        request.path !== '/ansible/sync/status' ||
-        request.query.aap_entities === 'true' ||
-        (request.query.aap_entities === undefined &&
-          request.query.ansible_contents === undefined);
-      response
-        .status(200)
-        .json(includeAap ? { aap: buildAapSyncStatusPayload() } : {});
+
+      logger.info('Getting sync status');
+      const aapEntities = request.query.aap_entities === 'true';
+      const ansibleContents = request.query.ansible_contents === 'true';
+      const noQueryParams =
+        request.query.aap_entities === undefined &&
+        request.query.ansible_contents === undefined;
+
+      try {
+        const result: { aap?: AapSyncStatusPayload; content?: JsonObject } = {};
+
+        // Include aap block if aap_entities=true or no query params
+        if (
+          (aapEntities || noQueryParams) &&
+          (aapEntityProvider || jobTemplateProvider)
+        ) {
+          result.aap = buildAapSyncStatusPayload();
+        }
+
+        if (ansibleContents || noQueryParams) {
+          const contentSource =
+            slice === 'all'
+              ? statusSources!.get('content.catalog-sync')
+              : statusSources?.getOptional('content.catalog-sync');
+          if (contentSource) result.content = contentSource.getStatus();
+        }
+
+        response.status(200).json(result);
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error ? error.message : String(error);
+        logger.error(`Failed to get sync status: ${errorMessage}`);
+
+        response.status(500).json({
+          error: `Failed to get sync status: ${errorMessage}`,
+          aap: {
+            orgsUsersTeams: null,
+            jobTemplates: null,
+          },
+          content: null,
+        });
+      }
+    },
+  );
+
+  if (aapEntityProvider || jobTemplateProvider) {
+    const sendAapStatus: express.RequestHandler = (_request, response) => {
+      const perms = response.locals.permissions as Record<string, boolean>;
+      if (!perms[catalogEntityReadPermission.name]) {
+        response
+          .status(403)
+          .json({ error: 'Forbidden: insufficient permissions' });
+        return;
+      }
+      response.status(200).json({ aap: buildAapSyncStatusPayload() });
     };
 
     router.get(
@@ -345,23 +339,6 @@ export function createRouter(
       syncStatusPermissionMiddleware,
       sendAapStatus,
     );
-
-    if (slice === 'aap') {
-      router.get(
-        '/ansible/sync/status',
-        (_request, _response, next) => {
-          // Content owns aggregation at this URL. Check at request time so
-          // either module initialization and router mount order works.
-          if (statusSources?.getOptional('content.catalog-sync')) {
-            next('route');
-            return;
-          }
-          next();
-        },
-        syncStatusPermissionMiddleware,
-        sendAapStatus,
-      );
-    }
   }
 
   return Promise.resolve(router);

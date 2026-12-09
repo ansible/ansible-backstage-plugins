@@ -61,7 +61,7 @@ function mockSyncOperations() {
 async function createRouter(
   options: Omit<AapRouterOptions, 'slice'> &
     Omit<ContentRouterOptions, 'slice'> & {
-      slice: 'all' | 'aap' | 'content' | 'ee' | 'split';
+      slice: 'all' | 'aap' | 'content' | 'ee' | 'split' | 'split-contributor';
     },
   contentFirst = false,
 ): Promise<express.Router> {
@@ -77,7 +77,7 @@ async function createRouter(
     });
   }
   const ownerRouters: express.Router[] = [];
-  if (['all', 'aap', 'split'].includes(options.slice)) {
+  if (['all', 'aap', 'split', 'split-contributor'].includes(options.slice)) {
     ownerRouters.push(
       (await aapRouter({
         ...options,
@@ -87,10 +87,12 @@ async function createRouter(
     );
   }
   if (options.slice !== 'aap') {
+    const contentSlice =
+      options.slice === 'split-contributor' ? 'content-contributor' : 'content';
     ownerRouters.push(
       (await contentRouter({
         ...options,
-        slice: options.slice === 'ee' ? 'ee' : 'content',
+        slice: options.slice === 'ee' ? 'ee' : contentSlice,
         statusSources,
       })) as any,
     );
@@ -265,20 +267,24 @@ describe('createRouter', () => {
   });
 
   it.each(
-    [false, true].flatMap(contentFirst =>
-      [
-        '',
-        '?aap_entities=true',
-        '?ansible_contents=true',
-        '?aap_entities=true&ansible_contents=true',
-      ].map(query => [contentFirst, query] as const),
+    (['split', 'split-contributor'] as const).flatMap(slice =>
+      [false, true].flatMap(contentFirst =>
+        [
+          '',
+          '?aap_entities=true',
+          '?ansible_contents=true',
+          '?aap_entities=true&ansible_contents=true',
+          '/?ansible_contents=true',
+          '/?aap_entities=false',
+        ].map(query => [slice, contentFirst, query] as const),
+      ),
     ),
   )(
-    'preserves combined status with split owners (content first: %s): %s',
-    async (contentFirst, query) => {
+    'preserves combined status with %s owners (content first: %s): %s',
+    async (slice, contentFirst, query) => {
       const router = await createRouter(
         {
-          slice: 'split',
+          slice,
           logger: mockLogger,
           config: mockConfig,
           scheduler: mockScheduler,
