@@ -1,3 +1,4 @@
+import { nativeTemplatesPath } from '../../utils/native-scaffolder';
 import { test, expect } from '../../fixtures/auth-context';
 
 /**
@@ -10,13 +11,13 @@ const templateCardSelector =
 
 test.describe('Ansible self-service Browse Page Functional Tests', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/self-service', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/self-service/);
+    await page.goto(nativeTemplatesPath, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(nativeTemplatesPath);
     await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
   });
 
   test('Validates the search bar functionality', async ({ page }) => {
-    await expect(page).toHaveURL(/\/self-service/);
+    await expect(page).toHaveURL(nativeTemplatesPath);
     await expect(page.getByText('Select a Sign-in method')).not.toBeVisible();
     await expect(page.getByText('Log in to your account')).not.toBeVisible();
 
@@ -122,7 +123,7 @@ test.describe('Ansible self-service Browse Page Functional Tests', () => {
   });
 
   test('Validates page loads successfully with templates', async ({ page }) => {
-    await expect(page).toHaveURL(/\/self-service/);
+    await expect(page).toHaveURL(nativeTemplatesPath);
     await expect(page.locator('main')).toBeVisible();
 
     const loading = await page

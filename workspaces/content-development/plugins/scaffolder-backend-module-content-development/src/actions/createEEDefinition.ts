@@ -370,9 +370,16 @@ export function createEEDefinitionAction(options: {
           );
         }
 
+        let end = frontendUrl.length;
+        while (end > 0 && frontendUrl[end - 1] === '/') {
+          end -= 1;
+        }
         ctx.output(
           'generatedEntityRef',
-          `${frontendUrl}/self-service/catalog/${eeFileName}`,
+          `${frontendUrl.slice(
+            0,
+            end,
+          )}/content/ee/definitions/${encodeURIComponent(eeFileName)}`,
         );
         logger.info(
           '[ansible:create:ee-definition] successfully created all Execution Environment files',

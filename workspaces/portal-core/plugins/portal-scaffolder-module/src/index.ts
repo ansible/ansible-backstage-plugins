@@ -2,6 +2,7 @@ import { createPortalScaffolderModule as createBaseModule } from '@ansible/porta
 import { PluginHeaderActionBlueprint } from '@backstage/frontend-plugin-api';
 import { createElement } from 'react';
 import type { RegistrationAccessOptions } from './registrationAccess';
+import { createLegacySelfServiceRedirects } from './LegacySelfServiceRedirects';
 
 export { createPortalCatalogImportModule } from './createPortalCatalogImportModule';
 export { createPortalTemplateUnregisterModule } from './createPortalTemplateUnregisterModule';
@@ -13,6 +14,7 @@ export function createPortalScaffolderModule({
 }: Partial<RegistrationAccessOptions> = {}) {
   return createBaseModule({
     extensions: [
+      createLegacySelfServiceRedirects({ useRegistrationAccess }),
       PluginHeaderActionBlueprint.make({
         name: 'register-existing-component',
         disabled: true,

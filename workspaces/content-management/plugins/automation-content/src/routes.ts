@@ -1,5 +1,8 @@
 import { createRouteRef } from '@backstage/core-plugin-api';
-import { createRouteRef as createNativeRouteRef } from '@backstage/frontend-plugin-api';
+import {
+  createExternalRouteRef,
+  createRouteRef as createNativeRouteRef,
+} from '@backstage/frontend-plugin-api';
 
 /**
  * The plugin's root route.
@@ -14,6 +17,11 @@ export const rootRouteRef = createRouteRef({
 
 export const eeRouteRef = createNativeRouteRef();
 export const eeDefinitionsRouteRef = createNativeRouteRef();
+export const controllerTemplatesRouteRef = createNativeRouteRef();
+export const nativeTemplateRouteRef = createExternalRouteRef({
+  params: ['namespace', 'templateName'],
+  defaultTarget: 'scaffolder.selectedTemplate',
+});
 
 // Keep these legacy refs as the shared route contract for the legacy
 // routable extensions. The new frontend entry point converts the same refs so

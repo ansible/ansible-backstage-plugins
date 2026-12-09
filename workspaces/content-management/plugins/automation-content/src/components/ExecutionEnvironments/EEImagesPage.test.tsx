@@ -5,8 +5,8 @@ import {
   createFrontendPlugin,
   createRouteRef,
   PageBlueprint,
+  SubPageBlueprint,
 } from '@backstage/frontend-plugin-api';
-import { useLocation } from 'react-router-dom';
 import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
 import { permissionApiRef } from '@backstage/plugin-permission-react';
@@ -28,21 +28,31 @@ const repositories = Array.from({ length: 21 }, (_, i) => {
     tagCount: 1,
   };
 });
-const templatesRoute = createRouteRef();
-function TemplatesTestPage() {
-  const { search } = useLocation();
-  const params = new URLSearchParams(search);
-  return <output>{`${params.get('eeName')} ${params.get('eeImage')}`}</output>;
-}
+const selectedTemplate = createRouteRef({
+  params: ['namespace', 'templateName'],
+});
 const templatesPlugin = createFrontendPlugin({
-  pluginId: 'portal-scaffolder',
-  routes: { root: templatesRoute },
+  pluginId: 'scaffolder',
+  routes: { selectedTemplate },
   extensions: [
     PageBlueprint.make({
+      params: { path: '/workflows', title: 'Workflows' },
+    }),
+    SubPageBlueprint.make({
+      name: 'templates',
+      attachTo: { id: 'page:scaffolder', input: 'pages' },
       params: {
-        path: '/test-templates',
-        routeRef: templatesRoute,
-        loader: async () => <TemplatesTestPage />,
+        path: 'templates',
+        title: 'Templates',
+        loader: async () => <div>Templates</div>,
+      },
+    }),
+    PageBlueprint.make({
+      name: 'wizard',
+      params: {
+        path: '/workflows/templates/:namespace/:templateName',
+        routeRef: selectedTemplate,
+        loader: async () => <div>Wizard</div>,
       },
     }),
   ],
@@ -313,9 +323,7 @@ it.each([
 
     expect(
       await screen.findByText(
-        `${image.repository.split('/').at(-1)} registry.example.test/${
-          image.repository
-        }${suffix}`,
+        `registry.example.test/${image.repository}${suffix}`,
       ),
     ).toBeTruthy();
     expect(getEERepository.mock.calls).toEqual(
@@ -327,7 +335,7 @@ it.each([
   },
 );
 
-it('ignores a slow Controller handoff after another image opens Templates', async () => {
+it('ignores a slow Controller handoff after another image opens the template picker', async () => {
   const user = userEvent.setup();
   const [first, second] = repositories;
   const firstImage = 'registry.example.test/namespace/image-1:stable';
@@ -388,10 +396,10 @@ it('ignores a slow Controller handoff after another image opens Templates', asyn
     ),
   );
   await openController(second);
-  await screen.findByText(`image-2 ${secondImage}`);
+  await screen.findByText(secondImage);
   expect(getEEArtifact).toHaveBeenCalledWith(second.representativeRef);
 
   await act(async () => finishFirstLookup());
 
-  expect(screen.getByText(`image-2 ${secondImage}`)).toBeTruthy();
+  expect(screen.getByText(secondImage)).toBeTruthy();
 });

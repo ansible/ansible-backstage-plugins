@@ -7,6 +7,7 @@ import {
   useRouteRef,
   useTranslationRef,
 } from '@backstage/frontend-plugin-api';
+import { useNativeTemplateRoute } from '@ansible/portal-extension-api/alpha';
 import {
   catalogApiRef,
   useEntityRefLink,
@@ -46,7 +47,10 @@ import {
   type ArtifactContents,
   type ExecutionEnvironment,
 } from '../../api';
-import { portalTemplatesRouteRef } from '@ansible/portal-extension-api';
+import {
+  controllerTemplatesRouteRef,
+  nativeTemplateRouteRef,
+} from '../../routes';
 import { eeTranslationRef } from '../../strings/en';
 import { SigningEvidence } from './SigningEvidence';
 import { controllerTemplateHref } from './controllerTemplateHref';
@@ -104,7 +108,9 @@ function RepositoryDetails({
       ? artifactDetail.value
       : undefined;
   const image = selected?.taggedPullReference ?? currentArtifact?.pullReference;
-  const templatesHref = useRouteRef(portalTemplatesRouteRef)?.();
+  const controllerTemplates = useRouteRef(controllerTemplatesRouteRef);
+  const wizardRoute = useNativeTemplateRoute(nativeTemplateRouteRef);
+  const templatesHref = wizardRoute && controllerTemplates?.();
   const retryRepository = detail.retry;
   const reload = useCallback(() => {
     retryRepository();

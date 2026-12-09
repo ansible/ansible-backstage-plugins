@@ -29,6 +29,9 @@ app:
     - nav-content:app/sidebar: false
     - nav-content:app/portal: true
     - plugin-header-action:scaffolder/register-existing-component: true
+    - page:portal-scaffolder/templates: false
+    - page:scaffolder/legacy-self-service: true
+    - page:automation-content/controller-templates: ${CONTENT_MANAGEMENT:-true}
     - page:automation-content/collections: ${CONTENT_MANAGEMENT:-true}
     - page:automation-content/repositories: ${CONTENT_MANAGEMENT:-true}
     # Enable EE discovery by default in the monorepo development app.

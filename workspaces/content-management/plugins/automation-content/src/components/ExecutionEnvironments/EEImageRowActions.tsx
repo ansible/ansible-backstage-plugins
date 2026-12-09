@@ -3,6 +3,7 @@ import {
   useRouteRef,
   useTranslationRef,
 } from '@backstage/frontend-plugin-api';
+import { useNativeTemplateRoute } from '@ansible/portal-extension-api/alpha';
 import { useNavigate } from 'react-router-dom';
 import useAsyncFn from 'react-use/lib/useAsyncFn';
 import useMountedState from 'react-use/lib/useMountedState';
@@ -16,7 +17,10 @@ import {
 } from '@backstage/ui';
 import { RiMore2Line } from '@remixicon/react';
 import type { EERepositorySummary } from '@ansible/automation-content-common/eeRepository';
-import { portalTemplatesRouteRef } from '@ansible/portal-extension-api';
+import {
+  controllerTemplatesRouteRef,
+  nativeTemplateRouteRef,
+} from '../../routes';
 import { automationContentApiRef } from '../../api';
 import { controllerTemplateHref } from './controllerTemplateHref';
 import { eeTranslationRef } from '../../strings/en';
@@ -36,7 +40,9 @@ export function EEImageRowActions({
   const api = useApi(automationContentApiRef);
   const navigate = useNavigate();
   const isMounted = useMountedState();
-  const templatesHref = useRouteRef(portalTemplatesRouteRef)?.();
+  const controllerTemplates = useRouteRef(controllerTemplatesRouteRef);
+  const wizardRoute = useNativeTemplateRoute(nativeTemplateRouteRef);
+  const templatesHref = wizardRoute && controllerTemplates?.();
   const { registry, repository, representativeRef, representativeTag } = image;
   const [controller, openControllerTemplate] = useAsyncFn(async () => {
     if (!templatesHref) return;

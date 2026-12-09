@@ -106,6 +106,34 @@ configured Scaffolder module in place of the generic artifact and install the
 Catalog Import module alongside the stock Catalog Import plugin. Install the
 optional Catalog unregister module alongside stock Catalog.
 
+## Keep legacy Self-service bookmarks
+
+On a native frontend host with the wizard and Catalog permissions configured,
+enable the redirect page and disable the old Portal Scaffolder Templates page.
+The source Portal enables these entries by default.
+
+```yaml
+app:
+  extensions:
+    - page:portal-scaffolder/templates: false
+    - page:scaffolder/legacy-self-service: true
+```
+
+The redirects resolve the host's Templates, wizard, Catalog details, task, and
+Catalog Import routes. The import bookmark uses the same host registration
+check as **Add template**, along with `catalog.entity.create`. Collection and
+repository pages retain their own mounts.
+
+With the bookmark page enabled, the native Content Management plugin contributes
+EE Definitions, filtered Templates, and Controller picker redirects. The native
+AAP automation module contributes the legacy Controller wizard prefill. The
+source app and dynamic hosts get these mappings when they install the owning
+features. The generic bookmarks also work with neither contribution installed.
+
+Leave the old mounts in place on Janus hosts. Their legacy listener directs
+default `/create/templates/:namespace/:templateName` links through the legacy
+permission-filtered wizard until the host moves to the native frontend system.
+
 ## Preserve an existing host override
 
 Keep Portal Core installed, and omit this optional module artifact. If it was

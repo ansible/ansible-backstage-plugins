@@ -1,4 +1,5 @@
 /** NFS adapters only. Importing this entry point never registers a plugin. */
+export { useNativeTemplateRoute } from './nfs/useNativeTemplateRoute';
 export {
   AppProfileMenuItemBlueprint,
   appProfileMenuItemDataRef,
@@ -77,3 +78,9 @@ export {
   entityWorkflowDataRef,
 } from './nfs/EntityWorkflowBlueprint';
 export type { EntityWorkflowDescriptor } from './nfs/EntityWorkflowBlueprint';
+export {
+  LegacyScaffolderRedirectBlueprint,
+  legacyScaffolderRedirectDataRef,
+  type LegacyScaffolderRedirect,
+  type LegacyScaffolderRedirectProps,
+} from './nfs/LegacyScaffolderRedirectBlueprint';
