@@ -54,9 +54,10 @@ lower-level contribution.
 
 - **Goal and navigation.** Enter a name while filling in an execution
   environment template. The existing Scaffolder form owns the step.
-- **Decision.** Register `EEFileNamePicker` as a form-field contribution (L3).
-  Its bespoke field (L5) gives file-name feedback and checks for an existing
-  Catalog entity. The form still owns navigation and submission.
+- **Decision.** Overall level: L5, because the field has bespoke UI. It attaches
+  at L3 through the stock form's form-field extension point. It gives file-name
+  feedback and checks for an existing Catalog entity. The form still owns
+  navigation and submission.
 - **Alternatives.** At L0, the schema can express string constraints. The
   Catalog lookup requires runtime behavior. At L1 and L2, the stock page and
   sub-pages host the wizard but lack this field behavior. At L3, the form-field
