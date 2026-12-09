@@ -1,3 +1,7 @@
+import {
+  EEAnyTagFilter,
+  normalizeDefinitionFilterValues,
+} from './definitionFilters';
 import { EEDefinitionsEmptyState } from './EEDefinitionsEmptyState';
 import { focusFirstAction, handleActionMenuKeyDown } from './actionMenuFocus';
 import { useRouteRef } from '@backstage/frontend-plugin-api';
@@ -13,7 +17,6 @@ import {
   EntityKindFilter,
   EntityListProvider,
   EntityOwnerFilter,
-  EntityTagFilter,
   EntityTypeFilter,
   EntityUserFilter,
   FavoriteEntity,
@@ -198,26 +201,34 @@ export const EEListPage = () => {
   }, [starredEntities, filters.user?.value, updateFilters]);
 
   const page = offset && limit ? Math.floor(offset / limit) : 0;
-  const ownerQuery = JSON.stringify(queryParameters.owners ?? []);
-  const tagQuery = JSON.stringify(queryParameters.tags ?? []);
+  const ownerQuery = JSON.stringify(
+    normalizeDefinitionFilterValues(queryParameters.owners),
+  );
+  const tagQuery = JSON.stringify(
+    normalizeDefinitionFilterValues(queryParameters.tags),
+  );
   const [ownerFilter, setOwnerFilter] = useState<string[]>(() =>
-    [queryParameters.owners ?? filters.owners?.values ?? []].flat(),
+    normalizeDefinitionFilterValues(
+      queryParameters.owners ?? filters.owners?.values,
+    ),
   );
   const [tagFilter, setTagFilter] = useState<string[]>(() =>
-    [queryParameters.tags ?? filters.tags?.values ?? []].flat(),
+    normalizeDefinitionFilterValues(
+      queryParameters.tags ?? filters.tags?.values,
+    ),
   );
   const previousOwnerQuery = useRef(ownerQuery);
   const previousTagQuery = useRef(tagQuery);
   useEffect(() => {
     if (previousOwnerQuery.current !== ownerQuery) {
       previousOwnerQuery.current = ownerQuery;
-      setOwnerFilter([JSON.parse(ownerQuery)].flat());
+      setOwnerFilter(normalizeDefinitionFilterValues(JSON.parse(ownerQuery)));
     }
   }, [ownerQuery]);
   useEffect(() => {
     if (previousTagQuery.current !== tagQuery) {
       previousTagQuery.current = tagQuery;
-      setTagFilter([JSON.parse(tagQuery)].flat());
+      setTagFilter(normalizeDefinitionFilterValues(JSON.parse(tagQuery)));
     }
   }, [tagQuery]);
   useEffect(() => {
@@ -225,7 +236,7 @@ export const EEListPage = () => {
       owners: ownerFilter.length
         ? new EntityOwnerFilter(ownerFilter)
         : undefined,
-      tags: tagFilter.length ? new EntityTagFilter(tagFilter) : undefined,
+      tags: tagFilter.length ? new EEAnyTagFilter(tagFilter) : undefined,
     });
   }, [ownerFilter, tagFilter, updateFilters]);
   const [allOwners, setAllOwners] = useState<string[]>(['All']);

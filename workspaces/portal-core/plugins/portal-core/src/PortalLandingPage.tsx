@@ -1,13 +1,12 @@
 import { usePageAccess } from '@ansible/portal-extension-host/alpha';
-import { coreExtensionData } from '@backstage/frontend-plugin-api';
-import { Progress } from '@backstage/core-components';
 import type { NavigationItemConfig } from './navigationItems';
 import {
+  coreExtensionData,
   appTreeApiRef,
   configApiRef,
   useApi,
 } from '@backstage/frontend-plugin-api';
-import { Content, InfoCard } from '@backstage/core-components';
+import { Content, InfoCard, Progress } from '@backstage/core-components';
 import Typography from '@material-ui/core/Typography';
 import Box from '@material-ui/core/Box';
 import { Navigate } from 'react-router-dom';

@@ -126,3 +126,27 @@ it('publishes an allowed page without waiting for another guarded page', async (
   expect(result.current.allowed.has('page:stalled')).toBe(false);
   unmount();
 });
+
+it('keeps public pages available when no contribution provider is installed', async () => {
+  jest.mocked(useApiHolder).mockReturnValue({ get: () => undefined });
+  const { result } = renderHook(() => usePageAccess(['page:public']));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect([...result.current.allowed]).toEqual(['page:public']);
+  expect(result.current.pending.size).toBe(0);
+  expect(check).not.toHaveBeenCalled();
+});
+it('ignores a stale page-set result after the requested pages change', async () => {
+  let resolve!: (allowed: boolean) => void;
+  check.mockReturnValue(
+    new Promise<boolean>(done => {
+      resolve = done;
+    }),
+  );
+  const { result, rerender } = renderHook(({ ids }) => usePageAccess(ids), {
+    initialProps: { ids: ['page:example'] },
+  });
+  rerender({ ids: ['page:public'] });
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  await act(async () => resolve(true));
+  expect([...result.current.allowed]).toEqual(['page:public']);
+});

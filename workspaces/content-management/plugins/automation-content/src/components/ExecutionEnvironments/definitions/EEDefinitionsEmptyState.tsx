@@ -50,13 +50,15 @@ export function EEDefinitionsEmptyState() {
     .getTree()
     .tree.nodes.get('sub-page:scaffolder/templates')
     ?.instance?.getData(coreExtensionData.routePath);
-  const templatesPath =
-    templates && subPagePath !== undefined
-      ? `${templates().replace(/\/+$/, '')}/${subPagePath.replace(
-          /^\/+/,
-          '',
-        )}`.replace(/\/$/, '') || '/'
-      : undefined;
+  let templatesPath: string | undefined;
+  if (templates && subPagePath !== undefined) {
+    const root = templates();
+    let end = root.length;
+    while (root[end - 1] === '/') end -= 1;
+    const base = root.slice(0, end);
+    const subpage = subPagePath.replace(/^\/+/, '');
+    templatesPath = subpage ? `${base}/${subpage}` : base || '/';
+  }
   const access = usePageAccess(['page:scaffolder']);
   return (
     <Grid container spacing={4} alignItems="center" className={classes.root}>

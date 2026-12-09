@@ -468,3 +468,23 @@ it('waits for the preferred candidate before using an accessible fallback', asyn
   expect(await screen.findByText('Independent destination')).toBeTruthy();
   expect(preferredLoader).not.toHaveBeenCalled();
 });
+
+it('skips missing page entries and unsafe paths before using a configured path fallback', async () => {
+  await renderTestApp({
+    features: [portalPlugin, otherPlugin],
+    initialRouteEntries: ['/'],
+    config: {
+      portal: {
+        landingPage: '/missing',
+        navigation: {
+          items: [
+            { id: 'missing', page: 'page:not-installed' },
+            { id: 'unsafe', path: '//external.example' },
+            { id: 'fallback', path: '/independent' },
+          ],
+        },
+      },
+    },
+  });
+  expect(await screen.findByText('Independent destination')).toBeTruthy();
+});

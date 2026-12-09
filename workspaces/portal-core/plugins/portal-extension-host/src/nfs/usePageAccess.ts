@@ -7,7 +7,9 @@ import { checkPageAccess, collectPageAccess } from './pageAccess';
 export function usePageAccess(pageIds: readonly string[]) {
   const apis = useApiHolder();
   const provider = apis.get(portalContributionsApiRef);
-  const key = JSON.stringify([...new Set(pageIds)].sort());
+  const key = JSON.stringify(
+    [...new Set(pageIds)].sort((a, b) => a.localeCompare(b)),
+  );
   const unrestricted = useMemo(() => {
     try {
       const guarded = new Set(
