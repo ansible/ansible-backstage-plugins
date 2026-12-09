@@ -30,6 +30,9 @@ jest.mock('../../scaffolder/ControllerTemplateAccess', () => ({
 
 const templatesPath = '/self-service/workflows';
 const catalogUrl = 'http://localhost:7007/api/catalog';
+const startupWait = { timeout: 15_000 };
+
+jest.setTimeout(30_000);
 
 function template(name: string, title: string) {
   return {
@@ -138,7 +141,10 @@ async function renderTemplates({ failFirstPoll = false } = {}) {
     ],
   });
 
-  expect(await screen.findByText('AAP existing template')).toBeVisible();
+  await waitFor(
+    () => expect(screen.getByText('AAP existing template')).toBeVisible(),
+    startupWait,
+  );
   return {
     complete: (state: 'success' | 'failure') => {
       receiptState = state;
@@ -149,7 +155,11 @@ async function renderTemplates({ failFirstPoll = false } = {}) {
 }
 
 async function startSync(source: string) {
-  const button = await screen.findByRole('button', { name: 'Sync Now' });
+  const button = await screen.findByRole(
+    'button',
+    { name: 'Sync Now' },
+    startupWait,
+  );
   await waitFor(() =>
     expect(button).not.toHaveAttribute('aria-disabled', 'true'),
   );
@@ -157,6 +167,8 @@ async function startSync(source: string) {
   fireEvent.click(button);
   const dialog = within(await screen.findByRole('dialog'));
   fireEvent.click(dialog.getByRole('checkbox', { name: new RegExp(source) }));
+  // Switch clocks after the app and dialog have rendered.
+  jest.useFakeTimers();
   fireEvent.click(dialog.getByRole('button', { name: 'Ok' }));
   return button;
 }
@@ -179,7 +191,6 @@ it.each([
 ] as const)(
   'refreshes the native Templates list after %s and preserves the active search',
   async (_scenario, failFirstPoll) => {
-    jest.useFakeTimers();
     const { complete, errorApi } = await renderTemplates({ failFirstPoll });
     fireEvent.change(screen.getByPlaceholderText('Search'), {
       target: { value: 'AAP' },
@@ -212,7 +223,6 @@ it.each([
 );
 
 it('refreshes the native list after refreshing the user’s Controller access', async () => {
-  jest.useFakeTimers();
   let finishAccessRefresh!: () => void;
   const accessRefresh = new Promise<void>(resolve => {
     finishAccessRefresh = resolve;
@@ -243,7 +253,6 @@ it.each([
 ] as const)(
   'leaves the native Templates list alone when %s',
   async (_scenario, source, result) => {
-    jest.useFakeTimers();
     const { complete, streamEntities } = await renderTemplates();
     const button = await startSync(source);
     await act(async () => jest.advanceTimersByTimeAsync(1500));

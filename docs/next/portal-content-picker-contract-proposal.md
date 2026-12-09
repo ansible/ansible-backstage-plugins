@@ -195,5 +195,4 @@ In [PR #1202](https://github.com/ansible/ansible-backstage-plugins/pull/1202),
 `@ansible/plugin-content-development` takes ownership of native Scaffolder
 and Portal field registration for the four Content Development pickers.
 Their widgets and any validators live in `@ansible/portal-scaffolder-react`
-in the same workspace. The `@ansible/portal-scaffolder` plugin still exports
-legacy Backstage field registration adapters for these pickers.
+in the same workspace.

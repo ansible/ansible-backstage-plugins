@@ -19,19 +19,10 @@ import {
   type EntityDetailTabDescriptor,
 } from '@ansible/portal-extension-api/alpha';
 
-const mockScaffolderFactory = jest.fn();
+const mockContentDevelopmentFactory = jest.fn();
 const mockApmeFactory = jest.fn();
 const mockAnsibleFactory = jest.fn();
 
-jest.mock('@ansible/portal-scaffolder/alpha', () => {
-  mockScaffolderFactory();
-  return {
-    __esModule: true,
-    default: jest
-      .requireActual('@backstage/frontend-plugin-api')
-      .createFrontendPlugin({ pluginId: 'portal-scaffolder', extensions: [] }),
-  };
-});
 jest.mock('@ansible/plugin-backstage-apme/alpha', () => {
   mockApmeFactory();
   return {
@@ -50,12 +41,18 @@ jest.mock('@ansible/plugin-backstage-rhaap/alpha', () => {
       .createFrontendPlugin({ pluginId: 'ansible', extensions: [] }),
   };
 });
-jest.mock('@ansible/plugin-content-development/alpha', () => ({
-  __esModule: true,
-  default: jest
-    .requireActual('@backstage/frontend-plugin-api')
-    .createFrontendPlugin({ pluginId: 'content-development', extensions: [] }),
-}));
+jest.mock('@ansible/plugin-content-development/alpha', () => {
+  mockContentDevelopmentFactory();
+  return {
+    __esModule: true,
+    default: jest
+      .requireActual('@backstage/frontend-plugin-api')
+      .createFrontendPlugin({
+        pluginId: 'content-development',
+        extensions: [],
+      }),
+  };
+});
 jest.mock('@ansible/plugin-aap-module-automation/alpha', () => ({
   __esModule: true,
   default: jest
@@ -100,7 +97,6 @@ describe('development contributor selection', () => {
     [
       undefined,
       [
-        'portal-scaffolder',
         'content-development',
         'scaffolder',
         'app',
@@ -115,7 +111,6 @@ describe('development contributor selection', () => {
     [
       'full',
       [
-        'portal-scaffolder',
         'content-development',
         'scaffolder',
         'app',
@@ -127,17 +122,17 @@ describe('development contributor selection', () => {
       1,
       1,
     ],
-    [
-      'scaffolder',
-      ['portal-scaffolder', 'content-development', 'scaffolder', 'app'],
-      1,
-      0,
-      0,
-    ],
+    ['scaffolder', ['content-development', 'scaffolder', 'app'], 1, 0, 0],
     ['core', [], 0, 0, 0],
   ] as const)(
     'loads only selected contributor modules for %s',
-    async (profile, expectedIds, scaffolderLoads, apmeLoads, ansibleLoads) => {
+    async (
+      profile,
+      expectedIds,
+      contentDevelopmentLoads,
+      apmeLoads,
+      ansibleLoads,
+    ) => {
       await withFreshComposition(async ({ optionalContributorLoader }) => {
         const { features } = await resolveAsyncFeatures({
           config: new MockConfigApi(
@@ -152,7 +147,9 @@ describe('development contributor selection', () => {
             'pluginId' in feature ? feature.pluginId : null,
           ),
         ).toEqual(expectedIds);
-        expect(mockScaffolderFactory).toHaveBeenCalledTimes(scaffolderLoads);
+        expect(mockContentDevelopmentFactory).toHaveBeenCalledTimes(
+          contentDevelopmentLoads,
+        );
         expect(mockApmeFactory).toHaveBeenCalledTimes(apmeLoads);
         expect(mockAnsibleFactory).toHaveBeenCalledTimes(ansibleLoads);
       });
@@ -176,7 +173,7 @@ describe('development contributor selection', () => {
               features: [optionalContributorLoader],
             }),
           ).rejects.toThrow(/portal.development.profile/);
-          expect(mockScaffolderFactory).not.toHaveBeenCalled();
+          expect(mockContentDevelopmentFactory).not.toHaveBeenCalled();
           expect(mockApmeFactory).not.toHaveBeenCalled();
           expect(mockAnsibleFactory).not.toHaveBeenCalled();
         },
@@ -277,7 +274,7 @@ const independentPlugin = createFrontendPlugin({
   ],
 });
 
-describe('native host without portal-scaffolder', () => {
+describe('native host with independent contributors', () => {
   it('provides a usable root fallback without any contributor', async () => {
     await renderTestApp({
       features: [portalPlugin],
@@ -301,7 +298,7 @@ describe('native host without portal-scaffolder', () => {
               { id: 'independent', page: 'page:independent' },
               {
                 id: 'templates',
-                page: 'page:portal-scaffolder',
+                page: 'page:scaffolder',
                 title: 'Templates',
               },
             ],

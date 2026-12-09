@@ -19,7 +19,7 @@ The `./alpha` entry point exports `EntityDetailTabBlueprint`,
 Entity, catalog, and scaffolder-field descriptors attach to the host-owned
 `api:portal/contributions` provider, consumed through `portalContributionsApiRef`.
 Validated field declarations are exposed as `scaffolderFields`; declaring a field
-does not require portal-scaffolder or load its widget implementation. An installed
+records metadata without loading widget implementations. An installed
 templates adapter consumes the declarations when needed. For native Scaffolder
 forms, contributors should spread `createPortalScaffolderFieldBlueprints(name,
 params)` into their plugin extensions. It pairs the Portal descriptor with a

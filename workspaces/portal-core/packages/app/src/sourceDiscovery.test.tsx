@@ -28,9 +28,6 @@ import { optionalContributorLoader } from './composition';
 jest.mock('@ansible/plugin-content-development/alpha', () => {
   throw new Error('Core profile must not evaluate Content Development');
 });
-jest.mock('@ansible/portal-scaffolder/alpha', () => {
-  throw new Error('Core profile must not evaluate portal-scaffolder');
-});
 jest.mock('@ansible/plugin-backstage-apme/alpha', () => {
   throw new Error('Core profile must not evaluate APME');
 });
@@ -210,23 +207,20 @@ describe('additional source-app discovery on the core development profile', () =
     expect(pageLoader).not.toHaveBeenCalled();
   });
 
-  it('composes the two EE contributions under a single Portal navigation item', async () => {
+  it('composes the Images and Definitions tabs under a single Portal navigation item', async () => {
     const { features } = await resolveDiscovered({
       include: ['@ansible/plugin-automation-content'],
     });
     expect(features).toEqual([portalPlugin, automationContentPlugin]);
-    const { default: definitionsPlugin } = jest.requireActual<
-      typeof import('@ansible/portal-scaffolder/alpha')
-    >('@ansible/portal-scaffolder/alpha');
     await renderTestApp({
-      features: [...features, definitionsPlugin, portalNavigation],
+      features: [...features, portalNavigation],
       config: {
         backend: { baseUrl: 'http://localhost:7008' },
         app: {
           extensions: [
             { 'nav-content:app/portal': true },
             { 'sub-page:automation-content/images': true },
-            { 'sub-page:portal-scaffolder/ee-definitions': true },
+            { 'sub-page:automation-content/ee-definitions': true },
           ],
         },
         portal: {

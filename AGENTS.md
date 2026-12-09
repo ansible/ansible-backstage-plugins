@@ -70,7 +70,8 @@ This branch organizes plugins into workspaces by ownership: `aap`, `apme`, `port
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------- |
 | `workspaces/aap/plugins/backstage-rhaap-common`                                        | `@ansible/backstage-rhaap-common`                               | Shared AAP client, types, interfaces, permissions                             | Common library  |
 | `workspaces/aap/plugins/backstage-rhaap`                                               | `@ansible/plugin-backstage-rhaap`                               | Ansible sidebar & frontend pages                                              | Frontend plugin |
-| `workspaces/content-development/plugins/portal-scaffolder`                             | `@ansible/portal-scaffolder`                                    | Self-service UI (templates, tasks, EEs, collections, git repos)               | Frontend plugin |
+| `workspaces/content-development/plugins/content-development`                           | `@ansible/plugin-content-development`                           | Native EE authoring fields and build workflows                                | Frontend plugin |
+| `workspaces/content-management/plugins/automation-content`                             | `@ansible/plugin-automation-content`                            | EE, collection, and repository catalog pages                                  | Frontend plugin |
 | `workspaces/aap/plugins/catalog-backend-module-rhaap`                                  | `@ansible/backstage-plugin-catalog-backend-module-rhaap`        | Entity providers that sync AAP resources into catalog                         | Backend module  |
 | `workspaces/aap/plugins/scaffolder-backend-module-aap`                                 | `@ansible/plugin-scaffolder-backend-module-aap`                 | AAP scaffolder actions, filters, and Controller autocomplete                  | Backend module  |
 | `workspaces/content-development/plugins/scaffolder-backend-module-content-development` | `@ansible/plugin-scaffolder-backend-module-content-development` | Creator actions, EE lifecycle, collection autocomplete, and EE build dispatch | Backend module  |
@@ -129,7 +130,7 @@ AAP actions are located in `workspaces/aap/plugins/scaffolder-backend-module-aap
 - `createEEDefinition.ts` — EE definition generation
 - `prepareForPublish.ts` — pre-publish preparation
 
-Also includes custom scaffolder field extensions in the self-service plugin under `src/components/Scaffolder/` (AAPTokenField, AAResourcePicker, CollectionsPicker, etc.).
+Native Scaffolder fields are contributed by the AAP automation module, Content Development, Content Management, and APME.
 
 ### Permissions (RBAC)
 

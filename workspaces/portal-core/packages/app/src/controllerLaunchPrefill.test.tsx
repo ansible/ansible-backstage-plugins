@@ -16,7 +16,6 @@ import { automationContentApiRef } from '@ansible/plugin-automation-content';
 import automationContent from '@ansible/plugin-automation-content/alpha';
 import { rhAapAuthApiRef } from '@ansible/portal-extension-api';
 import { createPortalContributionProvider } from '@ansible/portal-extension-host/alpha';
-import portalScaffolder from '@ansible/portal-scaffolder/alpha';
 import portalScaffolderModule from '@ansible/portal-scaffolder-module';
 
 const template = 'use-execution-environment-in-controller';
@@ -84,7 +83,6 @@ afterEach(() => {
 async function renderControllerFlow(
   path: string,
   nativeTemplatesEnabled: boolean,
-  legacy: boolean,
 ) {
   window.history.replaceState(null, '', path);
   const scaffold = jest
@@ -107,7 +105,7 @@ async function renderControllerFlow(
         baseUrl: 'http://localhost:3000',
         extensions: [
           { 'sub-page:scaffolder/templates': nativeTemplatesEnabled },
-          { 'page:scaffolder/legacy-self-service': !legacy },
+          { 'page:scaffolder/legacy-self-service': true },
         ],
       },
       backend: { baseUrl: 'http://localhost:7007' },
@@ -118,7 +116,6 @@ async function renderControllerFlow(
       catalog,
       scaffolder,
       portalScaffolderModule,
-      ...(legacy ? [portalScaffolder] : []),
       automationContent,
       aapModuleAutomation,
     ],
@@ -183,14 +180,9 @@ async function renderControllerFlow(
 
 async function launchControllerTemplate(
   nativeTemplatesEnabled: boolean,
-  source:
-    | 'legacy-plugin'
-    | 'legacy-wizard-bookmark'
-    | 'legacy-picker-bookmark'
-    | 'picker' = 'legacy-plugin',
+  source: 'legacy-wizard-bookmark' | 'legacy-picker-bookmark' | 'picker',
 ) {
-  const legacy = source === 'legacy-plugin';
-  const wizardLink = legacy || source === 'legacy-wizard-bookmark';
+  const wizardLink = source === 'legacy-wizard-bookmark';
   const pickerPath =
     source === 'legacy-picker-bookmark'
       ? '/self-service/catalog'
@@ -205,7 +197,6 @@ async function launchControllerTemplate(
   const flow = await renderControllerFlow(
     wizardLink ? '/launch-controller' : `${pickerPath}?${pickerQuery}`,
     nativeTemplatesEnabled,
-    legacy,
   );
 
   fireEvent.click(
@@ -223,16 +214,9 @@ async function launchControllerTemplate(
 }
 
 it.each([
-  ['the legacy link', 'legacy-plugin'],
-  [
-    'the legacy wizard bookmark with the old plugin absent',
-    'legacy-wizard-bookmark',
-  ],
-  [
-    'the legacy picker bookmark with the old plugin absent',
-    'legacy-picker-bookmark',
-  ],
-  ['Content Management with the old plugin absent', 'picker'],
+  ['the legacy wizard bookmark', 'legacy-wizard-bookmark'],
+  ['the legacy picker bookmark', 'legacy-picker-bookmark'],
+  ['the Content Management template picker', 'picker'],
 ] as const)(
   'submits a native Controller task with image prefill from %s',
   async (_description, source) => {
@@ -293,17 +277,17 @@ it.each([
 );
 
 it(
-  'opens the legacy Controller wizard when the native Templates tab is disabled',
+  'does not launch a task from a legacy bookmark when native Templates is disabled',
   async () => {
-    await launchControllerTemplate(false);
+    const { scaffold } = await launchControllerTemplate(
+      false,
+      'legacy-wizard-bookmark',
+    );
 
     expect(
-      await screen.findByRole(
-        'textbox',
-        { name: /execution environment name/i },
-        wizardWait,
-      ),
-    ).toHaveValue('network-ee');
+      await screen.findByText(/page not found/i, {}, wizardWait),
+    ).toBeInTheDocument();
+    expect(scaffold).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe(`/self-service${wizardPath}`);
   },
   testTimeout,
@@ -331,7 +315,7 @@ it.each([
 ])(
   'preserves Content Management bookmark context for %s',
   async (bookmark, pathname, search, hash) => {
-    await renderControllerFlow(bookmark, true, false);
+    await renderControllerFlow(bookmark, true);
     await waitFor(
       () => expect(window.location.pathname).toBe(pathname),
       wizardWait,

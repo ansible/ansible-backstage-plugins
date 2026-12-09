@@ -52,7 +52,6 @@ export const FileUploadPickerFieldExtension = scaffolderPlugin.provide(
 Attach the resulting field extension through the host's scaffolder field
 registration. Templates continue to select it with `ui:field: FileUploadPicker`.
 Content Development registers these fields for native hosts.
-`@ansible/portal-scaffolder` provides the legacy registration adapters.
 
 ## Host requirements
 
@@ -103,5 +102,5 @@ yarn tsc
 yarn workspace @ansible/portal-scaffolder-react build
 ```
 
-Component and helper tests live beside their implementations. Legacy adapter
-tests live in `portal-scaffolder`. Native composition is tested in the Portal app.
+Component and helper tests live beside their implementations. The Portal app
+tests their native Scaffolder composition.
