@@ -11,7 +11,7 @@ import { LegacyScaffolderRedirectBlueprint } from '@ansible/portal-extension-api
 import { SWRConfig } from 'swr';
 import { AppRootWrapperBlueprint } from '@backstage/plugin-app-react';
 import { createFrontendModule } from '@backstage/frontend-plugin-api';
-import { createPortalScaffolderModule } from './index';
+import defaultScaffolderModule, { createPortalScaffolderModule } from './index';
 
 function Destination() {
   const { pathname, search, hash, state } = useLocation();
@@ -159,7 +159,7 @@ const isolatePermissions = createFrontendModule({
 
 async function renderBookmark(
   path: string,
-  allowed = true,
+  allowed: boolean | 'default' = true,
   canCreate = true,
   withRedirects = false,
 ) {
@@ -170,9 +170,11 @@ async function renderBookmark(
       catalogImport,
       ...(withRedirects ? [fixtureRedirects] : []),
       launcher,
-      createPortalScaffolderModule({
-        useRegistrationAccess: () => ({ allowed, loading: false }),
-      }),
+      allowed === 'default'
+        ? defaultScaffolderModule
+        : createPortalScaffolderModule({
+            useRegistrationAccess: () => ({ allowed, loading: false }),
+          }),
     ],
     initialRouteEntries: [path],
     config: {
@@ -250,6 +252,22 @@ it('keeps the Catalog create permission on the legacy import link', async () => 
   expect(await screen.findByText(/page not found/i)).toBeTruthy();
   expect(screen.queryByTestId('destination')).toBeNull();
 });
+
+describe.each(['/self-service/register', '/self-service/catalog-import'])(
+  '%s with the default Scaffolder module',
+  path => {
+    it('redirects when Catalog create permission is allowed', async () => {
+      await renderBookmark(path, 'default', true);
+      expect(await getDestination()).toMatchObject({ pathname: '/register' });
+    }, 20_000);
+
+    it('blocks the redirect when Catalog create permission is denied', async () => {
+      await renderBookmark(path, 'default', false);
+      expect(await screen.findByText(/page not found/i)).toBeTruthy();
+      expect(screen.queryByTestId('destination')).toBeNull();
+    }, 20_000);
+  },
+);
 
 it.each([
   ['/self-service/legacy-feature?keep=value#section', '?source=feature'],

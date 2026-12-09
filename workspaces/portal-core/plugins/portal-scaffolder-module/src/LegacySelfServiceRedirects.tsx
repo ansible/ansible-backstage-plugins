@@ -20,7 +20,10 @@ import {
   useParams,
   type Params,
 } from 'react-router-dom';
-import type { RegistrationAccessOptions } from './registrationAccess';
+import {
+  type RegistrationAccessOptions,
+  useUnrestrictedRegistrationAccess,
+} from './registrationAccess';
 import { useTemplatesPath } from './useTemplatesPath';
 
 const wizardRef = createExternalRouteRef({
@@ -99,9 +102,9 @@ function WizardRedirect({
 }
 
 function CatalogImportRedirect({
-  useRegistrationAccess,
+  useRegistrationAccess = useUnrestrictedRegistrationAccess,
   templatesPath,
-}: Readonly<RegistrationAccessOptions & { templatesPath?: string }>) {
+}: Readonly<Partial<RegistrationAccessOptions> & { templatesPath?: string }>) {
   const access = useRegistrationAccess();
   const importPage = useRouteRef(importRef);
   if (access.loading) return <Progress />;
@@ -135,13 +138,11 @@ function LegacySelfServiceRedirects({
   ) : (
     <Redirect pathname={templatesPath} />
   );
-  const registration = useRegistrationAccess ? (
+  const registration = (
     <CatalogImportRedirect
       useRegistrationAccess={useRegistrationAccess}
       templatesPath={templatesPath}
     />
-  ) : (
-    <NotFoundErrorPage />
   );
 
   return (
