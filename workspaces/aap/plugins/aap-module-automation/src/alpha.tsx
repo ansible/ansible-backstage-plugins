@@ -14,6 +14,7 @@ import {
 } from './components/ScaffolderSyncNow/TemplatesListRefresh';
 import { aapResourcePickerFields } from './scaffolder/aapResourcePickerFields';
 import { aapUserTokenFormDecorator } from './scaffolder/aapUserTokenDecorator';
+import { legacyControllerHandoff } from './scaffolder/legacyControllerHandoff';
 
 function TemplatesSyncNow() {
   const { tree } = useApi(appTreeApiRef).getTree();
@@ -35,6 +36,7 @@ function TemplatesSyncNow() {
 const aapModuleAutomation = createFrontendModule({
   pluginId: 'scaffolder',
   extensions: [
+    legacyControllerHandoff,
     ...aapResourcePickerFields,
     aapUserTokenFormDecorator,
     PluginHeaderActionBlueprint.make({

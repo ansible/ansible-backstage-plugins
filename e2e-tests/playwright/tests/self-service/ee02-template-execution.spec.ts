@@ -1,4 +1,10 @@
 import { test, expect } from '../../fixtures/auth-context';
+import {
+  nativeTemplatesPath,
+  openNativeTemplate,
+  openNativeTemplateImport,
+  submitNativeWizard,
+} from '../../utils/native-scaffolder';
 import { authenticator } from 'otplib';
 import { Page } from '@playwright/test';
 
@@ -102,7 +108,7 @@ async function handleGitHubOAuthDialog(
           url =>
             url.hostname === 'github.com' ||
             (!url.pathname.includes('/api/auth/') &&
-              url.pathname.includes('/self-service')),
+              url.pathname.startsWith('/create/templates')),
           { timeout: 30000 },
         )
         .catch(() => {
@@ -136,7 +142,7 @@ async function handleGitHubOAuthDialog(
     if (oauthStuck) {
       console.log('[EE Test] Still on auth handler, navigating to portal...');
       await page
-        .goto('/self-service/ee', {
+        .goto(nativeTemplatesPath, {
           waitUntil: 'domcontentloaded',
           timeout: 15000,
         })
@@ -269,29 +275,6 @@ async function navigateWizardToEEDefinitionStep(page: Page): Promise<void> {
 }
 
 /**
- * Navigate past the remaining wizard steps until the Create button is
- * visible. Clicks Next repeatedly (up to 10 times) until a button
- * matching /create/i appears, handling variable step counts after OAuth.
- */
-async function navigateWizardToCreateStep(page: Page): Promise<void> {
-  const createBtn = page.getByRole('button', { name: /create/i }).first();
-
-  for (let attempt = 0; attempt < 10; attempt++) {
-    if (await createBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
-      return;
-    }
-
-    const next = page.getByRole('button', { name: /^Next$/i }).first();
-    if ((await next.count()) > 0) {
-      await next.click({ force: true });
-      await page.waitForTimeout(1000);
-    }
-  }
-
-  await expect(createBtn).toBeVisible({ timeout: 10000 });
-}
-
-/**
  * EE template import + execution wizard — migrated from
  * cypress/e2e/self-service/ee02-template-execution.cy.ts
  */
@@ -313,60 +296,11 @@ test.describe('Execution Environment Template Execution Tests', () => {
   // Extended timeout to accommodate GitHub OAuth redirect flow + template execution
   test.setTimeout(180_000);
 
-  test('Imports EE template via kebab menu and executes it from Create tab', async ({
+  test('Imports and executes an EE template in native Scaffolder', async ({
     page,
   }) => {
-    let wizardOpened = false;
-    await test.step('Open EE Create tab', async () => {
-      await page.goto('/self-service/ee', { waitUntil: 'domcontentloaded' });
-      await expect(page).toHaveURL(/\/self-service\/ee/);
-      await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
-      if ((await page.locator('body').innerText()).includes('Create')) {
-        await page.getByText('Create').first().click({ force: true });
-        await page.waitForTimeout(1500);
-      }
-    });
-
-    // Wait for Create tab content to load before checking for kebab menu
-    await page.waitForLoadState('networkidle').catch(() => {});
-    await page.waitForTimeout(2000);
-
-    const kebabCount = await page
-      .locator('[data-testid="kebab-menu-button"]')
-      .count();
-    console.log('[EE Test] Kebab menu button count:', kebabCount);
-    console.log('[EE Test] Current URL:', page.url());
-
-    if (kebabCount === 0) {
-      console.log('[EE Test] Kebab menu not found - test will skip');
-      console.log(
-        '[EE Test] Page body contains "Create"?',
-        (await page.locator('body').innerText()).includes('Create'),
-      );
-      console.log(
-        '[EE Test] Page body contains "Import Template"?',
-        (await page.locator('body').innerText()).includes('Import Template'),
-      );
-      test.skip();
-    }
-
-    await test.step('Kebab → Import Template → catalog-import', async () => {
-      await page
-        .locator('[data-testid="kebab-menu-button"]')
-        .click({ force: true });
-      await page.waitForTimeout(400);
-      await page
-        .locator('[data-testid="import-template-button"]')
-        .click({ force: true });
-      await expect(page).toHaveURL(
-        /\/(catalog-import|self-service\/register)$/,
-        {
-          timeout: 15000,
-        },
-      );
-      await expect(
-        page.getByRole('button', { name: /analyze/i }),
-      ).toBeVisible();
+    await test.step('Open native Catalog Import from Templates', async () => {
+      await openNativeTemplateImport(page);
     });
 
     await test.step('Fill template URL and Analyze', async () => {
@@ -400,35 +334,11 @@ test.describe('Execution Environment Template Execution Tests', () => {
       }
     });
 
-    await test.step('Return to EE Create and Start template', async () => {
-      await page.goto('/self-service/ee', { waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(1500);
-      await page.getByText('Create').first().click({ force: true });
-      await page.waitForTimeout(1500);
-      await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
-
-      const body = await page.locator('body').innerText();
-      if (!body.includes(EE_TEMPLATE_TITLE)) {
-        return;
-      }
-
-      const card = page
-        .locator('.MuiCard-root, article, [data-testid*="template"]')
-        .filter({ hasText: EE_TEMPLATE_TITLE })
-        .first();
-      const startBtn = card
-        .locator('button, [role="button"]')
-        .filter({ hasText: /start/i })
-        .first();
-      if ((await startBtn.count()) > 0) {
-        await startBtn.click({ force: true });
-        await page.waitForTimeout(2500);
-        wizardOpened = true;
-      }
+    await test.step('Open the imported template in native Scaffolder', async () => {
+      await openNativeTemplate(page, EE_TEMPLATE_TITLE);
     });
 
     await test.step('Wizard: Next steps + GitHub MCP + EE definition (with Git)', async () => {
-      if (!wizardOpened) return;
       await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
 
       await navigateWizardToEEDefinitionStep(page);
@@ -529,33 +439,7 @@ test.describe('Execution Environment Template Execution Tests', () => {
     });
 
     await test.step('Second run: Start template, wizard without Git publish', async () => {
-      if (!wizardOpened) return;
-
-      await page.goto(
-        '/self-service/ee/create?filters%5Btype%5D=execution-environment&filters%5Bkind%5D=template&filters%5Buser%5D=all',
-        { waitUntil: 'domcontentloaded' },
-      );
-      await page.waitForTimeout(2000);
-      await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
-
-      if (
-        !(await page.locator('body').innerText()).includes(EE_TEMPLATE_TITLE)
-      ) {
-        return;
-      }
-
-      const startAgain = page
-        .locator('.MuiCard-root, article, [data-testid*="template"]')
-        .filter({ hasText: EE_TEMPLATE_TITLE })
-        .locator('button, [role="button"]')
-        .filter({ hasText: /start/i })
-        .first();
-
-      if ((await startAgain.count()) === 0) {
-        return;
-      }
-      await startAgain.click({ force: true });
-      await page.waitForTimeout(2500);
+      await openNativeTemplate(page, EE_TEMPLATE_TITLE);
 
       await navigateWizardToEEDefinitionStep(page);
 
@@ -617,12 +501,7 @@ test.describe('Execution Environment Template Execution Tests', () => {
       }
       await page.waitForTimeout(500);
 
-      await navigateWizardToCreateStep(page);
-      const createBtn2 = page.getByRole('button', { name: /create/i }).first();
-      if ((await createBtn2.count()) > 0) {
-        await createBtn2.click({ force: true });
-        await page.waitForTimeout(5000);
-      }
+      await submitNativeWizard(page);
     });
   });
 });

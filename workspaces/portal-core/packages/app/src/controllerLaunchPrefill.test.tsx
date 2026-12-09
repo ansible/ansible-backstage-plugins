@@ -81,8 +81,12 @@ afterEach(() => {
   window.history.replaceState(originalState, '', originalPath);
 });
 
-async function launchControllerTemplate(nativeTemplatesEnabled: boolean) {
-  window.history.replaceState(null, '', '/launch-controller');
+async function renderControllerFlow(
+  path: string,
+  nativeTemplatesEnabled: boolean,
+  legacy: boolean,
+) {
+  window.history.replaceState(null, '', path);
   const scaffold = jest
     .fn()
     .mockResolvedValue({ taskId: 'controller-ee-task' });
@@ -103,6 +107,7 @@ async function launchControllerTemplate(nativeTemplatesEnabled: boolean) {
         baseUrl: 'http://localhost:3000',
         extensions: [
           { 'sub-page:scaffolder/templates': nativeTemplatesEnabled },
+          { 'page:scaffolder/legacy-self-service': !legacy },
         ],
       },
       backend: { baseUrl: 'http://localhost:7007' },
@@ -113,14 +118,32 @@ async function launchControllerTemplate(nativeTemplatesEnabled: boolean) {
       catalog,
       scaffolder,
       portalScaffolderModule,
-      portalScaffolder,
+      ...(legacy ? [portalScaffolder] : []),
       automationContent,
       aapModuleAutomation,
     ],
     apis: [
       mockApis.permission(),
       [rhAapAuthApiRef, { getAccessToken: async () => userToken }],
-      [catalogApiRef, { getEntityByRef: async () => undefined }],
+      [
+        catalogApiRef,
+        {
+          getEntityByRef: async () => undefined,
+          getEntities: async () => ({
+            items: [
+              {
+                apiVersion: 'scaffolder.backstage.io/v1beta3',
+                kind: 'Template',
+                metadata: {
+                  name: template,
+                  namespace: 'team-a',
+                  title: 'Controller EE registration',
+                },
+              },
+            ],
+          }),
+        },
+      ],
       [automationContentApiRef, { getEERepository }],
       [
         scaffolderApiRef,
@@ -155,20 +178,68 @@ async function launchControllerTemplate(nativeTemplatesEnabled: boolean) {
     ],
   });
 
-  fireEvent.click(
-    await screen.findByRole(
-      'button',
-      { name: 'Launch Controller template' },
-      wizardWait,
-    ),
-  );
   return { getEERepository, scaffold };
 }
 
-it(
-  'opens the native Controller wizard with the EE name, image and repository context',
-  async () => {
-    const { getEERepository, scaffold } = await launchControllerTemplate(true);
+async function launchControllerTemplate(
+  nativeTemplatesEnabled: boolean,
+  source:
+    | 'legacy-plugin'
+    | 'legacy-wizard-bookmark'
+    | 'legacy-picker-bookmark'
+    | 'picker' = 'legacy-plugin',
+) {
+  const legacy = source === 'legacy-plugin';
+  const wizardLink = legacy || source === 'legacy-wizard-bookmark';
+  const pickerPath =
+    source === 'legacy-picker-bookmark'
+      ? '/self-service/catalog'
+      : '/content/ee/use-in-controller';
+  const pickerQuery = new URLSearchParams({
+    create: 'use-in-controller',
+    eeName: 'network-ee',
+    eeImage: image,
+    eeRegistry: registry,
+    eeRepository: repository,
+  });
+  const flow = await renderControllerFlow(
+    wizardLink ? '/launch-controller' : `${pickerPath}?${pickerQuery}`,
+    nativeTemplatesEnabled,
+    legacy,
+  );
+
+  fireEvent.click(
+    await screen.findByRole(
+      wizardLink ? 'button' : 'link',
+      {
+        name: wizardLink
+          ? 'Launch Controller template'
+          : 'Controller EE registration',
+      },
+      wizardWait,
+    ),
+  );
+  return flow;
+}
+
+it.each([
+  ['the legacy link', 'legacy-plugin'],
+  [
+    'the legacy wizard bookmark with the old plugin absent',
+    'legacy-wizard-bookmark',
+  ],
+  [
+    'the legacy picker bookmark with the old plugin absent',
+    'legacy-picker-bookmark',
+  ],
+  ['Content Management with the old plugin absent', 'picker'],
+] as const)(
+  'submits a native Controller task with image prefill from %s',
+  async (_description, source) => {
+    const { getEERepository, scaffold } = await launchControllerTemplate(
+      true,
+      source,
+    );
 
     // Only the native wizard has Review. The legacy form can render the same
     // fields, so waiting for an input alone does not prove that we handed off.
@@ -181,6 +252,9 @@ it(
     expect(new URLSearchParams(window.location.search).get('formData')).toBe(
       JSON.stringify({ name: 'network-ee', image }),
     );
+    expect(window.history.state?.usr).toEqual({
+      controllerRepository: { registry, repository },
+    });
     expect(
       screen.getByRole('textbox', {
         name: /execution environment name/i,
@@ -231,6 +305,39 @@ it(
       ),
     ).toHaveValue('network-ee');
     expect(window.location.pathname).toBe(`/self-service${wizardPath}`);
+  },
+  testTimeout,
+);
+
+it.each([
+  [
+    '/self-service/ee/catalog?keep=value#definitions',
+    '/content/ee/definitions',
+    'keep=value',
+    '#definitions',
+  ],
+  [
+    '/self-service/catalog/network-ee?keep=value#build',
+    '/content/ee/definitions/network-ee',
+    'keep=value',
+    '#build',
+  ],
+  [
+    '/self-service/ee/create?filters%5Btype%5D=execution-environment&keep=value#create',
+    '/create/templates',
+    'keep=value&filters%5Bkind%5D=template&filters%5Btags%5D=execution-environment',
+    '#create',
+  ],
+])(
+  'preserves Content Management bookmark context for %s',
+  async (bookmark, pathname, search, hash) => {
+    await renderControllerFlow(bookmark, true, false);
+    await waitFor(
+      () => expect(window.location.pathname).toBe(pathname),
+      wizardWait,
+    );
+    expect(new URLSearchParams(window.location.search).toString()).toBe(search);
+    expect(window.location.hash).toBe(hash);
   },
   testTimeout,
 );

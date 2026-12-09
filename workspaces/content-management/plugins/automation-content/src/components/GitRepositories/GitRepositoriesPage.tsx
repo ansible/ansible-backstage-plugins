@@ -62,6 +62,10 @@ import { RepositoriesCIActivityTab } from './RepositoriesCIActivityTab';
 import { RepositoryDetailsPage } from './RepositoryDetailsPage';
 import { gitReposCache } from './gitReposCache';
 
+type GitRepositoriesPageProps = {
+  templatePath?: (namespace: string, name: string) => string;
+};
+
 const useStyles = makeStyles(theme => ({
   tabsSection: {
     width: '100%',
@@ -106,7 +110,9 @@ const getTabIndexFromPath = (
 };
 
 /** Render the filtered repository catalog with host contributions and permission-gated actions. */
-export const GitRepositoriesPage = () => {
+export const GitRepositoriesPage = ({
+  templatePath,
+}: GitRepositoriesPageProps) => {
   const classes = useStyles();
   const location = useLocation();
   const navigate = useNavigate();
@@ -299,12 +305,12 @@ export const GitRepositoriesPage = () => {
           syncProgress={syncProgress}
           actions={
             <>
-              <NativeCatalogHeaderActions
-                contentType={CONTENT_TYPES.PLAYBOOK_REPOSITORY}
-                templatePath={(namespace, name) =>
-                  `/self-service/create/templates/${namespace}/${name}`
-                }
-              />
+              {templatePath && (
+                <NativeCatalogHeaderActions
+                  contentType={CONTENT_TYPES.PLAYBOOK_REPOSITORY}
+                  templatePath={templatePath}
+                />
+              )}
               {!nativeContributions && listActions.length > 0 ? (
                 <Fragment>
                   {listActions.map(action =>
@@ -379,15 +385,23 @@ export const GitRepositoriesPage = () => {
 };
 
 // Inner content component that uses the notification context
-const GitRepositoriesRoutesContent = () => {
+const GitRepositoriesRoutesContent = ({
+  templatePath,
+}: GitRepositoriesPageProps) => {
   const { notifications, removeNotification } = useNotifications();
 
   return (
     <>
       <Routes>
         <Route index element={<Navigate to="catalog" replace />} />
-        <Route path="catalog" element={<GitRepositoriesPage />} />
-        <Route path="ci-activity" element={<GitRepositoriesPage />} />
+        <Route
+          path="catalog"
+          element={<GitRepositoriesPage templatePath={templatePath} />}
+        />
+        <Route
+          path="ci-activity"
+          element={<GitRepositoriesPage templatePath={templatePath} />}
+        />
         <Route path=":repositoryName" element={<RepositoryDetailsPage />} />
         <Route path="*" element={<Navigate to="catalog" replace />} />
       </Routes>
@@ -401,11 +415,13 @@ const GitRepositoriesRoutesContent = () => {
 
 // Standalone route wrapper whose nested routes resolve relative to the
 // host-configured repository page mount path.
-export const GitRepositoriesRoutesPage = () => {
+export const GitRepositoriesRoutesPage = ({
+  templatePath,
+}: GitRepositoriesPageProps) => {
   return (
     <RequirePermission permission={gitRepositoriesViewPermission}>
       <NotificationProvider>
-        <GitRepositoriesRoutesContent />
+        <GitRepositoriesRoutesContent templatePath={templatePath} />
       </NotificationProvider>
     </RequirePermission>
   );

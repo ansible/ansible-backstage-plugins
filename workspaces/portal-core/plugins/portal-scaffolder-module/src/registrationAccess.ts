@@ -5,3 +5,7 @@ export interface RegistrationAccessOptions {
    */
   useRegistrationAccess: () => { allowed: boolean; loading: boolean };
 }
+
+export function useUnrestrictedRegistrationAccess() {
+  return { allowed: true, loading: false };
+}
