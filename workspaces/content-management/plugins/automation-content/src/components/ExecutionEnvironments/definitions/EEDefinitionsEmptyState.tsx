@@ -1,6 +1,11 @@
 import { Box, Grid, Link, Typography, makeStyles } from '@material-ui/core';
 import { ButtonLink } from '@backstage/ui';
-import { useRouteRef } from '@backstage/frontend-plugin-api';
+import {
+  appTreeApiRef,
+  coreExtensionData,
+  useApi,
+  useRouteRef,
+} from '@backstage/frontend-plugin-api';
 import { usePageAccess } from '@ansible/portal-extension-host/alpha';
 import { templatesRouteRef } from '../../../routes';
 import illustration from '../../../../images/ee-illustration.png';
@@ -41,6 +46,17 @@ const useStyles = makeStyles(theme => ({
 export function EEDefinitionsEmptyState() {
   const classes = useStyles();
   const templates = useRouteRef(templatesRouteRef);
+  const subPagePath = useApi(appTreeApiRef)
+    .getTree()
+    .tree.nodes.get('sub-page:scaffolder/templates')
+    ?.instance?.getData(coreExtensionData.routePath);
+  const templatesPath =
+    templates && subPagePath !== undefined
+      ? `${templates().replace(/\/+$/, '')}/${subPagePath.replace(
+          /^\/+/,
+          '',
+        )}`.replace(/\/$/, '') || '/'
+      : undefined;
   const access = usePageAccess(['page:scaffolder']);
   return (
     <Grid container spacing={4} alignItems="center" className={classes.root}>
@@ -55,11 +71,11 @@ export function EEDefinitionsEmptyState() {
           the guide to build and use your EE image.
         </Typography>
         <Box className={classes.actions}>
-          {templates && access.allowed.has('page:scaffolder') && (
+          {templatesPath && access.allowed.has('page:scaffolder') && (
             <ButtonLink
               className={classes.createButton}
               variant="primary"
-              href={`${templates()}/templates?filters%5Bkind%5D=template&filters%5Btags%5D=execution-environment`}
+              href={`${templatesPath}?filters%5Bkind%5D=template&filters%5Btags%5D=execution-environment`}
             >
               Create Execution Environment definition file
             </ButtonLink>

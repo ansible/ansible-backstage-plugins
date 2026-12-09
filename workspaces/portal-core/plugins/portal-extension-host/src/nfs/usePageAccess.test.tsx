@@ -103,3 +103,26 @@ it('bounds a stalled owner check and keeps that page hidden', async () => {
     jest.useRealTimers();
   }
 });
+
+it('publishes an allowed page without waiting for another guarded page', async () => {
+  const stalled = {
+    ...rule,
+    id: 'page-access:example/stalled',
+    page: 'page:stalled',
+    authorization: {
+      type: 'custom' as const,
+      check: () => new Promise<boolean>(() => {}),
+    },
+  };
+  jest.mocked(useApiHolder).mockReturnValue(stableHolder([rule, stalled]));
+  const { result, unmount } = renderHook(() =>
+    usePageAccess(['page:example', 'page:stalled']),
+  );
+  await waitFor(() =>
+    expect(result.current.allowed.has('page:example')).toBe(true),
+  );
+  expect(result.current.pending.has('page:example')).toBe(false);
+  expect(result.current.pending.has('page:stalled')).toBe(true);
+  expect(result.current.allowed.has('page:stalled')).toBe(false);
+  unmount();
+});

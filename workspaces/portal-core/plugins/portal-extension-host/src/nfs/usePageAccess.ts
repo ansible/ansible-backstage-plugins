@@ -25,6 +25,7 @@ export function usePageAccess(pageIds: readonly string[]) {
     provider: typeof provider;
     key: string;
     allowed: ReadonlySet<string>;
+    pending: ReadonlySet<string>;
     error?: Error;
     loading: boolean;
   }>();
@@ -36,48 +37,58 @@ export function usePageAccess(pageIds: readonly string[]) {
       const current = ++generation;
       setState(undefined);
       let error: Error | undefined;
-      let allowed: string[] = [];
+      const allowed = new Set<string>();
+      const pending = new Set<string>();
+      const publish = () => {
+        if (!cancelled && current === generation) {
+          setState({
+            apis,
+            provider,
+            key,
+            allowed: new Set(allowed),
+            pending: new Set(pending),
+            error,
+            loading: pending.size > 0,
+          });
+        }
+      };
       try {
         const rules = collectPageAccess(provider?.pageAccess ?? []);
-        const results = await Promise.all(
+        for (const id of ids) {
+          if (rules.some(rule => rule.page === id)) pending.add(id);
+          else allowed.add(id);
+        }
+        publish();
+        await Promise.all(
           ids.map(async id => {
             const rule = rules.find(item => item.page === id);
-            if (!rule) return id;
+            if (!rule) return;
+            let timer: ReturnType<typeof setTimeout> | undefined;
             try {
-              let timer: ReturnType<typeof setTimeout> | undefined;
-              try {
-                const decision = await Promise.race([
-                  checkPageAccess(rule, apis),
-                  new Promise<never>((_, reject) => {
-                    timer = setTimeout(
-                      () => reject(new Error('Page access timed out')),
-                      10000,
-                    );
-                  }),
-                ]);
-                return decision ? id : undefined;
-              } finally {
-                clearTimeout(timer);
-              }
+              const decision = await Promise.race([
+                checkPageAccess(rule, apis),
+                new Promise<never>((_, reject) => {
+                  timer = setTimeout(
+                    () => reject(new Error('Page access timed out')),
+                    10000,
+                  );
+                }),
+              ]);
+              if (decision) allowed.add(id);
             } catch {
               error = new Error('Unable to verify page access');
-              return undefined;
+            } finally {
+              clearTimeout(timer);
+              pending.delete(id);
+              publish();
             }
           }),
         );
-        allowed = results.filter((id): id is string => id !== undefined);
       } catch {
         error = new Error('Unable to resolve page access policies');
-      }
-      if (!cancelled && current === generation) {
-        setState({
-          apis,
-          provider,
-          key,
-          allowed: new Set(allowed),
-          error,
-          loading: false,
-        });
+        allowed.clear();
+        pending.clear();
+        publish();
       }
     }
     void refresh();
@@ -89,5 +100,12 @@ export function usePageAccess(pageIds: readonly string[]) {
   }, [apis, provider, key]);
   if (state?.apis === apis && state.provider === provider && state.key === key)
     return state;
-  return { allowed: unrestricted, loading: true, error: undefined };
+  return {
+    allowed: unrestricted,
+    pending: new Set(
+      (JSON.parse(key) as string[]).filter(id => !unrestricted.has(id)),
+    ),
+    loading: true,
+    error: undefined,
+  };
 }

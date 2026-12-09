@@ -236,11 +236,9 @@ describe('additional source-app discovery on the core development profile', () =
         },
       },
       apis: [
-        mockApis.permission({
-          authorize: () => {
-            throw new Error('Authorization fixture unavailable');
-          },
-        }),
+        // This test verifies composition for a user allowed to discover EE pages.
+        // Permission failures now correctly hide the sidebar entry.
+        mockApis.permission({ authorize: 'ALLOW' }),
       ],
       initialRouteEntries: ['/'],
     });
@@ -267,12 +265,58 @@ describe('additional source-app discovery on the core development profile', () =
       'href',
       expect.stringMatching(/^\/create\/templates/),
     );
-    expect(
-      await screen.findByText(
-        'Image access could not be checked. Reload the page to try again.',
-      ),
-    ).toBeInTheDocument();
   }, 30000);
+
+  it.each(['denied', 'unavailable'] as const)(
+    'keeps discovered EE navigation hidden when authorization is %s',
+    async decision => {
+      const { features } = await resolveDiscovered({
+        include: ['@ansible/plugin-automation-content'],
+      });
+      await renderTestApp({
+        features: [...features, portalNavigation],
+        config: {
+          backend: { baseUrl: 'http://localhost:7008' },
+          app: { extensions: [{ 'nav-content:app/portal': true }] },
+          portal: {
+            landingPage: '/content/ee',
+            navigation: {
+              items: [
+                {
+                  id: 'ee',
+                  page: 'page:automation-content/ee',
+                  title: 'Execution Environments',
+                },
+              ],
+            },
+          },
+        },
+        apis: [
+          mockApis.permission({
+            authorize: () => {
+              if (decision === 'unavailable')
+                throw new Error('Authorization fixture unavailable');
+              return 'DENY';
+            },
+          }),
+        ],
+        initialRouteEntries: ['/'],
+      });
+      expect(
+        await screen.findByText(
+          decision === 'unavailable'
+            ? 'Page access could not be verified. Please try again or contact your administrator.'
+            : 'No accessible landing page is available. Choose an available destination from the sidebar, or contact your administrator if none are listed.',
+        ),
+      ).toBeInTheDocument();
+      const navigation = within(
+        screen.getByRole('navigation', { name: 'sidebar nav' }),
+      );
+      expect(
+        navigation.queryByRole('link', { name: 'Execution Environments' }),
+      ).toBeNull();
+    },
+  );
 
   it('honors explicit package selection and filters non-feature module exports', async () => {
     expect(

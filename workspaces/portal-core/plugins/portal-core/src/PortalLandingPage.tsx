@@ -19,36 +19,39 @@ export function PortalLandingPage() {
   const config = useApi(configApiRef);
   const appTree = useApi(appTreeApiRef);
   const pages = Array.from(appTree.getTree().tree.nodes.values());
-  const access = usePageAccess(pages.map(page => page.spec.id));
   const configured = config.getOptional<NavigationItemConfig[]>(
     'portal.navigation.items',
-  );
-  const preferred = resolveLandingDestination(
-    appTree,
-    config.getOptionalString('portal.landingPage'),
-    access.allowed,
   );
   const configuredLinks =
     configured?.flatMap(entry =>
       'children' in entry ? entry.children : [entry],
     ) ?? [];
-  const fallback = configuredLinks
-    .map(link => {
-      const path = link.page
+  const paths = [
+    config.getOptionalString('portal.landingPage') ?? '/create',
+    ...configuredLinks.map(link =>
+      link.page
         ? pages
             .find(page => page.spec.id === link.page)
             ?.instance?.getData(coreExtensionData.routePath)
-        : link.path;
-      return path
-        ? resolveLandingDestination(appTree, path, access.allowed)
-        : undefined;
-    })
-    .find(Boolean);
-  const destination = preferred ?? fallback;
+        : link.path,
+    ),
+  ];
+  const candidates = paths.flatMap(path => {
+    if (!path || !resolveLandingDestination(appTree, path)) return [];
+    const page = pages.find(node =>
+      resolveLandingDestination(appTree, path, new Set([node.spec.id])),
+    );
+    return page ? [{ path, id: page.spec.id }] : [];
+  });
+  const access = usePageAccess(candidates.map(candidate => candidate.id));
+  // Wait only for a higher-priority unresolved candidate, never unrelated pages.
+  const destination = candidates.find(
+    candidate =>
+      access.allowed.has(candidate.id) || access.pending.has(candidate.id),
+  );
+  if (destination && access.pending.has(destination.id)) return <Progress />;
 
-  if (access.loading) return <Progress />;
-
-  if (destination) return <Navigate to={destination} replace />;
+  if (destination) return <Navigate to={destination.path} replace />;
 
   return (
     <Content>

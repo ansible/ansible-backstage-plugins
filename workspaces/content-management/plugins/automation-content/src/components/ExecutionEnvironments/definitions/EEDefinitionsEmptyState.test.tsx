@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { EEDefinitionsEmptyState } from './EEDefinitionsEmptyState';
 
+let mockSubPagePath: string | undefined = '/templates';
 let mockCanCreate = true;
 let mockTemplates: (() => string) | undefined = () => '/create';
 jest.mock('@ansible/portal-extension-host/alpha', () => ({
@@ -13,8 +14,21 @@ jest.mock('@ansible/portal-extension-host/alpha', () => ({
 jest.mock('@backstage/frontend-plugin-api', () => ({
   ...jest.requireActual('@backstage/frontend-plugin-api'),
   useRouteRef: () => mockTemplates,
+  useApi: () => ({
+    getTree: () => ({
+      tree: {
+        nodes: new Map([
+          [
+            'sub-page:scaffolder/templates',
+            { instance: { getData: () => mockSubPagePath } },
+          ],
+        ]),
+      },
+    }),
+  }),
 }));
 beforeEach(() => {
+  mockSubPagePath = '/templates';
   mockCanCreate = true;
   mockTemplates = () => '/create';
 });
@@ -60,3 +74,30 @@ it.each(['denied', 'unavailable'] as const)(
     expect(screen.getByRole('heading')).toBeInTheDocument();
   },
 );
+
+it.each([
+  ['/create', '/library', '/create/library'],
+  ['/author/', '', '/author'],
+  ['/', '', '/'],
+])('resolves root %s with Templates subpage %s', (root, subpage, expected) => {
+  mockTemplates = () => root;
+  mockSubPagePath = subpage;
+  view();
+  expect(
+    screen.getByRole('link', {
+      name: 'Create Execution Environment definition file',
+    }),
+  ).toHaveAttribute(
+    'href',
+    `${expected}?filters%5Bkind%5D=template&filters%5Btags%5D=execution-environment`,
+  );
+});
+it('omits creation when the Templates subpage is disabled', () => {
+  mockSubPagePath = undefined;
+  view();
+  expect(
+    screen.queryByRole('link', {
+      name: 'Create Execution Environment definition file',
+    }),
+  ).not.toBeInTheDocument();
+});

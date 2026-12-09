@@ -1,5 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { TestApiProvider } from '@backstage/test-utils';
+import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import type { PropsWithChildren } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { notificationStore } from '../../notifications/notificationStore';
@@ -16,10 +18,12 @@ jest.mock('@ansible/portal-extension-host/alpha', () => ({
   NativeCatalogItemActions: (props: unknown) =>
     mockNativeCatalogItemActions(props),
 }));
+let mockRealProvider = false;
 let mockDefinitionsPath = '/content/ee/definitions';
 jest.mock('@backstage/frontend-plugin-api', () => ({
   ...jest.requireActual('@backstage/frontend-plugin-api'),
   useRouteRef: () => () => mockDefinitionsPath,
+  useApi: () => ({ getTree: () => ({ tree: { nodes: new Map() } }) }),
 }));
 const mockNavigate = jest.fn();
 const mockUpdateFilters = jest.fn();
@@ -55,6 +59,7 @@ const makeEntityList = (overrides: Record<string, unknown> = {}) => ({
   limit: 10,
   offset: 0,
   filters: {},
+  queryParameters: {},
   updateFilters: mockUpdateFilters,
   setLimit: mockSetLimit,
   setOffset: mockSetOffset,
@@ -80,13 +85,17 @@ jest.mock('@backstage/plugin-catalog-react', () => {
   return {
     ...actual,
     CatalogFilterLayout: Layout,
-    EntityListProvider: ({ children }: PropsWithChildren) => (
-      <div>{children}</div>
-    ),
+    EntityListProvider: (props: PropsWithChildren) =>
+      mockRealProvider ? (
+        <actual.EntityListProvider {...props} />
+      ) : (
+        <div>{props.children}</div>
+      ),
     FavoriteEntity: () => null,
     UserListPicker: () => null,
     useStarredEntities: () => ({ starredEntities: new Set<string>() }),
-    useEntityList: () => mockEntityList,
+    useEntityList: () =>
+      mockRealProvider ? actual.useEntityList() : mockEntityList,
   };
 });
 
@@ -139,6 +148,7 @@ function renderCatalog() {
 
 describe('EntityCatalogContent', () => {
   beforeEach(() => {
+    mockRealProvider = false;
     mockNativeCatalogItemActions.mockImplementation(() => null);
     notificationStore.clearAll();
     mockDefinitionsPath = '/content/ee/definitions';
@@ -299,21 +309,87 @@ describe('EntityCatalogContent', () => {
       }),
     ).toBeInTheDocument();
   });
-});
 
-it('keeps the catalog controls for a bookmarked filter with zero matches', () => {
-  mockEntityList = makeEntityList({
-    entities: [],
-    totalItems: 0,
-    filters: { tags: { values: ['missing'] } },
+  it('keeps the catalog controls for a bookmarked filter with zero matches', () => {
+    mockEntityList = makeEntityList({
+      entities: [],
+      totalItems: 0,
+      filters: { tags: { values: ['missing'] } },
+    });
+    renderCatalog();
+    expect(
+      screen.queryByRole('heading', {
+        name: 'No Execution Environment definition files, yet',
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Execution Environments definition files \(0\)/),
+    ).toBeInTheDocument();
   });
-  renderCatalog();
-  expect(
-    screen.queryByRole('heading', {
-      name: 'No Execution Environment definition files, yet',
-    }),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.getByText(/Execution Environments definition files \(0\)/),
-  ).toBeInTheDocument();
+
+  it('applies bookmarked owner and tag filters to catalog requests and controls', async () => {
+    mockRealProvider = true;
+    const queryEntities = jest
+      .fn()
+      .mockResolvedValue({ items: [], totalItems: 0, pageInfo: {} });
+    render(
+      <MemoryRouter
+        initialEntries={[
+          '/content/ee/definitions?filters[owners]=user:default/missing&filters[tags]=missing&filters[tags]=another',
+        ]}
+      >
+        <TestApiProvider
+          apis={[
+            [
+              catalogApiRef,
+              { queryEntities, getEntityFacets: mockGetEntityFacets },
+            ],
+          ]}
+        >
+          <EntityCatalogContent />
+        </TestApiProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(queryEntities).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filter: expect.objectContaining({
+            kind: 'Component',
+            'spec.type': ['execution-environment'],
+            'relations.ownedBy': ['user:default/missing'],
+            'metadata.tags': ['missing', 'another'],
+          }),
+        }),
+      ),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Owner' }),
+    ).toHaveTextContent('user:default/missing');
+    expect(screen.getByRole('button', { name: 'Tags' })).toHaveTextContent(
+      'missing, another',
+    );
+    queryEntities.mockClear();
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Owner' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'All' }));
+    await waitFor(() =>
+      expect(queryEntities).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filter: expect.objectContaining({
+            'metadata.tags': ['missing', 'another'],
+          }),
+        }),
+      ),
+    );
+    expect(
+      queryEntities.mock.calls.every(
+        ([request]) => !request.filter?.['relations.ownedBy'],
+      ),
+    ).toBe(true);
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'No Execution Environment definition files, yet',
+      }),
+    ).not.toBeInTheDocument();
+  });
 });

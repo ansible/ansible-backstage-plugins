@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
 import {
   createFrontendPlugin,
@@ -337,4 +337,134 @@ it('keeps shared Self-service visible and as landing when feature permissions de
     screen.getByRole('navigation', { name: 'sidebar nav' }),
   ).findByRole('link', { name: 'Self-service' });
   expect(selfService.getAttribute('href')).toBe('/create');
+});
+
+it.each([false, true])(
+  'does not wait for a stalled fallback when the preferred page is allowed (guarded=%s)',
+  async guarded => {
+    const { PageAccessBlueprint } = await import(
+      '@ansible/portal-extension-api/alpha'
+    );
+    const stalledCheck = jest.fn(() => new Promise<boolean>(() => {}));
+    const landing = createFrontendPlugin({
+      pluginId: 'fast',
+      extensions: [
+        PageBlueprint.make({
+          params: {
+            path: '/fast',
+            loader: async () => <div>Fast landing</div>,
+          },
+        }),
+        ...(guarded
+          ? [
+              PageAccessBlueprint.make({
+                params: {
+                  page: 'page:fast',
+                  authorization: { type: 'custom', check: async () => true },
+                },
+              }),
+            ]
+          : []),
+      ],
+    });
+    const stalled = createFrontendPlugin({
+      pluginId: 'slow',
+      extensions: [
+        PageBlueprint.make({
+          params: {
+            path: '/slow',
+            loader: async () => <div>Slow landing</div>,
+          },
+        }),
+        PageAccessBlueprint.make({
+          params: {
+            page: 'page:slow',
+            authorization: { type: 'custom', check: stalledCheck },
+          },
+        }),
+      ],
+    });
+    await renderTestApp({
+      features: [portalPlugin, landing, stalled],
+      config: {
+        portal: {
+          landingPage: '/fast',
+          navigation: { items: [{ id: 'slow', page: 'page:slow' }] },
+        },
+      },
+      initialRouteEntries: ['/'],
+    });
+    expect(await screen.findByText('Fast landing')).toBeTruthy();
+    expect(screen.queryByText('Slow landing')).toBeNull();
+  },
+);
+it('does not authorize unrelated pages to choose a landing destination', async () => {
+  const { PageAccessBlueprint } = await import(
+    '@ansible/portal-extension-api/alpha'
+  );
+  const check = jest.fn(() => new Promise<boolean>(() => {}));
+  const unrelated = createFrontendPlugin({
+    pluginId: 'unrelated',
+    extensions: [
+      PageBlueprint.make({
+        params: {
+          path: '/unrelated',
+          loader: async () => <div>Unrelated page</div>,
+        },
+      }),
+      PageAccessBlueprint.make({
+        params: {
+          page: 'page:unrelated',
+          authorization: { type: 'custom', check },
+        },
+      }),
+    ],
+  });
+  await renderTestApp({
+    features: [portalPlugin, otherPlugin, unrelated],
+    config: { portal: { landingPage: '/independent' } },
+    initialRouteEntries: ['/'],
+  });
+  expect(await screen.findByText('Independent destination')).toBeTruthy();
+  expect(check).not.toHaveBeenCalled();
+});
+
+it('waits for the preferred candidate before using an accessible fallback', async () => {
+  const { PageAccessBlueprint } = await import(
+    '@ansible/portal-extension-api/alpha'
+  );
+  let resolve!: (allowed: boolean) => void;
+  const decision = new Promise<boolean>(done => {
+    resolve = done;
+  });
+  const preferredLoader = jest.fn(async () => <div>Preferred content</div>);
+  const guarded = createFrontendPlugin({
+    pluginId: 'preferred',
+    extensions: [
+      PageBlueprint.make({
+        params: { path: '/preferred', loader: preferredLoader },
+      }),
+      PageAccessBlueprint.make({
+        params: {
+          page: 'page:preferred',
+          authorization: { type: 'custom', check: () => decision },
+        },
+      }),
+    ],
+  });
+  await renderTestApp({
+    features: [portalPlugin, guarded, otherPlugin],
+    config: {
+      portal: {
+        landingPage: '/preferred',
+        navigation: { items: [{ id: 'fallback', page: 'page:independent' }] },
+      },
+    },
+    initialRouteEntries: ['/'],
+  });
+  expect(screen.queryByText('Independent destination')).toBeNull();
+  expect(preferredLoader).not.toHaveBeenCalled();
+  await act(async () => resolve(false));
+  expect(await screen.findByText('Independent destination')).toBeTruthy();
+  expect(preferredLoader).not.toHaveBeenCalled();
 });
