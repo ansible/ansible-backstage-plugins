@@ -28,14 +28,12 @@ concept (branch `ANSTRAT-1758-poc`) and being adapted to the Portal SDK.
 | `plugins/content-model`                             | `@ansible/content-model`                                    | Common library         |
 | `plugins/content-type-execution-environment`        | `@ansible/content-type-execution-environment`               | Common library         |
 
-Collections, Git repositories, and the Collections picker are provided by
-`@ansible/plugin-automation-content`. Their route paths remain stable. The root
-app mounts the legacy routes from this plugin, and the native plugin registers
-the same pages and Collections picker for RHDH. `ScmSelector` remains in the
-Content Development workspace with `portal-scaffolder`, where it supports
-authoring by selecting and validating publishing destinations and credentials.
-Cross-workspace interfaces such as permissions, auth, and repository cache
-invalidation use the shared Portal extension SDK packages.
+`@ansible/plugin-automation-content` owns Collections, Git Repositories,
+and the Collections picker. It registers native pages and fields for the source
+app and RHDH. Its Janus exports retain the collection and repository mounts.
+Content Development registers `ScmSelector` for EE publishing.
+Cross-workspace permissions, authentication, and repository cache invalidation
+use the shared Portal extension SDK packages.
 
 Both backend packages are registered in the development backend at
 `workspaces/portal-core/packages/backend/src/index.ts`. Catalog provider
@@ -76,10 +74,9 @@ The monorepo development app defaults discovery to on. Set the same variable
 to `false` to exercise the off state.
 
 In the effective RHDH app config, include these entries alongside the host's
-other `app.extensions` entries. Keep both the `automation-content` and
-`portal-scaffolder` frontend plugins loaded so the shared page can show
-Definitions. Backstage replaces the entire list when a higher-priority config
-file defines `app.extensions`.
+other `app.extensions` entries. The `automation-content` frontend plugin owns
+both the Images and Definitions tabs. Backstage replaces the entire list when
+a higher-priority config file defines `app.extensions`.
 
 ```yaml
 app:
@@ -171,11 +168,11 @@ lives in `workspaces/portal-core`.
 ## Execution environment images
 
 The native **Execution Environments** page opens at `/content/ee`. Content
-Management provides **Images**, and Content Development provides **Definitions**.
-The page's **Create** action opens the host Scaffolder template catalog.
+Management provides **Images** and **Definitions**. The page's **Create** action
+opens the host Scaffolder template catalog.
 
-Load the `@ansible/plugin-automation-content/alpha` and
-`@ansible/portal-scaffolder/alpha` features and the Portal contributions provider.
+Load `@ansible/plugin-automation-content/alpha`, native Scaffolder, and the
+Portal contributions provider. Install Content Development for EE authoring.
 Follow the root app config to order the native sub-pages and point the Portal
 sidebar at `page:automation-content/ee`.
 

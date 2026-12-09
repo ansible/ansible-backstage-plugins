@@ -1,5 +1,8 @@
 # Home Template Listing (AAP-First Visibility)
 
+> This page describes the retired Self-Service Templates home. For current
+> behavior, see [AAP template access in native Catalog and Scaffolder](../next/portal-sdk-nfs-composition.md#aap-template-access-in-native-catalog-and-scaffolder).
+
 The Self-Service **Templates** home page lists catalog templates the signed-in user is allowed to run in Ansible Automation Platform (AAP). Visibility is driven by the user's live AAP job-template permissions, not only by what was synced into the catalog.
 
 This complements [Job Template Synchronization](job-templates.md), which imports templates from AAP on a schedule. The home page answers a different question: _which of those catalog entries can this user execute right now?_

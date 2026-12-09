@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -80,35 +80,19 @@ test('decoupled content-development packages do not depend on backstage-rhaap-co
   }
 });
 
-test('portal-scaffolder does not depend on the removed backstage-rhaap-common package', () => {
-  const pkg = manifest(
-    'workspaces/content-development/plugins/portal-scaffolder/package.json',
-  );
+test('the source app uses native Scaffolder without the retired workspace', () => {
+  const pkg = manifest('workspaces/portal-core/packages/app/package.json');
+  assert.ok(pkg.dependencies['@backstage/plugin-scaffolder']);
+  assert.ok(pkg.dependencies['@ansible/portal-scaffolder-module']);
+  assert.equal(directDeps(pkg)['@ansible/portal-scaffolder'], undefined);
   assert.equal(
-    directDeps(pkg)[rhaap],
-    undefined,
-    `${pkg.name} must not depend on ${rhaap}`,
-  );
-});
-
-test('portal-scaffolder has no runtime dependencies on AAP workspace packages', () => {
-  const aapPlugins = 'workspaces/aap/plugins';
-  const aapPackages = readdirSync(join(root, aapPlugins))
-    .map(directory => join(aapPlugins, directory, 'package.json'))
-    .filter(path => existsSync(join(root, path)))
-    .map(path => manifest(path).name);
-  const pkg = manifest(
-    'workspaces/content-development/plugins/portal-scaffolder/package.json',
-  );
-  const runtimeDeps = {
-    ...pkg.dependencies,
-    ...pkg.peerDependencies,
-    ...pkg.optionalDependencies,
-  };
-
-  assert.deepEqual(
-    aapPackages.filter(name => Object.hasOwn(runtimeDeps, name)),
-    [],
+    existsSync(
+      join(
+        root,
+        'workspaces/content-development/plugins/portal-scaffolder/package.json',
+      ),
+    ),
+    false,
   );
 });
 

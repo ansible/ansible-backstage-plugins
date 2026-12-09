@@ -70,8 +70,8 @@ From the repository root, run:
 ```bash
 yarn test --runInBand \
   workspaces/portal-core/plugins/portal-extension-host \
-  workspaces/content-development/plugins/portal-scaffolder/src/alpha.test.tsx \
-  workspaces/content-development/plugins/portal-scaffolder/src/alphaPermissions.test.tsx \
+  workspaces/portal-core/plugins/portal-scaffolder-module \
+  workspaces/portal-core/packages/app/src/controllerLaunchPrefill.test.tsx \
   workspaces/apme/plugins/backstage-apme/src/alpha.test.tsx
 ```
 
@@ -204,13 +204,10 @@ on the Tasks tab and in the template wizard.
 
 ## Optional templates hosts
 
-Portal host services and AAP authentication do not require portal-scaffolder.
-Application and deployment composition can omit that contributor. Install
-independent native plugins through their declared frontend features and normal
-RHDH dynamic plugin configuration; shared SDK libraries are not standalone
-dynamic page plugins. Existing Collections, Execution Environments, and Git
-repositories pages still belong to portal-scaffolder until content extraction.
-APME's current repository UI therefore still needs that contributor.
+Use Backstage's native Scaffolder for Templates and Tasks. Content Management
+owns Collections, Execution Environments, and Git Repositories. Install the
+Content Development and AAP frontend features to contribute their wizard fields.
+Portal host services and AAP authentication can also be composed independently.
 
 `ScaffolderFieldBlueprint` attaches declarations to `api:portal/contributions`
 through its `scaffolderFields` input. At app startup, the Portal provider checks
@@ -228,10 +225,8 @@ validators remain part of the existing field contract.
 
 Without a templates adapter, declarations remain discoverable but unused. No
 widget is loaded and no missing templates-page attachment is required. An
-alternative templates plugin can use the same adapter without taking the
-`portal-scaffolder` plugin ID. Field discovery does not make workflows runnable
-without a templates host. Application/deployment selection is separate from
-field discovery and does not itself extract the existing content pages.
+alternative templates plugin can use the same adapter with its own plugin ID.
+Field discovery and templates host selection can be configured independently.
 Root routing is configured separately through the Portal host's landing
 destination.
 
@@ -309,7 +304,7 @@ and predicate before component loading. Selected components are error-bounded.
 
 ### Supported native launches
 
-The [internal developer-preview contract](portal-sdk-plugin-author-guide.md#internal-developer-preview-contract)
+The [internal developer-preview contract](portal-sdk-plugin-author-guide.md#developer-preview-contract)
 defines the author-facing boundary and proposed compatibility policy. Native
 launch support is limited to the following combinations:
 
@@ -350,12 +345,9 @@ workflow launcher, and deregistration. Scanning requires
 `ansible.apme.enabled: true` and the host-resolved
 `apme.scanning` entitlement. Configuration alone is not an entitlement decision.
 
-The complete repository UI journey still uses portal-scaffolder's Git Repositories
-list/detail pages and its Templates UI for Add repository. APME has no declared
-package dependency on portal-scaffolder, but these presentation and navigation
-paths still require their current host. Its Content Quality route redirects into
-the repository catalog. Collecting fields independently does not extract those
-pages or make that full UI journey available without them.
+Content Management provides the repository list and detail pages. APME's
+Content Quality route opens the repository catalog, and **Add repository** starts
+the registration template in native Scaffolder.
 
 ## Acceptance boundaries
 
@@ -398,9 +390,8 @@ pages or make that full UI journey available without them.
 ### Loading AAP authentication in a dynamic host
 
 The `@ansible/aap-app-auth` frontend module owns the AAP OAuth API and
-sign-in page. A dependency in `portal-scaffolder/package.json` does not install
-that module into an RHDH host. Each NFS deployment using AAP authentication
-must explicitly load its exported dynamic artifact alongside the Portal plugins.
+sign-in page. Each NFS deployment using AAP authentication must explicitly
+load its exported dynamic artifact alongside the Portal plugins.
 
 With the exported tarball available in the host's local plugin directory, add
 this entry to the deployment's `dynamic-plugins.yaml` `plugins` list:
@@ -427,7 +418,7 @@ to match the deployment's exported artifact. NFS discovers the module's
 After exporting and restarting the host, verify that `api:app/rhaap-auth` and
 `sign-in-page:app/rhaap` are discovered. An absent AAP sign-in page or an
 unresolved `ansible.auth.rhaap` API is a reason to check the installed dynamic
-plugin list, not to restore authentication exports in portal-scaffolder.
+plugin list for the AAP auth module.
 
 ### AAP Authentication Providers settings
 
@@ -492,13 +483,9 @@ For Templates mounted at another path, see the migration guidance below.
    normal permission checks still apply. With an unavailable destination, verify
    the neutral fallback rather than a missing-page redirect.
 
-Migration: until Templates mounts at `/create`, set `portal.landingPage` to the
-installed path (often `/self-service`). Once Templates is mounted at `/create`,
-no override is needed. If NFS configuration moves that page, set
-`portal.landingPage` to its effective path. Deployments without portal-scaffolder
-may select another installed page or leave the host fallback. This does not
-remove portal-scaffolder from source-app or installer composition; deployment
-selection is separate.
+Native Templates mounts at `/create` by default. If host configuration moves
+that page, set `portal.landingPage` to its effective path. You can also select
+another installed page or use the host fallback.
 
 Verify the routing behavior with:
 

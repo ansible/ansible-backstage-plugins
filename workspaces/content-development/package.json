@@ -2,5 +2,5 @@
   "name": "@ansible/content-development-workspace",
   "version": "0.0.0",
   "private": true,
-  "description": "Content development workspace — portal-scaffolder plugin"
+  "description": "Content development workspace — EE authoring, workflows, and scaffolder actions"
 }

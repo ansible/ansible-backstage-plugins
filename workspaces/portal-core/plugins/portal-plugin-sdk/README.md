@@ -63,10 +63,6 @@ their existing props and behavior for preview compatibility. New plugins should
 use `PageHeader` and supply their own actions. Existing synchronization consumers
 can keep the legacy export until they migrate. No removal version is scheduled.
 
-Portal-scaffolder uses its local `CatalogSyncHeader` wrapper for the Sync Now
-button, superuser checks, progress, and last-sync timestamps. Other plugins must
-not depend on portal-scaffolder to reuse the generic header.
-
 ### `EmptyStateView`
 
 Shared empty-state presentation with a required title and optional description,
@@ -95,10 +91,6 @@ The SDK's existing collection-specific `EmptyState` and `EmptyStateProps` remain
 available with their existing props, messages, permissions, and sync behavior.
 The optional `configDocsUrl` override is retained. New plugins should use
 `EmptyStateView` and compose their own behavior. No removal version is scheduled.
-
-Portal-scaffolder uses its local `CollectionsEmptyState` for collection guidance,
-configuration links, permission checks, and sync controls. Other plugins do not
-need to depend on portal-scaffolder to reuse the generic presentation.
 
 ### `SkeletonLoader`
 

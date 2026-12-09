@@ -36,11 +36,7 @@ const frontend = {
 
 /** @type {Record<string, unknown>} */
 const backend = {
-  restrictedImportPatterns: [
-    '@ansible/plugin-backstage-rhaap',
-    '@ansible/portal-scaffolder',
-    '@ansible/portal-scaffolder/alpha',
-  ],
+  restrictedImportPatterns: ['@ansible/plugin-backstage-rhaap'],
 };
 
 /** @type {Record<string, unknown>} */
@@ -48,8 +44,6 @@ const common = {
   restrictedImportPatterns: [
     '@ansible/plugin-*',
     '@ansible/backstage-plugin-*',
-    '@ansible/portal-scaffolder',
-    '@ansible/portal-scaffolder/alpha',
   ],
 };
 
