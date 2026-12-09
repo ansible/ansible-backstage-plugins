@@ -6,11 +6,11 @@
 #
 # Load order is critical:
 #   1. portal-core   — singleton provider for @ansible/portal-extension-api
-#   2. self-service  — consumers useExtensionTabs / useExtensionActions in GitRepositoriesPage
+#   2. automation-content — consumers useExtensionTabs / useExtensionActions in GitRepositoriesPage
 #   3. backstage-apme — registers tabs, cards, list actions via registerApmeExtensions()
 #
 # @ansible/portal-extension-api is already a peerDependency of both
-# self-service and backstage-apme, so rhdh-cli plugin export treats it as
+# automation-content and backstage-apme, so rhdh-cli plugin export treats it as
 # external (MF shared consumer) automatically for those plugins.
 # portal-core declares it under sharedPackages so RHDH's plugin loader
 # exposes portal-core's bundled copy to the MF shared scope — making all
@@ -22,14 +22,14 @@
 #     - dynamic-plugins.default.yaml
 #     - dynamic-plugins.portal-extension.dev.yaml    # ← add this
 #   plugins:
-#     - package: ./local-plugins/portal-dev/self-service
+#     - package: ./local-plugins/portal-dev/automation-content
 #       ...
 #     - package: ./local-plugins/portal-dev/backstage-apme
 #       ...
 
 plugins:
   # ── Portal Extension API singleton provider ──────────────────────────────
-  # Must be listed BEFORE self-service and backstage-apme.
+  # Must be listed BEFORE automation-content and backstage-apme.
   # RHDH exposes portal-core's bundled @ansible/portal-extension-api and
   # @ansible/portal-extension-host into the MF shared scope so all portal
   # content plugins share one ContributionRegistry instance.
@@ -43,7 +43,7 @@ plugins:
   # ── APME frontend (after portal-core, so shared scope is populated) ──────
   # registerApmeExtensions() fires as a side-effect when this plugin loads.
   # It writes tabs, cards, and list-actions into the ContributionRegistry
-  # provided by portal-core. GitRepositoriesPage (in self-service) renders
+  # provided by portal-core. GitRepositoriesPage (in automation-content) renders
   # them via useExtensionTabs / useExtensionActions.
   - package: ./local-plugins/portal-dev/backstage-apme
     disabled: false
@@ -94,7 +94,7 @@ plugins:
 #   registerGitRepoListAction({ id: 'apme.register-repository', label: 'Add repository',
 #                               to: '/create/templates/default/apme-register-git-repository' })
 #
-# GitRepositoriesPage (self-service) renders these via:
+# GitRepositoriesPage (automation-content) renders these via:
 #   useExtensionTabs(EXTENSION_POINTS.GIT_REPO_LIST_TABS)     → extra tab strip entries
 #   useExtensionActions(EXTENSION_POINTS.GIT_REPO_LIST_ACTIONS) → "Add repository" button
 #   <ExtensionHost> on the detail page                          → tabs, cards, action menu

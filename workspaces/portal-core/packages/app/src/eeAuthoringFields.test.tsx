@@ -17,7 +17,6 @@ import { formFieldsApiRef } from '@backstage/plugin-scaffolder-react/alpha';
 import contentDevelopment from '@ansible/plugin-content-development/alpha';
 import { createPortalContributionProvider } from '@ansible/portal-extension-host/alpha';
 import { portalContributionsApiRef } from '@ansible/portal-extension-api/alpha';
-import portalScaffolder from '@ansible/portal-scaffolder/alpha';
 import portalScaffolderModule from '@ansible/portal-scaffolder-module';
 
 const eeFieldNames = [
@@ -92,33 +91,29 @@ const portalHost = createFrontendPlugin({
   ],
 });
 
-it.each([false, true])(
-  'loads Content Development EE fields exactly once with portal-scaffolder installed=%s',
-  async withLegacyPlugin => {
-    await renderTestApp({
-      features: [
-        portalHost,
-        scaffolderPlugin,
-        portalScaffolderModule,
-        contentDevelopment,
-        ...(withLegacyPlugin ? [portalScaffolder] : []),
-      ],
-      initialRouteEntries: ['/field-probe'],
-      apis: [mockApis.permission()],
-    });
+it('loads each Content Development EE field exactly once', async () => {
+  await renderTestApp({
+    features: [
+      portalHost,
+      scaffolderPlugin,
+      portalScaffolderModule,
+      contentDevelopment,
+    ],
+    initialRouteEntries: ['/field-probe'],
+    apis: [mockApis.permission()],
+  });
 
-    expect(
-      await screen.findByTestId('content-development-fields'),
-    ).toHaveTextContent(eeFieldNames.join(','));
-    expect(
-      await screen.findByText(eeFieldNames.join(','), {
-        selector: '[data-testid="native-fields"]',
-      }),
-    ).toBeInTheDocument();
-  },
-);
+  expect(
+    await screen.findByTestId('content-development-fields'),
+  ).toHaveTextContent(eeFieldNames.join(','));
+  expect(
+    await screen.findByText(eeFieldNames.join(','), {
+      selector: '[data-testid="native-fields"]',
+    }),
+  ).toBeInTheDocument();
+});
 
-it('submits an EE definition through native Scaffolder without portal-scaffolder', async () => {
+it('submits an EE definition through native Scaffolder', async () => {
   const baseImage = 'registry.example/ee-minimal:latest';
   const scaffold = jest.fn().mockResolvedValue({ taskId: 'ee-task' });
   await renderTestApp({

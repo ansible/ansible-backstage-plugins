@@ -221,9 +221,9 @@ Normal startup logs include:
 
 The source app defaults to the new frontend system (NFS). Its user-facing routes include:
 
-- **Templates**: `http://localhost:3000/self-service` (the default destination of `/` when installed and no landing override is configured)
+- **Templates**: `http://localhost:3000/create` (the default destination of `/` when installed and no landing override is configured)
 - **Task details**: `http://localhost:3000/create/tasks/:taskId`
-- **Execution Environments**: `http://localhost:3000/self-service/ee`
+- **Execution Environments**: `http://localhost:3000/content/ee`
 - **Collections**: `http://localhost:3000/self-service/collections`
 - **Git repositories**: `http://localhost:3000/self-service/repositories`
 - **Administration/RBAC**: `http://localhost:3000/rbac`, subject to permissions
@@ -251,7 +251,8 @@ ansible-backstage-plugins/
 │   │   ├── packages/app/      # Source frontend development harness
 │   │   ├── packages/backend/  # Source backend development harness
 │   │   └── plugins/           # Portal host, SDK, operations, and health
-│   ├── self-service/plugins/  # Templates, tasks, and current content pages
+│   ├── content-development/  # EE authoring fields and scaffolder actions
+│   ├── content-management/   # EE, collection, and repository catalog
 │   ├── aap/plugins/           # AAP clients, authentication, catalog, actions
 │   └── apme/plugins/          # Third-party contribution example and backend modules
 │
@@ -295,12 +296,12 @@ A library does not create a page or sidebar item merely by being installed.
 - [AAP split packages](./workspaces/aap/plugins/aap-backend/README.md): `aap-common` contracts, `aap-node` reusable client/service references, and explicit `aap-backend` factory installation. See the [retired common package migration](./docs/plugins/backstage-rhaap-common.md).
 - [`@ansible/backstage-plugin-catalog-backend-module-rhaap`](./docs/plugins/catalog.md): AAP resource and content synchronization.
 - [`@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner`](./docs/plugins/catalog-user-provisioner.md): on-demand catalog user provisioning.
-- [Scaffolder backend modules](./docs/plugins/scaffolder.md): separate AAP and portal-scaffolder actions and autocomplete providers.
+- [Scaffolder backend modules](./docs/plugins/scaffolder.md): AAP and Content Development actions and autocomplete providers.
 
 ### Self-service
 
-- [`@ansible/portal-scaffolder`](./docs/plugins/self-service.md): templates, task launch,
-  native fields, and current collection/EE/repository pages awaiting content extraction.
+- [Native self-service](./docs/plugins/self-service.md): Backstage Templates and
+  Tasks, Content Management pages, and migration from the retired frontend plugin.
 
 ### APME integration
 
@@ -326,17 +327,12 @@ portal:
     profile: core
 ```
 
-`full` includes portal-scaffolder and APME; `scaffolder` omits APME; `core`
-omits both. AAP authentication, host services, Administration, and Settings
-remain available. Without a configured installed landing page, `/` shows the
-neutral Portal fallback. The global header has no Create shortcut. Use the
-installed pages and their page-level actions to start workflows. Existing content
-browsing pages still belong to portal-scaffolder; removing that contributor also
-removes those pages.
-
-These presets are development/test conveniences, not production configuration,
-authorization policy, or a list of supported plugins. The explicit legacy
-frontend selector retains its existing composition.
+`full` loads Content Development, AAP automation, APME, Ansible, and Compliance.
+`scaffolder` loads Content Development and AAP automation. `core` loads the base
+features, including native Scaffolder, authentication, Administration, and
+Settings. Content Management is selected through `app.packages.include` in
+the default source configuration. The profiles select development contributors.
+The installed pages and backend policies control navigation and authorization.
 
 To test another frontend plugin without changing the presets:
 

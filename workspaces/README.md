@@ -9,7 +9,7 @@ workspaces/
 │   ├── packages/app/           Native development app and legacy fallback
 │   ├── packages/backend/       Development backend composition
 │   └── plugins/                Contracts, host, SDKs, operations, health
-├── content-development/plugins/  Portal scaffolder and authoring surfaces
+├── content-development/plugins/  EE authoring and Scaffolder actions
 ├── aap/plugins/                AAP clients, auth, catalog, provisioning, actions
 ├── apme/plugins/               Third-party contribution example and backend modules
 └── content-management/plugins/ Automation content over OCI registries (PoC)
@@ -73,9 +73,9 @@ singleton. Library packages are not standalone page plugins.
 
 ### Content development
 
-- `@ansible/portal-scaffolder` owns templates, tasks, authoring and picker
-  integration, including EE definition creation and build workflows. EE
-  definition catalog browsing and detail pages belong to Content Management.
+- `@ansible/plugin-content-development` contributes EE authoring fields and
+  build workflows to native Scaffolder. Content Management owns EE browsing
+  and detail pages.
 - `@ansible/content-development-common` owns the Scaffolder-facing EE lifecycle
   service contract and keeps compatibility exports for the SCM clients now
   provided by `@ansible/portal-plugin-node`.
