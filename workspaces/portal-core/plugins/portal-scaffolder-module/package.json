@@ -30,6 +30,7 @@
     "export-dynamic": "yarn run -T rhdh-cli plugin export"
   },
   "dependencies": {
+    "@ansible/portal-extension-api": "workspace:^",
     "@ansible/portal-extension-host": "workspace:^"
   },
   "devDependencies": {
@@ -37,6 +38,7 @@
     "@backstage/cli": "0.36.5",
     "@backstage/frontend-plugin-api": "0.18.0",
     "@backstage/frontend-test-utils": "0.6.3",
+    "@backstage/plugin-app-react": "0.2.6",
     "@backstage/plugin-catalog": "2.0.8",
     "@backstage/plugin-catalog-common": "1.1.10",
     "@backstage/plugin-catalog-import": "0.13.17",
@@ -50,6 +52,7 @@
     "@types/react": "^18",
     "react": "^18.3.1",
     "react-router-dom": "^6.30.5",
+    "swr": "2.3.4",
     "typescript": "~5.8.0"
   },
   "peerDependencies": {

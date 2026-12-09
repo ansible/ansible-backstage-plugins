@@ -137,10 +137,12 @@ type SortColumn = 'impact' | 'severity' | 'repos' | 'occurrences' | 'category';
 
 export interface FleetQualityTabProps {
   repositoryDetailPath: (entityName: string, ruleId?: string) => string;
+  registerRepositoryPath?: string | null;
 }
 
 export const FleetQualityTab = ({
   repositoryDetailPath,
+  registerRepositoryPath = APME_REGISTER_GIT_REPOSITORY_TEMPLATE_PATH,
 }: FleetQualityTabProps) => {
   const classes = useStyles();
   const theme = useTheme();
@@ -333,14 +335,16 @@ export const FleetQualityTab = ({
             No git repositories were retrieved from the configured sources. Sync
             or add manually to discover latest contents.
           </Typography>
-          <LinkButton
-            variant="contained"
-            color="primary"
-            to={APME_REGISTER_GIT_REPOSITORY_TEMPLATE_PATH}
-            startIcon={<AddIcon />}
-          >
-            Add repository
-          </LinkButton>
+          {registerRepositoryPath && (
+            <LinkButton
+              variant="contained"
+              color="primary"
+              to={registerRepositoryPath}
+              startIcon={<AddIcon />}
+            >
+              Add repository
+            </LinkButton>
+          )}
         </>
       );
     }

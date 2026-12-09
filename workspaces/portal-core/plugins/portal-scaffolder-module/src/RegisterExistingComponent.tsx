@@ -8,7 +8,10 @@ import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/
 import { usePermission } from '@backstage/plugin-permission-react';
 import { ButtonLink } from '@backstage/ui';
 import { useLinkClickHandler, useMatch } from 'react-router-dom';
-import type { RegistrationAccessOptions } from './registrationAccess';
+import {
+  type RegistrationAccessOptions,
+  useUnrestrictedRegistrationAccess,
+} from './registrationAccess';
 import { useTemplatesPath } from './useTemplatesPath';
 
 const catalogImportRouteRef = createExternalRouteRef({
@@ -19,10 +22,6 @@ const registrationTranslationRef = createTranslationRef({
   id: 'portal-scaffolder-module.registration',
   messages: { addTemplate: 'Add template' },
 });
-
-function useUnrestrictedRegistrationAccess() {
-  return { allowed: true, loading: false };
-}
 
 export function RegisterExistingComponent({
   useRegistrationAccess = useUnrestrictedRegistrationAccess,
