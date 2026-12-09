@@ -14,7 +14,12 @@ import portalNavigation from '@ansible/portal-core/app-nav';
 import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import catalogImportPlugin from '@backstage/plugin-catalog-import/alpha';
 import scaffolderPlugin from '@backstage/plugin-scaffolder/alpha';
-import portalScaffolderModule from '@ansible/portal-scaffolder-module';
+import {
+  createPortalCatalogImportModule,
+  createPortalScaffolderModule,
+  createPortalTemplateUnregisterModule,
+} from '@ansible/portal-scaffolder-module';
+import { useIsSuperuser } from '@ansible/portal-plugin-sdk';
 import rbacPlugin from '@backstage-community/plugin-rbac/alpha';
 import userSettingsPlugin from '@backstage/plugin-user-settings/alpha';
 import searchPlugin from '@backstage/plugin-search/alpha';
@@ -23,6 +28,11 @@ import { providers } from './identityProviders';
 import { optionalContributorLoader } from './composition';
 import { NativeGlobalHeader } from './components/GlobalHeader/NativeGlobalHeader';
 import { createAapProfileModule } from '@ansible/aap-app-auth';
+
+function useRegistrationAccess() {
+  const { isSuperuser, loading, error } = useIsSuperuser();
+  return { allowed: isSuperuser && !error, loading };
+}
 
 /** Native source app: no legacy APME entry point or registration side effects. */
 export const portalNfsFeatures: (FrontendFeature | FrontendFeatureLoader)[] = [
@@ -44,7 +54,9 @@ export const portalNfsFeatures: (FrontendFeature | FrontendFeatureLoader)[] = [
   catalogPlugin,
   catalogImportPlugin,
   scaffolderPlugin,
-  portalScaffolderModule,
+  createPortalScaffolderModule({ useRegistrationAccess }),
+  createPortalCatalogImportModule({ useRegistrationAccess }),
+  createPortalTemplateUnregisterModule(catalogPlugin),
   rbacPlugin,
   userSettingsPlugin,
   createAapSettingsModule(),

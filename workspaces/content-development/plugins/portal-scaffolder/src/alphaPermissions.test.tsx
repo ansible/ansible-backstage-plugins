@@ -3,15 +3,13 @@ import { screen } from '@testing-library/react';
 import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
 import { createFrontendPlugin } from '@backstage/frontend-plugin-api';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import catalogImportPlugin from '@backstage/plugin-catalog-import/alpha';
 import { createPortalContributionProvider } from '@ansible/portal-extension-host/alpha';
 import plugin from './alpha';
 
 jest.mock('./hooks', () => ({
   ...jest.requireActual('./hooks'),
   useIsSuperuser: () => ({ isSuperuser: true, loading: false }),
-}));
-jest.mock('./components/CatalogImport', () => ({
-  CatalogImport: () => <div>Native catalog import</div>,
 }));
 jest.mock('./components/CreateTask/formExtraFields', () => ({
   formExtraFields: [],
@@ -27,6 +25,7 @@ it('does not expose native catalog import when create permission is denied', asy
         extensions: [createPortalContributionProvider()],
       }),
       plugin,
+      catalogImportPlugin,
     ],
     initialRouteEntries: ['/self-service/catalog-import'],
     apis: [mockApis.permission({ authorize: AuthorizeResult.DENY })],
@@ -39,5 +38,7 @@ it('does not expose native catalog import when create permission is denied', asy
       { timeout: 30000 },
     ),
   ).toBeInTheDocument();
-  expect(screen.queryByText('Native catalog import')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Analyze' }),
+  ).not.toBeInTheDocument();
 }, 45000);

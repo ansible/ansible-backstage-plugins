@@ -1,13 +1,17 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { RouteView } from './RouteView';
+import { LocationListener } from '../LocationListener';
 
 // Mock page components
 jest.mock('../Home', () => ({
   HomeComponent: () => <div data-testid="home">Home</div>,
 }));
-jest.mock('../CatalogImport', () => ({
-  CatalogImport: () => <div data-testid="catalog-import">CatalogImport</div>,
+jest.mock('@backstage/plugin-catalog-import', () => ({
+  CatalogImportPage: function CatalogImportPage() {
+    const { pathname, search, hash } = useLocation();
+    return <div data-testid="catalog-import">{pathname + search + hash}</div>;
+  },
 }));
 jest.mock('../CreateTask', () => ({
   CreateTask: () => <div data-testid="create-task">CreateTask</div>,
@@ -65,6 +69,21 @@ jest.mock('@backstage/core-plugin-api', () => ({
   }),
 }));
 
+function renderCatalogImport(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <LocationListener />
+      <Routes>
+        <Route path="/self-service/*" element={<RouteView />} />
+        <Route
+          path="/catalog-import"
+          element={<div>Built-in RHDH route</div>}
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 describe('RouteView', () => {
   beforeEach(() => {
     mockRequirePermission.mockReset();
@@ -90,15 +109,48 @@ describe('RouteView', () => {
     expect(screen.getByTestId('feedback-footer')).toBeInTheDocument();
   });
 
-  it('renders CatalogImport with permission wrapper', () => {
-    render(
-      <MemoryRouter initialEntries={['/catalog-import']}>
-        <RouteView />
-      </MemoryRouter>,
-    );
+  it.each(['/self-service/catalog-import', '/catalog-import'])(
+    'redirects %s to guarded registration and preserves the query and fragment',
+    path => {
+      renderCatalogImport(`${path}?step=1#import`);
+      expect(
+        screen.getByText('/self-service/register?step=1#import'),
+      ).toBeInTheDocument();
+      expect(mockRequirePermission).toHaveBeenCalledWith(
+        expect.objectContaining({
+          permission: expect.objectContaining({
+            name: 'catalog.entity.create',
+          }),
+        }),
+      );
+    },
+  );
 
-    expect(screen.getByTestId('catalog-import')).toBeInTheDocument();
+  it.each([
+    '/self-service/catalog-import',
+    '/catalog-import',
+    '/self-service/register',
+  ])('blocks %s when Catalog create permission is denied', path => {
+    mockRequirePermission.mockImplementation(() => (
+      <div data-testid="permission-denied" />
+    ));
+    renderCatalogImport(path);
+    expect(screen.getByTestId('permission-denied')).toBeInTheDocument();
+    expect(screen.queryByTestId('catalog-import')).not.toBeInTheDocument();
   });
+
+  it.each(['/catalog-import', '/self-service/register'])(
+    'guards a direct visit to %s when the user is not a superuser',
+    path => {
+      mockUseIsSuperuser.mockReturnValue({
+        isSuperuser: false,
+        loading: false,
+      });
+      renderCatalogImport(path);
+      expect(screen.getByTestId('home')).toBeInTheDocument();
+      expect(screen.queryByTestId('catalog-import')).not.toBeInTheDocument();
+    },
+  );
 
   it('renders CreateTask route', () => {
     render(
@@ -203,11 +255,7 @@ describe('RouteView', () => {
         error: null,
       });
 
-      render(
-        <MemoryRouter initialEntries={['/catalog-import']}>
-          <RouteView />
-        </MemoryRouter>,
-      );
+      renderCatalogImport('/self-service/catalog-import');
 
       expect(screen.getByTestId('superuser-loading')).toBeInTheDocument();
       expect(screen.queryByTestId('catalog-import')).not.toBeInTheDocument();
@@ -220,11 +268,7 @@ describe('RouteView', () => {
         error: null,
       });
 
-      render(
-        <MemoryRouter initialEntries={['/catalog-import']}>
-          <RouteView />
-        </MemoryRouter>,
-      );
+      renderCatalogImport('/self-service/catalog-import');
 
       expect(screen.queryByTestId('catalog-import')).not.toBeInTheDocument();
     });
@@ -236,11 +280,7 @@ describe('RouteView', () => {
         error: new Error('Hook failed'),
       });
 
-      render(
-        <MemoryRouter initialEntries={['/catalog-import']}>
-          <RouteView />
-        </MemoryRouter>,
-      );
+      renderCatalogImport('/self-service/catalog-import');
 
       expect(screen.queryByTestId('catalog-import')).not.toBeInTheDocument();
     });
@@ -252,11 +292,7 @@ describe('RouteView', () => {
         error: null,
       });
 
-      render(
-        <MemoryRouter initialEntries={['/catalog-import']}>
-          <RouteView />
-        </MemoryRouter>,
-      );
+      renderCatalogImport('/catalog-import');
 
       expect(screen.getByTestId('catalog-import')).toBeInTheDocument();
     });
