@@ -68,12 +68,10 @@ Before setting up the development environment, ensure you have:
 ### Required Software
 
 - **Node.js**: Version **22** or **24**, matching the root package engines and CI matrix
-
   - Check version: `node --version`
   - Install via [nvm](https://github.com/nvm-sh/nvm) or from [nodejs.org](https://nodejs.org/)
 
 - **Yarn**: Version **4.12.0** (managed via Corepack, as pinned in `package.json`)
-
   - Install Corepack if your Node.js distribution does not include it
   - Enable Corepack: `corepack enable`
   - Verify: `yarn --version`
@@ -90,7 +88,6 @@ Before setting up the development environment, ensure you have:
 ### Optional But Recommended
 
 - **Ansible Automation Platform**: Access to an AAP instance for full functionality
-
   - Version 2.4 or later recommended
   - API access token with appropriate permissions
 
