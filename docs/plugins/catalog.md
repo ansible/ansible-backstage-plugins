@@ -1,11 +1,83 @@
-# catalog-backend-module-rhaap
+# Split catalog modules
 
-The catalog-backend-module-rhaap plugin synchronizes users, teams, organizations, and job templates from AAP into RHDH / Ansible Self-Service.
+The AAP catalog module synchronizes users, teams, organizations, and job templates.
+The Content Management catalog module owns PAH collection, Git repository, and EE discovery.
 
 ## Installation
 
-Build plugin as a dynamic plugin.
-Then configure your RHDH to load tar.gz with the plugin.
+Install `@ansible/aap-backend` explicitly, then load the catalog modules you use.
+For a host with AAP, content discovery, and JIT provisioning:
+
+```ts
+backend.add(import('@ansible/aap-backend'));
+backend.add(
+  import('@ansible/backstage-plugin-catalog-backend-module-aap/alpha'),
+);
+backend.add(import('@ansible/backstage-plugin-catalog-backend-module-content'));
+backend.add(
+  import(
+    '@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner'
+  ),
+);
+```
+
+Without JIT provisioning, use the AAP catalog package's default entry instead of
+`/alpha`. Select one entry per artifact. Dynamic hosts must enable the same
+service owners and select the AAP `/alpha` entry for JIT; embedding a library does
+not register its service factory.
+
+### Migrating from the retired catalog shim
+
+Prerequisites: prepare compatible exports of the split modules and AAP backend.
+
+1. Remove `@ansible/backstage-plugin-catalog-backend-module-rhaap` from dependencies
+   and from source or dynamic host registration, including its `/alpha` entry.
+2. Install the owners shown above in the same rollout. Keep the independent
+   `catalog-backend-module-rhaap-user-provisioner` when using JIT provisioning.
+3. Replace imports from the removed package: catalog providers, `createCatalogModule`
+   and `createRouter` come from the AAP catalog package;
+   `RhaapOrganizationResolver` comes from `@ansible/aap-node`. Its factory is
+   installed by `@ansible/aap-backend`.
+4. Custom callers of the AAP owner's `createRouter` must specify `slice`;
+   there is no default. Pass `slice: 'aap'` for an AAP-only router. For a combined
+   router, pass `slice: 'all'` and `statusSources`. Explicitly set
+   `includeLegacyStatusRoute: true` on the chosen legacy URL owner. The module
+   loader sets this option itself; public routers never infer ownership from
+   registry presence. The retired wrapper's implicit combined-slice default no
+   longer exists.
+5. Prepare the complete target AAP configuration before the rollout, but do not
+   remove settings from the running shim's `rhaap` root in advance. When selecting
+   the `aap` root, include identity settings (`sync.orgsUsersTeams`, its schedule,
+   `orgs`, and `multiOrgEnabled`) and every intended job-template environment
+   from `rhaap`. Reconcile these with deliberate settings already under `aap`;
+   do not overwrite those settings or assume environments merge automatically.
+   An `aap` root containing only job-template settings while identity remains
+   exclusively under `rhaap` is rejected by the split module at startup.
+6. Apply the prepared configuration and artifact replacements together in the
+   same deployment rollout. Keep matching legacy identity settings under `rhaap`
+   while an old shim instance might still restart. Remove obsolete legacy settings
+   only after the split deployment is verified and old instances are gone.
+   Do not introduce a `catalog.providers.content` root into a configuration
+   still used by an old shim; that loader rejects it. Keep configuration revisions
+   paired with their matching artifacts during rollout and rollback.
+   Alternatively, consolidate all intended AAP settings under `rhaap` and omit
+   the `aap` root to keep using the legacy fallback.
+
+Verify backend startup, AAP membership checks, catalog sync, and JIT sign-in after
+rollout. The package removal does not remove the legacy `catalog.providers.rhaap`
+configuration fallback. Existing status URLs remain supported as described below. Each owner selects its own
+root (`aap` or `content`) when present; otherwise it uses `rhaap`. Roots are
+selected, never merged, so migrate a complete owner section at a time.
+
+### Removing unused showcase configuration keys
+
+The retired schema accepted `ansible.rhaap.showCaseLocation.githubBranch`,
+`githubUser`, and `githubEmail`, but the runtime did not read them. These unused
+schema keys are removed with the shim. Delete them from your configuration; if
+retaining the corresponding showcase settings, rename them to `gitBranch`,
+`gitUser`, and `gitEmail`, respectively. These are the keys read by `aap-node`.
+Strict schema validation rejects the removed spellings. No runtime aliases or
+new showcase functionality are introduced.
 
 ### AAP, Create token
 
@@ -26,7 +98,7 @@ Fragment for `app-config.local.yaml`:
 ```yaml
 catalog:
   providers:
-    rhaap:
+    aap:
       development:
         orgs: Default
         sync:
@@ -86,12 +158,33 @@ These read-only routes require `catalogEntityReadPermission`, not superuser
 status. Non-superusers with catalog-read permission can retrieve source names
 and sync data. All paths are relative to the catalog service base URL.
 
-| Method | Path                                | Purpose                                                                                                                                                           |
-| ------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/ansible/sync/status`              | Combined status in the shim; content status in the content-only slice. Supports `aap_entities` and `ansible_contents` query parameters.                           |
-| `GET`  | `/ansible/sync/status/aap`          | AAP-only sync status when an AAP provider is configured.                                                                                                          |
-| `GET`  | `/ansible/sync/status/content`      | PAH/SCM content sync status.                                                                                                                                      |
-| `GET`  | `/ansible/sync/status/self-service` | Placeholder only: always returns `syncInProgress: false` and `lastSyncStatus: 'idle'`. Does not report live EE activity and must not be used to monitor EE syncs. |
+| Method | Path                                | Purpose                                                                                                                                                                                                                                                             |
+| ------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/ansible/sync/status`              | AAP status for AAP-only hosts; aggregated AAP and content status from registered sources, including contributor-only Content installations. Custom combined routers use registered status sources. Supports `aap_entities` and `ansible_contents` query parameters. |
+| `GET`  | `/ansible/sync/status/aap`          | AAP-only sync status when an AAP provider is configured.                                                                                                                                                                                                            |
+| `GET`  | `/ansible/sync/status/content`      | PAH/SCM content sync status.                                                                                                                                                                                                                                        |
+| `GET`  | `/ansible/sync/status/self-service` | Placeholder only: always returns `syncInProgress: false` and `lastSyncStatus: 'idle'`. Does not report live EE activity and must not be used to monitor EE syncs.                                                                                                   |
+
+AAP-only hosts can keep using `/ansible/sync/status?aap_entities=true`; the AAP
+module also exposes `/ansible/sync/status/aap` when a provider is configured.
+The legacy URL remains available and returns `{}` when no AAP providers or
+content source are configured. With both split modules installed, the router
+serving the legacy URL aggregates the registered AAP and content sources
+regardless of router mount order. The AAP router reads the Content status source
+directly, so this also works with the `content-contributor` profile, which does
+not mount a legacy status route. Both paths retain the catalog-read permission
+requirement; a registered but unavailable source returns an error.
+
+The AAP module loader explicitly enables the legacy URL, preserving module-based
+installations even with disabled providers. The public AAP router never mounts
+that URL unless `includeLegacyStatusRoute: true` is set, regardless of registry
+presence. Custom hosts therefore retain Content's legacy URL by default. The
+dedicated AAP `/ansible/sync/status/aap` route remains available when an AAP
+provider is configured. An AAP-only custom host
+can explicitly set `includeLegacyStatusRoute: true`. A host with both routers
+must select only one legacy URL owner. To aggregate both owners' status, pass a
+shared registry and register the Content status source; both router mount orders
+then return the same combined payload.
 
 Portal UI clients try the legacy `/ansible/sync/status` route first, then fall
 back to the matching per-module route on a 404 or malformed status payload.

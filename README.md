@@ -294,7 +294,7 @@ A library does not create a page or sidebar item merely by being installed.
 - [`@ansible/backstage-plugin-auth-backend-module-rhaap-provider`](./docs/plugins/auth.md): AAP authentication.
 - [`@ansible/plugin-backstage-rhaap`](./docs/plugins/backstage-frontend.md): existing AAP frontend integration.
 - [AAP split packages](./workspaces/aap/plugins/aap-backend/README.md): `aap-common` contracts, `aap-node` reusable client/service references, and explicit `aap-backend` factory installation. See the [retired common package migration](./docs/plugins/backstage-rhaap-common.md).
-- [`@ansible/backstage-plugin-catalog-backend-module-rhaap`](./docs/plugins/catalog.md): AAP resource and content synchronization.
+- [Split catalog modules](./docs/plugins/catalog.md): AAP identity/job-template synchronization and Content Management discovery.
 - [`@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner`](./docs/plugins/catalog-user-provisioner.md): on-demand catalog user provisioning.
 - [Scaffolder backend modules](./docs/plugins/scaffolder.md): AAP and Content Development actions and autocomplete providers.
 

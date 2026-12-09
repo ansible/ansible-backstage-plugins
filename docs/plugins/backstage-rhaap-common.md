@@ -30,7 +30,10 @@ import { createBackend } from '@backstage/backend-defaults';
 
 const backend = createBackend();
 backend.add(import('@ansible/aap-backend'));
-backend.add(import('@ansible/backstage-plugin-catalog-backend-module-rhaap'));
+backend.add(
+  import('@ansible/backstage-plugin-catalog-backend-module-aap/alpha'),
+);
+backend.add(import('@ansible/backstage-plugin-catalog-backend-module-content'));
 backend.add(
   import('@ansible/backstage-plugin-auth-backend-module-rhaap-provider'),
 );
@@ -64,36 +67,35 @@ remain unchanged.
 
 1. Export the backend with
    `yarn workspace @ansible/aap-backend export-dynamic --clean`.
-2. Rebuild or obtain the updated catalog artifact for the selected split AAP
-   module or deprecated combined shim, keeping the required default/alpha entry.
-3. In the same deployment configuration update, replace the previous catalog
-   artifact with that updated artifact and enable the backend's `dist-dynamic`
-   artifact. Do this before restarting or rolling out the deployment. The old
-   catalog loader registers the client factory automatically, even when the host
-   has no explicit factory registration, and must not remain loaded alongside
-   the new backend.
-4. Remove any explicit legacy client factory registration. Keep exactly one AAP
-   service owner. Choose either the split AAP catalog module or the updated
-   RHAAP catalog facade for Controller providers. Pair the selected entry with
-   the Content Management catalog module for Content and EE catalog providers.
-5. Apply the combined configuration and restart or roll out the deployment.
-   See [RHDH runtime and upgrade](#rhdh-runtime-and-upgrade) for the artifact
-   roles and the link to downstream packaging.
+2. Rebuild or obtain matching split AAP and Content Management catalog artifacts.
+   For JIT deployments, select the AAP catalog `/alpha` entry and retain the
+   separate `catalog-backend-module-rhaap-user-provisioner` artifact. The retired
+   combined shim is not available from this source revision.
+3. Prepare a complete configuration for the selected owner roots, including all
+   intended AAP identity and job-template environments. Keep the running shim's
+   legacy configuration intact until the artifact swap; roots are selected, not
+   merged. Follow the [catalog cutover procedure](catalog.md#migrating-from-the-retired-catalog-shim).
+4. In one deployment configuration update, replace the combined catalog artifact
+   with the split modules, enable the AAP backend's `dist-dynamic` artifact, and
+   apply the prepared configuration. Remove any explicit legacy client or
+   organization factory registration; keep exactly one AAP service owner.
+5. Restart or roll out the deployment. Retain matching legacy identity settings
+   while old shim instances might restart, and remove obsolete settings only
+   after verifying the split deployment and retiring all old instances.
+   See [RHDH runtime and upgrade](#rhdh-runtime-and-upgrade) for the artifact roles.
 
-Both the split AAP catalog and deprecated shim loaders require this explicit
-client service installation. Their default and alpha entries do not supply the
-AAP client factory.
+The split catalog loaders require explicit AAP backend service installation;
+embedding the client does not register its factory. The AAP backend loader also
+owns trusted organization membership resolution. Replace the old artifacts and
+service registrations together to avoid duplicate factories or missing membership
+validation. See the [coordinated upgrade and custom resolver instructions](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/aap/plugins/aap-backend/README.md#coordinated-dynamic-upgrade).
 
-For dynamic JIT provisioning, the split AAP catalog alpha entry supplies the
-shared root `userProvisionerRef` factory. The deprecated shim default/alpha retain the shared root provisioner.
-The AAP backend loader owns organization membership resolution. Upgrade that
-backend and the deprecated catalog artifact in one rollout; mixed versions can
-either lose AAP membership validation or fail with duplicate resolver factories.
-See the [coordinated upgrade and custom resolver instructions](https://github.com/ansible/ansible-backstage-plugins/blob/main/workspaces/aap/plugins/aap-backend/README.md#coordinated-dynamic-upgrade). The split default
-entry does not supply those JIT adapters; source hosts can register them explicitly.
-The user-provisioner module must register its callback, and the catalog must
-connect its provider before JIT requests can succeed. Registration order alone
-does not establish readiness; module initialization does not wait for connection.
+For dynamic JIT provisioning, the AAP catalog `/alpha` entry supplies the shared
+root `userProvisionerRef` factory. Its default entry does not supply that explicit
+factory; source hosts can register it themselves. The separate user-provisioner
+module must register its callback, and the catalog must connect its provider
+before JIT requests can succeed. Registration order alone does not establish
+readiness; module initialization does not wait for connection.
 
 ## AAP import migration
 
@@ -247,7 +249,7 @@ a release that still uses the AAP service for PAH.
 
 ## Phase 4: catalog owner handover
 
-Choose one Controller catalog entry in the sections below. In the same rollout,
+Use the split Controller catalog entry below. In the same rollout,
 replace the previous catalog artifacts and enable the default loader of
 `@ansible/backstage-plugin-catalog-backend-module-content` for Content and EE
 catalog providers. Enable one `@ansible/aap-backend` and use
@@ -261,16 +263,17 @@ entry when RHDH uses JIT provisioning because that entry registers the shared
 `userProvisionerRef` factory. Use the default entry for installations without
 JIT. Select one of the two entries for this artifact.
 
-### RHAAP catalog facade
+### Retired RHAAP catalog facade
 
-Enable the updated `@ansible/backstage-plugin-catalog-backend-module-rhaap`
-to keep existing RHAAP catalog integrations and combined sync status. Both
-its default and `/alpha` entries supply the JIT provisioner. The Content
-Management catalog default loader supplies the content providers without a
-separate `contentContributor` setting.
+`@ansible/backstage-plugin-catalog-backend-module-rhaap` and its subpath
+exports are removed. Replace the facade with the split AAP and Content Management
+catalog modules in the same rollout. Keep `aap-backend` installed for AAP client
+and trusted organization services, and keep the separate user-provisioner module
+when using JIT login. See [catalog migration](catalog.md#migrating-from-the-retired-catalog-shim).
 
-Custom helpers use their owner packages. Manual combined AAP routers must
-receive `statusSources`.
+Legacy `catalog.providers.rhaap` configuration remains a fallback when an
+owner-specific root is absent. Removing the package does not remove HTTP
+compatibility. Custom combined AAP routers still require `statusSources`.
 
 ## EE build ownership handover
 

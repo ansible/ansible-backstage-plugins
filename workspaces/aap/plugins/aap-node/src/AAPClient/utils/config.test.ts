@@ -117,6 +117,32 @@ describe('getCatalogConfig', () => {
 });
 
 describe('getAnsibleConfig', () => {
+  it('reads canonical showcase keys without treating removed schema spellings as aliases', () => {
+    const config = new ConfigReader({
+      ansible: {
+        rhaap: {
+          showCaseLocation: {
+            type: 'file',
+            target: '/tmp/showcase',
+            gitBranch: 'showcase',
+            gitUser: 'example',
+            gitEmail: 'example@example.com',
+            githubBranch: 'ignored-branch',
+            githubUser: 'ignored-user',
+            githubEmail: 'ignored@example.com',
+          },
+        },
+      },
+    });
+    expect(getAnsibleConfig(config).rhaap?.showCaseLocation).toEqual({
+      type: 'file',
+      target: '/tmp/showcase',
+      gitBranch: 'showcase',
+      gitUser: 'example',
+      gitEmail: 'example@example.com',
+    });
+  });
+
   it('starts when the ansible block is omitted', () => {
     expect(getAnsibleConfig(new ConfigReader({})).rhaap?.checkSSL).toBe(true);
   });

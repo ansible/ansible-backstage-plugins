@@ -36,9 +36,18 @@ export interface Config {
     };
   };
   catalog?: {
+    /** @visibility backend */
+    eeBuild?: {
+      /**
+       * Exact authenticated service subjects allowed to dispatch EE builds.
+       * Missing or empty denies all service callers. No wildcard matching.
+       * @visibility backend
+       */
+      allowedServiceSubjects?: string[];
+    };
     providers?: {
       /**
-       * Transitional read dependency; the AAP catalog provider owns this configuration.
+       * Transitional read dependency; the catalog modules own this configuration.
        * @visibility frontend
        */
       rhaap?: {

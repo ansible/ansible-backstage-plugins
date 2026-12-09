@@ -15,6 +15,7 @@ import aapBackend from '@ansible/aap-backend';
 import { AAPEntityProvider } from './providers/AAPEntityProvider';
 import { AAPJobTemplateProvider } from './providers/AAPJobTemplateProvider';
 import { createCatalogModule } from './registerModule';
+import { createRouter } from './router';
 import { MOCK_CONFIG } from './mock';
 import { resetCatalogModuleSliceGuardForTests } from './sliceGuard';
 
@@ -99,6 +100,9 @@ describe('createCatalogModule', () => {
 
     try {
       expect(backend.server.listening).toBe(true);
+      expect(createRouter).toHaveBeenCalledWith(
+        expect.objectContaining({ includeLegacyStatusRoute: true }),
+      );
       expect(mockSetAapSignals).toHaveBeenCalled();
       expect(mockSetJobSignals).toHaveBeenCalled();
     } finally {

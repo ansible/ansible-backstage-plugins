@@ -79,7 +79,7 @@ nav:
           - auth-backend-module-rhaap-provider: plugins/auth.md
           - backstage-rhaap: plugins/backstage-frontend.md
           - Migrating from legacy common: plugins/backstage-rhaap-common.md
-          - catalog-backend-module-rhaap: plugins/catalog.md
+          - Split catalog modules: plugins/catalog.md
           - catalog-backend-module-rhaap-user-provisioner: plugins/catalog-user-provisioner.md
           - scaffolder-backend-modules: plugins/scaffolder.md
       - APME:
