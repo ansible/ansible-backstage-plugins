@@ -254,6 +254,45 @@ entity actions dispatch operations or launch registered entity workflow pages.
 Operation follow-ons select an eligible entity detail tab. Catalog-header workflows map to registered
 scaffolder templates, not arbitrary routes.
 
+### Declaring page discovery access
+
+A page owner can contribute `PageAccessBlueprint` alongside its native page:
+
+```tsx
+import { PageAccessBlueprint } from '@ansible/portal-extension-api/alpha';
+
+const access = PageAccessBlueprint.make({
+  params: {
+    page: 'page:my-plugin',
+    authorization: { type: 'permission', requirement: myViewPermission },
+  },
+});
+```
+
+Add `access` to the plugin's `extensions`. Target the exact page extension ID,
+including its name suffix when present. Policies follow the page when its path
+is overridden. Basic permissions are accepted directly; a resource permission
+requires `{ permission, resourceRef }`. For an integration with its own access
+API, use `{ type: 'custom', check: async ({ apis }) => boolean }` and obtain the
+host's clients from the API holder. Keep feature-specific checks in the owner
+or its explicit host integration adapter, outside Portal Core.
+
+Portal's contribution provider collects these rules. Its navigation hides guarded
+pages while checks are loading, denied, timed out or failed, omits empty groups,
+and its landing page selects an eligible configured destination. Checks refresh
+when the window regains focus. Pages without a declaration retain their existing
+public discovery behavior; this does not infer permissions from their URL.
+Duplicate or invalid policies fail closed instead of silently making a page
+public. This is discovery eligibility only: retain page-level and backend
+permission enforcement, including direct URL requests.
+
+Use matching SDK, provider, navigation and contributor artifacts. For RBAC,
+install the separate `@ansible/portal-rhdh/rbac-navigation` frontend module in
+source hosts, or discover it from the dynamic adapter in RHDH. Self-service
+remains discoverable: the shared native Scaffolder page can show an empty view when no templates are available. A feature's template permissions must
+not gate that shared page or hide other contributors' templates. Content
+Management supplies its own page rules.
+
 ### Adding an interactive entity workflow
 
 Use an entity workflow when an action needs a dedicated page to collect user

@@ -13,7 +13,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./alpha": "./src/alpha.tsx",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./rbac-navigation": "./src/rbacNavigation.ts"
   },
   "publishConfig": {
     "access": "public",
@@ -24,7 +25,8 @@
     "role": "frontend-plugin",
     "pluginId": "portal-rhdh",
     "features": {
-      "./alpha": "@backstage/FrontendPlugin"
+      "./alpha": "@backstage/FrontendPlugin",
+      "./rbac-navigation": "@backstage/FrontendModule"
     },
     "pluginPackages": [
       "@ansible/portal-rhdh"
@@ -48,6 +50,7 @@
     "@red-hat-developer-hub/backstage-plugin-global-header": "3.2.1"
   },
   "peerDependencies": {
+    "@ansible/portal-extension-api": "workspace:^",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

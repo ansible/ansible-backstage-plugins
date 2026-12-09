@@ -1,3 +1,4 @@
+import { collectPageAccess } from './pageAccess';
 import {
   ApiBlueprint,
   createExtensionInput,
@@ -5,6 +6,7 @@ import {
 import { createApiFactory } from '@backstage/core-plugin-api';
 import {
   portalContributionsApiRef,
+  pageAccessDataRef,
   appProfileMenuItemDataRef,
   entityDetailTabDataRef,
   entityActionDataRef,
@@ -36,6 +38,7 @@ export function createPortalContributionProvider(hostApiVersion = '0.1.0') {
   return ApiBlueprint.makeWithOverrides({
     name: 'contributions',
     inputs: {
+      pageAccess: createExtensionInput([pageAccessDataRef]),
       entityWorkflows: createExtensionInput([entityWorkflowDataRef]),
       appProfileMenuItems: createExtensionInput([appProfileMenuItemDataRef]),
       entityTabs: createExtensionInput([entityDetailTabDataRef]),
@@ -66,6 +69,15 @@ export function createPortalContributionProvider(hostApiVersion = '0.1.0') {
         ),
       );
       const contributions = Object.freeze({
+        pageAccess: Object.freeze(
+          collectPageAccess(
+            inputs.pageAccess.map(input => ({
+              ...input.get(pageAccessDataRef),
+              id: input.node.spec.id,
+              ownerPlugin: input.node.spec.plugin.id,
+            })),
+          ),
+        ),
         entityWorkflows,
         appProfileMenuItems: Object.freeze(
           collectAppProfileMenuItems(

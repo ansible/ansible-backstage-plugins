@@ -9,6 +9,10 @@ const mockNativeCatalogItemActions = jest.fn(
 );
 jest.mock('@ansible/portal-extension-host/alpha', () => ({
   ...jest.requireActual('@ansible/portal-extension-host/alpha'),
+  usePageAccess: () => ({
+    allowed: new Set(['page:scaffolder']),
+    loading: false,
+  }),
   NativeCatalogItemActions: (props: unknown) =>
     mockNativeCatalogItemActions(props),
 }));
@@ -290,7 +294,26 @@ describe('EntityCatalogContent', () => {
       </MemoryRouter>,
     );
     expect(
-      screen.getByText('No saved EE definitions were found.'),
+      screen.getByRole('heading', {
+        name: 'No Execution Environment definition files, yet',
+      }),
     ).toBeInTheDocument();
   });
+});
+
+it('keeps the catalog controls for a bookmarked filter with zero matches', () => {
+  mockEntityList = makeEntityList({
+    entities: [],
+    totalItems: 0,
+    filters: { tags: { values: ['missing'] } },
+  });
+  renderCatalog();
+  expect(
+    screen.queryByRole('heading', {
+      name: 'No Execution Environment definition files, yet',
+    }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByText(/Execution Environments definition files \(0\)/),
+  ).toBeInTheDocument();
 });

@@ -1,3 +1,4 @@
+import { EEDefinitionsEmptyState } from './EEDefinitionsEmptyState';
 import { focusFirstAction, handleActionMenuKeyDown } from './actionMenuFocus';
 import { useRouteRef } from '@backstage/frontend-plugin-api';
 import { eeDefinitionsRouteRef } from '../../../routes';
@@ -478,7 +479,15 @@ export const EEListPage = () => {
   if (totalCount > 0 || entities.length > 0) {
     hasEverHadEntitiesRef.current = true;
   }
-  const hasEntities = hasEverHadEntitiesRef.current;
+  // Keep filters available when a bookmarked search has no matches on first load.
+  const hasActiveFilters = Object.entries(filters).some(
+    ([name, filter]) =>
+      name !== 'kind' &&
+      name !== 'type' &&
+      filter !== undefined &&
+      !(name === 'user' && filters.user?.value === 'all'),
+  );
+  const hasEntities = hasEverHadEntitiesRef.current || hasActiveFilters;
 
   return (
     <div style={{ flexDirection: 'column', width: '100%' }}>
@@ -640,9 +649,7 @@ export const EEListPage = () => {
           </CatalogFilterLayout.Content>
         </CatalogFilterLayout>
       ) : (
-        <Typography variant="body1">
-          No saved EE definitions were found.
-        </Typography>
+        <EEDefinitionsEmptyState />
       )}
     </div>
   );

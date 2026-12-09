@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
 import {
   createFrontendPlugin,
+  createRouteRef,
   PageBlueprint,
 } from '@backstage/frontend-plugin-api';
 import { RequirePermission } from '@backstage/plugin-permission-react';
@@ -212,4 +213,128 @@ it.each([
   });
   expect(await screen.findByText(/404/)).toBeTruthy();
   expect(screen.queryByText('Templates landing')).toBeNull();
+});
+
+// Exercise the real collector, page metadata and sidebar together; no feature imports.
+it.each([true, false])(
+  'resolves owner-declared page eligibility (allowed=%s)',
+  async allowed => {
+    const { PageAccessBlueprint } = await import(
+      '@ansible/portal-extension-api/alpha'
+    );
+    const { default: appNav } = await import('./appNav');
+    const restricted = createFrontendPlugin({
+      pluginId: 'guarded',
+      extensions: [
+        PageBlueprint.make({
+          params: {
+            path: '/guarded',
+            routeRef: createRouteRef(),
+            title: 'Guarded page',
+            icon: <span />,
+            loader: async () => <div>Guarded destination</div>,
+          },
+        }),
+        PageAccessBlueprint.make({
+          params: {
+            page: 'page:guarded',
+            authorization: { type: 'custom', check: async () => allowed },
+          },
+        }),
+      ],
+    });
+    await renderTestApp({
+      features: [portalPlugin, appNav, restricted, otherPlugin],
+      config: {
+        app: { extensions: [{ 'nav-content:app/portal': true }] },
+        portal: {
+          landingPage: '/guarded',
+          navigation: {
+            items: [
+              {
+                id: 'administration',
+                title: 'Administration',
+                children: [{ id: 'guarded', page: 'page:guarded' }],
+              },
+              { id: 'fallback', page: 'page:independent' },
+            ],
+          },
+        },
+      },
+      initialRouteEntries: ['/'],
+    });
+    expect(
+      await screen.findByText(
+        allowed ? 'Guarded destination' : 'Independent destination',
+      ),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        Boolean(screen.queryByRole('button', { name: 'Administration' })),
+      ).toBe(allowed),
+    );
+  },
+);
+
+it('shows a safe landing when all configured pages are denied without loading them', async () => {
+  const { PageAccessBlueprint } = await import(
+    '@ansible/portal-extension-api/alpha'
+  );
+  const loader = jest.fn(async () => <div>Hidden destination</div>);
+  const denied = createFrontendPlugin({
+    pluginId: 'denied',
+    extensions: [
+      PageBlueprint.make({ params: { path: '/denied', loader } }),
+      PageAccessBlueprint.make({
+        params: {
+          page: 'page:denied',
+          authorization: { type: 'custom', check: async () => false },
+        },
+      }),
+    ],
+  });
+  await renderTestApp({
+    features: [portalPlugin, denied],
+    initialRouteEntries: ['/'],
+    config: { portal: { landingPage: '/denied' } },
+  });
+  expect(await screen.findByText(/No accessible landing page/)).toBeTruthy();
+  expect(loader).not.toHaveBeenCalled();
+});
+
+it('keeps shared Self-service visible and as landing when feature permissions deny access', async () => {
+  const { default: appNav } = await import('./appNav');
+  const sharedScaffolder = createFrontendPlugin({
+    pluginId: 'scaffolder',
+    extensions: [
+      PageBlueprint.make({
+        params: {
+          path: '/create',
+          title: 'Self-service',
+          icon: <span />,
+          routeRef: createRouteRef(),
+          loader: async () => <div>No templates available</div>,
+        },
+      }),
+    ],
+  });
+  await renderTestApp({
+    features: [portalPlugin, appNav, sharedScaffolder],
+    config: {
+      permission: { enabled: true },
+      app: { extensions: [{ 'nav-content:app/portal': true }] },
+      portal: {
+        navigation: {
+          items: [{ id: 'self-service', page: 'page:scaffolder' }],
+        },
+      },
+    },
+    apis: [mockApis.permission({ authorize: AuthorizeResult.DENY })],
+    initialRouteEntries: ['/'],
+  });
+  expect(await screen.findByText('No templates available')).toBeTruthy();
+  const selfService = await within(
+    screen.getByRole('navigation', { name: 'sidebar nav' }),
+  ).findByRole('link', { name: 'Self-service' });
+  expect(selfService.getAttribute('href')).toBe('/create');
 });
