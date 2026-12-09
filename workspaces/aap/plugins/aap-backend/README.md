@@ -86,6 +86,15 @@ registrations. For JIT deployments, select the AAP catalog `/alpha` entry and
 retain `@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner`.
 Do not load both the retired combined artifact and the split modules.
 
+Before replacing the artifact, check for identity sync configured under
+`catalog.providers.rhaap` alongside an existing `catalog.providers.aap` root
+containing only job-template settings. The old combined module can accept that
+layout, but the split AAP module rejects it at startup. Move the complete identity
+configuration (`sync.orgsUsersTeams`, its schedule, `orgs`, and
+`multiOrgEnabled`) into `aap`, preserving its existing job-template settings.
+Alternatively, consolidate the intended AAP settings under `rhaap` and remove the
+`aap` root to use the legacy fallback. Owner roots are selected, not merged.
+
 Keep the previous complete deployment configuration available for rollback.
 Mixing an older catalog artifact that installs its own organization resolver with
 the new AAP backend can register duplicate factories. Omitting the trusted AAP

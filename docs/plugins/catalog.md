@@ -38,9 +38,17 @@ Prerequisites: prepare compatible exports of the split modules and AAP backend.
    and `createRouter` come from the AAP catalog package;
    `RhaapOrganizationResolver` comes from `@ansible/aap-node`. Its factory is
    installed by `@ansible/aap-backend`.
-4. For custom combined routers, explicitly pass `slice: 'all'` and `statusSources`
-   to the AAP owner's `createRouter`; its default is the AAP-only slice. The
-   retired wrapper's implicit combined-slice default no longer exists.
+4. Custom callers of the AAP owner's `createRouter` must specify `slice`;
+   there is no default. Pass `slice: 'aap'` for an AAP-only router. For a combined
+   router, pass `slice: 'all'` and `statusSources`. The retired wrapper's implicit
+   combined-slice default no longer exists.
+5. Check for a mixed-root configuration before replacing the artifact. If
+   `catalog.providers.aap` contains only job-template settings while identity
+   sync remains under `catalog.providers.rhaap`, the split AAP module rejects
+   startup. Move the complete identity configuration (`sync.orgsUsersTeams`, its
+   schedule, `orgs`, and `multiOrgEnabled`) into the `aap` root, preserving the
+   job-template settings already there. Alternatively, consolidate the intended
+   AAP settings under `rhaap` and remove the `aap` root to use the legacy fallback.
 
 Verify backend startup, AAP membership checks, catalog sync, and JIT sign-in after
 rollout. The package removal does not remove the legacy `catalog.providers.rhaap`
