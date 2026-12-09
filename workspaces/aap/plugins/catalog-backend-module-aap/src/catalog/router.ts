@@ -94,6 +94,8 @@ export interface AapRouterOptions {
   catalogClient: CatalogClient;
   permissions: PermissionsService;
   statusSources?: CatalogStatusSourcesService;
+  /** Opt in to serving the legacy URL; custom hosts choose one route owner. */
+  includeLegacyStatusRoute?: boolean;
   allowedExternalAccessSubjects?: string[];
 }
 
@@ -262,7 +264,9 @@ export function createRouter(
     },
   });
 
-  if (slice === 'all' && statusSources) {
+  if (options.includeLegacyStatusRoute === true) {
+    // Registry presence does not prove that all status contributors registered.
+    // Module loaders and custom hosts explicitly choose this legacy route owner.
     router.get(
       '/ansible/sync/status',
       createPermissionCheckMiddleware({ httpAuth, permissions }, [
@@ -297,9 +301,11 @@ export function createRouter(
           }
 
           if (ansibleContents || noQueryParams) {
-            result.content = statusSources
-              .get('content.catalog-sync')
-              .getStatus();
+            const contentSource =
+              slice === 'all'
+                ? statusSources!.get('content.catalog-sync')
+                : statusSources?.getOptional('content.catalog-sync');
+            if (contentSource) result.content = contentSource.getStatus();
           }
 
           response.status(200).json(result);
@@ -322,19 +328,21 @@ export function createRouter(
   }
 
   if (aapEntityProvider || jobTemplateProvider) {
+    const sendAapStatus: express.RequestHandler = (_request, response) => {
+      const perms = response.locals.permissions as Record<string, boolean>;
+      if (!perms[catalogEntityReadPermission.name]) {
+        response
+          .status(403)
+          .json({ error: 'Forbidden: insufficient permissions' });
+        return;
+      }
+      response.status(200).json({ aap: buildAapSyncStatusPayload() });
+    };
+
     router.get(
       '/ansible/sync/status/aap',
       syncStatusPermissionMiddleware,
-      (_request, response) => {
-        const perms = response.locals.permissions as Record<string, boolean>;
-        if (!perms[catalogEntityReadPermission.name]) {
-          response
-            .status(403)
-            .json({ error: 'Forbidden: insufficient permissions' });
-          return;
-        }
-        response.status(200).json({ aap: buildAapSyncStatusPayload() });
-      },
+      sendAapStatus,
     );
   }
 

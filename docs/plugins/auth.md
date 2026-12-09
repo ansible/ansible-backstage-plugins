@@ -8,7 +8,7 @@ This plugin provides external authentication capabilities using AAP's OAuth2 imp
 
 **Note**: This plugin handles authentication only. For complete AAP integration, you also need:
 
-- `catalog-backend-module-rhaap` for user/team synchronization
+- `aap-backend` for AAP services and `catalog-backend-module-aap` for user/team synchronization; retain `catalog-backend-module-rhaap-user-provisioner` for JIT provisioning
 - Proper RBAC configuration for access control
 
 For comprehensive setup and configuration instructions, see the [External Authentication Documentation](../features/external-authentication.md).
