@@ -101,6 +101,8 @@ nav:
       - Dynamic plugins (legacy notes): next/portal-sdk-rhdh-dynamic-plugin.md
   - Architecture:
       - UI decision tree (BUI): architecture/bui-ui-decision-tree.md
+      - UI glossary: architecture/bui-ui-glossary.md
+      - UI implementation reference: architecture/bui-ui-reference.md
       - Historical architecture and planning:
           - Content experience refactoring plan: architecture/content-experience-refactor-and-sdk.md
           - Historical self-service extensions: architecture/self-service-extension-sdk.md
