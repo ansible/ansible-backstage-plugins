@@ -72,30 +72,27 @@ publishers take precedence over job-template-only entries. Conflicting identity
 modes or organization lists fail startup, as before.
 
 Remove any separate registration of `rhaapOrganizationServiceFactory` when
-installing the default loader. The legacy catalog `/organization` export remains
-a compatibility adapter, but its package loader no longer registers that factory.
-The source app follows the same package registration as dynamic hosts.
+installing the default loader. The retired catalog shim no longer supplies an `/organization` adapter. Import
+`RhaapOrganizationResolver` from `@ansible/aap-node` if a custom factory needs
+the implementation. The source app follows the same registration as dynamic hosts.
 
 ### Coordinated dynamic upgrade
 
-Upgrade `@ansible/aap-backend` and the deprecated catalog shim
-`@ansible/backstage-plugin-catalog-backend-module-rhaap` together, including its
-alpha entry if used. Prepare both artifacts, replace both in the same deployment
-configuration, remove separate legacy resolver registrations, then roll out the
-host once. Keep the previous pair available for rollback. Do not roll out either
-artifact independently.
+Replace the retired `@ansible/backstage-plugin-catalog-backend-module-rhaap`
+artifact with `@ansible/backstage-plugin-catalog-backend-module-aap` and
+`@ansible/backstage-plugin-catalog-backend-module-content`. Enable
+`@ansible/aap-backend` in the same rollout and remove separate legacy resolver
+registrations. For JIT deployments, select the AAP catalog `/alpha` entry and
+retain `@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner`.
+Do not load both the retired combined artifact and the split modules.
 
-The mixed versions are unsupported:
-
-- New catalog with old backend: neither loader installs the AAP membership
-  resolver. The generic SDK can fall back to `portal.organization.id`, which
-  does not verify the user's AAP membership. A successful startup is not evidence
-  of a safe upgrade.
-- Old catalog with new backend: both loaders install `portal.active-organization`,
-  and the backend rejects the duplicate service factories during startup.
-
-The same principle applies when replacing a custom resolver owner: change its
-registration and the AAP loader configuration in one rollout.
+Keep the previous complete deployment configuration available for rollback.
+Mixing an older catalog artifact that installs its own organization resolver with
+the new AAP backend can register duplicate factories. Omitting the trusted AAP
+resolver can instead leave only the SDK's configured-organization fallback, which
+does not establish membership. Verify organization authorization and JIT login
+alongside catalog sync after migration. Legacy configuration roots and existing
+HTTP routes remain supported by their owners.
 
 ### Custom resolver in source and dynamic hosts
 

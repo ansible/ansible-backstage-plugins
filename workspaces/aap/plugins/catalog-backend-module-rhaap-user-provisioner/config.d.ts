@@ -1,5 +1,6 @@
 // This plugin reads from config paths already declared by other plugins:
 //   - ansible.rhaap.baseUrl  — declared in @ansible/aap-node
-//   - catalog.providers.rhaap[env].orgs — declared in @ansible/backstage-plugin-catalog-backend-module-rhaap
+//   - catalog.providers.aap[env].orgs (or legacy rhaap fallback)
+//     — declared in @ansible/backstage-plugin-catalog-backend-module-aap
 // No additional config schema declarations are needed here.
 export interface Config {}

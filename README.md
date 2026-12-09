@@ -68,10 +68,12 @@ Before setting up the development environment, ensure you have:
 ### Required Software
 
 - **Node.js**: Version **22** or **24**, matching the root package engines and CI matrix
+
   - Check version: `node --version`
   - Install via [nvm](https://github.com/nvm-sh/nvm) or from [nodejs.org](https://nodejs.org/)
 
 - **Yarn**: Version **4.12.0** (managed via Corepack, as pinned in `package.json`)
+
   - Install Corepack if your Node.js distribution does not include it
   - Enable Corepack: `corepack enable`
   - Verify: `yarn --version`
@@ -88,6 +90,7 @@ Before setting up the development environment, ensure you have:
 ### Optional But Recommended
 
 - **Ansible Automation Platform**: Access to an AAP instance for full functionality
+
   - Version 2.4 or later recommended
   - API access token with appropriate permissions
 
@@ -294,7 +297,7 @@ A library does not create a page or sidebar item merely by being installed.
 - [`@ansible/backstage-plugin-auth-backend-module-rhaap-provider`](./docs/plugins/auth.md): AAP authentication.
 - [`@ansible/plugin-backstage-rhaap`](./docs/plugins/backstage-frontend.md): existing AAP frontend integration.
 - [AAP split packages](./workspaces/aap/plugins/aap-backend/README.md): `aap-common` contracts, `aap-node` reusable client/service references, and explicit `aap-backend` factory installation. See the [retired common package migration](./docs/plugins/backstage-rhaap-common.md).
-- [`@ansible/backstage-plugin-catalog-backend-module-rhaap`](./docs/plugins/catalog.md): AAP resource and content synchronization.
+- [Split catalog modules](./docs/plugins/catalog.md): AAP identity/job-template synchronization and Content Management discovery.
 - [`@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner`](./docs/plugins/catalog-user-provisioner.md): on-demand catalog user provisioning.
 - [Scaffolder backend modules](./docs/plugins/scaffolder.md): AAP and Content Development actions and autocomplete providers.
 

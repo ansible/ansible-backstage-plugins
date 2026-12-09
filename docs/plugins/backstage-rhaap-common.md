@@ -30,7 +30,10 @@ import { createBackend } from '@backstage/backend-defaults';
 
 const backend = createBackend();
 backend.add(import('@ansible/aap-backend'));
-backend.add(import('@ansible/backstage-plugin-catalog-backend-module-rhaap'));
+backend.add(
+  import('@ansible/backstage-plugin-catalog-backend-module-aap/alpha'),
+);
+backend.add(import('@ansible/backstage-plugin-catalog-backend-module-content'));
 backend.add(
   import('@ansible/backstage-plugin-auth-backend-module-rhaap-provider'),
 );
@@ -247,7 +250,7 @@ a release that still uses the AAP service for PAH.
 
 ## Phase 4: catalog owner handover
 
-Choose one Controller catalog entry in the sections below. In the same rollout,
+Use the split Controller catalog entry below. In the same rollout,
 replace the previous catalog artifacts and enable the default loader of
 `@ansible/backstage-plugin-catalog-backend-module-content` for Content and EE
 catalog providers. Enable one `@ansible/aap-backend` and use
@@ -261,16 +264,17 @@ entry when RHDH uses JIT provisioning because that entry registers the shared
 `userProvisionerRef` factory. Use the default entry for installations without
 JIT. Select one of the two entries for this artifact.
 
-### RHAAP catalog facade
+### Retired RHAAP catalog facade
 
-Enable the updated `@ansible/backstage-plugin-catalog-backend-module-rhaap`
-to keep existing RHAAP catalog integrations and combined sync status. Both
-its default and `/alpha` entries supply the JIT provisioner. The Content
-Management catalog default loader supplies the content providers without a
-separate `contentContributor` setting.
+`@ansible/backstage-plugin-catalog-backend-module-rhaap` and its subpath
+exports are removed. Replace the facade with the split AAP and Content Management
+catalog modules in the same rollout. Keep `aap-backend` installed for AAP client
+and trusted organization services, and keep the separate user-provisioner module
+when using JIT login. See [catalog migration](catalog.md#migrating-from-the-retired-catalog-shim).
 
-Custom helpers use their owner packages. Manual combined AAP routers must
-receive `statusSources`.
+Legacy `catalog.providers.rhaap` configuration remains a fallback when an
+owner-specific root is absent. Removing the package does not remove HTTP
+compatibility. Custom combined AAP routers still require `statusSources`.
 
 ## EE build ownership handover
 
