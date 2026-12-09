@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import {
   EEAnyTagFilter,
   normalizeDefinitionFilterValues,
@@ -200,6 +201,7 @@ export const EEListPage = () => {
     prevStarredSizeRef.current = starredEntities.size;
   }, [starredEntities, filters.user?.value, updateFilters]);
 
+  const { key: navigationKey } = useLocation();
   const page = offset && limit ? Math.floor(offset / limit) : 0;
   const ownerQuery = JSON.stringify(
     normalizeDefinitionFilterValues(queryParameters.owners),
@@ -217,20 +219,18 @@ export const EEListPage = () => {
       queryParameters.tags ?? filters.tags?.values,
     ),
   );
-  const previousOwnerQuery = useRef(ownerQuery);
-  const previousTagQuery = useRef(tagQuery);
+  const previousBookmark = useRef({ navigationKey, ownerQuery, tagQuery });
   useEffect(() => {
-    if (previousOwnerQuery.current !== ownerQuery) {
-      previousOwnerQuery.current = ownerQuery;
+    const previous = previousBookmark.current;
+    const navigated = previous.navigationKey !== navigationKey;
+    if (navigated || previous.ownerQuery !== ownerQuery) {
       setOwnerFilter(normalizeDefinitionFilterValues(JSON.parse(ownerQuery)));
     }
-  }, [ownerQuery]);
-  useEffect(() => {
-    if (previousTagQuery.current !== tagQuery) {
-      previousTagQuery.current = tagQuery;
+    if (navigated || previous.tagQuery !== tagQuery) {
       setTagFilter(normalizeDefinitionFilterValues(JSON.parse(tagQuery)));
     }
-  }, [tagQuery]);
+    previousBookmark.current = { navigationKey, ownerQuery, tagQuery };
+  }, [navigationKey, ownerQuery, tagQuery]);
   useEffect(() => {
     updateFilters({
       owners: ownerFilter.length

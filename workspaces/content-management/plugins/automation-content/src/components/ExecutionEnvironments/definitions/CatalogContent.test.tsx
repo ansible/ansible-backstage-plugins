@@ -560,4 +560,95 @@ describe('EntityCatalogContent', () => {
       ),
     );
   });
+  it.each([
+    {
+      label: 'Tags',
+      parameter: 'tags',
+      initial: 'one',
+      selected: 'two',
+      backendKey: 'metadata.tags',
+    },
+    {
+      label: 'Owner',
+      parameter: 'owners',
+      initial: 'user:default/one',
+      selected: 'user:default/two',
+      backendKey: 'relations.ownedBy',
+    },
+  ])(
+    'restores $label when navigating back to the same bookmark after a dropdown edit',
+    async ({ label, parameter, initial, selected, backendKey }) => {
+      mockRealProvider = true;
+      mockGetEntityFacets.mockResolvedValue({
+        facets: {
+          'spec.owner': [
+            { value: 'user:default/one' },
+            { value: 'user:default/two' },
+          ],
+          'metadata.tags': [{ value: 'one' }, { value: 'two' }],
+        },
+      });
+      const queryEntities = jest.fn().mockResolvedValue({
+        items: [
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'bookmarked-ee', tags: ['one', 'two'] },
+            spec: { type: 'execution-environment' },
+            relations: [
+              { type: 'ownedBy', targetRef: 'user:default/one' },
+              { type: 'ownedBy', targetRef: 'user:default/two' },
+            ],
+          },
+        ],
+        totalItems: 1,
+        pageInfo: {},
+      });
+      const bookmark = `/content/ee/definitions?filters[${parameter}]=${initial}`;
+      render(
+        <MemoryRouter initialEntries={[bookmark]}>
+          <Link to={bookmark}>Original bookmark</Link>
+          <TestApiProvider
+            apis={[
+              [
+                catalogApiRef,
+                { queryEntities, getEntityFacets: mockGetEntityFacets },
+              ],
+            ]}
+          >
+            <EntityCatalogContent />
+          </TestApiProvider>
+        </MemoryRouter>,
+      );
+      await screen.findByRole('button', { name: 'bookmarked-ee' });
+      fireEvent.mouseDown(screen.getByRole('button', { name: label }));
+      fireEvent.click(await screen.findByRole('option', { name: 'All' }));
+      fireEvent.click(await screen.findByRole('option', { name: selected }));
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+      await waitFor(() =>
+        expect(queryEntities).toHaveBeenCalledWith(
+          expect.objectContaining({
+            filter: expect.objectContaining({ [backendKey]: [selected] }),
+          }),
+        ),
+      );
+      expect(screen.getByRole('button', { name: label })).toHaveTextContent(
+        selected,
+      );
+      queryEntities.mockClear();
+      fireEvent.click(screen.getByRole('link', { name: 'Original bookmark' }));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: label })).toHaveTextContent(
+          initial,
+        ),
+      );
+      await waitFor(() =>
+        expect(queryEntities).toHaveBeenCalledWith(
+          expect.objectContaining({
+            filter: expect.objectContaining({ [backendKey]: [initial] }),
+          }),
+        ),
+      );
+    },
+  );
 });
