@@ -3,7 +3,9 @@
 This package owns PAH/Git discovery, parsing, synchronization, file and CI-status
 routes. Its default loader installs the content module and the EE catalog
 provider, including the durable registration lock already owned by Content
-Management. Install it alongside the AAP catalog or deprecated RHAAP facade.
+Management. Install it alongside the AAP catalog module. The combined RHAAP
+facade has been removed; follow the [catalog migration guide](../../../../docs/plugins/catalog.md)
+when replacing that artifact.
 No content-contributor configuration is required; the old contributor subpath
 forwards to the default loader.
 
@@ -37,4 +39,9 @@ Custom hosts can use `createContentCatalogModule('content')` or this package's
 `createRouter` with content-owned providers. AAP-specific helpers stay in the AAP
 catalog. Feature plugins must not import another feature's implementation;
 explicit host composition combines the owners. The migration guide documents
-source and dynamic installation details.
+source and dynamic installation details. When composing public routers without
+an SDK status registry, the Content router retains the legacy status URL by
+default. An AAP-only custom host can set `includeLegacyStatusRoute: true` on the
+AAP router; when both owners are present, select only one legacy route owner.
+For combined AAP and Content payloads, supply a shared SDK registry and register
+the Content status source as described in the catalog guide.

@@ -1139,7 +1139,9 @@ paths:
         Returns the current synchronization status for AAP entities and/or Ansible content providers.
         If neither query parameter is provided, all available sections are returned.
         AAP-only hosts retain this legacy URL for AAP status. With both split catalog
-        modules installed, Content Management aggregates the registered AAP and content sources.
+        modules installed, registered AAP and Content sources are aggregated independently
+        of which router serves the URL, including contributor-only Content profiles.
+        Custom hosts without a shared registry explicitly select the legacy route owner.
         **Permissions**: Requires the Backstage catalog **entity read** permission (`catalog.entity.read`), evaluated via the permission framework.
       tags:
         - Ansible Content Sync

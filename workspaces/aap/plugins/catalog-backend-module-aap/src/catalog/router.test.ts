@@ -413,6 +413,54 @@ describe('createRouter', () => {
     },
   );
 
+  it.each([undefined, true, false])(
+    'honors custom legacy-route ownership without a registry: %s',
+    async includeLegacyStatusRoute => {
+      const custom = express().use(
+        await createRouter({
+          slice: 'aap',
+          includeLegacyStatusRoute,
+          logger: mockLogger,
+          config: mockConfig,
+          scheduler: mockScheduler,
+          aapEntityProvider: mockAAPEntityProvider,
+          httpAuth: mockHttpAuth,
+          userInfo: mockUserInfo,
+          auth: mockAuth,
+          catalogClient: mockCatalogClient,
+          permissions: mockPermissions,
+        }),
+      );
+      const legacy = await request(custom).get('/ansible/sync/status');
+      expect(legacy.status).toBe(includeLegacyStatusRoute ? 200 : 404);
+      const dedicated = await request(custom).get('/ansible/sync/status/aap');
+      expect(dedicated.status).toBe(200);
+      expect(legacy.body).toEqual(
+        includeLegacyStatusRoute ? dedicated.body : {},
+      );
+    },
+  );
+
+  it('lets a host disable the legacy URL even with a status registry', async () => {
+    const custom = express().use(
+      await createRouter({
+        slice: 'aap',
+        includeLegacyStatusRoute: false,
+        statusSources: new PortalCatalogStatusSources(),
+        logger: mockLogger,
+        config: mockConfig,
+        scheduler: mockScheduler,
+        httpAuth: mockHttpAuth,
+        userInfo: mockUserInfo,
+        auth: mockAuth,
+        catalogClient: mockCatalogClient,
+        permissions: mockPermissions,
+      }),
+    );
+    const response = await request(custom).get('/ansible/sync/status');
+    expect(response.status).toBe(404);
+  });
+
   describe('disabled AAP providers', () => {
     async function disabledApp() {
       return express().use(

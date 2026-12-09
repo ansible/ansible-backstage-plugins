@@ -172,6 +172,15 @@ directly, so this also works with the `content-contributor` profile, which does
 not mount a legacy status route. Both paths retain the catalog-read permission
 requirement; a registered but unavailable source returns an error.
 
+Custom hosts using the public router exports without a shared SDK status registry
+retain Content's ownership of the legacy URL. The AAP router does not mount that
+URL by default in this configuration; its dedicated `/ansible/sync/status/aap`
+route remains available when a provider is configured. An AAP-only custom host
+can explicitly set `includeLegacyStatusRoute: true`. A host with both routers
+must select only one legacy URL owner. To aggregate both owners' status, pass a
+shared registry and register the Content status source; both router mount orders
+then return the same combined payload.
+
 Portal UI clients try the legacy `/ansible/sync/status` route first, then fall
 back to the matching per-module route on a 404 or malformed status payload.
 Legacy-route 404s are cached per catalog base URL for the page lifetime so

@@ -64,10 +64,13 @@ async function createRouter(
       slice: 'all' | 'aap' | 'content' | 'ee' | 'split' | 'split-contributor';
     },
   contentFirst = false,
+  useStatusRegistry = true,
 ): Promise<express.Router> {
   const router = express.Router();
-  const statusSources = new PortalCatalogStatusSources();
-  if (options.slice !== 'aap') {
+  const statusSources = useStatusRegistry
+    ? new PortalCatalogStatusSources()
+    : undefined;
+  if (statusSources && options.slice !== 'aap') {
     statusSources.register({
       id: 'content.catalog-sync',
       source: {
@@ -306,6 +309,53 @@ describe('createRouter', () => {
         .get(path)
         .expect(200);
       expect(response.body).toEqual(body);
+    },
+  );
+
+  it.each([false, true])(
+    'keeps Content as the legacy route owner without a registry (content first: %s)',
+    async contentFirst => {
+      const providers = {
+        pahCollectionProviders: [mockPAHCollectionProvider],
+        ansibleGitContentsProviders: [],
+      };
+      const router = await createRouter(
+        {
+          slice: 'split',
+          logger: mockLogger,
+          config: mockConfig,
+          scheduler: mockScheduler,
+          aapEntityProvider: mockAAPEntityProvider,
+          jobTemplateProvider: mockJobTemplateProvider,
+          ...providers,
+          httpAuth: mockHttpAuth,
+          userInfo: mockUserInfo,
+          auth: mockAuth,
+          catalogClient: mockCatalogClient,
+          permissions: mockPermissions,
+        },
+        contentFirst,
+        false,
+      );
+      const customHost = express().use(router);
+      for (const query of [
+        '',
+        '?ansible_contents=true',
+        '/?ansible_contents=true',
+      ]) {
+        const response = await request(customHost).get(
+          `/ansible/sync/status${query}`,
+        );
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual({
+          content: getContentSyncStatus(providers),
+        });
+      }
+      const dedicated = await request(customHost).get(
+        '/ansible/sync/status/aap',
+      );
+      expect(dedicated.status).toBe(200);
+      expect(dedicated.body.aap.jobTemplates.configured).toBe(true);
     },
   );
 
