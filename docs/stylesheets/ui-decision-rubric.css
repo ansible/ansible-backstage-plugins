@@ -324,9 +324,78 @@
   margin-block: 0.35rem;
 }
 
-#ui-decision-rubric .rubric-score-level {
-  font-size: 1.25rem;
+#ui-decision-rubric .rubric-review-result__score {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem;
+}
+
+#ui-decision-rubric .rubric-score-circle {
+  position: relative;
+  display: grid;
+  width: 9rem;
+  aspect-ratio: 1;
+  place-items: center;
+}
+
+#ui-decision-rubric .rubric-score-circle svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#ui-decision-rubric .rubric-score-circle__track,
+#ui-decision-rubric .rubric-score-circle__progress {
+  fill: none;
+  stroke-width: 7;
+}
+
+#ui-decision-rubric .rubric-score-circle__track {
+  stroke: var(--rubric-border);
+}
+
+#ui-decision-rubric .rubric-score-circle__progress {
+  stroke: var(--rubric-action);
+  stroke-linecap: round;
+}
+
+#ui-decision-rubric .rubric-score-circle__value {
+  font-size: 2rem;
   font-weight: 700;
+}
+
+#ui-decision-rubric .rubric-score-label,
+#ui-decision-rubric .rubric-review-result__details h3 {
+  margin: 0;
+}
+
+#ui-decision-rubric .rubric-score-label {
+  color: var(--rubric-muted);
+}
+
+#ui-decision-rubric .rubric-review-result__details h3 {
+  font-size: 1.5rem;
+}
+
+#ui-decision-rubric .rubric-score-status {
+  font-weight: 600;
+}
+
+#ui-decision-rubric .rubric-score-recommendation {
+  display: grid;
+  gap: 0.15rem;
+  margin-block: 0.75rem;
+}
+
+#ui-decision-rubric .rubric-score-recommendation span,
+#ui-decision-rubric .rubric-score-pending {
+  color: var(--rubric-muted);
+}
+
+#ui-decision-rubric .rubric-review-result__pending p:last-child {
+  margin-block-end: 0;
 }
 
 #ui-decision-rubric .rubric-review-list {
@@ -385,6 +454,19 @@
 @media (max-width: 48rem) {
   #ui-decision-rubric .rubric-field-pair {
     grid-template-columns: 1fr;
+  }
+
+  #ui-decision-rubric .rubric-review-result__score {
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  #ui-decision-rubric .rubric-score-circle {
+    width: 6.5rem;
+  }
+
+  #ui-decision-rubric .rubric-score-circle__value {
+    font-size: 1.6rem;
   }
 
   #ui-decision-rubric .rubric-review-row {

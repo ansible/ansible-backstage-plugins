@@ -16,6 +16,7 @@
     recommend,
   } = window.UiDecisionRubric;
   const GLOBAL_KEY = '__uiDecisionRubricState';
+  const SCORE_CIRCUMFERENCE = 2 * Math.PI * 52;
 
   function normalizeAssessment(data = {}) {
     const defaults = blankAssessment();
@@ -372,22 +373,55 @@
     const data = state.data;
     const result = recommend(data);
     const proposal = proposalLevel(data);
+    const scoreIsReady =
+      proposal !== undefined &&
+      ['ready', 'provisional'].includes(result.status);
     const statusText = {
       ready: 'Ready',
       provisional: 'Provisional',
       pending: 'More information needed',
       action: 'Next action',
     }[result.status];
-    const outcome =
-      result.level !== undefined
-        ? `<p class="rubric-score-level">${levelName(result.level)}</p>`
-        : '';
-    const proposalSummary =
-      proposal !== undefined
-        ? `<div class="rubric-review-row"><dt>Proposed delivery level</dt><dd>${levelName(
-            proposal,
-          )}</dd></div>`
-        : '';
+    const scoreResult = scoreIsReady
+      ? `<div class="rubric-review-result__score">
+          <div class="rubric-score-circle" role="img" aria-label="Overall customization level ${escapeHtml(
+            levelName(proposal),
+          )}">
+            <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+              <circle class="rubric-score-circle__track" cx="60" cy="60" r="52"></circle>
+              <circle class="rubric-score-circle__progress" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="${SCORE_CIRCUMFERENCE}" stroke-dashoffset="${SCORE_CIRCUMFERENCE}" data-score-progress data-circumference="${SCORE_CIRCUMFERENCE}"></circle>
+            </svg>
+            <span class="rubric-score-circle__value" data-score-count data-score-target="${proposal}" aria-hidden="true">L0</span>
+          </div>
+          <div class="rubric-review-result__details">
+            <p class="rubric-score-label">Overall customization level</p>
+            <h3 id="rubric-result-heading">${escapeHtml(
+              LEVELS[proposal][0],
+            )}</h3>
+            <p class="rubric-score-status">${statusText}</p>
+            ${
+              result.level !== undefined
+                ? `<p class="rubric-score-recommendation"><span>Smallest passing reuse option</span><strong>${levelName(
+                    result.level,
+                  )}</strong></p>`
+                : ''
+            }
+            <p>${escapeHtml(result.message)}</p>
+          </div>
+        </div>`
+      : `<div class="rubric-review-result__pending">
+          <h3 id="rubric-result-heading">${statusText}</h3>
+          <p>${escapeHtml(result.message)}</p>
+          ${
+            result.status === 'pending'
+              ? `<p class="rubric-score-pending">The overall customization level will appear when the assessment is complete.${
+                  proposal !== undefined
+                    ? ` Proposed so far: ${escapeHtml(levelName(proposal))}.`
+                    : ''
+                }</p>`
+              : ''
+          }
+        </div>`;
     const evidenceRows = appliesToUI(data)
       ? `<div class="rubric-review-section">
           <h3>Reuse checks</h3>
@@ -436,9 +470,7 @@
 
     return `<div class="rubric-review">
       <section class="rubric-review-result" aria-labelledby="rubric-result-heading">
-        <h3 id="rubric-result-heading">${statusText}</h3>
-        ${outcome}
-        <p>${escapeHtml(result.message)}</p>
+        ${scoreResult}
       </section>
       <dl class="rubric-review-list">
         <div class="rubric-review-row"><dt>Goal and navigation</dt><dd>${escapeHtml(
@@ -449,7 +481,6 @@
         <div class="rubric-review-row"><dt>Target release</dt><dd>${escapeHtml(
           data.release || 'Not entered',
         )}</dd></div>
-        ${proposalSummary}
         ${gapSummary}
         ${tradeoff}
         ${ownership}
@@ -735,6 +766,59 @@
       ?.focus({ preventScroll: true });
   }
 
+  function animateScore(root, state) {
+    if (state.scoreAnimationFrame !== undefined) {
+      cancelAnimationFrame(state.scoreAnimationFrame);
+      state.scoreAnimationFrame = undefined;
+    }
+    const counter = root.querySelector('[data-score-count]');
+    const progressRing = root.querySelector('[data-score-progress]');
+    if (!counter || !progressRing) return;
+
+    const target = Number(counter.dataset.scoreTarget);
+    const circumference = Number(progressRing.dataset.circumference);
+    const setScore = value => {
+      counter.textContent = `L${value}`;
+      progressRing.style.strokeDashoffset = String(
+        circumference * (1 - value / 6),
+      );
+    };
+    const finish = () => setScore(target);
+
+    if (state.lastAnimatedScore === target) {
+      finish();
+      return;
+    }
+    state.lastAnimatedScore = target;
+
+    if (
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+      typeof window.requestAnimationFrame !== 'function'
+    ) {
+      finish();
+      return;
+    }
+
+    const duration = 950;
+    const startedAt = performance.now();
+    const tick = now => {
+      const progress = Math.min((now - startedAt) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const score = target * eased;
+      counter.textContent = `L${Math.floor(score)}`;
+      progressRing.style.strokeDashoffset = String(
+        circumference * (1 - score / 6),
+      );
+      if (progress < 1) {
+        state.scoreAnimationFrame = window.requestAnimationFrame(tick);
+      } else {
+        state.scoreAnimationFrame = undefined;
+        finish();
+      }
+    };
+    state.scoreAnimationFrame = window.requestAnimationFrame(tick);
+  }
+
   function render(root, state, preserveFocus = false) {
     const focus = preserveFocus ? captureFocus(root) : null;
     const steps = getSteps(state.data);
@@ -743,6 +827,11 @@
     const step = steps[activeIndex];
     const previous = steps[activeIndex - 1];
     const next = steps[activeIndex + 1];
+    if (step.id !== 'review' && state.scoreAnimationFrame !== undefined) {
+      cancelAnimationFrame(state.scoreAnimationFrame);
+      state.scoreAnimationFrame = undefined;
+    }
+    if (step.id !== 'review') state.lastAnimatedScore = undefined;
     const footer = `<footer class="rubric-footer">
       <button class="rubric-button rubric-button--secondary" type="button" data-step="${
         previous ? previous.id : ''
@@ -761,6 +850,7 @@
       step,
     )}</section>${footer}`;
     restoreFocus(root, focus);
+    if (step.id === 'review') animateScore(root, state);
   }
 
   function setField(data, element) {
