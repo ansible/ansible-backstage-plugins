@@ -39,9 +39,9 @@ Custom hosts can use `createContentCatalogModule('content')` or this package's
 `createRouter` with content-owned providers. AAP-specific helpers stay in the AAP
 catalog. Feature plugins must not import another feature's implementation;
 explicit host composition combines the owners. The migration guide documents
-source and dynamic installation details. When composing public routers without
-an SDK status registry, the Content router retains the legacy status URL by
-default. An AAP-only custom host can set `includeLegacyStatusRoute: true` on the
+source and dynamic installation details. When composing public routers, the Content router retains the legacy
+status URL by default, regardless of SDK registry presence. The AAP module loader
+explicitly opts into legacy routing; the public AAP router does not. An AAP-only custom host can set `includeLegacyStatusRoute: true` on the
 AAP router; when both owners are present, select only one legacy route owner.
 For combined AAP and Content payloads, supply a shared SDK registry and register
 the Content status source as described in the catalog guide.

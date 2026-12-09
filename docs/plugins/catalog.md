@@ -40,8 +40,11 @@ Prerequisites: prepare compatible exports of the split modules and AAP backend.
    installed by `@ansible/aap-backend`.
 4. Custom callers of the AAP owner's `createRouter` must specify `slice`;
    there is no default. Pass `slice: 'aap'` for an AAP-only router. For a combined
-   router, pass `slice: 'all'` and `statusSources`. The retired wrapper's implicit
-   combined-slice default no longer exists.
+   router, pass `slice: 'all'` and `statusSources`. Explicitly set
+   `includeLegacyStatusRoute: true` on the chosen legacy URL owner. The module
+   loader sets this option itself; public routers never infer ownership from
+   registry presence. The retired wrapper's implicit combined-slice default no
+   longer exists.
 5. Prepare the complete target AAP configuration before the rollout, but do not
    remove settings from the running shim's `rhaap` root in advance. When selecting
    the `aap` root, include identity settings (`sync.orgsUsersTeams`, its schedule,
@@ -172,10 +175,12 @@ directly, so this also works with the `content-contributor` profile, which does
 not mount a legacy status route. Both paths retain the catalog-read permission
 requirement; a registered but unavailable source returns an error.
 
-Custom hosts using the public router exports without a shared SDK status registry
-retain Content's ownership of the legacy URL. The AAP router does not mount that
-URL by default in this configuration; its dedicated `/ansible/sync/status/aap`
-route remains available when a provider is configured. An AAP-only custom host
+The AAP module loader explicitly enables the legacy URL, preserving module-based
+installations even with disabled providers. The public AAP router never mounts
+that URL unless `includeLegacyStatusRoute: true` is set, regardless of registry
+presence. Custom hosts therefore retain Content's legacy URL by default. The
+dedicated AAP `/ansible/sync/status/aap` route remains available when an AAP
+provider is configured. An AAP-only custom host
 can explicitly set `includeLegacyStatusRoute: true`. A host with both routers
 must select only one legacy URL owner. To aggregate both owners' status, pass a
 shared registry and register the Content status source; both router mount orders

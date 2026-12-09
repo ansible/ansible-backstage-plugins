@@ -94,7 +94,7 @@ export interface AapRouterOptions {
   catalogClient: CatalogClient;
   permissions: PermissionsService;
   statusSources?: CatalogStatusSourcesService;
-  /** Defaults to true with a shared registry; custom hosts choose one legacy route owner. */
+  /** Opt in to serving the legacy URL; custom hosts choose one route owner. */
   includeLegacyStatusRoute?: boolean;
   allowedExternalAccessSubjects?: string[];
 }
@@ -264,10 +264,9 @@ export function createRouter(
     },
   });
 
-  if (options.includeLegacyStatusRoute ?? Boolean(statusSources)) {
-    // A shared registry allows aggregation independently of router mount order.
-    // Without it, preserve the Content router's legacy URL unless the host
-    // explicitly selects this router as the owner (for example, an AAP-only host).
+  if (options.includeLegacyStatusRoute === true) {
+    // Registry presence does not prove that all status contributors registered.
+    // Module loaders and custom hosts explicitly choose this legacy route owner.
     router.get(
       '/ansible/sync/status',
       createPermissionCheckMiddleware({ httpAuth, permissions }, [

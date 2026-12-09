@@ -226,6 +226,7 @@ export function createCatalogModule(options: CreateCatalogModuleOptions) {
               httpRouter.use(
                 (await createRouter({
                   slice,
+                  includeLegacyStatusRoute: true,
                   logger,
                   config,
                   scheduler,

@@ -165,6 +165,7 @@ describe('createRouter', () => {
     statusSources = new PortalCatalogStatusSources();
     const router = await createRouter({
       slice: 'aap',
+      includeLegacyStatusRoute: true,
       statusSources,
       logger: mockLogger,
       config: mockConfig,
@@ -413,13 +414,22 @@ describe('createRouter', () => {
     },
   );
 
-  it.each([undefined, true, false])(
-    'honors custom legacy-route ownership without a registry: %s',
-    async includeLegacyStatusRoute => {
+  it.each(
+    [undefined, true, false].flatMap(includeLegacyStatusRoute =>
+      [false, true].map(
+        withRegistry => [includeLegacyStatusRoute, withRegistry] as const,
+      ),
+    ),
+  )(
+    'honors custom legacy-route ownership %s (registry: %s)',
+    async (includeLegacyStatusRoute, withRegistry) => {
       const custom = express().use(
         await createRouter({
           slice: 'aap',
           includeLegacyStatusRoute,
+          statusSources: withRegistry
+            ? new PortalCatalogStatusSources()
+            : undefined,
           logger: mockLogger,
           config: mockConfig,
           scheduler: mockScheduler,
@@ -466,6 +476,7 @@ describe('createRouter', () => {
       return express().use(
         await createRouter({
           slice: 'aap',
+          includeLegacyStatusRoute: true,
           logger: mockLogger,
           config: mockConfig,
           scheduler: mockScheduler,
@@ -522,6 +533,7 @@ describe('createRouter', () => {
     function combinedOptions(): AapRouterOptions {
       return {
         slice: 'all',
+        includeLegacyStatusRoute: true,
         logger: mockLogger,
         config: mockConfig,
         scheduler: mockScheduler,
