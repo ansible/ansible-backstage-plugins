@@ -20,7 +20,9 @@ import {
   scaffolderTemplatingExtensionPoint,
 } from '@backstage/plugin-scaffolder-node/alpha';
 import aapBackend from '@ansible/aap-backend';
-import { catalogModuleAap } from '@ansible/backstage-plugin-catalog-backend-module-aap';
+import catalogLoader, {
+  catalogModuleAap,
+} from '@ansible/backstage-plugin-catalog-backend-module-aap';
 import {
   AAPClient,
   RhaapOrganizationResolver,
@@ -29,10 +31,7 @@ import {
   type IAAPService,
   type IUserProvisioner,
 } from '@ansible/aap-node';
-import catalogLoader, {
-  catalogModuleRhaap,
-} from '@ansible/backstage-plugin-catalog-backend-module-rhaap';
-import alphaCatalogLoader from '@ansible/backstage-plugin-catalog-backend-module-rhaap/alpha';
+import alphaCatalogLoader from '@ansible/backstage-plugin-catalog-backend-module-aap/alpha';
 import authLoader, {
   authModuleRhaapProvider,
 } from '@ansible/backstage-plugin-auth-backend-module-rhaap-provider';
@@ -78,6 +77,8 @@ const config = {
     },
   },
 };
+
+const startedBackends: Awaited<ReturnType<typeof startTestBackend>>[] = [];
 
 function setup(features: BackendFeature[]) {
   const providers: EntityProvider[] = [];
@@ -187,8 +188,8 @@ function setup(features: BackendFeature[]) {
     registerProvider,
     setFieldValidators,
     services,
-    start: () =>
-      startTestBackend({
+    start: async () => {
+      const backend = await startTestBackend({
         features: [
           ...hosts,
           createServiceFactory({
@@ -201,12 +202,15 @@ function setup(features: BackendFeature[]) {
           providerRegistryProbe,
           mockServices.rootConfig.factory({ data: config }),
         ],
-      }),
+      });
+      startedBackends.push(backend);
+      return backend;
+    },
   };
 }
 
 const modules = [
-  catalogModuleRhaap,
+  catalogModuleAap,
   authModuleRhaapProvider,
   scaffolderModuleAap,
   catalogModuleRhaapUserProvisioner,
@@ -219,6 +223,9 @@ const loaders = [
 ];
 
 describe('explicit AAP backend installation', () => {
+  afterEach(async () => {
+    await Promise.all(startedBackends.splice(0).map(backend => backend.stop()));
+  });
   beforeEach(() => {
     resetCatalogModuleSliceGuardForTests();
   });
@@ -226,7 +233,7 @@ describe('explicit AAP backend installation', () => {
     ['named modules', modules],
     ['package loaders', loaders],
     [
-      'alpha catalog loader',
+      'AAP alpha catalog loader',
       [alphaCatalogLoader, authLoader, scaffolderLoader, provisionerLoader],
     ],
   ] as const)(

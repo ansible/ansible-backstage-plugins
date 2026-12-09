@@ -165,6 +165,7 @@ describe('createRouter', () => {
     statusSources = new PortalCatalogStatusSources();
     const router = await createRouter({
       slice: 'aap',
+      includeLegacyStatusRoute: true,
       statusSources,
       logger: mockLogger,
       config: mockConfig,
@@ -375,15 +376,156 @@ describe('createRouter', () => {
     expect(statusSources.get('aap.catalog-sync').getStatus()).toEqual(
       response.body.aap,
     );
-    await request(app).get('/ansible/sync/status').expect(404);
+    await request(app).get('/ansible/sync/status').expect(200, response.body);
   });
 
-  it('denies status without the catalog read permission', async () => {
+  it.each([
+    '/ansible/sync/status/aap',
+    '/ansible/sync/status?aap_entities=true',
+  ])('denies status without the catalog read permission: %s', async path => {
     mockPermissions.authorizeConditional.mockResolvedValue([
       { result: AuthorizeResult.DENY },
     ]);
-    await request(app).get('/ansible/sync/status/aap').expect(403, {
+    const response = await request(app).get(path).expect(403);
+    expect(response.body).toEqual({
       error: 'Forbidden: insufficient permissions',
+    });
+  });
+
+  it.each([
+    ['', true],
+    ['?aap_entities=true', true],
+    ['?aap_entities=true&ansible_contents=true', true],
+    ['?ansible_contents=true', false],
+    ['/?ansible_contents=true', false],
+    ['/?aap_entities=true', true],
+    ['/?aap_entities=false', false],
+    ['?aap_entities=false', false],
+  ])(
+    'preserves legacy AAP-only status filtering: %s',
+    async (query, includeAap) => {
+      const canonical = await request(app)
+        .get('/ansible/sync/status/aap')
+        .expect(200);
+      const response = await request(app)
+        .get(`/ansible/sync/status${query}`)
+        .expect(200);
+      expect(response.body).toEqual(includeAap ? canonical.body : {});
+    },
+  );
+
+  it.each(
+    [undefined, true, false].flatMap(includeLegacyStatusRoute =>
+      [false, true].map(
+        withRegistry => [includeLegacyStatusRoute, withRegistry] as const,
+      ),
+    ),
+  )(
+    'honors custom legacy-route ownership %s (registry: %s)',
+    async (includeLegacyStatusRoute, withRegistry) => {
+      const custom = express().use(
+        await createRouter({
+          slice: 'aap',
+          includeLegacyStatusRoute,
+          statusSources: withRegistry
+            ? new PortalCatalogStatusSources()
+            : undefined,
+          logger: mockLogger,
+          config: mockConfig,
+          scheduler: mockScheduler,
+          aapEntityProvider: mockAAPEntityProvider,
+          httpAuth: mockHttpAuth,
+          userInfo: mockUserInfo,
+          auth: mockAuth,
+          catalogClient: mockCatalogClient,
+          permissions: mockPermissions,
+        }),
+      );
+      const legacy = await request(custom).get('/ansible/sync/status');
+      expect(legacy.status).toBe(includeLegacyStatusRoute ? 200 : 404);
+      const dedicated = await request(custom).get('/ansible/sync/status/aap');
+      expect(dedicated.status).toBe(200);
+      expect(legacy.body).toEqual(
+        includeLegacyStatusRoute ? dedicated.body : {},
+      );
+    },
+  );
+
+  it('lets a host disable the legacy URL even with a status registry', async () => {
+    const custom = express().use(
+      await createRouter({
+        slice: 'aap',
+        includeLegacyStatusRoute: false,
+        statusSources: new PortalCatalogStatusSources(),
+        logger: mockLogger,
+        config: mockConfig,
+        scheduler: mockScheduler,
+        httpAuth: mockHttpAuth,
+        userInfo: mockUserInfo,
+        auth: mockAuth,
+        catalogClient: mockCatalogClient,
+        permissions: mockPermissions,
+      }),
+    );
+    const response = await request(custom).get('/ansible/sync/status');
+    expect(response.status).toBe(404);
+  });
+
+  describe('disabled AAP providers', () => {
+    async function disabledApp() {
+      return express().use(
+        await createRouter({
+          slice: 'aap',
+          includeLegacyStatusRoute: true,
+          logger: mockLogger,
+          config: mockConfig,
+          scheduler: mockScheduler,
+          httpAuth: mockHttpAuth,
+          userInfo: mockUserInfo,
+          auth: mockAuth,
+          catalogClient: mockCatalogClient,
+          permissions: mockPermissions,
+          statusSources: new PortalCatalogStatusSources(),
+        }),
+      );
+    }
+
+    it.each(['', '?aap_entities=true', '/?ansible_contents=true'])(
+      'keeps the legacy URL available with no configured providers: %s',
+      async query => {
+        const disabled = await disabledApp();
+        const response = await request(disabled).get(
+          `/ansible/sync/status${query}`,
+        );
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual({});
+        await request(disabled).get('/ansible/sync/status/aap').expect(404);
+      },
+    );
+
+    it('still requires catalog read permission when no providers are configured', async () => {
+      const disabled = await disabledApp();
+      mockPermissions.authorizeConditional.mockResolvedValue([
+        { result: AuthorizeResult.DENY },
+      ]);
+      const response = await request(disabled).get('/ansible/sync/status');
+      expect(response.status).toBe(403);
+    });
+  });
+
+  it('reports a registered but unavailable content contribution instead of hiding failure', async () => {
+    statusSources.register({
+      id: 'content.catalog-sync',
+      source: { isReady: () => false, getStatus: jest.fn() },
+    });
+    const response = await request(app).get(
+      '/ansible/sync/status?ansible_contents=true',
+    );
+    expect(response.status).toBe(500);
+    expect(response.body).toMatchObject({
+      error: expect.stringContaining('not ready'),
+      aap: { orgsUsersTeams: null, jobTemplates: null },
+      content: null,
     });
   });
 
@@ -391,6 +533,7 @@ describe('createRouter', () => {
     function combinedOptions(): AapRouterOptions {
       return {
         slice: 'all',
+        includeLegacyStatusRoute: true,
         logger: mockLogger,
         config: mockConfig,
         scheduler: mockScheduler,

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -134,4 +134,35 @@ test('portal backend composes the split catalog and scaffolder modules', () => {
     names.includes('@ansible/plugin-scaffolder-backend-module-backstage-rhaap'),
     false,
   );
+});
+
+// The compatibility artifact is retired; the independently installed JIT module remains supported.
+test('retired combined catalog module cannot re-enter workspace dependencies', () => {
+  const retired = '@ansible/backstage-plugin-catalog-backend-module-rhaap';
+  assert.equal(
+    existsSync(
+      join(root, 'workspaces/aap/plugins/catalog-backend-module-rhaap'),
+    ),
+    false,
+  );
+  for (const directory of globSync(
+    manifest('package.json').workspaces.packages,
+    { cwd: root },
+  )) {
+    const file = join(directory, 'package.json');
+    if (!existsSync(join(root, file))) continue;
+    const pkg = manifest(file);
+    assert.equal(pkg.name === retired, false, file);
+    assert.equal(Object.hasOwn(directDeps(pkg), retired), false, file);
+  }
+  const backend = directDeps(
+    manifest('workspaces/portal-core/packages/backend/package.json'),
+  );
+  for (const name of [
+    '@ansible/aap-backend',
+    '@ansible/backstage-plugin-catalog-backend-module-aap',
+    '@ansible/backstage-plugin-catalog-backend-module-content',
+    '@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner',
+  ])
+    assert.ok(backend[name], `Missing catalog owner: ${name}`);
 });

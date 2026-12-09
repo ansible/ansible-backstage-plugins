@@ -12,49 +12,55 @@ describe('catalog-backend-module-content config schema', () => {
       excludePackageDependencies: true,
     });
 
-  it('accepts disabled PAH sync without repositories', async () => {
-    const schema = await loadSchema();
+  it.each(['content', 'rhaap'])(
+    'accepts disabled PAH sync without repositories (%s)',
+    async root => {
+      const schema = await loadSchema();
 
-    expect(() =>
-      schema.process([
-        {
-          context: 'test',
-          data: {
-            catalog: {
-              providers: {
-                content: {
-                  development: {
-                    sync: { pahCollections: { enabled: false } },
+      expect(() =>
+        schema.process([
+          {
+            context: 'test',
+            data: {
+              catalog: {
+                providers: {
+                  [root]: {
+                    development: {
+                      sync: { pahCollections: { enabled: false } },
+                    },
                   },
                 },
               },
             },
           },
-        },
-      ]),
-    ).not.toThrow();
-  });
+        ]),
+      ).not.toThrow();
+    },
+  );
 
-  it('rejects enabled PAH sync without repositories', async () => {
-    const schema = await loadSchema();
+  it.each(['content', 'rhaap'])(
+    'rejects enabled PAH sync without repositories (%s)',
+    async root => {
+      const schema = await loadSchema();
 
-    expect(() =>
-      schema.process([
-        {
-          context: 'test',
-          data: {
-            catalog: {
-              providers: {
-                content: {
-                  development: {
-                    sync: { pahCollections: { enabled: true } },
+      expect(() =>
+        schema.process([
+          {
+            context: 'test',
+            data: {
+              catalog: {
+                providers: {
+                  [root]: {
+                    development: {
+                      sync: { pahCollections: { enabled: true } },
+                    },
                   },
                 },
               },
             },
           },
-        },
-      ]),
-    ).toThrow(/repositories/);
-  });
+        ]),
+      ).toThrow(/repositories/);
+    },
+  );
 });
