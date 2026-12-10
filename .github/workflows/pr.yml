@@ -93,6 +93,9 @@ jobs:
       - name: Check credential-boundary lint guards
         run: yarn test:credential-guards
 
+      - name: Verify tar security backport
+        run: yarn test:tar-security
+
       - name: Run tests
         id: tests
         run: yarn run test:all

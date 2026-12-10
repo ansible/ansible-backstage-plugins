@@ -1,0 +1,87 @@
+diff --git a/dist/commonjs/unpack.js b/dist/commonjs/unpack.js
+index 0e9f861abb87cb43b49d29f6b9f4052035971975..bf855756646e27ba6bbf47f15b1af48467b9a4db 100644
+--- a/dist/commonjs/unpack.js
++++ b/dist/commonjs/unpack.js
+@@ -325,6 +325,25 @@ class Unpack extends parse_js_1.Parser {
+             });
+             return false;
+         }
++        // Bound link targets before PathReservations allocates their parents.
++        // Backported from isaacs/node-tar commit 73b352e0010d6c99794ea7374800816a46d3bdb2.
++        const { linkpath } = entry;
++        if (linkpath && isFinite(this.maxDepth) &&
++            (0, normalize_windows_path_js_1.normalizeWindowsPath)(linkpath).split('/').length > this.maxDepth) {
++            this.warn('TAR_ENTRY_ERROR', 'linkpath excessively deep', {
++                entry, path: p, linkpath, maxDepth: this.maxDepth,
++            });
++            return false;
++        }
++        for (const field of ['path', 'linkpath']) {
++            const { length } = entry[field] ?? '';
++            if (length > 32768) {
++                this.warn('TAR_ENTRY_ERROR', `${field} excessively long`, {
++                    entry, path: p, length, maxLength: 32768,
++                });
++                return false;
++            }
++        }
+         if (!this[STRIPABSOLUTEPATH](entry, 'path') ||
+             !this[STRIPABSOLUTEPATH](entry, 'linkpath')) {
+             return false;
+diff --git a/dist/esm/unpack.js b/dist/esm/unpack.js
+index 3bbdad99bcd8a0cca15261a89eac0b08bee51de1..1614b350f8f137d1d14a148f533a436afc1f025f 100644
+--- a/dist/esm/unpack.js
++++ b/dist/esm/unpack.js
+@@ -286,6 +286,25 @@ export class Unpack extends Parser {
+             });
+             return false;
+         }
++        // Bound link targets before PathReservations allocates their parents.
++        // Backported from isaacs/node-tar commit 73b352e0010d6c99794ea7374800816a46d3bdb2.
++        const { linkpath } = entry;
++        if (linkpath && isFinite(this.maxDepth) &&
++            normalizeWindowsPath(linkpath).split('/').length > this.maxDepth) {
++            this.warn('TAR_ENTRY_ERROR', 'linkpath excessively deep', {
++                entry, path: p, linkpath, maxDepth: this.maxDepth,
++            });
++            return false;
++        }
++        for (const field of ['path', 'linkpath']) {
++            const { length } = entry[field] ?? '';
++            if (length > 32768) {
++                this.warn('TAR_ENTRY_ERROR', `${field} excessively long`, {
++                    entry, path: p, length, maxLength: 32768,
++                });
++                return false;
++            }
++        }
+         if (!this[STRIPABSOLUTEPATH](entry, 'path') ||
+             !this[STRIPABSOLUTEPATH](entry, 'linkpath')) {
+             return false;
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -93,11 +93,11 @@
+     ".": {
+       "import": {
+         "types": "./dist/esm/index.d.ts",
+-        "default": "./dist/esm/index.min.js"
++        "default": "./dist/esm/index.js"
+       },
+       "require": {
+         "types": "./dist/commonjs/index.d.ts",
+-        "default": "./dist/commonjs/index.min.js"
++        "default": "./dist/commonjs/index.js"
+       }
+     },
+     "./raw": {
+@@ -292,7 +292,7 @@
+     }
+   },
+   "type": "module",
+-  "main": "./dist/commonjs/index.min.js",
++  "main": "./dist/commonjs/index.js",
+   "types": "./dist/commonjs/index.d.ts",
+-  "module": "./dist/esm/index.min.js"
++  "module": "./dist/esm/index.js"
+ }
