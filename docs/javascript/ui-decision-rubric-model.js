@@ -4,69 +4,72 @@
   const LEVELS = [
     [
       'Change configuration',
-      'Try settings, metadata, or a filter on the existing extension.',
+      'Try settings or metadata for an existing feature, or add a filter.',
     ],
     [
-      'Reuse a stock page',
-      'Walk the whole page using its existing navigation.',
+      'Reuse a built-in page',
+      'Use the existing page and navigation for the full task.',
     ],
     [
-      'Reuse a sub-page or swap a part',
-      'Look for a stock sub-page or a way to replace one part.',
+      'Reuse a sub-page or replace a part',
+      'Look for an existing sub-page or a supported way to replace one part.',
     ],
     [
-      'Contribute to an existing surface',
-      'Look for an input for your tab, card, action, or widget.',
+      'Add UI to an existing page',
+      'Check whether the page accepts a tab, card, action, or widget.',
     ],
     [
-      'Compose a new surface',
-      'Own a page or region built with stock components.',
+      'Build a page from built-in components',
+      'Reuse Backstage UI components, then maintain the page you build.',
     ],
-    ['Build bespoke UI', 'Own the custom interaction, visuals, or components.'],
     [
-      'Deliver a new plugin',
-      'Own packaging, delivery, and upgrade coordination.',
+      'Build custom UI',
+      'Maintain custom interactions, visuals, or components.',
+    ],
+    [
+      'Create a frontend plugin',
+      'Maintain plugin packaging, releases, and upgrades.',
     ],
   ];
   const REUSE_LEVELS = [0, 1, 2, 3];
   const JOURNEY_LEVELS = [0, 1, 2, 3, 4];
   const CHECKS = [
-    ['pass', 'Pass'],
-    ['blocked', 'Blocked'],
-    ['unknown', 'Needs verification'],
+    ['pass', 'Yes'],
+    ['blocked', 'No'],
+    ['unknown', 'Not sure'],
   ];
   const OWNERS = [
     {
       value: 'existing',
-      label: 'All steps fit in existing portal screens',
+      label: 'All steps fit in existing Portal screens',
       definition:
-        'Each step has a home, even if the screen needs a change such as a new template filter.',
+        'Each step can use an existing screen. You may still need a change, such as a new template filter.',
     },
     {
       value: 'mixed',
-      label: 'Some steps fit in existing screens and others need new UI',
+      label: 'Some steps fit existing screens; others need new UI',
       definition:
-        'For example, users start on an existing entity page but need a new workbench to review quality findings.',
+        'For example, users start on an entity page, then need a new workbench to review quality findings.',
     },
     {
       value: 'intake',
-      label: 'No existing portal screen fits any step',
+      label: 'No existing Portal screen fits this workflow',
       definition:
-        'For example, the portal has nowhere to submit, review, or decide requests in a new approval workflow.',
+        'For example, the Portal has no screen to submit, review, or approve requests in a new workflow.',
     },
     {
       value: 'backend',
-      label: 'This change only affects the backend',
+      label: 'This change affects only the backend',
       definition:
-        'For example, a catalog processor enriches entity data without adding a screen or control.',
+        'For example, a Catalog processor adds data to entities without adding a screen or control.',
     },
   ];
   const GAPS = [
-    ['wiring', 'Missing wiring or migration'],
-    ['version', 'Version lag'],
-    ['slot', 'Missing extension point'],
-    ['primitive', 'Missing UI primitive'],
-    ['domain', 'New domain interaction'],
+    ['wiring', 'Feature not enabled or migration incomplete'],
+    ['version', 'Feature needs a newer RHDH release'],
+    ['slot', 'Page cannot accept this UI'],
+    ['primitive', 'No reusable UI component'],
+    ['domain', 'New product-specific interaction'],
   ];
   function blankAssessment() {
     return {
@@ -141,9 +144,9 @@
       const missing = [
         !data.goal.trim() && 'user goal',
         !data.entry.trim() && 'starting point',
-        !data.owningSurface.trim() && 'owning surface and handoffs',
+        !data.owningSurface.trim() && 'pages, tabs, forms, and handoffs',
         !data.release.trim() && 'target RHDH release',
-        !data.owner && 'workflow fit',
+        !data.owner && 'where users will do the work',
       ].filter(Boolean);
       return {
         status: 'pending',
@@ -153,14 +156,14 @@
     if (data.owner === 'intake') {
       return {
         status: 'action',
-        message: 'Take the new journey to Plugin Factory intake.',
+        message: 'Ask Plugin Factory to review the new workflow.',
       };
     }
     if (data.owner === 'backend') {
       return {
         status: 'action',
         message:
-          'Assess the backend work separately, then score the UI that presents its result.',
+          'Assess the backend change separately. Score the UI that shows its results.',
       };
     }
 
@@ -178,24 +181,26 @@
         ? {
             level: candidate,
             status: 'ready',
-            message: 'This is the first option that passes both checks.',
+            message:
+              'This is the first option that works for users and in the target release.',
           }
         : {
             level: candidate,
             status: 'provisional',
-            message: `Verify L${earlier} or record its blocker and evidence before choosing L${candidate}.`,
+            message: `Check L${earlier}, or explain why you cannot use it and what you checked before choosing L${candidate}.`,
           };
     }
     if (unresolved.length) {
       return {
         status: 'pending',
-        message: `Finish checking L${unresolved[0]} or record its blocker and evidence.`,
+        message: `Finish checking L${unresolved[0]}, or explain why you cannot use it and what you checked.`,
       };
     }
     if (data.gap === 'wiring') {
       return {
         status: 'action',
-        message: 'Fix the registration or migration and reassess reuse.',
+        message:
+          'Enable the feature or finish the migration, then check the reuse options again.',
       };
     }
 
@@ -211,13 +216,13 @@
         return {
           level,
           status: 'ready',
-          message: `Use the available option with this accepted trade-off: ${tradeoff}`,
+          message: `Use the available option and accept this limitation: ${tradeoff}`,
         };
       }
       return {
         status: 'pending',
         message:
-          'Choose an available reuse option and describe the trade-off UX accepts.',
+          'Choose a reuse option that works in the target release. Describe the limitation the design reviewer accepts.',
       };
     }
     if (data.action === 'wait' && data.gap && data.gap !== 'domain') {
@@ -225,15 +230,15 @@
         return {
           status: 'pending',
           message:
-            'Record the issue and deadline, or name the target host release.',
+            'Record the issue and deadline, or name the RHDH release that will include the fix.',
         };
       }
       return {
         status: 'action',
         message:
           data.gap === 'version'
-            ? 'Wait for the recorded host release and reassess.'
-            : 'Track the recorded issue and reassess by the deadline.',
+            ? 'Wait for that RHDH release, then review the options again.'
+            : 'Track the issue and review the options by the deadline.',
       };
     }
 
@@ -245,22 +250,21 @@
       return {
         status: 'pending',
         message:
-          'Record the gap and justify the next action, including an exit condition for a workaround.',
+          'Explain the gap and why you chose this action. For a workaround, say when to remove it.',
       };
     }
     const level = proposalLevel(data);
     if (level === undefined || !data.revalidation.trim()) {
       return {
         status: 'pending',
-        message:
-          'Describe the proposed implementation and what it would require the team to retest.',
+        message: 'Describe the proposal and what the team must retest.',
       };
     }
     return {
       level,
       status: 'provisional',
       message:
-        'Review the proposal and its justification with the UX journey owner before building.',
+        'Review the proposal with the UX owner for this workflow before building.',
     };
   }
 

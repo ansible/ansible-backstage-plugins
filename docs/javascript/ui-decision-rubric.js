@@ -117,10 +117,10 @@
         </div>
       </div>
       ${textField(
-        'Which surface owns the journey? Include any handoffs.',
+        'Which page, tab, or form will users use at each step? Include handoffs.',
         'owningSurface',
         data.owningSurface,
-        'For example, Catalog → entity page → Software Template.',
+        'For example: Catalog → entity page → Software Template.',
         true,
       )}
       ${radioGroup(
@@ -160,10 +160,10 @@
         const answer = data.reuse[level];
         const evidence = isBlocked(answer)
           ? textField(
-              `Why is L${level} blocked? Cite what you checked.`,
+              `Why can’t you use L${level}? Say what you checked.`,
               `reuse-${level}-evidence`,
               answer.evidence,
-              'Reference a config schema, walkthrough, source line, or issue.',
+              'Link to the settings schema, code, walkthrough, or issue you checked.',
               true,
             ).replace(
               `data-field="reuse-${level}-evidence"`,
@@ -184,7 +184,7 @@
               data,
               level,
               'engineering',
-              'Does the target release support it?',
+              'Does it work in the target release?',
             )}
           </div>
           ${evidence}
@@ -198,12 +198,12 @@
     let nextFields = '';
     if (data.gap === 'wiring') {
       nextFields =
-        '<p>Fix the registration or migration, then reassess the reuse options.</p>';
+        '<p>Enable the feature or finish the migration, then check the reuse options again.</p>';
     } else if (data.gap === 'domain') {
-      nextFields = '<p>Propose domain-specific UI for the interaction.</p>';
+      nextFields = '<p>Propose UI for this product-specific interaction.</p>';
     } else if (data.gap) {
       const actions = [
-        ['accept', 'Use stock UI and accept the gap'],
+        ['accept', 'Use available UI and accept its limitation'],
         ['wait', 'Wait for the fix'],
         ['workaround', 'Propose a temporary workaround'],
       ];
@@ -234,14 +234,14 @@
     if (data.action === 'wait' || data.action === 'workaround') {
       const label =
         data.gap === 'version'
-          ? 'Target RHDH release'
+          ? 'RHDH release that includes the fix'
           : data.action === 'wait'
-            ? 'Issue and deadline'
-            : 'Issue and condition for removing the workaround';
+            ? 'Issue to track and deadline to review it'
+            : 'Issue and check for removing the workaround';
       details += textField(label, 'nextEvidence', data.nextEvidence, '', true);
     } else if (data.gap && data.gap !== 'domain') {
       details += textField(
-        'Issue, target release, or reference (if applicable)',
+        'Issue, target release, or link (if applicable)',
         'nextEvidence',
         data.nextEvidence,
         '',
@@ -251,8 +251,8 @@
     if (data.action && data.action !== 'wait') {
       details += textField(
         data.action === 'accept'
-          ? 'What trade-off will users accept?'
-          : 'Why is the proposed UI needed?',
+          ? 'What limitation will users accept?'
+          : 'Why does this UI need to be custom?',
         'tradeoff',
         data.tradeoff,
         '',
@@ -261,16 +261,16 @@
     }
     if (data.gap) {
       details += textField(
-        'Which team owns this gap?',
+        'Which team will own this change?',
         'gapOwner',
         data.gapOwner,
-        'Name the team responsible for the issue or upgrade.',
+        'Name the team responsible for the UI, fix, or upgrade.',
       );
       details += textField(
-        'What confirms the gap is closed or the workaround can be removed?',
+        'How will the team know this change is complete or the workaround can be removed?',
         'gapExit',
         data.gapExit,
-        'Name the check that lets the team reassess or remove the change.',
+        'Name the test or release that will confirm this.',
         true,
       );
     }
@@ -293,19 +293,19 @@
       `L${level} — ${LEVELS[level][0]}`,
     ]);
     const surfaces = [
-      ['stock', 'Use stock UI'],
-      ['composed', 'Own a surface composed from stock UI · L4'],
-      ['bespoke', 'Own bespoke UI · L5'],
+      ['stock', 'Use existing built-in UI'],
+      ['composed', 'Build a page from built-in components · L4'],
+      ['bespoke', 'Build custom UI · L5'],
     ];
     return `<div class="rubric-fields">
       ${selectField(
-        'How does the user reach or use it?',
+        'Which reuse level will this proposal use?',
         'journey',
         data.journey,
         journey,
       )}
       ${selectField(
-        'What kind of UI will you own?',
+        'What UI will your team build and maintain?',
         'surface',
         data.surface,
         surfaces,
@@ -314,7 +314,7 @@
         <input id="rubric-plugin" type="checkbox" data-field="plugin"${
           data.plugin ? ' checked' : ''
         }>
-        <span>Deliver it as a new plugin (L6)</span>
+        <span>Create a new frontend plugin (L6)</span>
       </label>
       ${textField(
         'Which team will maintain this UI?',
@@ -323,28 +323,28 @@
         'Name the team responsible for support and upgrades.',
       )}
       ${textField(
-        'How will it be registered, and what will render?',
+        'How will the app enable it, and what will users see?',
         'registrationRendering',
         data.registrationRendering,
-        'Name the extension input, route or page, and rendered UI.',
+        'Name the input or route that loads it, and the UI that appears.',
         true,
       )}
       ${textField(
-        'What custom UI will the team own?',
+        'What custom UI will the team maintain?',
         'customUI',
         data.customUI,
         'Name the components, interactions, or domain behavior.',
         true,
       )}
       ${textField(
-        'What needs retesting every RHDH release?',
+        'What will the team retest for each RHDH release?',
         'revalidation',
         data.revalidation,
-        'Name the routes, regions, interactions, or packaging you own.',
+        'List the routes, page areas, interactions, or packages you maintain.',
         true,
       )}
       ${textField(
-        'What would removal or replacement affect?',
+        'What could change if the team removes or replaces this UI?',
         'removalImpact',
         data.removalImpact,
         'For example, routes, templates, extension IDs, or plugin consumers.',
@@ -359,9 +359,11 @@
 
   function checkName(value) {
     return (
-      { pass: 'Pass', blocked: 'Blocked', unknown: 'Needs verification' }[
-        value
-      ] || 'Not answered'
+      {
+        pass: 'Yes',
+        blocked: 'No',
+        unknown: 'Not sure',
+      }[value] || 'Not answered'
     );
   }
 
@@ -378,7 +380,7 @@
       ['ready', 'provisional'].includes(result.status);
     const statusText = {
       ready: 'Ready',
-      provisional: 'Provisional',
+      provisional: 'Needs review',
       pending: 'More information needed',
       action: 'Next action',
     }[result.status];
@@ -401,7 +403,7 @@
             <p class="rubric-score-status">${statusText}</p>
             ${
               result.level !== undefined
-                ? `<p class="rubric-score-recommendation"><span>Smallest passing reuse option</span><strong>${levelName(
+                ? `<p class="rubric-score-recommendation"><span>Lowest reuse level that works</span><strong>${levelName(
                     result.level,
                   )}</strong></p>`
                 : ''
@@ -414,7 +416,7 @@
           <p>${escapeHtml(result.message)}</p>
           ${
             result.status === 'pending'
-              ? `<p class="rubric-score-pending">The overall customization level will appear when the assessment is complete.${
+              ? `<p class="rubric-score-pending">The overall customization level will appear when you finish the assessment.${
                   proposal !== undefined
                     ? ` Proposed so far: ${escapeHtml(levelName(proposal))}.`
                     : ''
@@ -429,7 +431,7 @@
             const answer = data.reuse[level];
             return `<div class="rubric-review-row"><dt>L${level} · ${
               LEVELS[level][0]
-            }</dt><dd>User goal: ${checkName(answer.ux)}; release: ${checkName(
+            }</dt><dd>User goal: ${checkName(answer.ux)}; target release: ${checkName(
               answer.engineering,
             )}${
               answer.evidence.trim()
@@ -440,7 +442,7 @@
         </div>`
       : '';
     const gapSummary = data.gap
-      ? `<div class="rubric-review-row"><dt>Gap and action</dt><dd>${
+      ? `<div class="rubric-review-row"><dt>Missing feature and next step</dt><dd>${
           GAPS.find(([value]) => value === data.gap)?.[1] || data.gap
         }${
           data.action
@@ -449,7 +451,7 @@
                   accept: 'Accept',
                   wait: 'Wait',
                   workaround: 'Workaround',
-                  compose: 'Domain UI',
+                  compose: 'Product-specific UI',
                 }[data.action] || data.action
               }`
             : ''
@@ -458,12 +460,12 @@
         }</dd></div>`
       : '';
     const tradeoff = data.tradeoff.trim()
-      ? `<div class="rubric-review-row"><dt>Trade-off</dt><dd>${escapeHtml(
+      ? `<div class="rubric-review-row"><dt>Accepted limitation</dt><dd>${escapeHtml(
           data.tradeoff.trim(),
         )}</dd></div>`
       : '';
     const ownership = data.revalidation.trim()
-      ? `<div class="rubric-review-row"><dt>Retest each release</dt><dd>${escapeHtml(
+      ? `<div class="rubric-review-row"><dt>What to retest each release</dt><dd>${escapeHtml(
           data.revalidation.trim(),
         )}</dd></div>`
       : '';
@@ -473,7 +475,7 @@
         ${scoreResult}
       </section>
       <dl class="rubric-review-list">
-        <div class="rubric-review-row"><dt>Goal and navigation</dt><dd>${escapeHtml(
+        <div class="rubric-review-row"><dt>Goal and starting point</dt><dd>${escapeHtml(
           data.goal || 'Not entered',
         )}${
           data.entry ? `<br>Starts at: ${escapeHtml(data.entry)}` : ''
@@ -493,7 +495,7 @@
         )}</pre>
       </section>
       <div class="rubric-copy">
-        <button class="rubric-button" type="button" data-action="copy">Copy ADR draft as Markdown</button>
+        <button class="rubric-button" type="button" data-action="copy">Copy ADR draft (Markdown)</button>
         <span class="rubric-copy-status" aria-live="polite">${escapeHtml(
           state.copyMessage || '',
         )}</span>
@@ -551,17 +553,17 @@
     const proposal = proposalLevel(data);
     const productFit =
       {
-        existing: 'The work fits an existing Portal journey',
-        mixed: 'The work extends an existing journey with new UI',
-        intake: 'The new journey needs Plugin Factory intake',
-        backend: 'The change is backend-only; assess its UI separately',
+        existing: 'The workflow uses existing Portal screens',
+        mixed: 'The workflow uses existing screens and adds UI',
+        intake: 'Plugin Factory needs to review this new workflow',
+        backend: 'This is a backend-only change. Assess its UI separately.',
       }[data.owner] || '[Product fit not selected]';
     const recommendationText =
       recommendation.level !== undefined
         ? `${
             recommendation.status === 'ready'
               ? 'Recommended'
-              : 'Provisional recommendation'
+              : 'Recommendation to review'
           } ${levelName(recommendation.level)}. ${singleLine(
             recommendation.message,
             '[Recommendation details]',
@@ -569,16 +571,16 @@
         : `${
             recommendation.status === 'action'
               ? 'Next action'
-              : `Assessment ${recommendation.status}`
+              : 'More information needed'
           }: ${singleLine(recommendation.message, '[Recommendation details]')}`;
     const surfaceDescription = {
-      stock: 'stock UI',
-      composed: 'a surface composed from stock UI',
-      bespoke: 'bespoke UI',
+      stock: 'existing built-in UI',
+      composed: 'a page built from existing components',
+      bespoke: 'custom UI',
     }[data.surface];
     const proposed =
       proposal !== undefined
-        ? `${levelName(proposal)} (${surfaceDescription}; journey impact L${
+        ? `${levelName(proposal)} (${surfaceDescription}; user journey level L${
             data.journey
           }${data.plugin ? '; new frontend plugin' : ''})`
         : '[Describe the proposed implementation]';
@@ -592,7 +594,7 @@
     ].join('-');
     const alternatives = appliesToUI(data)
       ? [
-          '| Level | Alternative | User-goal check | Target-release check | Evidence when blocked |',
+          '| Level | Alternative | User-goal check | Target-release check | Evidence if it fails |',
           '| --- | --- | --- | --- | --- |',
           ...REUSE_LEVELS.map(level => {
             const answer = data.reuse[level];
@@ -612,17 +614,17 @@
           `**Owner:** ${cell(data.gapOwner)}`,
           `**Next action:** ${
             {
-              accept: 'Use stock UI and accept the gap',
+              accept: 'Use available UI and accept its limitation',
               wait: 'Wait for the fix',
               workaround: 'Use a temporary workaround',
-              compose: 'Build domain-specific UI',
+              compose: 'Build UI for this product-specific task',
             }[data.action] ||
             (data.gap === 'wiring'
-              ? 'Fix the wiring and reassess'
+              ? 'Enable it or complete the migration, then check reuse again'
               : 'Not selected')
           }`,
           `**Tracking reference or release:** ${cell(data.nextEvidence)}`,
-          `**Closure or removal check:** ${cell(data.gapExit)}`,
+          `**Completion or removal check:** ${cell(data.gapExit)}`,
         ].join('\n\n')
       : 'No gap or workaround recorded.';
     return [
@@ -635,15 +637,15 @@
       '',
       '## Context',
       '',
-      `The user needs to ${singleLine(
+      `Users need to ${singleLine(
         data.goal,
         '[describe the user goal]',
-      )}. The journey starts at ${singleLine(
+      )}. They start at ${singleLine(
         data.entry,
         '[entry point]',
-      )}. Owning surface and handoffs: ${singleLine(
+      )}. These pages or forms own the steps: ${singleLine(
         data.owningSurface,
-        '[owning surface and handoffs]',
+        '[pages, tabs, forms, and handoffs]',
       )}. Target RHDH release: ${singleLine(
         data.release,
         '[target release]',
@@ -659,7 +661,7 @@
       '',
       `Registration and rendering: ${singleLine(
         data.registrationRendering,
-        '[Describe how it is registered and what renders]',
+        '[Say how the app enables it and what users will see]',
       )}.`,
       '',
       '## Consequences',
@@ -667,9 +669,9 @@
       `- UI owner: ${singleLine(
         data.uiOwner,
         '[Owning team]',
-      )}. Custom UI owned: ${singleLine(
+      )}. UI to maintain: ${singleLine(
         data.customUI,
-        '[Describe what the team will maintain]',
+        '[Describe the UI the team will maintain]',
       )}.`,
       `- Retest on each supported RHDH release: ${singleLine(
         data.revalidation,
@@ -679,9 +681,9 @@
         data.removalImpact,
         '[Removal impact]',
       )}.`,
-      `- Trade-off or cost: ${singleLine(
+      `- Accepted limitation or cost: ${singleLine(
         data.tradeoff,
-        '[Describe the accepted trade-off or cost]',
+        '[Describe the accepted limitation or cost]',
       )}.`,
       '',
       '### Gap and follow-up',

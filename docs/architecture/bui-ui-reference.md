@@ -1,69 +1,64 @@
 # Portal UI implementation reference
 
-Use the [decision tree](bui-ui-decision-tree.md) to choose an approach and the
-[glossary](bui-ui-glossary.md) for terms used here.
+Use the [decision tree](bui-ui-decision-tree.md) to choose an approach. See the
+[glossary](bui-ui-glossary.md) for technical terms.
 
-## Find the surfaces and components your host supports
+## Find the pages and components your RHDH app supports
 
-1. Start with the running app. Walk the existing route, tab, or form. Check
-   both app configuration and statically registered features to see which
-   extensions the host enables.
-2. For a page or sub-page, read the installed plugin's extension declaration.
-   Verify its configuration schema, declared inputs, and loader. Use the host
-   and package manifests or lockfile to identify the versions to inspect.
-3. For a component, browse the [Backstage UI documentation](https://ui.backstage.io/)
-   and [storybook](https://backstage.io/storybook). Backstage UI components can
-   be customized wherever their styles use
-   [Backstage UI tokens](https://ui.backstage.io/tokens). See the
-   [Portal theme guidance](../next/portal-sdk-design-tokens.md) for app styling.
-   Existing Backstage and RHDH surfaces can also render Material UI (MUI),
-   whose components follow their own theme.
+1. Open the running app and try the route, tab, or form. Check app settings and
+   registered features to see what the app enables.
+2. For a page or sub-page, read its extension definition. Check its settings
+   schema, accepted inputs, and loader (the code that creates its content). Use
+   the app or package manifest, or the lockfile, to find the installed versions.
+3. For a component, see the [Backstage UI docs](https://ui.backstage.io/) and
+   [Storybook](https://backstage.io/storybook). You can customize Backstage UI
+   components that use [Backstage UI tokens](https://ui.backstage.io/tokens).
+   See the [Portal theme guide](../next/portal-sdk-design-tokens.md) for app
+   styling. Backstage and RHDH pages can also use Material UI (MUI), which has
+   its own theme.
 
-## Choose the attachment mechanism
+## Choose how to add the UI
 
-Use the [Portal plugin author guide](../next/portal-sdk-plugin-author-guide.md)
-and [NFS composition guide](../next/portal-sdk-nfs-composition.md) for
-Portal-owned inputs. For Backstage-owned inputs, see the
-[Backstage extension blueprint reference](https://backstage.io/docs/frontend-system/building-plugins/common-extension-blueprints/).
-For an older RHDH integration, see the
-[dynamic plugin compatibility notes](../next/portal-sdk-rhdh-dynamic-plugin.md).
+For Portal-owned inputs, use the [Portal plugin author guide](../next/portal-sdk-plugin-author-guide.md)
+and [NFS composition guide](../next/portal-sdk-nfs-composition.md). For
+Backstage-owned inputs, see the [Backstage extension blueprint docs](https://backstage.io/docs/frontend-system/building-plugins/common-extension-blueprints/).
+For older RHDH plugins, see the [dynamic plugin compatibility notes](../next/portal-sdk-rhdh-dynamic-plugin.md).
 
-In review, check what the loader renders and which extension owns the route.
-For an override, compare the original and replacement IDs, route references,
-and inputs. Re-declaring a page can drop inputs if the replacement leaves them
-out. For a page that accepts sub-pages, verify that its loader renders them or
-that it uses the blueprint's default rendering.
+When reviewing a change, check what the loader displays and which extension
+owns the route. For an override, compare the old and new IDs, route references,
+and inputs. A replacement page can lose inputs if it does not declare them.
+If a page supports sub-pages, check that its loader displays them or uses the
+blueprint's default behavior.
 
-## Diagnose a missing capability
+## Find a missing capability
 
-| Check             | What you find                                                                                       | Where to fix it                                                             |
-| ----------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Wiring            | The installed package supplies the feature, but the app has yet to register or enable it.           | App composition or deployment configuration                                 |
-| Version lag       | A newer upstream package supplies the feature. The installed package predates it.                   | Host upgrade or RHDH product stream                                         |
-| Missing slot      | The page can host the experience, but its extension does not accept that contribution.              | The repository that owns the extension                                      |
-| Missing primitive | Backstage UI components, composition, and theme tokens cannot express the general-purpose behavior. | Backstage UI for a reusable component, or the theme owner for a theme issue |
+| Check                    | What you find                                                     | Where to fix it                                                      |
+| ------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Registration             | The package has the feature, but the app does not enable it.      | App setup or deployment settings                                     |
+| Version too old          | A newer package has the feature; the installed version does not.  | Upgrade to an RHDH release that includes the feature                 |
+| Missing extension input  | The page can show UI but has no input for this type of component. | The repository that owns the page                                    |
+| Missing shared component | Existing Backstage UI cannot provide this general behavior.       | Backstage UI for a reusable component, or the theme owner for styles |
 
-To distinguish a platform workaround from domain-specific UI, ask whether the
-same component would serve an unrelated domain. For a platform workaround,
-record the issue and removal check. At each supported host release, verify
-that the new capability preserves the workflow before retiring local code.
+To tell a platform workaround from domain-specific UI, ask whether the same UI
+would help with an unrelated task. For a workaround, track the issue and write
+down how to remove it. On each supported RHDH release, check that the new
+platform feature supports the workflow before removing the workaround.
 
-## Related design cases
+## Related examples
 
-- **Execution environment template discovery.** The original review compared a
-  dedicated Create list with the stock Software Templates page. Grouping
-  templates and filtering the page change different things. Check the
-  deployed plugin schema and whether a filter applies to all visitors or only
-  to users arriving from the execution environments page. The
+- **Finding execution environment templates.** A separate Create list and a
+  filter on the Software Templates page solve different problems. Check the
+  deployed plugin settings. Confirm whether the filter applies to everyone or
+  only to users who arrive from the execution environments page. The
   [form-field decision](bui-ui-decision-tree.md#worked-example-for-naming-an-execution-environment-in-a-template-form)
-  applies after template selection.
-- **APME findings and proposed fixes.** The bespoke workbench covers findings,
-  diffs, and approvals. Assess the rest of the workflow, including navigation
-  and form fields, on its own. A missing input for a Portal action next to the
-  pull-request link belongs with the workbench owner.
+  applies after a user selects a template.
+- **APME findings and proposed fixes.** The custom workbench handles findings,
+  diffs, and approvals. Assess the rest of the workflow separately, including
+  navigation and form fields. The workbench owner should handle a missing input
+  for a Portal action beside the pull request link.
 - **Catalog lists.** Collections, execution environments, and repositories can
-  share list scaffolding while retaining domain columns and actions. Track the
+  share list components while keeping their own columns and actions. Track the
   [Catalog columns and actions request](https://github.com/backstage/backstage/issues/33438)
   and [sub-page rendering issue](https://github.com/backstage/backstage/issues/36767).
-  Reassess the local lists once the supported host can reproduce their filters,
-  columns, actions, and tabs. Check migration of existing routes and bookmarks.
+  When a supported RHDH release can provide the needed filters, columns,
+  actions, and tabs, check that existing routes and bookmarks still work.
