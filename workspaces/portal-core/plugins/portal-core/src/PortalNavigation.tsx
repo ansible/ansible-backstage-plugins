@@ -1,3 +1,4 @@
+import { usePageAccess } from '@ansible/portal-extension-host/alpha';
 import { useApi, configApiRef } from '@backstage/core-plugin-api';
 import {
   Sidebar,
@@ -44,13 +45,17 @@ export function PortalNavigation({
 }: Readonly<NavContentComponentProps>) {
   const config = useApi(configApiRef);
   const discovered = navItems.rest();
+  const access = usePageAccess(discovered.map(item => item.node.spec.id));
+  const accessible = discovered.filter(item =>
+    access.allowed.has(item.node.spec.id),
+  );
   const configured = config.getOptional<NavigationItemConfig[]>(
     'portal.navigation.items',
   );
   const items = configured
-    ? discovered
+    ? accessible
     : selectNavigationItems(
-        discovered,
+        accessible,
         config.getOptionalStringArray('portal.navigation.paths'),
       );
   const legacyGroups = partitionNavigationItems(
@@ -58,7 +63,7 @@ export function PortalNavigation({
     config.getOptionalStringArray('portal.navigation.bottomPaths') ?? [],
   );
   const resolved: ResolvedNavigationItem[] = configured
-    ? resolveNavigationItems(discovered, configured)
+    ? resolveNavigationItems(accessible, configured)
     : [
         ...legacyGroups.primary.map(item => ({
           id: item.node.spec.id,

@@ -1,3 +1,4 @@
+import rbacNavigation from '@ansible/portal-rhdh/rbac-navigation';
 import { createAapSettingsModule } from '@ansible/aap-app-auth/settings';
 import { createApp } from '@backstage/frontend-defaults';
 import {
@@ -58,6 +59,7 @@ export const portalNfsFeatures: (FrontendFeature | FrontendFeatureLoader)[] = [
   createPortalCatalogImportModule({ useRegistrationAccess }),
   createPortalTemplateUnregisterModule(catalogPlugin),
   rbacPlugin,
+  rbacNavigation,
   userSettingsPlugin,
   createAapSettingsModule(),
   searchPlugin,

@@ -15,7 +15,8 @@ RHDH's public global-header Blueprints. It does not replace the platform header.
 Generic SDK contracts and contributor plugins do not depend on the RHDH header.
 Only this integration package imports
 `@red-hat-developer-hub/backstage-plugin-global-header`. The source development
-app renders its own header and does not need this package.
+app renders its own header and installs only this package’s separate RBAC
+navigation module.
 
 ## Prerequisites
 
@@ -154,3 +155,23 @@ That last check ends the current browser's session; use a test session.
 See the [profile authoring contract](../../../../docs/next/portal-sdk-plugin-author-guide.md#declaring-a-profile-menu-item)
 and [NFS composition guide](../../../../docs/next/portal-sdk-nfs-composition.md)
 for contributor declarations and host configuration.
+
+## RBAC navigation eligibility
+
+The artifact also declares `./rbac-navigation`, a frontend module for the RBAC
+plugin. It contributes the `page:rbac` discovery check to Portal navigation. The
+check calls RBAC's authorization endpoint with the current Backstage identity,
+matching the RBAC page's own access decision. Disabled permissions, missing
+credentials, denial and failed checks keep the Administration link hidden.
+
+Source hosts install this module independently, without the RHDH header adapter:
+
+```tsx
+import rbacNavigation from '@ansible/portal-rhdh/rbac-navigation';
+// Include rbacNavigation in the host's frontend features alongside RBAC.
+```
+
+Dynamic hosts must discover both declared features in this artifact. Hosts that
+list frontend features explicitly must include the new module as well as
+`./alpha`. Update the matching artifact/feature inventory when rolling this
+change out. The RBAC page and backend continue to enforce authorization directly.
