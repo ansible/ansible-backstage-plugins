@@ -287,7 +287,17 @@ it('enforces the same per-user access on Catalog, wizard schemas, and new tasks'
       await api
         .get(schema('git'))
         .set('Authorization', auth('denied'))
-        .expect(404);
+        .expect(200);
+      for (const name of ['alice-controller', 'bob-controller']) {
+        await api
+          .get(detail(name))
+          .set('Authorization', auth('denied'))
+          .expect(404);
+        await api
+          .get(schema(name))
+          .set('Authorization', auth('denied'))
+          .expect(404);
+      }
       await api
         .post(access)
         .set('Authorization', auth('bob'))

@@ -109,6 +109,8 @@ export const launchJobTemplateFieldsSchema = z.object({
     .optional(),
   jobTags: z.string().optional(),
   skipTags: z.string().optional(),
+  instanceGroups: z.array(z.number().int().positive()).optional(),
+  labels: z.array(z.number().int().positive()).optional(),
 });
 
 export const cleanUpInputSchema = z.object({
