@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApiHolder } from '@backstage/frontend-plugin-api';
 import { portalContributionsApiRef } from '@ansible/portal-extension-api/alpha';
-import { checkPageAccess, collectPageAccess } from './pageAccess';
+import { checkPageAccess, resolvePageAccess } from './pageAccess';
 
 /** Unrestricted pages stay discoverable; declared checks fail closed while unresolved. */
 export function usePageAccess(pageIds: readonly string[]) {
@@ -10,18 +10,34 @@ export function usePageAccess(pageIds: readonly string[]) {
   const key = JSON.stringify(
     [...new Set(pageIds)].sort((a, b) => a.localeCompare(b)),
   );
+  const policies = useMemo(() => {
+    const result = resolvePageAccess(provider?.pageAccess ?? []);
+    const errors = [...(provider?.pageAccessErrors ?? []), ...result.errors];
+    const denied = new Set(errors.map(error => error.page));
+    const unscoped = errors.some(error => !error.page);
+    return {
+      rules: unscoped
+        ? []
+        : result.rules.filter(rule => !denied.has(rule.page)),
+      denied,
+      unscoped,
+      error: errors.length
+        ? new Error(
+            `Invalid page access policies: ${errors.map(item => item.id).join(', ')}`,
+          )
+        : undefined,
+    };
+  }, [provider]);
   const unrestricted = useMemo(() => {
-    try {
-      const guarded = new Set(
-        collectPageAccess(provider?.pageAccess ?? []).map(rule => rule.page),
-      );
-      return new Set(
-        (JSON.parse(key) as string[]).filter(id => !guarded.has(id)),
-      );
-    } catch {
-      return new Set<string>();
-    }
-  }, [provider, key]);
+    if (policies.unscoped) return new Set<string>();
+    const guarded = new Set([
+      ...policies.rules.map(rule => rule.page),
+      ...policies.denied,
+    ]);
+    return new Set(
+      (JSON.parse(key) as string[]).filter(id => !guarded.has(id)),
+    );
+  }, [policies, key]);
   const [state, setState] = useState<{
     apis: typeof apis;
     provider: typeof provider;
@@ -38,9 +54,11 @@ export function usePageAccess(pageIds: readonly string[]) {
     async function refresh() {
       const current = ++generation;
       setState(undefined);
-      let error: Error | undefined;
-      const allowed = new Set<string>();
-      const pending = new Set<string>();
+      let error = policies.error;
+      const allowed = new Set(unrestricted);
+      const pending = new Set(
+        ids.filter(id => policies.rules.some(rule => rule.page === id)),
+      );
       const publish = () => {
         if (!cancelled && current === generation) {
           setState({
@@ -55,11 +73,7 @@ export function usePageAccess(pageIds: readonly string[]) {
         }
       };
       try {
-        const rules = collectPageAccess(provider?.pageAccess ?? []);
-        for (const id of ids) {
-          if (rules.some(rule => rule.page === id)) pending.add(id);
-          else allowed.add(id);
-        }
+        const rules = policies.rules;
         publish();
         await Promise.all(
           ids.map(async id => {
@@ -99,7 +113,7 @@ export function usePageAccess(pageIds: readonly string[]) {
       cancelled = true;
       window.removeEventListener('focus', refresh);
     };
-  }, [apis, provider, key]);
+  }, [apis, provider, key, policies, unrestricted]);
   if (state?.apis === apis && state.provider === provider && state.key === key)
     return state;
   return {

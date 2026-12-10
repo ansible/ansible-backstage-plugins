@@ -282,9 +282,14 @@ pages while checks are loading, denied, timed out or failed, omits empty groups,
 and its landing page selects an eligible configured destination. Checks refresh
 when the window regains focus. Pages without a declaration retain their existing
 public discovery behavior; this does not infer permissions from their URL.
-Duplicate or invalid policies fail closed instead of silently making a page
-public. This is discovery eligibility only: retain page-level and backend
-permission enforcement, including direct URL requests.
+Duplicate or invalid policies hide the affected pages without preventing the
+shared provider or unrelated routes from loading. Rejected declarations are
+reported through the host Error API and `portalContributionsApiRef.pageAccessErrors`,
+including their extension IDs, owning plugins and validation messages. If a
+malformed declaration has no usable page ID, all page discovery fails closed
+until it is corrected; unrelated routes can still render. This is discovery
+eligibility only: retain page-level and backend permission enforcement,
+including direct URL requests.
 
 Use matching SDK, provider, navigation and contributor artifacts. For RBAC,
 install the separate `@ansible/portal-rhdh/rbac-navigation` frontend module in

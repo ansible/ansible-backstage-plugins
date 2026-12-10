@@ -150,3 +150,33 @@ it('ignores a stale page-set result after the requested pages change', async () 
   await act(async () => resolve(true));
   expect([...result.current.allowed]).toEqual(['page:public']);
 });
+
+it('isolates invalid policies while still discovering unrelated pages', async () => {
+  jest
+    .mocked(useApiHolder)
+    .mockReturnValue(
+      stableHolder([rule, rule, { ...rule, page: 'page:healthy' }]),
+    );
+  const { result } = renderHook(() =>
+    usePageAccess(['page:example', 'page:healthy', 'page:public']),
+  );
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect([...result.current.allowed].sort()).toEqual([
+    'page:healthy',
+    'page:public',
+  ]);
+  expect(result.current.error).toBeInstanceOf(Error);
+});
+
+it('fails all discovery closed when a malformed declaration has no usable target', async () => {
+  jest
+    .mocked(useApiHolder)
+    .mockReturnValue(stableHolder([{ ...rule, page: 'invalid' }]));
+  const { result } = renderHook(() =>
+    usePageAccess(['page:example', 'page:public']),
+  );
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.allowed.size).toBe(0);
+  expect(result.current.error).toBeInstanceOf(Error);
+  expect(check).not.toHaveBeenCalled();
+});

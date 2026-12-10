@@ -6,7 +6,11 @@ import {
   createPermission,
 } from '@backstage/plugin-permission-common';
 import type { PageAccessDescriptor } from '@ansible/portal-extension-api/alpha';
-import { collectPageAccess, checkPageAccess } from './pageAccess';
+import {
+  collectPageAccess,
+  checkPageAccess,
+  resolvePageAccess,
+} from './pageAccess';
 
 const permission = createPermission({ name: 'example.view', attributes: {} });
 const rule: PageAccessDescriptor = {
@@ -97,3 +101,63 @@ it('delegates custom rules to their owner and requires an explicit true', async 
   check.mockRejectedValue(new Error('offline'));
   await expect(checkPageAccess(custom, apis)).rejects.toThrow('offline');
 });
+
+it('isolates duplicate policies and reports every conflicting declaration', () => {
+  const duplicate = {
+    ...rule,
+    id: 'page-access:other/conflict',
+    ownerPlugin: 'other',
+  };
+  const healthy = { ...rule, page: 'page:healthy' };
+  const result = resolvePageAccess([rule, duplicate, healthy]);
+  expect(result.rules).toEqual([healthy]);
+  expect(result.errors).toEqual(
+    [rule, duplicate].map(item => ({
+      id: item.id,
+      ownerPlugin: item.ownerPlugin,
+      page: item.page,
+      message: `Duplicate page access policy for ${item.page}`,
+    })),
+  );
+  expect(resolvePageAccess([healthy])).toEqual({
+    rules: [healthy],
+    errors: [],
+  });
+});
+
+it.each([false, true])(
+  'denies a page with valid and invalid declarations in either order: %s',
+  reverse => {
+    const invalid = {
+      ...rule,
+      id: 'page-access:example/invalid',
+      authorization: undefined,
+    } as unknown as PageAccessDescriptor;
+    const rules = [rule, invalid];
+    const result = resolvePageAccess(reverse ? rules.reverse() : rules);
+    expect(result.rules).toEqual([]);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: invalid.id,
+          page: rule.page,
+          message: `Invalid authorization for ${rule.page}`,
+        }),
+      ]),
+    );
+  },
+);
+
+it.each([null, undefined, {}, { ...rule, page: 'page:' }])(
+  'retains an unscoped diagnostic when the invalid page cannot be identified: %j',
+  invalid => {
+    const result = resolvePageAccess([invalid as PageAccessDescriptor, rule]);
+    expect(result.rules).toEqual([rule]);
+    expect(result.errors).toEqual([
+      expect.objectContaining({
+        page: undefined,
+        message: expect.stringContaining('Invalid'),
+      }),
+    ]);
+  },
+);
