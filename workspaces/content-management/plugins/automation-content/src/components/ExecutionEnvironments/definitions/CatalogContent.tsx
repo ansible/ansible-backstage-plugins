@@ -1,3 +1,10 @@
+import { useLocation } from 'react-router-dom';
+import {
+  EEAnyTagFilter,
+  normalizeDefinitionFilterValues,
+  normalizeDefinitionOwnerValues,
+} from './definitionFilters';
+import { EEDefinitionsEmptyState } from './EEDefinitionsEmptyState';
 import { focusFirstAction, handleActionMenuKeyDown } from './actionMenuFocus';
 import { useRouteRef } from '@backstage/frontend-plugin-api';
 import { eeDefinitionsRouteRef } from '../../../routes';
@@ -12,7 +19,6 @@ import {
   EntityKindFilter,
   EntityListProvider,
   EntityOwnerFilter,
-  EntityTagFilter,
   EntityTypeFilter,
   EntityUserFilter,
   FavoriteEntity,
@@ -37,7 +43,7 @@ import {
 import { makeStyles } from '@material-ui/core/styles';
 import MoreVert from '@material-ui/icons/MoreVert';
 import OpenInNew from '@material-ui/icons/OpenInNew';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EntityLinkButton } from '@ansible/portal-plugin-sdk';
 import { PAGE_SIZE } from './constants';
 import { notificationStore } from '../../notifications/notificationStore';
@@ -167,6 +173,7 @@ export const EEListPage = () => {
   const catalogApi = useApi(catalogApiRef);
   const {
     filters,
+    queryParameters,
     entities: rawEntities,
     loading: catalogLoading,
     error,
@@ -195,10 +202,45 @@ export const EEListPage = () => {
     prevStarredSizeRef.current = starredEntities.size;
   }, [starredEntities, filters.user?.value, updateFilters]);
 
+  const { key: navigationKey } = useLocation();
   const page = offset && limit ? Math.floor(offset / limit) : 0;
-  const [ownerFilter, setOwnerFilter] = useState('All');
-  const [tagFilter, setTagFilter] = useState('All');
-  const [allOwners, setAllOwners] = useState<string[]>(['All']);
+  const ownerQuery = JSON.stringify(
+    normalizeDefinitionOwnerValues(queryParameters.owners),
+  );
+  const tagQuery = JSON.stringify(
+    normalizeDefinitionFilterValues(queryParameters.tags),
+  );
+  const [ownerFilter, setOwnerFilter] = useState<string[]>(() =>
+    normalizeDefinitionOwnerValues(
+      queryParameters.owners ?? filters.owners?.values,
+    ),
+  );
+  const [tagFilter, setTagFilter] = useState<string[]>(() =>
+    normalizeDefinitionFilterValues(
+      queryParameters.tags ?? filters.tags?.values,
+    ),
+  );
+  const previousBookmark = useRef({ navigationKey, ownerQuery, tagQuery });
+  useEffect(() => {
+    const previous = previousBookmark.current;
+    const navigated = previous.navigationKey !== navigationKey;
+    if (navigated || previous.ownerQuery !== ownerQuery) {
+      setOwnerFilter(normalizeDefinitionOwnerValues(JSON.parse(ownerQuery)));
+    }
+    if (navigated || previous.tagQuery !== tagQuery) {
+      setTagFilter(normalizeDefinitionFilterValues(JSON.parse(tagQuery)));
+    }
+    previousBookmark.current = { navigationKey, ownerQuery, tagQuery };
+  }, [navigationKey, ownerQuery, tagQuery]);
+  useEffect(() => {
+    updateFilters({
+      owners: ownerFilter.length
+        ? new EntityOwnerFilter(ownerFilter)
+        : undefined,
+      tags: tagFilter.length ? new EEAnyTagFilter(tagFilter) : undefined,
+    });
+  }, [ownerFilter, tagFilter, updateFilters]);
+  const [allOwners, setAllOwners] = useState<string[]>([]);
   const [allTags, setAllTags] = useState<string[]>(['All']);
   const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
   const ownerNamesRef = useRef(ownerNames);
@@ -221,45 +263,23 @@ export const EEListPage = () => {
       })
       .then(
         (response: { facets: Record<string, Array<{ value: string }>> }) => {
-          const owners = (response.facets['spec.owner'] ?? []).map(
-            f => f.value,
+          const owners = normalizeDefinitionOwnerValues(
+            (response.facets['spec.owner'] ?? []).map(f => f.value),
           );
           const tags = (response.facets['metadata.tags'] ?? []).map(
             f => f.value,
           );
           owners.sort((a, b) => a.localeCompare(b));
           tags.sort((a, b) => a.localeCompare(b));
-          setAllOwners(['All', ...owners]);
+          setAllOwners(owners);
           setAllTags(['All', ...tags]);
         },
       )
       .catch(() => {
-        setAllOwners(['All']);
+        setAllOwners([]);
         setAllTags(['All']);
       });
   }, [catalogApi]);
-
-  // Apply owner filter server-side
-  const handleOwnerFilterChange = useCallback(
-    (value: string) => {
-      setOwnerFilter(value);
-      updateFilters({
-        owners: value === 'All' ? undefined : new EntityOwnerFilter([value]),
-      });
-    },
-    [updateFilters],
-  );
-
-  // Apply tag filter server-side
-  const handleTagFilterChange = useCallback(
-    (value: string) => {
-      setTagFilter(value);
-      updateFilters({
-        tags: value === 'All' ? undefined : new EntityTagFilter([value]),
-      });
-    },
-    [updateFilters],
-  );
 
   // Resolve owner display names for current page entities
   useEffect(() => {
@@ -478,7 +498,19 @@ export const EEListPage = () => {
   if (totalCount > 0 || entities.length > 0) {
     hasEverHadEntitiesRef.current = true;
   }
-  const hasEntities = hasEverHadEntitiesRef.current;
+  // Keep filters available when a bookmarked search has no matches on first load.
+  const hasActiveFilters = Object.entries(filters).some(
+    ([name, filter]) =>
+      name !== 'kind' &&
+      name !== 'type' &&
+      filter !== undefined &&
+      !(name === 'user' && filters.user?.value === 'all'),
+  );
+  const hasEntities =
+    hasEverHadEntitiesRef.current ||
+    hasActiveFilters ||
+    ownerFilter.length > 0 ||
+    tagFilter.length > 0;
 
   return (
     <div style={{ flexDirection: 'column', width: '100%' }}>
@@ -497,14 +529,22 @@ export const EEListPage = () => {
             <Paper className={classes.paper}>
               <FormControl fullWidth>
                 <Select
+                  multiple
                   value={ownerFilter}
+                  renderValue={() => ownerFilter.join(', ') || 'All'}
+                  inputProps={{ 'aria-label': 'Owner' }}
                   onChange={e =>
-                    handleOwnerFilterChange(e.target.value as string)
+                    setOwnerFilter(
+                      (e.target.value as string[]).includes('All')
+                        ? []
+                        : normalizeDefinitionOwnerValues(e.target.value),
+                    )
                   }
                   displayEmpty
                   input={<Input disableUnderline />}
                 >
-                  {allOwners.map(o => (
+                  <MenuItem value="All">All</MenuItem>
+                  {[...new Set([...allOwners, ...ownerFilter])].map(o => (
                     <MenuItem key={o} value={o}>
                       {o}
                     </MenuItem>
@@ -517,9 +557,17 @@ export const EEListPage = () => {
             <Paper className={classes.paper}>
               <FormControl fullWidth variant="outlined">
                 <Select
+                  multiple
+                  displayEmpty
                   value={tagFilter}
+                  renderValue={() => tagFilter.join(', ') || 'All'}
+                  inputProps={{ 'aria-label': 'Tags' }}
                   onChange={e =>
-                    handleTagFilterChange(e.target.value as string)
+                    setTagFilter(
+                      (e.target.value as string[]).includes('All')
+                        ? []
+                        : (e.target.value as string[]),
+                    )
                   }
                   input={<Input disableUnderline />}
                   MenuProps={{
@@ -527,7 +575,7 @@ export const EEListPage = () => {
                     anchorOrigin: { vertical: 'bottom', horizontal: 'left' },
                   }}
                 >
-                  {allTags.map(t => (
+                  {[...new Set([...allTags, ...tagFilter])].map(t => (
                     <MenuItem key={t} value={t}>
                       {t}
                     </MenuItem>
@@ -640,9 +688,7 @@ export const EEListPage = () => {
           </CatalogFilterLayout.Content>
         </CatalogFilterLayout>
       ) : (
-        <Typography variant="body1">
-          No saved EE definitions were found.
-        </Typography>
+        <EEDefinitionsEmptyState />
       )}
     </div>
   );

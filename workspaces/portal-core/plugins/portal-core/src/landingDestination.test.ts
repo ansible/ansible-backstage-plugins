@@ -100,3 +100,11 @@ describe('installed landing destinations', () => {
     expect(getTree).not.toHaveBeenCalled();
   });
 });
+
+it('does not redirect a restricted user to an installed but denied page', () => {
+  const tree = treeWithPage();
+  expect(resolveLandingDestination(tree, '/create', new Set())).toBeUndefined();
+  expect(
+    resolveLandingDestination(tree, '/create', new Set(['page:example'])),
+  ).toBe('/create');
+});
