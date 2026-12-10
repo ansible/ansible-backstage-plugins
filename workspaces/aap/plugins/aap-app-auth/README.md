@@ -65,11 +65,13 @@ app:
 
 Use the actual ID of the host sign-in page if it differs from the built-in ID.
 
-When AAP sign-in fails, the Portal page shows a short retry message instead of
-exposing OAuth implementation details such as cookie or nonce names. The browser
-console records only a fixed failure message and an allow-listed error name; it
-does not log provider-supplied messages, correlation identifiers, credentials,
-session values, or internal hostnames.
+For AAP sign-in errors displayed by the sign-in page, the Portal shows a short
+retry message instead of exposing OAuth implementation details such as cookie or
+nonce names. Backstage does not display this message for `PopupRejectedError`,
+including when the browser blocks the sign-in popup. For displayed errors, the
+custom error component logs only a fixed failure message and an allow-listed
+error name; it does not log provider-supplied messages, correlation identifiers,
+credentials, session values, or internal hostnames.
 
 To contribute AAP Sign out explicitly:
 

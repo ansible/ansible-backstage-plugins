@@ -137,6 +137,7 @@ describe('SignInPage', () => {
       expect(authApi.getBackstageIdentity).toHaveBeenNthCalledWith(2, {
         instantPopup: true,
       });
+      expect(consoleError).toHaveBeenCalledTimes(1);
     } finally {
       consoleError.mockRestore();
     }

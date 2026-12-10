@@ -33,7 +33,9 @@ function AapSignInError({
         safeSignInErrorName(error),
       );
     }
+  }, [error]);
 
+  useEffect(() => {
     if (!searchParams.has('error')) {
       return;
     }
@@ -42,7 +44,7 @@ function AapSignInError({
     nextSearchParams.delete('error');
     nextSearchParams.delete('error_description');
     setSearchParams(nextSearchParams, { replace: true });
-  }, [error, searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams]);
 
   return <Alert severity="error">{SIGN_IN_ERROR_MESSAGE}</Alert>;
 }
