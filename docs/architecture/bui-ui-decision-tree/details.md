@@ -630,8 +630,8 @@ and composition is the default. The questions are narrow.
   (section 2.3, missing primitive)?
 - Does the theme's values — colour, spacing, type — cover the difference, or is
   the difference a new visual idea?
-- Is the new component doing something, or only reproducing something on the
-  the product already ships under a different name?
+- Is the new component doing something, or only reproducing something the
+  product already ships under a different name?
 
 Every custom component that survives these questions gets one sentence of
 justification and a name in the registry, so that section 4 can count and
@@ -1588,8 +1588,10 @@ issue cannot be triaged as both.
   rather than a catalog input: the reviewers differ, the fix differs, and a
   second issue costs nothing while a misplaced fix costs a review cycle.
 
-Both are untriaged, which is the honest state of this record's exit. An issue
-that has not been triaged is a door, not a plan.
+#33438 is untriaged — a door, not a plan. #36767 has been triaged and
+deferred (`F.5`): the maintainers call the current behaviour intentional, and
+work on it should wait. The exit below prices the work rather than waiting on
+either thread.
 
 **The shape of the ask,** which is small and has an in-tree template:
 
@@ -1673,7 +1675,7 @@ the upstream issue.
   retires.
 - **Reversal cost:** medium. Three routes and three nav items, with bookmarks
   behind them; moving off them again breaks URLs rather than code.
-- **Gap:** slot — `tableColumns` and `tableActions` inputs on `page:catalog`,
+- **Gap:** slot — `columns` and `actions` inputs on `page:catalog`,
   and the loader-less restructure for tabs.
 - **Custom kind:** Platform-gap custom (the list implementations exist because
   `page:catalog` lacks column and action inputs).
