@@ -1,6 +1,6 @@
 {
   "name": "@ansible/portal-scaffolder-react",
-  "version": "0.1.0",
+  "version": "2.4.0-beta.1",
   "description": "Reusable React field widgets for Portal scaffolder",
   "main": "src/index.ts",
   "types": "src/index.ts",

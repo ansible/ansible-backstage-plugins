@@ -1,6 +1,6 @@
 {
   "name": "@ansible/content-type-execution-environment",
-  "version": "0.1.0",
+  "version": "2.4.0-beta.1",
   "description": "Execution environment content type: recognises Ansible execution environment images and enumerates their contents from a build-time content manifest.",
   "main": "src/index.ts",
   "types": "src/index.ts",
