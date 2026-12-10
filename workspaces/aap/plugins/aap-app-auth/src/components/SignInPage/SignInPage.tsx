@@ -17,9 +17,7 @@ const SAFE_SIGN_IN_ERROR_NAMES = new Set([
 ]);
 
 function safeSignInErrorName(error: Error): string {
-  return SAFE_SIGN_IN_ERROR_NAMES.has(error.name)
-    ? error.name
-    : 'UnknownError';
+  return SAFE_SIGN_IN_ERROR_NAMES.has(error.name) ? error.name : 'UnknownError';
 }
 
 function AapSignInError({
