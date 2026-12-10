@@ -9,7 +9,9 @@ import { subscribeToJobTemplateSuccess } from './ScaffolderSyncNow';
 
 export const TEMPLATES_SUBPAGE_ID = 'sub-page:scaffolder/templates';
 
-export function TemplatesListRefresh({ children }: PropsWithChildren) {
+export function TemplatesListRefresh({
+  children,
+}: Readonly<PropsWithChildren>) {
   const node = useAppNode();
   const { '*': subPath } = useParams();
   if (node?.spec.id !== TEMPLATES_SUBPAGE_ID || subPath) {
@@ -18,7 +20,7 @@ export function TemplatesListRefresh({ children }: PropsWithChildren) {
   return <RefreshBoundary>{children}</RefreshBoundary>;
 }
 
-function RefreshBoundary({ children }: PropsWithChildren) {
+function RefreshBoundary({ children }: Readonly<PropsWithChildren>) {
   const fetchApi = useApi(fetchApiRef);
   const { pathname, search, hash, state, key } = useLocation();
   const href = useHref(pathname);

@@ -29,6 +29,20 @@ describe('ansible-aap:resourceFilters', () => {
     expect(resourceFilter({})).toBeNull();
   });
 
+  it('defaults to the resource id when the key is null', () => {
+    expect(resourceFilter(testData, null)).toBe(1);
+  });
+
+  it('accepts numeric and boolean resource keys', () => {
+    expect(resourceFilter({ '0': 'zero' }, 0)).toBe('zero');
+    expect(resourceFilter({ false: 'disabled' }, false)).toBe('disabled');
+  });
+
+  it('rejects object and array resource keys', () => {
+    expect(resourceFilter({ '[object Object]': 'value' }, {})).toBeNull();
+    expect(resourceFilter(testData, ['name'])).toBeNull();
+  });
+
   it('preserves zero-valued resource fields', () => {
     expect(resourceFilter({ count: 0 }, 'count')).toBe(0);
   });
