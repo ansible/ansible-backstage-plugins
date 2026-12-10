@@ -1,9 +1,10 @@
 # Detailed decision model and examples
 
-This page keeps the full decision rationale and worked examples behind the
-[short decision tree](bui-ui-decision-tree.md). Use the [UI glossary](bui-ui-glossary.md)
-for definitions and the [implementation reference](bui-ui-reference.md) to inspect
-features, page inputs, and missing capabilities.
+**Supporting reference.** Start with the [UI decision tree](bui-ui-decision-tree.md).
+This page contains its full rationale and worked examples. Use the
+[glossary](bui-ui-glossary.md) for definitions and the
+[implementation reference](bui-ui-reference.md) to inspect features, page inputs,
+and missing capabilities.
 
 ## 0. Three things called RHDH
 

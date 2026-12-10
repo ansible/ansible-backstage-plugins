@@ -1,6 +1,6 @@
 # UI glossary
 
-This page contains the definitions from section 1 of the [UI decision tree](bui-ui-decision-tree.md). The original groups A–G and their hardware-store comparisons are kept here, outside the decision tree.
+**Supporting reference.** Start with the [UI decision tree](bui-ui-decision-tree.md). This page contains its section 1 definitions and the original A–G hardware-store comparisons.
 
 ## How to read this glossary
 

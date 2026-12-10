@@ -2,7 +2,7 @@
 
 > **Status:** Draft for review · **Scope:** Choosing and recording UI changes for the Automation Portal on RHDH 2.1 and later.
 
-Use this short path first. The [detailed decision model and examples](bui-ui-decision-tree-details.md) explain the reasoning. The [UI glossary](bui-ui-glossary.md) defines the terms. The [implementation reference](bui-ui-reference.md) shows where to check a running RHDH app and its code.
+Start here. Follow the checklist below to choose a UI customization. The other pages are supporting references: the [detailed model and examples](bui-ui-decision-tree-details.md) explain the reasoning, the [glossary](bui-ui-glossary.md) defines terms, and the [implementation reference](bui-ui-reference.md) shows what to check in a running RHDH app and its code.
 
 ## Decision tree
 
