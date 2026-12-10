@@ -1,7 +1,8 @@
 # Portal UI implementation reference
 
-Use the [decision tree](bui-ui-decision-tree.md) to choose an approach. See the
-[glossary](bui-ui-glossary.md) for technical terms.
+Use the [short decision tree](bui-ui-decision-tree.md) to choose an approach. See the
+[glossary](bui-ui-glossary.md) for terms and the [detailed decision model](bui-ui-decision-tree-details.md)
+for the rationale and worked examples.
 
 ## Find the pages and components your RHDH app supports
 
