@@ -7,6 +7,7 @@
  */
 
 import { createBackend } from '@backstage/backend-defaults';
+import { catalogModuleCollectionEntityProvider } from '@ansible/plugin-automation-content-backend';
 
 const backend = createBackend();
 backend.add(import('@ansible/aap-backend'));
@@ -79,6 +80,9 @@ backend.add(
   import('@ansible/plugin-catalog-backend-module-automation-content'),
 );
 backend.add(import('@ansible/plugin-automation-content-backend'));
+
+// Collection entity provider — discovers collections from OCI registries
+backend.add(catalogModuleCollectionEntityProvider);
 
 // Portal health aggregation — exposes GET /api/portal-health/status
 backend.add(import('@ansible/portal-health-backend'));

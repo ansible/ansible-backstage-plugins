@@ -1,5 +1,6 @@
 import {
   coreServices,
+  createBackendModule,
   createBackendPlugin,
   resolvePackagePath,
 } from '@backstage/backend-plugin-api';
@@ -8,6 +9,7 @@ import {
   defaultContentTypes,
   readRegistryConfigs,
 } from '@ansible/plugin-catalog-backend-module-automation-content';
+import { catalogProcessingExtensionPoint } from '@backstage/plugin-catalog-node';
 import { automationContentPermissions } from '@ansible/automation-content-common/permissions';
 import { ContentStore, type TagChange } from './ContentStore';
 import { auditResource, auditTagChanges, startRefreshAudit } from './audit';
@@ -18,6 +20,7 @@ import {
   DRIFT_POLL_TASK_ID,
   STORE_REFRESH_TASK_ID,
 } from './scheduler';
+import { CollectionEntityProvider } from './CollectionEntityProvider';
 
 const migrationsDir = resolvePackagePath(
   '@ansible/plugin-automation-content-backend',
@@ -223,6 +226,31 @@ export const automationContentPlugin = createBackendPlugin({
             });
           }),
         );
+      },
+    });
+  },
+});
+
+export const catalogModuleCollectionEntityProvider = createBackendModule({
+  pluginId: 'catalog',
+  moduleId: 'collection-entity-provider',
+  register(reg) {
+    reg.registerInit({
+      deps: {
+        catalogProcessing: catalogProcessingExtensionPoint,
+        config: coreServices.rootConfig,
+        scheduler: coreServices.scheduler,
+      },
+      async init({ catalogProcessing, config, scheduler }) {
+        const provider = new CollectionEntityProvider(config);
+        catalogProcessing.addEntityProvider(provider);
+
+        await scheduler.scheduleTask({
+          id: 'collection-entity-provider-refresh',
+          frequency: { minutes: 1 },
+          timeout: { minutes: 1 },
+          fn: () => provider.run(),
+        });
       },
     });
   },
