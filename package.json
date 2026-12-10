@@ -26,7 +26,8 @@
     "prettier:check": "prettier --check .",
     "new": "backstage-cli new",
     "openapi:lint": "spectral lint api/openapi.yaml --ruleset api/.spectral.yaml",
-    "openapi:check-drift": "node api/scripts/check-drift.mjs"
+    "openapi:check-drift": "node api/scripts/check-drift.mjs",
+    "test:tar-security": "node --test scripts/tar-security.test.cjs && TAR_SECURITY_ESM=1 node --test scripts/tar-security.test.cjs"
   },
   "workspaces": {
     "packages": [
@@ -115,7 +116,7 @@
     "lodash-es": "^4.18.0",
     "@smithy/config-resolver": "^4.4.0",
     "@tootallnate/once": "^2.0.1",
-    "tar": "^7.5.21",
+    "tar": "patch:tar@npm%3A7.5.22#~/.yarn/patches/tar-npm-7.5.22-4f603e5fa8.patch",
     "js-cookie": "^3.0.8",
     "tmp": "^0.2.7",
     "nanoid": "^5.1.6",
