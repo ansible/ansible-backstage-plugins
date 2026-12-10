@@ -1,9 +1,9 @@
 # Automation Portal UI Customization Decision Rubric
 
-Use this guide when you change an Automation Portal workflow. Start with the
-smallest option that lets users finish their task. Record what the Portal team
-will maintain and what to check on each supported Red Hat Developer Hub (RHDH)
-release.
+Use the [assessment wizard](#ui-decision-rubric) to compare UI changes for an
+Automation Portal workflow. Start with the smallest option that lets users
+finish their task. Record what the Portal team will maintain and what to check
+on each supported Red Hat Developer Hub (RHDH) release.
 
 <div id="ui-decision-rubric"></div>
 
@@ -42,12 +42,15 @@ release.
 
 ## ADR draft
 
-The wizard creates an ADR draft using this repository's ADR sections. Add the
-audience and decision-makers, assign the next ADR number, and review the
-recommendation before approving it. Save working drafts in the team's
-`.sdlc/adrs/` directory. To publish the ADR, add it under
-`docs/adrs/{common,third-party,host}/` and update the ADR index. See the
-[ADR conventions](../adrs/index.md) and [document structure decision](../adrs/host/006-sdlc-document-structure.md).
+The [assessment wizard above](#ui-decision-rubric) creates a draft; it does not
+publish an ADR. Add the audience and decision-makers, assign the next global
+ADR number, and review the recommendation. Keep process drafts in the
+[`.sdlc/adrs/` folder](https://github.com/ansible/ansible-backstage-plugins/tree/main/.sdlc/adrs),
+as described in the [SDLC README](https://github.com/ansible/ansible-backstage-plugins/blob/main/.sdlc/README.md).
+When the ADR is approved, add the public copy under
+`docs/adrs/{common,third-party,host}/` and update the [ADR index](../adrs/index.md).
+See [ADR-006](../adrs/host/006-sdlc-document-structure.md) for the difference
+between process drafts and published ADRs.
 
 The draft follows this shape:
 
