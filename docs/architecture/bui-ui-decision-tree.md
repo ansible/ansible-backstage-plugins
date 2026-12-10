@@ -32,7 +32,7 @@ Use this short path first. The [detailed decision model and examples](bui-ui-dec
    - [ ] Ask engineering whether each option works in the target release.
    - [ ] Record each answer and what you checked.
    - [ ] Resolve unknown or failed lower levels before choosing a higher level.
-   - [ ] Choose the first level that passes both checks.
+   - [ ] Choose the first level that meets the user’s goal and works in the target RHDH release.
 
 4. **Find the blocker if no level passes.**
 
