@@ -95,6 +95,8 @@ export type LaunchJobTemplate = {
   extraVariables?: string | object;
   jobTags?: string;
   skipTags?: string;
+  instanceGroups?: number[];
+  labels?: number[];
 };
 
 export type UseCase = {

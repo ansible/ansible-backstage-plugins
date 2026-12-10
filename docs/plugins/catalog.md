@@ -13,6 +13,7 @@ backend.add(import('@ansible/aap-backend'));
 backend.add(
   import('@ansible/backstage-plugin-catalog-backend-module-aap/alpha'),
 );
+backend.add(import('@ansible/plugin-automation-content-backend'));
 backend.add(import('@ansible/backstage-plugin-catalog-backend-module-content'));
 backend.add(
   import(
@@ -21,6 +22,30 @@ backend.add(
 );
 ```
 
+Hosts loading the Content Management catalog module must also load
+`@ansible/plugin-automation-content-backend`, including catalog-only hosts.
+Its `automation-content` backend registers the content permissions that the
+Catalog routes authorize, so RBAC can discover and grant them. Install both
+artifacts in the same rollout. Keep registration in `automation-content` to
+avoid duplicate Catalog policy entries.
+
+On RHDH hosts with an explicit `permission.rbac.pluginsWithPermission` list,
+add `automation-content` alongside the existing entries. Loading the backend
+alone does not add it to this RBAC discovery list. For a host that currently
+lists only `catalog`, the updated list is:
+
+```yaml
+permission:
+  rbac:
+    pluginsWithPermission:
+      - catalog
+      - automation-content
+```
+
+Preserve any other plugin entries, existing policies and role bindings. Keep
+`catalog` for its own permissions; Content Management permission names remain
+unchanged and are discovered under `automation-content`.
+
 Without JIT provisioning, use the AAP catalog package's default entry instead of
 `/alpha`. Select one entry per artifact. Dynamic hosts must enable the same
 service owners and select the AAP `/alpha` entry for JIT; embedding a library does
@@ -28,11 +53,16 @@ not register its service factory.
 
 ### Migrating from the retired catalog shim
 
-Prerequisites: prepare compatible exports of the split modules and AAP backend.
+Prerequisites: prepare compatible exports of the split modules, AAP backend,
+and Automation Content backend.
 
 1. Remove `@ansible/backstage-plugin-catalog-backend-module-rhaap` from dependencies
    and from source or dynamic host registration, including its `/alpha` entry.
-2. Install the owners shown above in the same rollout. Keep the independent
+2. Install the owners shown above in the same rollout, including
+   `@ansible/plugin-automation-content-backend` alongside the content Catalog
+   module so its permissions remain discoverable. Add `automation-content` to
+   an explicit `permission.rbac.pluginsWithPermission` list while preserving its
+   other entries, policies and role bindings. Keep the independent
    `catalog-backend-module-rhaap-user-provisioner` when using JIT provisioning.
 3. Replace imports from the removed package: catalog providers, `createCatalogModule`
    and `createRouter` come from the AAP catalog package;

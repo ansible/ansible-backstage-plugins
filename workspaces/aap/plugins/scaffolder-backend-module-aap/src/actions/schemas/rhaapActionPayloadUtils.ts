@@ -444,6 +444,14 @@ export function formatLaunchTagsString(value: unknown): string | undefined {
   return scalar.length > 0 ? scalar : undefined;
 }
 
+function normalizeLaunchResourceIds(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map(item => {
+    const id = item !== null && typeof item === 'object' ? item.id : item;
+    return typeof id === 'string' && /^\d+$/.test(id) ? Number(id) : id;
+  });
+}
+
 export function normalizeTemplateLaunchValues(input: unknown): unknown {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     return input;
@@ -486,6 +494,8 @@ export function normalizeTemplateLaunchValues(input: unknown): unknown {
     result.skipTags = formatLaunchTagsString(result.skipTags);
   }
 
+  result.instanceGroups = normalizeLaunchResourceIds(result.instanceGroups);
+  result.labels = normalizeLaunchResourceIds(result.labels);
   result.inventory = pickLaunchInventory(result.inventory);
   result.verbosity = pickLaunchVerbosity(result.verbosity);
   result.credentials = pickLaunchCredentials(result.credentials);
