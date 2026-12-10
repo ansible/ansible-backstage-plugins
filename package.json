@@ -99,6 +99,7 @@
     "@xmldom/xmldom": "^0.9.10",
     "shell-quote": "^1.11.0",
     "ws": "^8.21.0",
+    "websocket-driver": "^0.8.2",
     "ip-address": "^10.3.1",
     "handlebars": "^4.7.9",
     "node-forge": "^1.4.4",
