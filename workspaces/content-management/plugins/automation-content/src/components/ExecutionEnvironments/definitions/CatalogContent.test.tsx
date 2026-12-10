@@ -403,6 +403,85 @@ describe('EntityCatalogContent', () => {
     },
   );
 
+  it.each(['team', 'Group:Default/Team'])(
+    'uses one canonical Owner option and toggles the selection for facet %s',
+    async owner => {
+      mockRealProvider = true;
+      mockGetEntityFacets.mockResolvedValue({
+        facets: {
+          'spec.owner': [
+            { value: owner },
+            { value: 'group:default/team' },
+            { value: 'group:' },
+          ],
+        },
+      });
+      const queryEntities = jest.fn().mockResolvedValue({
+        items: [
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'owned-ee' },
+            spec: { type: 'execution-environment' },
+            relations: [{ type: 'ownedBy', targetRef: 'group:default/team' }],
+          },
+        ],
+        totalItems: 1,
+        pageInfo: {},
+      });
+      render(
+        <MemoryRouter>
+          <TestApiProvider
+            apis={[
+              [
+                catalogApiRef,
+                { queryEntities, getEntityFacets: mockGetEntityFacets },
+              ],
+            ]}
+          >
+            <EntityCatalogContent />
+          </TestApiProvider>
+        </MemoryRouter>,
+      );
+      await screen.findByRole('button', { name: 'owned-ee' });
+      fireEvent.mouseDown(screen.getByRole('button', { name: 'Owner' }));
+      const option = await screen.findByRole('option', {
+        name: 'group:default/team',
+      });
+      expect(screen.getAllByRole('option')).toHaveLength(2);
+      fireEvent.click(option);
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+      await waitFor(() =>
+        expect(
+          queryEntities.mock.calls.at(-1)?.[0].filter['relations.ownedBy'],
+        ).toEqual(['group:default/team']),
+      );
+      fireEvent.mouseDown(screen.getByRole('button', { name: 'Owner' }));
+      expect(
+        screen.getAllByRole('option', { name: 'group:default/team' }),
+      ).toHaveLength(1);
+      const selected = screen.getByRole('option', {
+        name: 'group:default/team',
+      });
+      expect(selected).toHaveAttribute('aria-selected', 'true');
+      fireEvent.click(selected);
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Owner' })).toHaveTextContent(
+          'All',
+        ),
+      );
+      await waitFor(() =>
+        expect(queryEntities.mock.calls.at(-1)?.[0].filter).not.toHaveProperty(
+          'relations.ownedBy',
+        ),
+      );
+      expect(
+        screen.getByRole('button', { name: 'owned-ee' }),
+      ).toBeInTheDocument();
+    },
+  );
+
   it('applies bookmarked owner and tag filters to catalog requests and controls', async () => {
     mockRealProvider = true;
     const queryEntities = jest

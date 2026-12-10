@@ -240,7 +240,7 @@ export const EEListPage = () => {
       tags: tagFilter.length ? new EEAnyTagFilter(tagFilter) : undefined,
     });
   }, [ownerFilter, tagFilter, updateFilters]);
-  const [allOwners, setAllOwners] = useState<string[]>(['All']);
+  const [allOwners, setAllOwners] = useState<string[]>([]);
   const [allTags, setAllTags] = useState<string[]>(['All']);
   const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
   const ownerNamesRef = useRef(ownerNames);
@@ -263,20 +263,20 @@ export const EEListPage = () => {
       })
       .then(
         (response: { facets: Record<string, Array<{ value: string }>> }) => {
-          const owners = (response.facets['spec.owner'] ?? []).map(
-            f => f.value,
+          const owners = normalizeDefinitionOwnerValues(
+            (response.facets['spec.owner'] ?? []).map(f => f.value),
           );
           const tags = (response.facets['metadata.tags'] ?? []).map(
             f => f.value,
           );
           owners.sort((a, b) => a.localeCompare(b));
           tags.sort((a, b) => a.localeCompare(b));
-          setAllOwners(['All', ...owners]);
+          setAllOwners(owners);
           setAllTags(['All', ...tags]);
         },
       )
       .catch(() => {
-        setAllOwners(['All']);
+        setAllOwners([]);
         setAllTags(['All']);
       });
   }, [catalogApi]);
@@ -543,6 +543,7 @@ export const EEListPage = () => {
                   displayEmpty
                   input={<Input disableUnderline />}
                 >
+                  <MenuItem value="All">All</MenuItem>
                   {[...new Set([...allOwners, ...ownerFilter])].map(o => (
                     <MenuItem key={o} value={o}>
                       {o}
