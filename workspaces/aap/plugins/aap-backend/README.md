@@ -39,10 +39,27 @@ artifact; embedding code is not service registration.
 
 ### Controller template access
 
+`ansible.templates.view` gates AAP-generated templates only. It does not grant
+access to every Controller template: visibility is also intersected with the
+signed-in user's Controller access. Git-backed templates remain subject to the
+host's Catalog and Scaffolder policies. The deprecated `ansible.history.view`
+export is no longer registered; native task history uses Scaffolder permissions.
+
 With `ansible.rhaap.enforceTemplateAccess` enabled, the default loader mounts the
 user-authenticated `GET` and `POST` endpoint at
 `/api/aap/user-job-template-access`. Use the same loader registration in source
 hosts and enable the exported AAP backend artifact in dynamic hosts.
+For RHDH 2.1, the backend also requires
+`ENABLE_CORE_PERMISSIONS_OVERRIDE=true`, and the native AAP automation
+`./template-access` app module must be mounted to publish each user's access.
+The matching AAP backend, Catalog, auth and frontend artifacts must be deployed
+together. The source app's configuration is not inherited by a dynamic host.
+Without enforcement, a Catalog read grant can expose all ingested templates.
+A missing endpoint (404) indicates that the access plugin is not mounted; with
+the plugin mounted, an unauthenticated GET must return 401. When enforcement is
+enabled, startup rejects a missing Catalog permissions override rather than
+silently serving unfiltered templates.
+
 The AAP plugin owns the snapshot database and cleanup schedule. Replicas of
 that plugin must share its database.
 

@@ -126,7 +126,7 @@ describe('AAP template permissions', () => {
     ]);
   });
 
-  it('filters every template when the user lacks the Templates view permission', async () => {
+  it('hides only AAP templates when the user lacks the AAP Templates view permission', async () => {
     const { authorize, loadTemplateIds, permissions } = setup();
     authorize.mockResolvedValue([deny]);
     await expect(
@@ -134,11 +134,22 @@ describe('AAP template permissions', () => {
     ).resolves.toEqual([
       expect.objectContaining({
         conditions: {
-          not: {
-            rule: 'IS_ENTITY_KIND',
-            resourceType: 'catalog-entity',
-            params: { kinds: ['Template'] },
-          },
+          anyOf: [
+            {
+              not: {
+                rule: 'IS_ENTITY_KIND',
+                resourceType: 'catalog-entity',
+                params: { kinds: ['Template'] },
+              },
+            },
+            {
+              not: {
+                rule: 'HAS_METADATA',
+                resourceType: 'catalog-entity',
+                params: { key: 'aapJobTemplateId' },
+              },
+            },
+          ],
         },
       }),
     ]);

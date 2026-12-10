@@ -60,10 +60,12 @@ export function createTemplatePermissions({
       [{ permission: templatesViewPermission }],
       options,
     );
-    if (view?.result !== AuthorizeResult.ALLOW) return otherKinds;
-
-    // An unavailable Controller only removes Controller templates from the catalog.
-    const ids = await loadTemplateIds(options.credentials).catch(() => []);
+    // This AAP permission and Controller failures only remove AAP templates.
+    // Other templates remain governed by Catalog and Scaffolder permissions.
+    const ids =
+      view?.result === AuthorizeResult.ALLOW
+        ? await loadTemplateIds(options.credentials).catch(() => [])
+        : [];
     const allowed: [CatalogConditions, ...CatalogConditions[]] = [
       otherKinds,
       gitTemplates,

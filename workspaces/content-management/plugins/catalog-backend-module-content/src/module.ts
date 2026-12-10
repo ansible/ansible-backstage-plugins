@@ -13,12 +13,6 @@ import { catalogProcessingExtensionPoint } from '@backstage/plugin-catalog-node'
 import { catalogModelExtensionPoint } from '@backstage/plugin-catalog-node/alpha';
 
 import { portalCatalogStatusSourcesServiceRef } from '@ansible/portal-plugin-node';
-import {
-  executionEnvironmentsViewPermission,
-  executionEnvironmentsBuildPermission,
-  collectionsViewPermission,
-  gitRepositoriesViewPermission,
-} from '@ansible/automation-content-common/permissions';
 import { contentCatalogRegistration } from './contentCatalogRegistration';
 import { createRouter, getContentSyncStatus } from './router';
 
@@ -41,7 +35,6 @@ export function createContentCatalogModule(
           userInfo: coreServices.userInfo,
           auth: coreServices.auth,
           permissions: coreServices.permissions,
-          permissionsRegistry: coreServices.permissionsRegistry,
           discovery: coreServices.discovery,
           statusSources: portalCatalogStatusSourcesServiceRef,
         },
@@ -53,7 +46,6 @@ export function createContentCatalogModule(
           catalogModel,
           httpRouter,
           discovery,
-          permissionsRegistry,
           statusSources,
           ...services
         }) {
@@ -72,12 +64,6 @@ export function createContentCatalogModule(
             ...providers.ansibleGitContentsProviders,
           ];
           if (all.length) catalogProcessing.addEntityProvider(...all);
-          permissionsRegistry.addPermissions([
-            executionEnvironmentsViewPermission,
-            executionEnvironmentsBuildPermission,
-            collectionsViewPermission,
-            gitRepositoriesViewPermission,
-          ]);
           catalogModel.setFieldValidators(
             makeValidator({
               isValidEntityName: (value: string) => {

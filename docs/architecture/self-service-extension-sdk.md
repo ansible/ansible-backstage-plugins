@@ -51,8 +51,8 @@ Community developers and Red Hat internal teams (e.g., content discovery, APME) 
 - `ansible.execution-environments.view`
 - `ansible.git-repositories.view`
 - `ansible.collections.view`
-- `ansible.templates.view`
-- `ansible.history.view`
+- `ansible.templates.view` (AAP-generated templates)
+- `ansible.history.view` (deprecated export; no longer registered, native history uses Scaffolder permissions)
 
 Extension contributors targeting pages behind these gates (e.g., `TEMPLATE_DETAIL_CARDS`) should be aware that the host page itself may be hidden from users lacking the corresponding permission. The SDK does not re-check permissions per contribution — that is the host page's responsibility.
 
