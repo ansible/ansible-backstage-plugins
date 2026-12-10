@@ -53,7 +53,7 @@ platform feature supports the workflow before removing the workaround.
   filter on the Software Templates page solve different problems. Check the
   deployed plugin settings. Confirm whether the filter applies to everyone or
   only to users who arrive from the execution environments page. The
-  [form-field decision](../bui-ui-decision-tree.md#execution-environment-form-fields)
+  [form-field decision](details.md#execution-environment-form-fields)
   applies after a user selects a template.
 - **APME findings and proposed fixes.** The custom workbench handles findings,
   diffs, and approvals. Assess the rest of the workflow separately, including

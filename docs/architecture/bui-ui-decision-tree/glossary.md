@@ -575,9 +575,13 @@ surfaces (`D.3`).
   trips the advisory job, while a bespoke page built only from `@backstage/ui`
   passes it.
 
-**Plugin Factory intake** — the program's route for decisions the decision tree does
-not make: whether a journey should exist at all (gate 0), and a net-new plugin
-(`L6`). It is product intake, not a UI construct.
+<div id="plugin-factory-intake"></div>
+
+**Plugin Factory intake** — a human product review, not software or AI. It
+handles decisions the tree does not make: whether to take on a new journey and
+whether a new plugin fits the Portal. Product management owns the scope
+decision. The Portal team reviews plugin proposals at Propose/Review; see
+[ADR-016](../../adrs/common/016-plugin-factory-template-vs-plugin.md#decision).
 
 - `Code:` none; no package, no export.
 - `In the automation portal:` the review that decides whether converting a
