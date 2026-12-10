@@ -1,6 +1,6 @@
 {
   "name": "@ansible/plugin-catalog-backend-module-automation-content",
-  "version": "0.1.0",
+  "version": "2.4.0-beta.1",
   "description": "Backstage catalog entity provider that discovers Ansible automation content from OCI-compliant registries.",
   "main": "src/index.ts",
   "types": "src/index.ts",
