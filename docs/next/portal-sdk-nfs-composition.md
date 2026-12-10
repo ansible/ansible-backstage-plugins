@@ -153,6 +153,11 @@ otherwise displays duplicate policy entries. Hosts loading
 register `@ansible/plugin-automation-content-backend` in the same rollout, even
 when only Catalog functionality is exposed. This backend makes the permissions
 discoverable to RBAC; loading the content Catalog module alone is insufficient.
+On RHDH hosts with an explicit `permission.rbac.pluginsWithPermission` list,
+add `automation-content` alongside `catalog` and all other existing entries.
+The backend must be installed and included in this discovery list for its
+permissions to appear in the RBAC UI. Preserve existing policies and role
+bindings; the permission names have not changed.
 Include both artifacts in source and dynamic-host migrations and rollback
 plans. See the [Catalog installation and migration steps](../plugins/catalog.md).
 
