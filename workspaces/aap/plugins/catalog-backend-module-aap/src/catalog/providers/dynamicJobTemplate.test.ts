@@ -208,7 +208,30 @@ describe('dynamicJobTemplate', () => {
   });
 
   describe('getLabelsProps', () => {
-    it('should return labels properties with default values', () => {
+    it.each([
+      [{ name: 'named', id: { nested: 'invalid' } }, 'named'],
+      [{ id: 42 }, '42'],
+      [{ id: 'saved-id' }, 'saved-id'],
+      [{ id: { nested: 'invalid' } }, undefined],
+      [{ id: ['invalid'] }, undefined],
+      [{ id: true }, undefined],
+      [{ id: null }, undefined],
+      [{}, undefined],
+    ])('formats saved resource defaults safely: %j', (resource, expected) => {
+      const labels = [resource] as unknown as Parameters<
+        typeof getLabelsProps
+      >[0];
+      const result = getLabelsProps(labels);
+      expect(result.description).toContain(
+        `Leave unselected to use Controller's current defaults. ${
+          expected === undefined
+            ? 'No template defaults at last catalog sync.'
+            : `Template defaults at last catalog sync: ${expected}.`
+        }`,
+      );
+    });
+
+    it('shows label defaults as information without selecting an override', () => {
       const labels = [
         { id: 1, name: 'dev' },
         { id: 2, name: 'test' },
@@ -217,12 +240,10 @@ describe('dynamicJobTemplate', () => {
 
       expect(result).toEqual({
         title: 'Labels',
-        description:
-          'Optional labels that describe this job template, such as "dev" or "test". Labels can be used to group and filter job templates and completed jobs.',
+        description: expect.stringContaining('dev, test'),
         type: 'array',
         'ui:field': 'AAPResourcePicker',
         resource: 'labels',
-        default: labels,
       });
     });
   });
@@ -377,12 +398,10 @@ describe('dynamicJobTemplate', () => {
 
       expect(result).toEqual({
         title: 'Instance groups',
-        description:
-          'Select the instance groups for this job template to run on.',
+        description: expect.stringContaining('Controller'),
         type: 'array',
         'ui:field': 'AAPResourcePicker',
         resource: 'instance_groups',
-        default: ['1', '2'],
       });
     });
   });
@@ -662,7 +681,9 @@ describe('dynamicJobTemplate', () => {
       expect((inputVars as any).credentials).toBe(
         '${{ parameters["credentials"] }}',
       );
-      expect((inputVars as any).labels).toBe('${{ parameters["labels"] }}');
+      expect((inputVars as any).labels).toBe(
+        '${{ parameters["labels"] if parameters["labels"] | length > 0 else undefined }}',
+      );
       expect((inputVars as any).forks).toBe('${{ parameters["forks"] }}');
       expect((inputVars as any).limit).toBe('${{ parameters["limit"] }}');
       expect((inputVars as any).verbosity).toBe(
@@ -677,7 +698,7 @@ describe('dynamicJobTemplate', () => {
       );
     });
 
-    it('declares inventory and tag picker schemas with launch-compatible values', () => {
+    it('declares inventory and editable tag lists with launch-compatible values', () => {
       const job = {
         ...mockJob,
         ask_inventory_on_launch: true,
@@ -698,18 +719,18 @@ describe('dynamicJobTemplate', () => {
         resource: 'inventories',
         default: job.summary_fields.inventory,
       });
-      expect(properties.tags).toMatchObject({
+      expect(properties.tags).toEqual({
+        title: 'Tags',
+        description: expect.any(String),
         type: 'array',
         items: { type: 'string' },
-        idKey: 'name',
-        nameKey: 'name',
         default: ['configure', 'deploy'],
       });
-      expect(properties.skip_tags).toMatchObject({
+      expect(properties.skip_tags).toEqual({
+        title: 'Skip Tags',
+        description: expect.any(String),
         type: 'array',
         items: { type: 'string' },
-        idKey: 'name',
-        nameKey: 'name',
         default: [],
       });
       expect(promptForm.required).toContain('inventory');

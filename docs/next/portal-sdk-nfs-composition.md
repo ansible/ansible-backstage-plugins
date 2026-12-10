@@ -92,15 +92,15 @@ reusing the route-parity suite's cached permission decisions.
 The source app enables `ansible.rhaap.enforceTemplateAccess`. The AAP backend
 services, AAP Catalog module, AAP auth provider, and native AAP automation
 module must come from the same revision. Grant `ansible.templates.view` to the
-roles that can browse or launch templates, in addition to existing Catalog and
+roles that can browse or launch AAP templates, in addition to existing Catalog and
 Scaffolder permissions. The example policy grants it to AAP admins and Portal
 users.
 
 Catalog applies this permission and the signed-in user's Controller job
 template visibility before filtering, counting and paginating. Catalog entity
 details and Scaffolder schema and task requests use the same access check. Git
-templates remain available to users with the Templates view and stock
-permissions if Controller access cannot be resolved.
+templates remain governed by stock Catalog and Scaffolder permissions, even
+when AAP Templates view is denied or Controller access cannot be resolved.
 
 The app confirms the user's Controller access after sign-in, on window focus,
 and after a confirmed job-template sync. While the app is open it also refreshes
@@ -136,6 +136,31 @@ ansible:
 The flag lets the AAP backend service apply the Catalog template rule to native
 Catalog and Search. The service delegates the underlying decisions to the
 host's RBAC policy.
+Dynamic hosts do not inherit the source app's `app-config.yaml`. Configure both
+the enforcement flag and the RHDH override explicitly when installing the native
+artifacts. Installing the packages alone leaves enforcement disabled, so a
+broad `catalog.entity.read` policy can expose every ingested AAP template. An
+unauthenticated GET of `/api/aap/user-job-template-access` returns 401 when the
+access plugin is mounted; 404 indicates that the endpoint is not installed.
+Keep the frontend `./template-access` contribution mounted as well, so the
+backend can filter against the current user's Controller session.
+
+Content Management permissions are registered by `automation-content`, even
+when Catalog routes enforce them. Do not register the same permission names in
+the content Catalog module: RBAC discovers registrations per backend plugin and
+otherwise displays duplicate policy entries. Hosts loading
+`@ansible/backstage-plugin-catalog-backend-module-content` must also install and
+register `@ansible/plugin-automation-content-backend` in the same rollout, even
+when only Catalog functionality is exposed. This backend makes the permissions
+discoverable to RBAC; loading the content Catalog module alone is insufficient.
+On RHDH hosts with an explicit `permission.rbac.pluginsWithPermission` list,
+add `automation-content` alongside `catalog` and all other existing entries.
+The backend must be installed and included in this discovery list for its
+permissions to appear in the RBAC UI. Preserve existing policies and role
+bindings; the permission names have not changed.
+Include both artifacts in source and dynamic-host migrations and rollback
+plans. See the [Catalog installation and migration steps](../plugins/catalog.md).
+
 With enforcement enabled, the AAP Catalog module checks that the service has
 been installed at startup. See [RHDH core service override documentation](https://redhat-developer.github.io/red-hat-developers-documentation-rhdh/release-2.1/product_product/#:~:text=Override%20Core%20Backend%20Service%20Configuration).
 For Add template, direct Catalog Import, and returning to Templates after

@@ -22,6 +22,8 @@ export function buildLaunchPayload(
   skip_tags?: string;
   extra_vars?: object | string;
   credentials?: number[];
+  instance_groups?: number[];
+  labels?: number[];
 } {
   const data = { extra_vars: payload?.extraVariables ?? '' } as {
     inventory?: number;
@@ -37,6 +39,8 @@ export function buildLaunchPayload(
     skip_tags?: string;
     extra_vars?: object | string;
     credentials?: number[];
+    instance_groups?: number[];
+    labels?: number[];
   };
 
   if (payload?.inventory?.id) {
@@ -66,11 +70,19 @@ export function buildLaunchPayload(
   if (payload?.diffMode || payload.diffMode === false) {
     data.diff_mode = payload.diffMode;
   }
-  if (payload?.jobTags) {
+  if (typeof payload?.jobTags === 'string') {
     data.job_tags = payload.jobTags;
   }
-  if (payload?.skipTags) {
+  if (typeof payload?.skipTags === 'string') {
     data.skip_tags = payload.skipTags;
+  }
+
+  // Preserve empty arrays: they are explicit launch overrides too.
+  if (payload.instanceGroups !== undefined) {
+    data.instance_groups = payload.instanceGroups;
+  }
+  if (payload.labels !== undefined) {
+    data.labels = payload.labels;
   }
 
   if (payload?.credentials?.length) {

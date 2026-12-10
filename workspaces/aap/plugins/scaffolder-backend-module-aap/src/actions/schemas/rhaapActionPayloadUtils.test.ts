@@ -17,6 +17,9 @@ import {
   pickOrganization,
   pickProjectInputRecord,
 } from './rhaapActionPayloadUtils';
+import { AAPClient } from '@ansible/aap-node';
+import { ConfigReader } from '@backstage/config';
+import { mockServices } from '@backstage/backend-test-utils';
 import { projectInputSchema } from './rhaapActionSchemas';
 
 describe('pickOrganization', () => {
@@ -460,6 +463,62 @@ describe('formatLaunchTagsString', () => {
 });
 
 describe('normalizeTemplateLaunchValues', () => {
+  it.each([
+    [
+      {
+        instance_groups: [{ id: 3, name: 'workers' }],
+        labels: [{ id: 11, name: 'dev' }],
+      },
+      { instance_groups: [3], labels: [11] },
+    ],
+    [
+      { instanceGroups: ['3', 7], labels: ['11'] },
+      { instance_groups: [3, 7], labels: [11] },
+    ],
+    [
+      { instance_groups: [], labels: [], tags: [], skip_tags: [] },
+      { instance_groups: [], labels: [], job_tags: '', skip_tags: '' },
+    ],
+  ])(
+    'carries generated prompt values through to the Controller request: %j',
+    async (values, expected) => {
+      const parsed = launchJobTemplateInputSchema.parse({
+        template: 'demo',
+        ...values,
+      });
+      const client = new AAPClient({
+        rootConfig: new ConfigReader({}),
+        logger: mockServices.logger.mock(),
+      });
+      jest.spyOn(client, 'executeGetRequest').mockResolvedValue({
+        json: async () => ({ results: [{ id: 42 }] }),
+      } as Response);
+      const post = jest
+        .spyOn(client, 'executePostRequest')
+        .mockResolvedValue({ json: async () => ({ job: 100 }) });
+      await client.launchJobTemplateNoWait(parsed, 'test-user-token');
+      expect(post).toHaveBeenCalledWith(
+        'api/controller/v2/job_templates/42/launch/',
+        'test-user-token',
+        { extra_vars: '', ...expected },
+      );
+    },
+  );
+
+  it.each([0, -1, 1.5, 'invalid', '', null, {}, { id: 'invalid' }])(
+    'rejects invalid resource IDs: %j',
+    value => {
+      for (const field of ['instanceGroups', 'labels']) {
+        expect(
+          launchJobTemplateInputSchema.safeParse({
+            template: 'demo',
+            [field]: [value],
+          }).success,
+        ).toBe(false);
+      }
+    },
+  );
+
   it('returns null, non-objects, and arrays unchanged', () => {
     expect(normalizeTemplateLaunchValues(null)).toBeNull();
     expect(normalizeTemplateLaunchValues('x')).toBe('x');

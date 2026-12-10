@@ -529,6 +529,45 @@ describe('AAPResourcePicker', () => {
       ]);
     });
 
+    it('keeps instance-group overrides in selection order rather than autocomplete order', async () => {
+      const onChange = jest.fn();
+      renderComponent({
+        ...multipleProps,
+        schema: { ...multipleProps.schema, resource: 'instance_groups' },
+        formData: ['2'],
+        onChange,
+      });
+      await waitFor(() =>
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument(),
+      );
+      fireEvent.mouseDown(screen.getByRole('button'));
+      fireEvent.click(await screen.findByText('Inventory 1'));
+      expect(onChange).toHaveBeenLastCalledWith([
+        mockResources[1],
+        mockResources[0],
+      ]);
+    });
+
+    it('retains restored instance-group priority after autocomplete resolves', async () => {
+      const onChange = jest.fn();
+      renderComponent({
+        ...multipleProps,
+        schema: { ...multipleProps.schema, resource: 'instance_groups' },
+        formData: ['2', '1'],
+        onChange,
+      });
+      await waitFor(() =>
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument(),
+      );
+      fireEvent.mouseDown(screen.getByRole('button'));
+      fireEvent.click(await screen.findByText('Inventory 3'));
+      expect(onChange).toHaveBeenLastCalledWith([
+        mockResources[1],
+        mockResources[0],
+        mockResources[2],
+      ]);
+    });
+
     it('keeps tag selections as strings for the launch payload', async () => {
       const onChangeSpy = jest.fn();
       mockScaffolderApi.autocomplete.mockResolvedValue({
