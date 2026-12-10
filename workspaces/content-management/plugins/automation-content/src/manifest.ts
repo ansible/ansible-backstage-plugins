@@ -35,7 +35,7 @@ export const collectionsPickerFieldEntryId =
 
 export const automationContentManifest: PluginManifest = {
   id: 'automation-content',
-  version: '0.1.0',
+  version: '2.4.0-beta.1',
   apiVersion: '0.1.0',
   entitlements: [],
   capabilities: [

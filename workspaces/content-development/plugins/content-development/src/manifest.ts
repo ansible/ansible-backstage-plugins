@@ -40,7 +40,7 @@ export const eeAuthoringFieldEntries = (
 
 export const contentDevelopmentManifest: PluginManifest = {
   id: 'content-development',
-  version: '0.1.0',
+  version: '2.4.0-beta.1',
   apiVersion: '0.1.0',
   entitlements: [],
   capabilities: [
