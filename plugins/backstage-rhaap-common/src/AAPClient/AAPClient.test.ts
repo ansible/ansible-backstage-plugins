@@ -3198,6 +3198,41 @@ describe('AAPClient', () => {
     });
 
     describe('syncJobTemplates', () => {
+      it.each([1, 2, 137])(
+        'should use the slash-terminated collection and preserve filters for %i organizations',
+        async organizationCount => {
+          const organizations = Array.from(
+            { length: organizationCount },
+            (_, index) => `organization-${index}-production`,
+          );
+          (client as any).catalogConfig.organizations = organizations;
+          const request = jest
+            .spyOn(client as any, 'executeCatalogRequest')
+            .mockResolvedValueOnce([]);
+
+          await expect(
+            client.syncJobTemplates(true, ['team', 'production'], ['private']),
+          ).resolves.toEqual([]);
+
+          const requestUrl = new URL(
+            request.mock.calls[0][0] as string,
+            'https://test.example.com',
+          );
+          expect(requestUrl.pathname).toBe('/api/controller/v2/job_templates/');
+          const query = requestUrl.searchParams;
+          expect(query.get('page_size')).toBe('100');
+          expect(query.get('survey_enabled')).toBe('true');
+          expect(query.get('labels__name__in')).toBe('team,production');
+          expect(query.get('not__labels__name__in')).toBe('private');
+          expect(query.getAll('organization__name__iexact')).toEqual(
+            organizationCount === 1 ? organizations : [],
+          );
+          expect(query.getAll('or__organization__name__iexact')).toEqual(
+            organizationCount === 1 ? [] : organizations,
+          );
+        },
+      );
+
       it('should fetch job templates with a disabled survey from AAP', async () => {
         const mockSurveyDisabledJobTemplateResponse = [
           {
@@ -3345,7 +3380,7 @@ describe('AAPClient', () => {
           .mockRejectedValueOnce(new Error('API Error'));
 
         await expect(client.syncJobTemplates(false, [])).rejects.toThrow(
-          'Error retrieving job templates from /api/controller/v2/job_templates.',
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
         );
       });
 
