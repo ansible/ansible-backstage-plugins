@@ -8,12 +8,6 @@ copyright: Copyright © 2025 Red Hat, Inc.
 docs_dir: docs
 strict: true
 
-extra_css:
-  - stylesheets/ui-decision-rubric.css
-extra_javascript:
-  - javascript/ui-decision-rubric-model.js
-  - javascript/ui-decision-rubric.js
-
 theme:
   name: ansible
   features:

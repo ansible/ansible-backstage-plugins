@@ -6,8 +6,6 @@ Use the checklist below to choose a UI customization. Supporting references expl
 
 ## Decision tree
 
-<div id="decision-steps"></div>
-
 1. **Describe the task.**
 
    - [ ] State the user’s goal in one sentence.
@@ -74,52 +72,73 @@ Use the checklist below to choose a UI customization. Supporting references expl
 
 The [detailed reuse guidance](bui-ui-decision-tree/details.md#reuse-levels) explains each level and its carrying cost.
 
-## Assessment wizard
-
-<div id="ui-decision-rubric"></div>
-
-Use the wizard to compare the proposed level with the lowest reuse level that
-meets the user’s needs. It runs in this page and drafts Markdown in the ADR
-format below. It does not save or submit answers.
-
 ## ADR format
 
-The wizard creates a draft, not an approved ADR. Keep working drafts in the
-team’s private SDLC repository. After approval, publish the canonical ADR under `docs/adrs/{common,third-party,host}/` in this repository and update the
+Use this template to record the checklist results and evidence in an ADR.
+Keep working drafts in the team’s private SDLC repository. After approval,
+publish the canonical ADR under `docs/adrs/{common,third-party,host}/` in this repository and update the
 [ADR index](../adrs/index.md). [ADR-006](../adrs/host/006-sdlc-document-structure.md)
 explains the two locations.
 
 ```markdown
 # ADR-NNN: [Decision title]
 
-**Audience:** [common | host | third-party]
+**Audience:** `[common | host | third-party]` — see [ADR index](../adrs/index.md).
 **Status:** Proposed
 **Date:** YYYY-MM-DD
 **Deciders:** [Decision-makers]
+**Scope:** [Feature, user workflow, or component]
 
 ## Context
 
-[User goal, starting point, pages and forms, handoffs, and target RHDH release]
+- **User goal:** [One sentence]
+- **Starting point:** [Page, link, or button]
+- **User journey:** [Pages, forms, and handoffs in order]
+- **Target RHDH release:** [Release]
+- **Portal screen for each journey step:** [Screen for each step, or “none”]
+- **New or changed pages:** [Steps or pages that need a change]
+- **Result screen for a backend-only change:** [Screen users rely on to see its results]
+- **UX review:** [Reviewer and confirmation that the route and handoffs support the task]
+- **Plugin Factory intake, if every step is “none”:** [Decision and reference; approval to include the workflow does not approve a plugin]
 
 ## Alternatives Considered
 
-[Reuse levels checked, why they did not work, and evidence]
+Check L0–L3 in order. Record Yes, No, or Not sure for each UX and engineering check. Link evidence for each No and state what remains to verify for each Not sure. If a lower level remains unchecked, explain why and keep the recommendation provisional.
+
+| Level | Option                             | UX: meets the goal?   | Engineering: supported in target release? | Evidence or unresolved check |
+| ----- | ---------------------------------- | --------------------- | ----------------------------------------- | ---------------------------- |
+| L0    | Change configuration               | [Yes / No / Not sure] | [Yes / No / Not sure]                     | [Evidence or check]          |
+| L1    | Reuse a built-in page              | [Yes / No / Not sure] | [Yes / No / Not sure]                     | [Evidence or check]          |
+| L2    | Reuse a sub-page or replace a part | [Yes / No / Not sure] | [Yes / No / Not sure]                     | [Evidence or check]          |
+| L3    | Add UI to an existing page         | [Yes / No / Not sure] | [Yes / No / Not sure]                     | [Evidence or check]          |
 
 ## Decision
 
-[Recommendation, proposed UI, how the app enables it, and what it displays]
+- **Lowest passing reuse level:** [L0–L3, or none]
+- **Proposed maintenance level:** [L0–L6; if the proposal spans levels, use the highest]
+- **Plugin delivery, if applicable:** [Software template / existing plugin / new plugin; see ADR-016]
+- **Proposed route and navigation:** [Existing page, tab, or new page and how users reach it]
+- **UI the team will maintain:** [Components and behavior]
+- **Registration and rendering:** [How the app enables the UI and what users see]
 
 ## Consequences
 
-[UI owner, UI to maintain, release retests, removal impact, accepted cost]
+- **UI owner:** [Team]
+- **Release checks:** [What to retest on each supported RHDH release]
+- **Removal impact:** [Routes, links, templates, or user tasks affected]
+- **Accepted cost or limitation:** [Trade-off]
 
 ### Gap and follow-up
 
-[Gap, owner, next action, tracking reference, completion or removal check]
+- **Gap:** [Configuration or migration / target-release version / missing page input / missing component / product-specific behavior / none]
+- **Owner:** [Team]
+- **Next action:** [Enable or fix / request / wait / workaround / build product-specific UI]
+- **Tracking issue or target release:** [Reference]
+- **Completion or removal check:** [Test or change that closes the gap or removes the workaround]
 
 ## Related
 
-[Related ADRs, if applicable]
+- [Related ADRs, or None]
 ```
 
 ## More detail
