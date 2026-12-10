@@ -208,6 +208,29 @@ describe('dynamicJobTemplate', () => {
   });
 
   describe('getLabelsProps', () => {
+    it.each([
+      [{ name: 'named', id: { nested: 'invalid' } }, 'named'],
+      [{ id: 42 }, '42'],
+      [{ id: 'saved-id' }, 'saved-id'],
+      [{ id: { nested: 'invalid' } }, undefined],
+      [{ id: ['invalid'] }, undefined],
+      [{ id: true }, undefined],
+      [{ id: null }, undefined],
+      [{}, undefined],
+    ])('formats saved resource defaults safely: %j', (resource, expected) => {
+      const labels = [resource] as unknown as Parameters<
+        typeof getLabelsProps
+      >[0];
+      const result = getLabelsProps(labels);
+      expect(result.description).toContain(
+        `Leave unselected to use Controller's current defaults. ${
+          expected === undefined
+            ? 'No template defaults at last catalog sync.'
+            : `Template defaults at last catalog sync: ${expected}.`
+        }`,
+      );
+    });
+
     it('shows label defaults as information without selecting an override', () => {
       const labels = [
         { id: 1, name: 'dev' },

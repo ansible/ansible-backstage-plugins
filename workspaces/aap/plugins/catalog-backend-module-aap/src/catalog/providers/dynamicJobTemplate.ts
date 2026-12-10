@@ -35,11 +35,13 @@ function resourceDefaultsDescription(
   resources: { name?: unknown; id?: unknown }[],
 ): string {
   const names = resources
-    .map(resource =>
-      typeof resource.name === 'string'
-        ? resource.name
-        : String(resource.id ?? ''),
-    )
+    .map(resource => {
+      if (typeof resource.name === 'string') return resource.name;
+      if (typeof resource.id === 'string' || typeof resource.id === 'number') {
+        return String(resource.id);
+      }
+      return '';
+    })
     .filter(Boolean);
   return `Leave unselected to use Controller's current defaults. ${
     names.length
