@@ -22,7 +22,8 @@ Use this short path first. The [detailed decision model and examples](bui-ui-dec
 
    - [ ] Match each step to an existing Portal screen, if one fits.
    - [ ] Mark which steps need new UI.
-   - [ ] If no screen fits, ask Plugin Factory to review the workflow.
+   - [ ] If no Portal screen fits, stop and ask Plugin Factory whether the workflow should exist. This is a product decision, not approval to build a plugin. See [Gate 0](bui-ui-decision-tree-details.md#decision-gates).
+   - [ ] If the work is accepted, use [ADR-016](../adrs/common/016-plugin-factory-template-vs-plugin.md#decision) to choose a software template, extend an existing plugin, or build a new plugin.
    - [ ] If the change is backend-only, assess the UI that shows its results.
 
 3. **Check reuse levels L0–L3 in order.**
