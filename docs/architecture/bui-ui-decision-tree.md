@@ -2,7 +2,7 @@
 
 > **Status:** Draft for review · **Scope:** Choosing and recording UI changes for the Automation Portal on RHDH 2.1 and later.
 
-Start here. Follow the checklist below to choose a UI customization. The other pages are supporting references: the [detailed model and examples](bui-ui-decision-tree-details.md) explain the reasoning, the [glossary](bui-ui-glossary.md) defines terms, and the [implementation reference](bui-ui-reference.md) shows what to check in a running RHDH app and its code.
+Use the checklist below to choose a UI customization. Supporting references explain the [decision model and examples](bui-ui-decision-tree/details.md), define terms in the [glossary](bui-ui-decision-tree/glossary.md), and show what to check in a running RHDH app in the [implementation reference](bui-ui-decision-tree/reference.md).
 
 ## Decision tree
 
@@ -16,13 +16,13 @@ Start here. Follow the checklist below to choose a UI customization. The other p
    - [ ] Name the target RHDH release.
    - [ ] Ask the user-experience (UX) reviewer to confirm the route and handoffs let users complete the task.
 
-   See [journey decomposition](bui-ui-decision-tree-details.md#journey-decomposition).
+   See [journey decomposition](bui-ui-decision-tree/details.md#journey-decomposition).
 
 2. **Choose where the work belongs.**
 
    - [ ] For each step, name the existing Portal screen where the user would do it. Write “none” if there is no existing screen for that step.
    - [ ] Mark each step that needs a new page or a change to an existing page.
-   - [ ] If you wrote “none” for every step, stop choosing a UI level and ask Plugin Factory whether this workflow should be part of the Portal. See [Gate 0](bui-ui-decision-tree-details.md#decision-gates). This product decision does not approve a plugin.
+   - [ ] If you wrote “none” for every step, stop choosing a UI level and ask Plugin Factory whether this workflow should be part of the Portal. See [Gate 0](bui-ui-decision-tree/details.md#decision-gates). This product decision does not approve a plugin.
    - [ ] If Plugin Factory agrees the workflow should be in the Portal, use [ADR-016](../adrs/common/016-plugin-factory-template-vs-plugin.md#decision) to choose a software template, an addition to an existing plugin, or a new plugin.
    - [ ] If the code change adds no UI, name the screen users rely on to see its results and assess that screen separately.
 
@@ -42,7 +42,7 @@ Start here. Follow the checklist below to choose a UI customization. The other p
    - [ ] Search Backstage UI for a component that provides the needed behavior. If none exists, use the gap definitions to decide whether to request a platform component or build product-specific UI.
    - [ ] For a temporary workaround, name its owner, link the tracking issue, and state what release or change will trigger its removal.
 
-   Use the [gap guide](bui-ui-reference.md#find-a-missing-capability) to find where to request a fix. The [gap definitions](bui-ui-decision-tree-details.md#gap-classification) explain how to classify each blocker.
+   Use the [gap guide](bui-ui-decision-tree/reference.md#find-a-missing-capability) to find where to request a fix. The [gap definitions](bui-ui-decision-tree/details.md#gap-classification) explain how to classify each blocker.
 
 5. **Set the proposed level.**
 
@@ -73,7 +73,7 @@ Start here. Follow the checklist below to choose a UI customization. The other p
 | L5    | The page or region needs custom visuals or behavior.                             | The custom UI and its tests.              |
 | L6    | The feature needs a new frontend plugin.                                         | Plugin packaging, delivery, and upgrades. |
 
-The [detailed reuse guidance](bui-ui-decision-tree-details.md#reuse-levels) explains each level and its carrying cost.
+The [detailed reuse guidance](bui-ui-decision-tree/details.md#reuse-levels) explains each level and its carrying cost.
 
 ## Assessment wizard
 
@@ -125,7 +125,7 @@ explains the two locations.
 
 ## More detail
 
-- [UI glossary](bui-ui-glossary.md)
-- [Portal UI implementation reference](bui-ui-reference.md)
-- [Detailed decision model and examples](bui-ui-decision-tree-details.md)
+- [UI glossary](bui-ui-decision-tree/glossary.md)
+- [Portal UI implementation reference](bui-ui-decision-tree/reference.md)
+- [Detailed decision model and examples](bui-ui-decision-tree/details.md)
 - [ADR-006: SDLC document structure](../adrs/host/006-sdlc-document-structure.md)

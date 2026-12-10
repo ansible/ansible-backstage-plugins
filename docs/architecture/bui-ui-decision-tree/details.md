@@ -1,9 +1,9 @@
 # Detailed decision model and examples
 
-**Supporting reference.** Start with the [UI decision tree](bui-ui-decision-tree.md).
-This page contains its full rationale and worked examples. Use the
-[glossary](bui-ui-glossary.md) for definitions and the
-[implementation reference](bui-ui-reference.md) to inspect features, page inputs,
+**Supporting reference for the [UI decision tree](../bui-ui-decision-tree.md).**
+This page contains the full rationale and worked examples. Use the
+[glossary](glossary.md) for definitions and the
+[implementation reference](reference.md) to inspect features, page inputs,
 and missing capabilities.
 
 ## 0. Three things called RHDH
@@ -38,7 +38,7 @@ As of RHDH 2.1 — the versions Appendix C pins — the shelf includes the new
 frontend system, `@backstage/ui` and the RHDH theme. Legacy mount-point
 configuration is still on it, but it is being retired rather than extended.
 
-The Automation Portal is that shelf put to work for automation content. The [glossary](bui-ui-glossary.md) lists the constructs and their store counterparts.
+The Automation Portal is that shelf put to work for automation content. The [glossary](glossary.md) lists the constructs and their store counterparts.
 
 What you should not do is go to a different store: a second design system beside
 the platform's, or a separate app that only looks like RHDH. If a tool is
@@ -56,49 +56,49 @@ they only help place the real terms, which begin in section 1.
 
 ## 1. Vocabulary
 
-Definitions are in the [UI glossary](bui-ui-glossary.md). The glossary keeps the original A–G groups and hardware-store comparisons.
+Definitions are in the [UI glossary](glossary.md). The glossary keeps the original A–G groups and hardware-store comparisons.
 
 <div id="vocabulary-a"></div>
 
 ### A. Composition — the parts list
 
-[Read these definitions in the UI glossary](bui-ui-glossary.md#vocabulary-a).
+[Read these definitions in the UI glossary](glossary.md#vocabulary-a).
 
 <div id="vocabulary-b"></div>
 
 ### B. Delivery — how parts reach the customer
 
-[Read these definitions in the UI glossary](bui-ui-glossary.md#vocabulary-b).
+[Read these definitions in the UI glossary](glossary.md#vocabulary-b).
 
 <div id="vocabulary-c"></div>
 
 ### C. Surfaces — what a person sees
 
-[Read these definitions in the UI glossary](bui-ui-glossary.md#vocabulary-c).
+[Read these definitions in the UI glossary](glossary.md#vocabulary-c).
 
 <div id="vocabulary-d"></div>
 
 ### D. Rendering — what becomes pixels
 
-[Read these definitions in the UI glossary](bui-ui-glossary.md#vocabulary-d).
+[Read these definitions in the UI glossary](glossary.md#vocabulary-d).
 
 <div id="vocabulary-e"></div>
 
 ### E. Our program words
 
-[Read these definitions in the UI glossary](bui-ui-glossary.md#vocabulary-e).
+[Read these definitions in the UI glossary](glossary.md#vocabulary-e).
 
 <div id="vocabulary-f"></div>
 
 ### F. Sounds like UI, isn't
 
-[Read these definitions in the UI glossary](bui-ui-glossary.md#vocabulary-f).
+[Read these definitions in the UI glossary](glossary.md#vocabulary-f).
 
 <div id="vocabulary-g"></div>
 
 ### G. Terms awaiting definition
 
-[Read these definitions in the UI glossary](bui-ui-glossary.md#vocabulary-g).
+[Read these definitions in the UI glossary](glossary.md#vocabulary-g).
 
 ## 2. Framing
 
@@ -356,7 +356,7 @@ plugin that owns it declares no extension point for content of that kind.
 - `Code:` the owning extension has no `createExtensionInput(...)` accepting the
   extension data ref you need to supply.
 - `In RHDH:` the templates sub-page accepts `formFields` and a template filter,
-  but has no input for a banner or a toast ([`1.C`](bui-ui-glossary.md#vocabulary-c)).
+  but has no input for a banner or a toast ([`1.C`](glossary.md#vocabulary-c)).
 - `Fix lives in:` the repository that authors the plugin declaring that surface
   — `backstage/backstage`, `redhat-developer/rhdh-plugins`, or this repository.
 
@@ -366,7 +366,7 @@ arrangement of existing components reproduces it.
 - `Code:` no `@backstage/ui` export matches the need, and no composition of
   existing components plus the theme's values (colour, spacing, type) reproduces
   the behaviour.
-- `In RHDH:` there is no toast component to compose from at all ([`1.C`](bui-ui-glossary.md#vocabulary-c));
+- `In RHDH:` there is no toast component to compose from at all ([`1.C`](glossary.md#vocabulary-c));
   `@backstage/ui` 0.17.1 ships none.
 - `Fix lives in:` `backstage/backstage` for `@backstage/ui`, or
   `redhat-developer/rhdh-plugins` for the theme.
@@ -439,7 +439,7 @@ view onto `L1` rests on the stock page being the right journey for the job, and
 that needs a record like any other claim (`4.1`). `Stock sufficient?` says
 `partial` where the stock shape covers the content but not the job.
 
-Compass is the UX audit that produces this inventory ([`1.E`](bui-ui-glossary.md#vocabulary-e)). It informs what to
+Compass is the UX audit that produces this inventory ([`1.E`](glossary.md#vocabulary-e)). It informs what to
 migrate; it does not define production UI without a per-journey sign-off.
 
 **Continuous and discrete jobs.** A job someone moves through in one sitting is
@@ -514,7 +514,7 @@ step has one.
   product decision rather than a UI decision: it goes to Plugin Factory intake
   and the tree stops here.
 - **The step is not a surface at all.** A scaffolder action, a backend plugin, a
-  catalog processor, a permission. Section [1.F](bui-ui-glossary.md#vocabulary-f) exists to catch this: it is built
+  catalog processor, a permission. Section [1.F](glossary.md#vocabulary-f) exists to catch this: it is built
   as backend code and data, and the UI question becomes how to show its result,
   which returns to the first case.
 
@@ -537,7 +537,7 @@ continuous, one stock surface plus configuration beats a second list or nav item
 
 **(B) Reuse pass — engineering.** Walk L0 to L3 on the owning surface, in
 carrying-cost order (`2.2`). The extension must be declared through a blueprint,
-and its loader must draw on approved stock ([`1.D`](bui-ui-glossary.md#vocabulary-d)); a legacy mount point or a
+and its loader must draw on approved stock ([`1.D`](glossary.md#vocabulary-d)); a legacy mount point or a
 default legacy MUI tree is not an option. L4 and above are absent from this
 table on purpose: they are priced in `2.2` and entered only through gate 3.
 
@@ -601,7 +601,7 @@ There are four outcomes, and each ends somewhere different.
   registered. Fix the configuration and return to gate 1's level. Nothing is
   carried.
 - **File and wait.** A slot or primitive gap with a deadline. The repository is
-  decided by the filing stream ([`1.B`](bui-ui-glossary.md#vocabulary-b)), not by preference, and the deadline is
+  decided by the filing stream ([`1.B`](glossary.md#vocabulary-b)), not by preference, and the deadline is
   what stops the wait from becoming the plan.
 - **File and work around.** The workaround needs one sentence of justification,
   and the upstream issue is filed anyway. The issue is what makes the workaround
@@ -652,9 +652,9 @@ change that reached this gate legitimately.
 
 ## 4. Recording a decision
 
-Use the [ADR format on the main rubric page](bui-ui-decision-tree.md#adr-format) when recording a decision. Keep working drafts in the team's private SDLC repository. When
+Use the [ADR format on the main rubric page](../bui-ui-decision-tree.md#adr-format) when recording a decision. Keep working drafts in the team's private SDLC repository. When
 approved, publish the ADR under `docs/adrs/{common,third-party,host}/` and update
-the [ADR index](../adrs/index.md), as described in [ADR-006](../adrs/host/006-sdlc-document-structure.md).
+the [ADR index](../../adrs/index.md), as described in [ADR-006](../../adrs/host/006-sdlc-document-structure.md).
 Section 4.4 is a filled rubric assessment, not an ADR; Appendix A is the case it
 came from.
 
@@ -1007,7 +1007,7 @@ and toggles a PatternFly class on `document.documentElement`, with refcounting,
 so that PatternFly tokens follow Backstage dark mode. It exists only because two
 kits meet, and it stops working the day RHDH stops providing a MUI theme.
 
-Read historically, this is context, not a pattern to extend. [`1.D`](bui-ui-glossary.md#vocabulary-d) states the
+Read historically, this is context, not a pattern to extend. [`1.D`](glossary.md#vocabulary-d) states the
 rule for new work: PatternFly is not part of the RHDH visual language, and it
 survives only where an exception like this one is recorded and narrowed.
 
@@ -1147,7 +1147,7 @@ one.
 ### C.2 RHDH constructs
 
 What you attach to, rather than what you draw with. These are the surfaces from
-section [1.C](bui-ui-glossary.md#vocabulary-c), and the cheapest way to change each.
+section [1.C](glossary.md#vocabulary-c), and the cheapest way to change each.
 
 | Construct                 | You change it by                                                  | Carrying cost |
 | ------------------------- | ----------------------------------------------------------------- | ------------- |
@@ -1173,7 +1173,7 @@ tests that come with it.
 The **Sub-page** row is not an upstream-only construct. Sub-pages are
 first-class in RHDH 2.1's new frontend system, and the stock pages above are
 shipped inside RHDH even where Backstage authored them: authorship decides who
-accepts a fix, not what the product supports ([`1.B`](bui-ui-glossary.md#vocabulary-b)).
+accepts a fix, not what the product supports ([`1.B`](glossary.md#vocabulary-b)).
 
 ### C.3 Regenerating this appendix
 
@@ -1193,20 +1193,20 @@ accepts a fix, not what the product supports ([`1.B`](bui-ui-glossary.md#vocabul
 Examples, not an inventory. These are the ones a contributor meets first; the
 full set is larger and changes between releases.
 
-| Page               | Route                | Note                                                                               |
-| ------------------ | -------------------- | ---------------------------------------------------------------------------------- |
-| Catalog            | `/catalog`           | stock, present in every deployment                                                 |
-| Software Templates | `/create`            | stock, retitled "Self-service" by RHDH                                             |
-| Search             | `/search`            | stock                                                                              |
-| Settings           | `/settings`          | stock, with General, Authentication Providers and Feature Flags sub-pages          |
-| Docs               | `/docs`              | stock                                                                              |
-| Notifications      | `/notifications`     | stock — a persistent inbox, not a toast ([`1.C`](bui-ui-glossary.md#vocabulary-c)) |
-| Home               | `/home`              | replaced in RHDH by the dynamic home page                                          |
-| X2Ansible          | `/x2a`               | ours, in `rhdh-plugins`                                                            |
-| Orchestrator       | `/orchestrator`      | ours, in `rhdh-plugins`                                                            |
-| Bulk import        | `/bulk-import`       | ours, in `rhdh-plugins`                                                            |
-| Adoption Insights  | `/adoption-insights` | ours, in `rhdh-plugins`                                                            |
-| Extensions         | `/extensions`        | ours, in `rhdh-plugins`                                                            |
+| Page               | Route                | Note                                                                        |
+| ------------------ | -------------------- | --------------------------------------------------------------------------- |
+| Catalog            | `/catalog`           | stock, present in every deployment                                          |
+| Software Templates | `/create`            | stock, retitled "Self-service" by RHDH                                      |
+| Search             | `/search`            | stock                                                                       |
+| Settings           | `/settings`          | stock, with General, Authentication Providers and Feature Flags sub-pages   |
+| Docs               | `/docs`              | stock                                                                       |
+| Notifications      | `/notifications`     | stock — a persistent inbox, not a toast ([`1.C`](glossary.md#vocabulary-c)) |
+| Home               | `/home`              | replaced in RHDH by the dynamic home page                                   |
+| X2Ansible          | `/x2a`               | ours, in `rhdh-plugins`                                                     |
+| Orchestrator       | `/orchestrator`      | ours, in `rhdh-plugins`                                                     |
+| Bulk import        | `/bulk-import`       | ours, in `rhdh-plugins`                                                     |
+| Adoption Insights  | `/adoption-insights` | ours, in `rhdh-plugins`                                                     |
+| Extensions         | `/extensions`        | ours, in `rhdh-plugins`                                                     |
 
 Sub-pages worth knowing: Software Templates has `templates`, `tasks`, `actions`,
 `edit` and `templating-extensions`; Settings has `general`, `auth-providers` and
@@ -1284,7 +1284,7 @@ extension blueprint expresses it, and what does that commit you to?
 A blueprint determines **attachment**, never **appearance**. Every row below
 says where a contribution lands in the extension tree and nothing about what it
 looks like; that is the surface axis in section 2.1, decided separately.
-Blueprint names are proper names and appear bare here; section [1.A](bui-ui-glossary.md#vocabulary-a) defines the
+Blueprint names are proper names and appear bare here; section [1.A](glossary.md#vocabulary-a) defines the
 construct.
 
 Two layers provide these, and the choice is not stylistic. The Portal's own

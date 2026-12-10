@@ -1,10 +1,10 @@
 # Portal UI implementation reference
 
-**Supporting reference.** Start with the [UI decision tree](bui-ui-decision-tree.md)
-to choose an approach. Use this page when you need to check app configuration,
+**Supporting reference for the [UI decision tree](../bui-ui-decision-tree.md).**
+Use this page when you need to check app configuration,
 installed versions, page inputs, or available UI components. See the
-[glossary](bui-ui-glossary.md) for terms and the
-[detailed decision model](bui-ui-decision-tree-details.md) for rationale and examples.
+[glossary](glossary.md) for terms and the
+[detailed decision model](details.md) for rationale and examples.
 
 ## Find the pages and components your RHDH app supports
 
@@ -16,16 +16,16 @@ installed versions, page inputs, or available UI components. See the
 3. For a component, see the [Backstage UI docs](https://ui.backstage.io/) and
    [Storybook](https://backstage.io/storybook). You can customize Backstage UI
    components that use [Backstage UI tokens](https://ui.backstage.io/tokens).
-   See the [Portal theme guide](../next/portal-sdk-design-tokens.md) for app
+   See the [Portal theme guide](../../next/portal-sdk-design-tokens.md) for app
    styling. Backstage and RHDH pages can also use Material UI (MUI), which has
    its own theme.
 
 ## Choose how to add the UI
 
-For Portal-owned inputs, use the [Portal plugin author guide](../next/portal-sdk-plugin-author-guide.md)
-and [NFS composition guide](../next/portal-sdk-nfs-composition.md). For
+For Portal-owned inputs, use the [Portal plugin author guide](../../next/portal-sdk-plugin-author-guide.md)
+and [NFS composition guide](../../next/portal-sdk-nfs-composition.md). For
 Backstage-owned inputs, see the [Backstage extension blueprint docs](https://backstage.io/docs/frontend-system/building-plugins/common-extension-blueprints/).
-For older RHDH plugins, see the [dynamic plugin compatibility notes](../next/portal-sdk-rhdh-dynamic-plugin.md).
+For older RHDH plugins, see the [dynamic plugin compatibility notes](../../next/portal-sdk-rhdh-dynamic-plugin.md).
 
 When reviewing a change, check what the loader displays and which extension
 owns the route. For an override, compare the old and new IDs, route references,
@@ -53,7 +53,7 @@ platform feature supports the workflow before removing the workaround.
   filter on the Software Templates page solve different problems. Check the
   deployed plugin settings. Confirm whether the filter applies to everyone or
   only to users who arrive from the execution environments page. The
-  [form-field decision](bui-ui-decision-tree.md#execution-environment-form-fields)
+  [form-field decision](../bui-ui-decision-tree.md#execution-environment-form-fields)
   applies after a user selects a template.
 - **APME findings and proposed fixes.** The custom workbench handles findings,
   diffs, and approvals. Assess the rest of the workflow separately, including
