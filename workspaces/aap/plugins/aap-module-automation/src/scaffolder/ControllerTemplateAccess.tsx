@@ -32,7 +32,7 @@ export function useRefreshControllerTemplateAccess() {
   return useContext(ControllerTemplateAccessContext);
 }
 
-function ControllerTemplateAccess({ children }: PropsWithChildren) {
+function ControllerTemplateAccess({ children }: Readonly<PropsWithChildren>) {
   const auth = useApiHolder().get(rhAapAuthApiRef);
   const discovery = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);

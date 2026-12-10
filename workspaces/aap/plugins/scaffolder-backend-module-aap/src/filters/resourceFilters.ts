@@ -4,9 +4,12 @@ export const resourceFilter = (...args: JsonValue[]) => {
   if (!args?.length) {
     return null;
   }
-  const key = String(args[1] ?? 'id');
+  const key = args[1] ?? 'id';
+  if (typeof key === 'object') {
+    return null;
+  }
   const value = (args[0] as Record<string, JsonValue> | null | undefined)?.[
-    key
+    String(key)
   ];
   if (value !== undefined && value !== null) {
     return value;
