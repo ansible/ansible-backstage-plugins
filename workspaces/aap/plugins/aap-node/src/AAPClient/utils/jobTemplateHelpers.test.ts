@@ -79,6 +79,30 @@ describe('jobTemplateHelpers', () => {
       });
     });
 
+    it.each([
+      [{ jobTags: '' }, { job_tags: '' }],
+      [{ skipTags: '' }, { skip_tags: '' }],
+      [
+        { jobTags: '', skipTags: '' },
+        { job_tags: '', skip_tags: '' },
+      ],
+      [
+        { instanceGroups: [3, 7], labels: [11] },
+        { instance_groups: [3, 7], labels: [11] },
+      ],
+      [
+        { instanceGroups: [], labels: [] },
+        { instance_groups: [], labels: [] },
+      ],
+    ])('preserves explicit launch overrides %j', (overrides, expected) => {
+      expect(
+        buildLaunchPayload(
+          { template: 'test-template', ...overrides },
+          mockLogger,
+        ),
+      ).toEqual({ extra_vars: '', ...expected });
+    });
+
     it('should handle forks=0 and timeout=0', () => {
       const payload: Omit<LaunchJobTemplate, 'token'> = {
         template: 'test-template',

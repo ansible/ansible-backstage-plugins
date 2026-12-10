@@ -121,12 +121,14 @@ function resourcesMatchingSelectedKeys(
   lookupKey: string,
   idKey: string,
 ): Record<string, unknown>[] {
-  if (lookupKey === idKey) {
-    return rows.filter(row =>
-      selectedArray.some(value => resourceIdsEqual(value, row[lookupKey])),
+  return selectedArray.flatMap(value => {
+    const row = rows.find(candidate =>
+      lookupKey === idKey
+        ? resourceIdsEqual(value, candidate[lookupKey])
+        : value === candidate[lookupKey],
     );
-  }
-  return rows.filter(row => selectedArray.includes(row[lookupKey] as never));
+    return row ? [row] : [];
+  });
 }
 
 function extractIdsFromRows(
@@ -172,9 +174,7 @@ function filterResourcesMatchingAnyIdValue(
   rawValues: unknown[],
   idKey: string,
 ): Record<string, unknown>[] {
-  return resources.filter(item =>
-    rawValues.some(v => resourceIdsEqual(v, item[idKey])),
-  );
+  return resourcesMatchingSelectedKeys(resources, rawValues, idKey, idKey);
 }
 
 function filterResourcesMatchingNames(

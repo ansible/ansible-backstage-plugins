@@ -25,6 +25,31 @@ function scaffolderSecretsRef(key: string): string {
   return `\${{ secrets[${JSON.stringify(key)}] }}`;
 }
 
+function scaffolderResourceOverrideRef(key: string): string {
+  const ref = `parameters[${JSON.stringify(key)}]`;
+  // An empty picker means use Controller's current defaults, including fallback.
+  return `\${{ ${ref} if ${ref} | length > 0 else undefined }}`;
+}
+
+function resourceDefaultsDescription(
+  resources: { name?: unknown; id?: unknown }[],
+): string {
+  const names = resources
+    .map(resource => {
+      if (typeof resource.name === 'string') return resource.name;
+      if (typeof resource.id === 'string' || typeof resource.id === 'number') {
+        return String(resource.id);
+      }
+      return '';
+    })
+    .filter(Boolean);
+  return `Leave unselected to use Controller's current defaults. ${
+    names.length
+      ? `Template defaults at last catalog sync: ${names.join(', ')}.`
+      : 'No template defaults at last catalog sync.'
+  }`;
+}
+
 const AAP_TOKEN_SECRET_NAME = 'aapToken';
 
 export class ReservedSurveyPasswordVariableError extends Error {
@@ -283,12 +308,12 @@ export const getCredentialsProps = (selectedCredentials: JsonArray) => {
 export const getLabelsProps = (labels: JsonObject[]) => {
   return {
     title: 'Labels',
-    description:
-      'Optional labels that describe this job template, such as "dev" or "test". Labels can be used to group and filter job templates and completed jobs.',
+    description: `Optional labels that describe this job run. ${resourceDefaultsDescription(
+      labels,
+    )}`,
     type: 'array',
     'ui:field': 'AAPResourcePicker',
     resource: 'labels',
-    default: labels,
   };
 };
 
@@ -358,11 +383,12 @@ export const getDiffModeProps = (diffMode: boolean) => {
 export const getInstanceGroupsProps = (instanceGroups: InstanceGroup[]) => {
   return {
     title: 'Instance groups',
-    description: 'Select the instance groups for this job template to run on.',
+    description: `Select instance groups in scheduling preference order. ${resourceDefaultsDescription(
+      instanceGroups,
+    )}`,
     type: 'array',
     'ui:field': 'AAPResourcePicker',
     resource: 'instance_groups',
-    default: instanceGroups.map(ig => ig.id.toString()),
   };
 };
 
@@ -380,13 +406,10 @@ export const getSCMBranchProps = (scmBranch: string) => {
 export const getTagsProps = (tags: string[]) => {
   return {
     title: 'Tags',
-    description: 'Tags to use in job run.',
+    description:
+      'Tags to use in the job run. Remove all entries to clear the template defaults for this run.',
     type: 'array',
     items: { type: 'string' },
-    'ui:field': 'AAPResourcePicker',
-    resource: 'tags',
-    idKey: 'name',
-    nameKey: 'name',
     default: tags,
   };
 };
@@ -394,13 +417,10 @@ export const getTagsProps = (tags: string[]) => {
 export const getSkipTagsProps = (skipTags: string[]) => {
   return {
     title: 'Skip Tags',
-    description: 'Tags to skip in job run.',
+    description:
+      'Tags to skip in the job run. Remove all entries to clear the template defaults for this run.',
     type: 'array',
     items: { type: 'string' },
-    'ui:field': 'AAPResourcePicker',
-    resource: 'skip_tags',
-    idKey: 'name',
-    nameKey: 'name',
     default: skipTags,
   };
 };
@@ -489,7 +509,10 @@ export const getPromptFormDetails = (
 
   const inputVars: JsonObject = {};
   for (const e of Object.keys(properties)) {
-    inputVars[e] = scaffolderParametersRef(e);
+    inputVars[e] =
+      e === 'labels' || e === 'instance_groups'
+        ? scaffolderResourceOverrideRef(e)
+        : scaffolderParametersRef(e);
   }
 
   promptForm.properties = { ...promptForm.properties, ...properties };
@@ -505,29 +528,36 @@ export const getSurveyDetails = (
   if (!survey) {
     return [promptForm, extraVariables];
   }
+  const properties = (promptForm.properties ?? {}) as JsonObject;
+  const usedNames = new Set(Object.keys(properties));
+  // Reserve original survey names too, so a renamed collision cannot steal one.
+  const reservedNames = new Set([
+    ...usedNames,
+    ...(survey.spec ?? []).map(item => item.variable),
+  ]);
+  const required = [...((promptForm.required as string[]) || [])];
   for (const item of survey.spec ?? []) {
     if (item.type === 'password' && item.variable === AAP_TOKEN_SECRET_NAME) {
       throw new ReservedSurveyPasswordVariableError(AAP_TOKEN_SECRET_NAME);
     }
-
-    if (!promptForm.properties) {
-      promptForm.properties = {} as JsonObject;
+    let fieldName = item.variable;
+    if (usedNames.has(fieldName)) {
+      const prefix = `aap_survey_${item.variable}`;
+      fieldName = prefix;
+      let suffix = 2;
+      while (reservedNames.has(fieldName)) fieldName = `${prefix}_${suffix++}`;
     }
-    const paramVar = item.variable;
-    (promptForm.properties as JsonObject)[paramVar] =
-      buildSurveySpecProperty(item);
-    extraVariables[paramVar] =
+    usedNames.add(fieldName);
+    reservedNames.add(fieldName);
+    properties[fieldName] = buildSurveySpecProperty(item);
+    promptForm.properties = properties;
+    extraVariables[item.variable] =
       item.type === 'password'
-        ? scaffolderSecretsRef(paramVar)
-        : scaffolderParametersRef(paramVar);
+        ? scaffolderSecretsRef(fieldName)
+        : scaffolderParametersRef(fieldName);
+    if (item.required) required.push(fieldName);
   }
-
-  promptForm.required = [
-    ...((promptForm.required as string[]) || []),
-    ...(survey.spec || [])
-      .filter(specItem => specItem.required)
-      .map(specItem => specItem.variable),
-  ];
+  promptForm.required = required;
 
   return [promptForm, extraVariables];
 };

@@ -38,9 +38,9 @@ describe('permissions', () => {
   });
 
   it('registers only AAP-owned permissions', () => {
-    expect(ansiblePermissions).toHaveLength(2);
+    expect(ansiblePermissions).toHaveLength(1);
     expect(ansiblePermissions).toContain(templatesViewPermission);
-    expect(ansiblePermissions).toContain(historyViewPermission);
+    expect(ansiblePermissions).not.toContain(historyViewPermission);
   });
 
   it('each registered permission has type basic and attributes object', () => {
