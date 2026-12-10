@@ -1055,6 +1055,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/CatalogHealthResponse'
 
+  /aap/create_user:
+    post:
+      operationId: createAapUser
+      summary: Provision an AAP user in the Backstage catalog
+      description: |
+        Provisions a user from Ansible Automation Platform into the Backstage catalog.
+        **Permissions**: Requires superuser access (`aap.platform/is_superuser` annotation) or an allowed external-access service principal.
+      tags:
+        - AAP Sync
+      security:
+        - JWT: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - userID
+              properties:
+                username:
+                  type: string
+                  pattern: '\S'
+                  description: AAP username without embedded control characters or line breaks
+                userID:
+                  type: number
+                  description: AAP user ID
+      responses:
+        '200':
+          description: User provisioning completed
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - user
+                  - created
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  user:
+                    type: string
+                    description: Username supplied in the request, with whitespace trimmed
+                  created:
+                    type: boolean
+                    description: Whether the provisioner created a user
+        '400':
+          description: Missing or invalid username or user ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid Backstage credentials
+        '403':
+          description: Forbidden - superuser access required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: User provisioning failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /ansible/sync/from-aap/orgs_users_teams:
     post:
       operationId: syncOrgsUsersTeams

@@ -207,6 +207,39 @@ describe('createRouter', () => {
       });
       expect(mockUserProvisioner.createUser).toHaveBeenCalledWith('jdoe', 42);
     });
+
+    it('rejects a missing request body', async () => {
+      const response = await request(app).post('/aap/create_user');
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: 'username is required' });
+      expect(mockUserProvisioner.createUser).not.toHaveBeenCalled();
+    });
+
+    it('returns a generic error when provisioning fails', async () => {
+      mockUserProvisioner.createUser.mockRejectedValueOnce(
+        new Error('Internal provisioning failure'),
+      );
+
+      const response = await request(app)
+        .post('/aap/create_user')
+        .send({ username: 'jdoe', userID: 42 });
+
+      expect(response.status).toBe(500);
+      expect(response.body).toEqual({ error: 'AAP user provisioning failed' });
+    });
+
+    it('rejects a multiline username before provisioning', async () => {
+      const response = await request(app)
+        .post('/aap/create_user')
+        .send({ username: 'first\nlast', userID: 42 });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        error: 'username contains invalid characters',
+      });
+      expect(mockUserProvisioner.createUser).not.toHaveBeenCalled();
+    });
   });
 
   describe('POST /ansible/sync/from-aap/orgs_users_teams', () => {
@@ -463,7 +496,7 @@ describe('createRouter', () => {
           auth: mockAuth,
           catalogClient: mockCatalogClient,
           permissions: mockPermissions,
-        userProvisioner: { createUser: jest.fn().mockResolvedValue(true) },
+          userProvisioner: { createUser: jest.fn().mockResolvedValue(true) },
         }),
       );
       const legacy = await request(custom).get('/ansible/sync/status');
@@ -511,7 +544,7 @@ describe('createRouter', () => {
           auth: mockAuth,
           catalogClient: mockCatalogClient,
           permissions: mockPermissions,
-        userProvisioner: { createUser: jest.fn().mockResolvedValue(true) },
+          userProvisioner: { createUser: jest.fn().mockResolvedValue(true) },
           statusSources: new PortalCatalogStatusSources(),
         }),
       );

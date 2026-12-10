@@ -98,7 +98,8 @@ export interface AapRouterOptions {
   /** Opt in to serving the legacy URL; custom hosts choose one route owner. */
   includeLegacyStatusRoute?: boolean;
   allowedExternalAccessSubjects?: string[];
-  userProvisioner: IUserProvisioner;
+  /** Enables the user provisioning endpoint when provided. */
+  userProvisioner?: IUserProvisioner;
 }
 
 export function createRouter(
@@ -202,40 +203,44 @@ export function createRouter(
     };
   };
 
-  router.post(
-    '/aap/create_user',
-    express.json(),
-    requireSuperuserMiddleware,
-    async (request, response) => {
-      const body = request.body as { username?: unknown; userID?: unknown };
-      const username =
-        typeof body.username === 'string' ? body.username.trim() : '';
-      const userID = body.userID;
+  if (userProvisioner) {
+    router.post(
+      '/aap/create_user',
+      requireSuperuserMiddleware,
+      express.json(),
+      async (request, response) => {
+        const body = request.body as
+          | { username?: unknown; userID?: unknown }
+          | undefined;
+        const username =
+          typeof body?.username === 'string' ? body.username.trim() : '';
+        const userID = body?.userID;
 
-      if (!username) {
-        response.status(400).json({ error: 'username is required' });
-        return;
-      }
-      if (typeof userID !== 'number' || !Number.isFinite(userID)) {
-        response.status(400).json({ error: 'userID is required' });
-        return;
-      }
+        if (!username) {
+          response.status(400).json({ error: 'username is required' });
+          return;
+        }
+        if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(username)) {
+          response
+            .status(400)
+            .json({ error: 'username contains invalid characters' });
+          return;
+        }
+        if (typeof userID !== 'number' || !Number.isFinite(userID)) {
+          response.status(400).json({ error: 'userID is required' });
+          return;
+        }
 
-      try {
-        const created = await userProvisioner.createUser(username, userID);
-        response.status(200).json({
-          success: true,
-          user: username,
-          created,
-        });
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : String(error);
-        logger.error(`create_user failed for ${username}: ${message}`);
-        response.status(500).json({ error: message });
-      }
-    },
-  );
+        try {
+          const created = await userProvisioner.createUser(username, userID);
+          response.status(200).json({ success: true, user: username, created });
+        } catch (error) {
+          logger.error('AAP user provisioning failed', { error });
+          response.status(500).json({ error: 'AAP user provisioning failed' });
+        }
+      },
+    );
+  }
 
   if (aapEntityProvider) {
     router.post(
