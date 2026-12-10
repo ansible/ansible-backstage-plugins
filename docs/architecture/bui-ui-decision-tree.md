@@ -12,7 +12,7 @@ Use this checklist to choose the smallest UI change that meets the user’s goal
    - [ ] Name the starting page, link, or button.
    - [ ] List the actions and forms the user needs, in order.
    - [ ] Name the target RHDH release.
-   - [ ] Ask the UX reviewer to confirm the route and handoffs let the user complete the task.
+   - [ ] Ask the UX reviewer to check that users can complete the task by following the listed steps and forms in order.
 
    See [journey decomposition](bui-ui-decision-tree/details.md#journey-decomposition).
 
@@ -22,7 +22,7 @@ Use this checklist to choose the smallest UI change that meets the user’s goal
    - [ ] Mark steps that need a new or changed page.
    - [ ] If every step maps to “none,” pause and ask the Portal product manager whether to take on the journey or refer it to [Plugin Factory intake](bui-ui-decision-tree/glossary.md#plugin-factory-intake). See [Gate 0](bui-ui-decision-tree/details.md#decision-gates).
    - [ ] If the journey is accepted, use [ADR-016](../adrs/common/016-plugin-factory-template-vs-plugin.md#decision) to choose a software template, an existing plugin, or a new plugin. The [Portal team reviews plugin proposals at Propose/Review](../adrs/common/016-plugin-factory-template-vs-plugin.md#verification).
-   - [ ] If the change adds no UI, name and assess the screen users rely on to see its results.
+   - [ ] If the change is backend only, name and assess the screen users rely on to see its results.
 
 ### Reuse levels
 
