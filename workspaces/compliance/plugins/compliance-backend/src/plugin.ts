@@ -32,6 +32,7 @@ import {
   resolvePackagePath,
 } from '@backstage/backend-plugin-api';
 import { compliancePermissions } from '@ansible/compliance-common';
+import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
 import {
   createPortalPlugin,
   portalHealthServiceRef,
@@ -43,6 +44,7 @@ import { ComplianceService } from './service/ComplianceService';
 import { ComplianceDatabase } from './database/ComplianceDatabase';
 import { createRouter } from './router';
 import { registerComplianceOperations } from './operations';
+import { registerComplianceActions } from './actions';
 
 export const complianceBackendPlugin = createBackendPlugin({
   pluginId: 'compliance',
@@ -50,6 +52,8 @@ export const complianceBackendPlugin = createBackendPlugin({
     env.registerInit({
       deps: {
         logger: coreServices.logger,
+        auth: coreServices.auth,
+        actions: actionsRegistryServiceRef,
         config: coreServices.rootConfig,
         httpRouter: coreServices.httpRouter,
         database: coreServices.database,
@@ -63,6 +67,8 @@ export const complianceBackendPlugin = createBackendPlugin({
       },
       async init({
         logger,
+        auth,
+        actions,
         config,
         httpRouter,
         database,
@@ -138,6 +144,7 @@ export const complianceBackendPlugin = createBackendPlugin({
         logger.info('Compliance database migrations applied');
 
         const complianceDb = new ComplianceDatabase(dbClient);
+        registerComplianceActions({ actions, database: complianceDb, auth, permissions });
 
         // ─── Ingest token TTL (ADR-010 hardening) ──────────────
         const ingestTokenTtlMinutes =
