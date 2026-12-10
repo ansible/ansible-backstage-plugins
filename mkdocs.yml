@@ -175,6 +175,7 @@ markdown_extensions:
   - admonition
   - def_list
   - footnotes
+  - pymdownx.tasklist
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite

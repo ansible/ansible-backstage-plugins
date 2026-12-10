@@ -8,12 +8,60 @@ Use this short path first. The [detailed decision model and examples](bui-ui-dec
 
 <div id="decision-steps"></div>
 
-1. **Describe the task.** State what the user needs to do, where they start, which pages or forms they use, and the target RHDH release. Ask UX to review the route and handoffs. See [journey decomposition](bui-ui-decision-tree-details.md#journey-decomposition).
-2. **Check who owns the workflow.** If an existing Portal screen fits every step, assess changes to that screen. If only some steps fit, assess each part. If no screen fits, ask Plugin Factory to review the new workflow. For backend-only work, assess the UI that shows its results.
-3. **Try reuse levels L0–L3 in order.** For each level, ask UX whether it meets the user’s goal and engineering whether it works in the target release. Choose the first level that passes both checks. Record what you checked and why each level failed. If an earlier level is still unknown, resolve it before you finalize a higher level.
-4. **If none passes, find the blocker.** Check whether the feature is enabled, whether the release includes it, whether the page accepts the UI, and whether a built-in component can provide it. The [gap guide](bui-ui-reference.md#find-a-missing-capability) shows where to request a fix. The detailed [gap classification](bui-ui-decision-tree-details.md#gap-classification) explains when to wait, work around a gap, or build product-specific UI.
-5. **Set the proposed level.** Record the user journey and the UI separately. A new page made from built-in components is L4. Custom UI is L5. A new frontend plugin is L6. The score is a maintenance level, not a quality rating or approval. It describes the work the team must maintain.
-6. **Record the decision.** Use an ADR to capture the goal, target release, options checked, decision, owner, release retest plan, removal impact, and any gap or follow-up. See the [ADR format](#adr-format) and the [repository’s ADR guidance](../adrs/host/006-sdlc-document-structure.md).
+1. **Describe the task.**
+
+   - [ ] Write what the user needs to do.
+   - [ ] Name where the user starts.
+   - [ ] List the pages or forms the user follows.
+   - [ ] Name the target RHDH release.
+   - [ ] Ask UX to check the route and handoffs.
+
+   See [journey decomposition](bui-ui-decision-tree-details.md#journey-decomposition).
+
+2. **Choose where the work belongs.**
+
+   - [ ] Match each step to an existing Portal screen, if one fits.
+   - [ ] Mark which steps need new UI.
+   - [ ] If no screen fits, ask Plugin Factory to review the workflow.
+   - [ ] If the change is backend-only, assess the UI that shows its results.
+
+3. **Check reuse levels L0–L3 in order.**
+
+   - [ ] Ask UX whether each option meets the user’s goal.
+   - [ ] Ask engineering whether each option works in the target release.
+   - [ ] Record each answer and what you checked.
+   - [ ] Resolve unknown or failed lower levels before choosing a higher level.
+   - [ ] Choose the first level that passes both checks.
+
+4. **Find the blocker if no level passes.**
+
+   - [ ] Check that the feature is enabled and its migration is complete.
+   - [ ] Check that the target release includes the feature.
+   - [ ] Check that the page accepts the UI you need.
+   - [ ] Check whether a built-in component can provide it.
+   - [ ] Name the owning team and decide whether to wait, use a temporary workaround, or build product-specific UI.
+
+   Use the [gap guide](bui-ui-reference.md#find-a-missing-capability) to find where to request a fix. The [gap definitions](bui-ui-decision-tree-details.md#gap-classification) explain each blocker.
+
+5. **Set the proposed level.**
+
+   - [ ] Record the user journey separately from the UI you will build.
+   - [ ] Use the highest level that applies: a new page from built-in components is L4; custom UI is L5; a new frontend plugin is L6.
+   - [ ] Treat the score as a maintenance level, not a quality rating or approval.
+
+   The table below explains what each level means and what the team maintains. See the [detailed reuse guidance](bui-ui-decision-tree-details.md#reuse-levels) for the carrying cost.
+
+6. **Record the decision in an ADR.**
+
+   - [ ] Record the user goal, starting point, and target release.
+   - [ ] List the options you checked and why each one failed.
+   - [ ] State the decision and how the app will show the UI.
+   - [ ] Name the UI owner and what to retest on each supported release.
+   - [ ] Record the cost of removing the UI and any gap or follow-up.
+
+   Use the [ADR format](#adr-format) and follow the [repository’s ADR guidance](../adrs/host/006-sdlc-document-structure.md).
+
+### Reuse levels
 
 | Level | Choose this when                                                 | What the team maintains                              |
 | ----- | ---------------------------------------------------------------- | ---------------------------------------------------- |
