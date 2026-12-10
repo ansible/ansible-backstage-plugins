@@ -134,7 +134,7 @@
         ]),
         'owner',
       )}
-      <p class="rubric-definition-link"><a href="#decision-steps">Workflow definitions in the decision tree</a></p>
+      <p class="rubric-definition-link"><a href="#decision-steps">Decision tree guidance</a></p>
     </div>`;
   }
 
