@@ -148,7 +148,13 @@ backend can filter against the current user's Controller session.
 Content Management permissions are registered by `automation-content`, even
 when Catalog routes enforce them. Do not register the same permission names in
 the content Catalog module: RBAC discovers registrations per backend plugin and
-otherwise displays duplicate policy entries.
+otherwise displays duplicate policy entries. Hosts loading
+`@ansible/backstage-plugin-catalog-backend-module-content` must also install and
+register `@ansible/plugin-automation-content-backend` in the same rollout, even
+when only Catalog functionality is exposed. This backend makes the permissions
+discoverable to RBAC; loading the content Catalog module alone is insufficient.
+Include both artifacts in source and dynamic-host migrations and rollback
+plans. See the [Catalog installation and migration steps](../plugins/catalog.md).
 
 With enforcement enabled, the AAP Catalog module checks that the service has
 been installed at startup. See [RHDH core service override documentation](https://redhat-developer.github.io/red-hat-developers-documentation-rhdh/release-2.1/product_product/#:~:text=Override%20Core%20Backend%20Service%20Configuration).

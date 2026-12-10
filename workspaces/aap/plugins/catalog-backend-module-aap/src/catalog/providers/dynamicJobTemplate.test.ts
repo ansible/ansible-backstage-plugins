@@ -208,7 +208,7 @@ describe('dynamicJobTemplate', () => {
   });
 
   describe('getLabelsProps', () => {
-    it('should return labels properties with default values', () => {
+    it('shows label defaults as information without selecting an override', () => {
       const labels = [
         { id: 1, name: 'dev' },
         { id: 2, name: 'test' },
@@ -217,12 +217,10 @@ describe('dynamicJobTemplate', () => {
 
       expect(result).toEqual({
         title: 'Labels',
-        description:
-          'Optional labels that describe this job template, such as "dev" or "test". Labels can be used to group and filter job templates and completed jobs.',
+        description: expect.stringContaining('dev, test'),
         type: 'array',
         'ui:field': 'AAPResourcePicker',
         resource: 'labels',
-        default: labels,
       });
     });
   });
@@ -377,12 +375,10 @@ describe('dynamicJobTemplate', () => {
 
       expect(result).toEqual({
         title: 'Instance groups',
-        description:
-          'Select the instance groups for this job template to run on.',
+        description: expect.stringContaining('Controller'),
         type: 'array',
         'ui:field': 'AAPResourcePicker',
         resource: 'instance_groups',
-        default: ['1', '2'],
       });
     });
   });
@@ -662,7 +658,9 @@ describe('dynamicJobTemplate', () => {
       expect((inputVars as any).credentials).toBe(
         '${{ parameters["credentials"] }}',
       );
-      expect((inputVars as any).labels).toBe('${{ parameters["labels"] }}');
+      expect((inputVars as any).labels).toBe(
+        '${{ parameters["labels"] if parameters["labels"] | length > 0 else undefined }}',
+      );
       expect((inputVars as any).forks).toBe('${{ parameters["forks"] }}');
       expect((inputVars as any).limit).toBe('${{ parameters["limit"] }}');
       expect((inputVars as any).verbosity).toBe(
