@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { rhAapAuthApiRef } from '../../api';
 
-function RetryableSignInError({ error }: { error?: Error }) {
+function RetryableSignInError({ error }: Readonly<{ error?: Error }>) {
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
