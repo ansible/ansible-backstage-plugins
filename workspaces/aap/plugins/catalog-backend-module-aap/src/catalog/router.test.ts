@@ -36,6 +36,7 @@ import { ConflictError } from '@backstage/errors';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { CatalogClient } from '@backstage/catalog-client';
 import { ConfigReader } from '@backstage/config';
+import type { IUserProvisioner } from '@ansible/aap-node';
 
 describe('createRouter', () => {
   let app: express.Express;
@@ -49,6 +50,7 @@ describe('createRouter', () => {
   let mockAuth: jest.Mocked<AuthService>;
   let mockCatalogClient: jest.Mocked<CatalogClient>;
   let mockPermissions: jest.Mocked<PermissionsService>;
+  let mockUserProvisioner: jest.Mocked<IUserProvisioner>;
 
   const mockConfig = new ConfigReader({
     integrations: {
@@ -162,6 +164,10 @@ describe('createRouter', () => {
         .mockResolvedValue([{ result: AuthorizeResult.ALLOW }]),
     } as unknown as jest.Mocked<PermissionsService>;
 
+    mockUserProvisioner = {
+      createUser: jest.fn().mockResolvedValue(true),
+    } as unknown as jest.Mocked<IUserProvisioner>;
+
     statusSources = new PortalCatalogStatusSources();
     const router = await createRouter({
       slice: 'aap',
@@ -177,6 +183,7 @@ describe('createRouter', () => {
       auth: mockAuth,
       catalogClient: mockCatalogClient,
       permissions: mockPermissions,
+      userProvisioner: mockUserProvisioner,
     });
 
     app = express().use(router);
@@ -184,6 +191,22 @@ describe('createRouter', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('POST /aap/create_user', () => {
+    it('should provision user and return 200', async () => {
+      const response = await request(app)
+        .post('/aap/create_user')
+        .send({ username: 'jdoe', userID: 42 });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        success: true,
+        user: 'jdoe',
+        created: true,
+      });
+      expect(mockUserProvisioner.createUser).toHaveBeenCalledWith('jdoe', 42);
+    });
   });
 
   describe('POST /ansible/sync/from-aap/orgs_users_teams', () => {
@@ -353,6 +376,7 @@ describe('createRouter', () => {
         auth: mockAuth,
         catalogClient: mockCatalogClient,
         permissions: mockPermissions,
+        userProvisioner: { createUser: jest.fn().mockResolvedValue(true) },
       }),
     );
     const response = await request(jobsOnly)
@@ -439,6 +463,7 @@ describe('createRouter', () => {
           auth: mockAuth,
           catalogClient: mockCatalogClient,
           permissions: mockPermissions,
+        userProvisioner: { createUser: jest.fn().mockResolvedValue(true) },
         }),
       );
       const legacy = await request(custom).get('/ansible/sync/status');
@@ -465,6 +490,7 @@ describe('createRouter', () => {
         auth: mockAuth,
         catalogClient: mockCatalogClient,
         permissions: mockPermissions,
+        userProvisioner: { createUser: jest.fn().mockResolvedValue(true) },
       }),
     );
     const response = await request(custom).get('/ansible/sync/status');
@@ -485,6 +511,7 @@ describe('createRouter', () => {
           auth: mockAuth,
           catalogClient: mockCatalogClient,
           permissions: mockPermissions,
+        userProvisioner: { createUser: jest.fn().mockResolvedValue(true) },
           statusSources: new PortalCatalogStatusSources(),
         }),
       );
@@ -544,6 +571,7 @@ describe('createRouter', () => {
         catalogClient: mockCatalogClient,
         permissions: mockPermissions,
         statusSources: new PortalCatalogStatusSources(),
+        userProvisioner: mockUserProvisioner,
       };
     }
 

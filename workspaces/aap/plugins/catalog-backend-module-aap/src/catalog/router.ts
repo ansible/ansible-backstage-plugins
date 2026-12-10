@@ -31,6 +31,7 @@ import type { CatalogClient } from '@backstage/catalog-client';
 import { ConflictError } from '@backstage/errors';
 
 import type { CatalogStatusSourcesService } from '@ansible/portal-plugin-node';
+import type { IUserProvisioner } from '@ansible/aap-node';
 import type { JsonObject } from '@backstage/types';
 
 /** Installation profiles owned by the AAP catalog implementation. */
@@ -97,6 +98,7 @@ export interface AapRouterOptions {
   /** Opt in to serving the legacy URL; custom hosts choose one route owner. */
   includeLegacyStatusRoute?: boolean;
   allowedExternalAccessSubjects?: string[];
+  userProvisioner: IUserProvisioner;
 }
 
 export function createRouter(
@@ -115,6 +117,7 @@ export function createRouter(
     permissions,
     statusSources,
     allowedExternalAccessSubjects,
+    userProvisioner,
   } = options;
   if (slice !== 'aap' && slice !== 'all') {
     throw new Error('Use the content owner router for content and EE routes.');
@@ -198,6 +201,41 @@ export function createRouter(
       }
     };
   };
+
+  router.post(
+    '/aap/create_user',
+    express.json(),
+    requireSuperuserMiddleware,
+    async (request, response) => {
+      const body = request.body as { username?: unknown; userID?: unknown };
+      const username =
+        typeof body.username === 'string' ? body.username.trim() : '';
+      const userID = body.userID;
+
+      if (!username) {
+        response.status(400).json({ error: 'username is required' });
+        return;
+      }
+      if (typeof userID !== 'number' || !Number.isFinite(userID)) {
+        response.status(400).json({ error: 'userID is required' });
+        return;
+      }
+
+      try {
+        const created = await userProvisioner.createUser(username, userID);
+        response.status(200).json({
+          success: true,
+          user: username,
+          created,
+        });
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : String(error);
+        logger.error(`create_user failed for ${username}: ${message}`);
+        response.status(500).json({ error: message });
+      }
+    },
+  );
 
   if (aapEntityProvider) {
     router.post(

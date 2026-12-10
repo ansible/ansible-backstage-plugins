@@ -23,6 +23,7 @@ import { signalsServiceRef } from '@backstage/plugin-signals-node';
 import {
   ansibleServiceRef,
   templatePermissionsMarker,
+  userProvisionerRef,
 } from '@ansible/aap-node';
 import { portalCatalogStatusSourcesServiceRef } from '@ansible/portal-plugin-node';
 import {
@@ -125,6 +126,7 @@ export function createCatalogModule(options: CreateCatalogModuleOptions) {
           userInfo: coreServices.userInfo,
           signals: signalsServiceRef,
           statusSources: portalCatalogStatusSourcesServiceRef,
+          userProvisioner: userProvisionerRef,
         },
         async init({
           logger,
@@ -142,6 +144,7 @@ export function createCatalogModule(options: CreateCatalogModuleOptions) {
           auth,
           signals,
           statusSources,
+          userProvisioner,
         }) {
           assertCatalogConfigCutover(config, slice);
           assertCatalogModuleSliceAllowed(moduleId, slice);
@@ -242,6 +245,7 @@ export function createCatalogModule(options: CreateCatalogModuleOptions) {
                     allowedExternalAccessSubjects.length > 0
                       ? allowedExternalAccessSubjects
                       : undefined,
+                  userProvisioner,
                 })) as any,
               );
             },
