@@ -1,3 +1,10 @@
+import ExtensionIcon from '@mui/icons-material/Extension';
+import GitHubIcon from '@mui/icons-material/GitHub';
+import {
+  collectionsViewPermission,
+  gitRepositoriesViewPermission,
+  executionEnvironmentsViewPermission,
+} from '@ansible/automation-content-common/permissions';
 import {
   ApiBlueprint,
   createFrontendPlugin,
@@ -19,6 +26,7 @@ import {
   EE_REPOSITORY_ENTITY_TYPE,
 } from '@ansible/automation-content-common/eeRepository';
 import {
+  PageAccessBlueprint,
   createPortalScaffolderFieldBlueprints,
   EntityDetailTabBlueprint,
   useNativeTemplateRoute,
@@ -40,6 +48,7 @@ import {
   eeDefinitionsRouteRef,
   controllerTemplatesRouteRef,
   nativeTemplateRouteRef,
+  templatesRouteRef,
   collectionsRouteRef,
   gitRepositoriesRouteRef,
   COLLECTIONS_ROUTE_PATH,
@@ -90,9 +99,27 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
     collections: nativeCollectionsRouteRef,
     gitRepositories: nativeGitRepositoriesRouteRef,
   },
-  externalRoutes: { template: nativeTemplateRouteRef },
+  externalRoutes: {
+    template: nativeTemplateRouteRef,
+    templates: templatesRouteRef,
+  },
   extensions: [
     legacyEeBookmarks,
+    ...(
+      [
+        ['ee', executionEnvironmentsViewPermission],
+        ['collections', collectionsViewPermission],
+        ['repositories', gitRepositoriesViewPermission],
+      ] as const
+    ).map(([name, requirement]) =>
+      PageAccessBlueprint.make({
+        name,
+        params: {
+          page: `page:automation-content/${name}`,
+          authorization: { type: 'permission', requirement },
+        },
+      }),
+    ),
     ApiBlueprint.make({
       params: define => define(automationContentApiFactory),
     }),
@@ -129,7 +156,7 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
         path: COLLECTIONS_ROUTE_PATH,
         routeRef: nativeCollectionsRouteRef,
         title: 'Collections',
-        icon: <RiBox3Line />,
+        icon: <ExtensionIcon />,
         noHeader: true,
         loader: async () => {
           const { ContentCatalogBoundary } = await import(
@@ -152,7 +179,7 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
         path: GIT_REPOSITORIES_ROUTE_PATH,
         routeRef: nativeGitRepositoriesRouteRef,
         title: 'Git repositories',
-        icon: <RiBox3Line />,
+        icon: <GitHubIcon />,
         noHeader: true,
         loader: async () => {
           const { ContentCatalogBoundary } = await import(
