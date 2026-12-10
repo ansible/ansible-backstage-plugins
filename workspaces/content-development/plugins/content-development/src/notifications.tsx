@@ -11,7 +11,7 @@ export {
   useNotifications,
   notificationStore,
 } from '@ansible/portal-plugin-sdk';
-function Feedback({ children }: PropsWithChildren<{}>) {
+function Feedback({ children }: Readonly<PropsWithChildren>) {
   const { notifications, removeNotification } = useNotifications();
   return (
     <>
@@ -24,7 +24,7 @@ function Feedback({ children }: PropsWithChildren<{}>) {
   );
 }
 /** Keep build results visible after the workflow returns to its originating page. */
-export function BuildFeedback({ children }: PropsWithChildren<{}>) {
+export function BuildFeedback({ children }: Readonly<PropsWithChildren>) {
   return (
     <NotificationProvider>
       <Feedback>{children}</Feedback>

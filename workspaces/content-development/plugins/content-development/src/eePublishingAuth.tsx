@@ -75,7 +75,9 @@ export async function loadNativeScmSelector() {
   const field = getEEAuthoringField('ScmSelector');
   const Field = field.component;
 
-  function NativeScmSelector(props: React.ComponentProps<typeof Field>) {
+  function NativeScmSelector(
+    props: Readonly<React.ComponentProps<typeof Field>>,
+  ) {
     const configApi = useApi(configApiRef);
     const discoveryApi = useApi(discoveryApiRef);
     const oauthRequestApi = useApi(oauthRequestApiRef);
