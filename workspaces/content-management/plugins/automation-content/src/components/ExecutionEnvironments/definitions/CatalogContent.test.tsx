@@ -1,7 +1,9 @@
 import userEvent from '@testing-library/user-event';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { TestApiProvider } from '@backstage/test-utils';
+import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import type { PropsWithChildren } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { notificationStore } from '../../notifications/notificationStore';
 
 const mockNativeCatalogItemActions = jest.fn(
@@ -9,13 +11,19 @@ const mockNativeCatalogItemActions = jest.fn(
 );
 jest.mock('@ansible/portal-extension-host/alpha', () => ({
   ...jest.requireActual('@ansible/portal-extension-host/alpha'),
+  usePageAccess: () => ({
+    allowed: new Set(['page:scaffolder']),
+    loading: false,
+  }),
   NativeCatalogItemActions: (props: unknown) =>
     mockNativeCatalogItemActions(props),
 }));
+let mockRealProvider = false;
 let mockDefinitionsPath = '/content/ee/definitions';
 jest.mock('@backstage/frontend-plugin-api', () => ({
   ...jest.requireActual('@backstage/frontend-plugin-api'),
   useRouteRef: () => () => mockDefinitionsPath,
+  useApi: () => ({ getTree: () => ({ tree: { nodes: new Map() } }) }),
 }));
 const mockNavigate = jest.fn();
 const mockUpdateFilters = jest.fn();
@@ -24,6 +32,11 @@ const mockSetOffset = jest.fn();
 const mockGetEntityByRef = jest.fn();
 const mockGetEntityFacets = jest.fn();
 const mockGetEntitiesByRefs = jest.fn();
+const mockCatalogApi = {
+  getEntityByRef: mockGetEntityByRef,
+  getEntityFacets: mockGetEntityFacets,
+  getEntitiesByRefs: mockGetEntitiesByRefs,
+};
 let mockEntityList: Record<string, any>;
 
 const makeEntityList = (overrides: Record<string, unknown> = {}) => ({
@@ -51,6 +64,7 @@ const makeEntityList = (overrides: Record<string, unknown> = {}) => ({
   limit: 10,
   offset: 0,
   filters: {},
+  queryParameters: {},
   updateFilters: mockUpdateFilters,
   setLimit: mockSetLimit,
   setOffset: mockSetOffset,
@@ -76,23 +90,23 @@ jest.mock('@backstage/plugin-catalog-react', () => {
   return {
     ...actual,
     CatalogFilterLayout: Layout,
-    EntityListProvider: ({ children }: PropsWithChildren) => (
-      <div>{children}</div>
-    ),
+    EntityListProvider: (props: PropsWithChildren) =>
+      mockRealProvider ? (
+        <actual.EntityListProvider {...props} />
+      ) : (
+        <div>{props.children}</div>
+      ),
     FavoriteEntity: () => null,
     UserListPicker: () => null,
     useStarredEntities: () => ({ starredEntities: new Set<string>() }),
-    useEntityList: () => mockEntityList,
+    useEntityList: () =>
+      mockRealProvider ? actual.useEntityList() : mockEntityList,
   };
 });
 
 jest.mock('@backstage/core-plugin-api', () => ({
   ...jest.requireActual('@backstage/core-plugin-api'),
-  useApi: () => ({
-    getEntityByRef: mockGetEntityByRef,
-    getEntityFacets: mockGetEntityFacets,
-    getEntitiesByRefs: mockGetEntitiesByRefs,
-  }),
+  useApi: () => mockCatalogApi,
 }));
 
 jest.mock('@backstage/core-components', () => ({
@@ -101,14 +115,17 @@ jest.mock('@backstage/core-components', () => ({
     title,
     data,
     columns,
+    onPageChange,
   }: {
     title: string;
     data: any[];
     columns: { id: string; render?: (entity: any) => React.ReactNode }[];
+    onPageChange?: (page: number) => void;
   }) => (
     <div>
       {title}
       {data.length}
+      <button onClick={() => onPageChange?.(1)}>Next page</button>
       {data.map((item, index) => (
         <div key={item.metadata.name ?? index}>
           {columns.map(column => (
@@ -135,6 +152,7 @@ function renderCatalog() {
 
 describe('EntityCatalogContent', () => {
   beforeEach(() => {
+    mockRealProvider = false;
     mockNativeCatalogItemActions.mockImplementation(() => null);
     notificationStore.clearAll();
     mockDefinitionsPath = '/content/ee/definitions';
@@ -290,7 +308,510 @@ describe('EntityCatalogContent', () => {
       </MemoryRouter>,
     );
     expect(
-      screen.getByText('No saved EE definitions were found.'),
+      screen.getByRole('heading', {
+        name: 'No Execution Environment definition files, yet',
+      }),
     ).toBeInTheDocument();
   });
+
+  it('keeps the catalog controls for a bookmarked filter with zero matches', () => {
+    mockEntityList = makeEntityList({
+      entities: [],
+      totalItems: 0,
+      filters: { tags: { values: ['missing'] } },
+    });
+    renderCatalog();
+    expect(
+      screen.queryByRole('heading', {
+        name: 'No Execution Environment definition files, yet',
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Execution Environments definition files \(0\)/),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    { owners: 'group:', expectedOwner: undefined },
+    {
+      owners: 'group:&filters[owners]=User:Default/Team',
+      expectedOwner: 'user:default/team',
+    },
+  ])(
+    'ignores invalid Owner references in bookmarks: $owners',
+    async ({ owners, expectedOwner }) => {
+      mockRealProvider = true;
+      const queryEntities = jest.fn().mockResolvedValue({
+        items: [
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'valid-owner-ee' },
+            spec: { type: 'execution-environment' },
+            relations: [{ type: 'ownedBy', targetRef: 'user:default/team' }],
+          },
+        ],
+        totalItems: 1,
+        pageInfo: {},
+      });
+      render(
+        <MemoryRouter
+          initialEntries={[`/content/ee/definitions?filters[owners]=${owners}`]}
+        >
+          <Link to="/content/ee/definitions?filters[owners]=group:default/">
+            Invalid Owner bookmark
+          </Link>
+          <TestApiProvider
+            apis={[
+              [
+                catalogApiRef,
+                { queryEntities, getEntityFacets: mockGetEntityFacets },
+              ],
+            ]}
+          >
+            <EntityCatalogContent />
+          </TestApiProvider>
+        </MemoryRouter>,
+      );
+      await screen.findByRole('button', { name: 'valid-owner-ee' });
+      expect(screen.getByRole('button', { name: 'Owner' })).toHaveTextContent(
+        expectedOwner ?? 'All',
+      );
+      await waitFor(() => {
+        const request = queryEntities.mock.calls.at(-1)?.[0];
+        expect(request).toBeDefined();
+        expect(request.filter['relations.ownedBy']).toEqual(
+          expectedOwner ? [expectedOwner] : undefined,
+        );
+      });
+      fireEvent.click(
+        screen.getByRole('link', { name: 'Invalid Owner bookmark' }),
+      );
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Owner' })).toHaveTextContent(
+          'All',
+        ),
+      );
+      await waitFor(() =>
+        expect(queryEntities.mock.calls.at(-1)?.[0].filter).not.toHaveProperty(
+          'relations.ownedBy',
+        ),
+      );
+      expect(
+        screen.getByRole('button', { name: 'valid-owner-ee' }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it.each(['team', 'Group:Default/Team'])(
+    'uses one canonical Owner option and toggles the selection for facet %s',
+    async owner => {
+      mockRealProvider = true;
+      mockGetEntityFacets.mockResolvedValue({
+        facets: {
+          'spec.owner': [
+            { value: owner },
+            { value: 'group:default/team' },
+            { value: 'group:' },
+          ],
+        },
+      });
+      const queryEntities = jest.fn().mockResolvedValue({
+        items: [
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'owned-ee' },
+            spec: { type: 'execution-environment' },
+            relations: [{ type: 'ownedBy', targetRef: 'group:default/team' }],
+          },
+        ],
+        totalItems: 1,
+        pageInfo: {},
+      });
+      render(
+        <MemoryRouter>
+          <TestApiProvider
+            apis={[
+              [
+                catalogApiRef,
+                { queryEntities, getEntityFacets: mockGetEntityFacets },
+              ],
+            ]}
+          >
+            <EntityCatalogContent />
+          </TestApiProvider>
+        </MemoryRouter>,
+      );
+      await screen.findByRole('button', { name: 'owned-ee' });
+      fireEvent.mouseDown(screen.getByRole('button', { name: 'Owner' }));
+      const option = await screen.findByRole('option', {
+        name: 'group:default/team',
+      });
+      expect(screen.getAllByRole('option')).toHaveLength(2);
+      fireEvent.click(option);
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+      await waitFor(() =>
+        expect(
+          queryEntities.mock.calls.at(-1)?.[0].filter['relations.ownedBy'],
+        ).toEqual(['group:default/team']),
+      );
+      fireEvent.mouseDown(screen.getByRole('button', { name: 'Owner' }));
+      expect(
+        screen.getAllByRole('option', { name: 'group:default/team' }),
+      ).toHaveLength(1);
+      const selected = screen.getByRole('option', {
+        name: 'group:default/team',
+      });
+      expect(selected).toHaveAttribute('aria-selected', 'true');
+      fireEvent.click(selected);
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Owner' })).toHaveTextContent(
+          'All',
+        ),
+      );
+      await waitFor(() =>
+        expect(queryEntities.mock.calls.at(-1)?.[0].filter).not.toHaveProperty(
+          'relations.ownedBy',
+        ),
+      );
+      expect(
+        screen.getByRole('button', { name: 'owned-ee' }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('applies bookmarked owner and tag filters to catalog requests and controls', async () => {
+    mockRealProvider = true;
+    const queryEntities = jest
+      .fn()
+      .mockResolvedValue({ items: [], totalItems: 0, pageInfo: {} });
+    render(
+      <MemoryRouter
+        initialEntries={[
+          '/content/ee/definitions?filters[owners]=user:default/missing&filters[tags]=missing&filters[tags]=another',
+        ]}
+      >
+        <TestApiProvider
+          apis={[
+            [
+              catalogApiRef,
+              { queryEntities, getEntityFacets: mockGetEntityFacets },
+            ],
+          ]}
+        >
+          <EntityCatalogContent />
+        </TestApiProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(queryEntities).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filter: expect.objectContaining({
+            kind: 'Component',
+            'spec.type': ['execution-environment'],
+            'relations.ownedBy': ['user:default/missing'],
+            'metadata.tags': ['missing', 'another'],
+          }),
+        }),
+      ),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Owner' }),
+    ).toHaveTextContent('user:default/missing');
+    expect(screen.getByRole('button', { name: 'Tags' })).toHaveTextContent(
+      'missing, another',
+    );
+    queryEntities.mockClear();
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Owner' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'All' }));
+    await waitFor(() =>
+      expect(queryEntities).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filter: expect.objectContaining({
+            'metadata.tags': ['missing', 'another'],
+          }),
+        }),
+      ),
+    );
+    expect(
+      queryEntities.mock.calls.every(
+        ([request]) => !request.filter?.['relations.ownedBy'],
+      ),
+    ).toBe(true);
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'No Execution Environment definition files, yet',
+      }),
+    ).not.toBeInTheDocument();
+  });
+  it.each([
+    ['one', 'two'],
+    [' ONE ', 'Two'],
+  ])(
+    'shows normalized OR tag matches across backend pages (%s, %s)',
+    async (firstTag, secondTag) => {
+      mockRealProvider = true;
+      const queryEntities = jest.fn(async (request: any) => ({
+        items:
+          request.limit === 0
+            ? []
+            : [
+                {
+                  apiVersion: 'backstage.io/v1alpha1',
+                  kind: 'Component',
+                  metadata: {
+                    name: request.offset ? 'second-ee' : 'first-ee',
+                    tags: request.offset ? ['two'] : ['one'],
+                  },
+                  spec: { type: 'execution-environment' },
+                },
+              ],
+        totalItems: 2,
+        pageInfo: {},
+      }));
+      render(
+        <MemoryRouter
+          initialEntries={[
+            `/content/ee/definitions?filters[tags]=${encodeURIComponent(
+              firstTag,
+            )}&filters[tags]=${encodeURIComponent(secondTag)}&limit=1`,
+          ]}
+        >
+          <TestApiProvider
+            apis={[
+              [
+                catalogApiRef,
+                { queryEntities, getEntityFacets: mockGetEntityFacets },
+              ],
+            ]}
+          >
+            <EntityCatalogContent />
+          </TestApiProvider>
+        </MemoryRouter>,
+      );
+      expect(
+        await screen.findByRole('button', { name: 'first-ee' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Execution Environments definition files \(2\)/),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      expect(
+        await screen.findByRole('button', { name: 'second-ee' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'first-ee' }),
+      ).not.toBeInTheDocument();
+      expect(queryEntities).toHaveBeenCalledWith(
+        expect.objectContaining({
+          offset: 1,
+          limit: 1,
+          filter: expect.objectContaining({
+            'metadata.tags': [firstTag, secondTag],
+          }),
+        }),
+      );
+      expect(queryEntities).toHaveBeenCalledWith(
+        expect.objectContaining({
+          limit: 0,
+          filter: expect.objectContaining({
+            'metadata.tags': [firstTag, secondTag],
+          }),
+        }),
+      );
+    },
+  );
+
+  it('normalizes malformed bookmarks initially and after URL changes, and clears selections', async () => {
+    mockRealProvider = true;
+    const queryEntities = jest.fn().mockResolvedValue({
+      items: [
+        {
+          kind: 'Component',
+          metadata: { name: 'visible-ee' },
+          spec: { type: 'execution-environment' },
+        },
+      ],
+      totalItems: 1,
+      pageInfo: {},
+    });
+    render(
+      <MemoryRouter
+        initialEntries={[
+          '/content/ee/definitions?filters[owners][nested]=unsafe&filters[tags][nested]=unsafe',
+        ]}
+      >
+        <Link to="/content/ee/definitions?filters[owners]=user:default/team&filters[tags]=one">
+          Valid bookmark
+        </Link>
+        <Link to="/content/ee/definitions?filters[owners][nested]=unsafe&filters[tags][nested]=unsafe">
+          Malformed bookmark
+        </Link>
+        <TestApiProvider
+          apis={[
+            [
+              catalogApiRef,
+              { queryEntities, getEntityFacets: mockGetEntityFacets },
+            ],
+          ]}
+        >
+          <EntityCatalogContent />
+        </TestApiProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('button', { name: 'visible-ee' });
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Owner' }));
+    expect(
+      await screen.findByRole('option', { name: 'All' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: 'All' }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('link', { name: 'Valid bookmark' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Owner' })).toHaveTextContent(
+        'user:default/team',
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Tags' })).toHaveTextContent(
+        'one',
+      ),
+    );
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Tags' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'All' }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Tags' })).toHaveTextContent(
+        'All',
+      ),
+    );
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Tags' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'one' }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Tags' })).toHaveTextContent(
+        'one',
+      ),
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Malformed bookmark' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Owner' })).toHaveTextContent(
+        'All',
+      ),
+    );
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Tags' }));
+    expect(
+      await screen.findByRole('option', { name: 'All' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('unsafe')).not.toBeInTheDocument();
+  });
+  it('applies an owner selected through the dropdown', async () => {
+    renderCatalog();
+    await screen.findByText('Team Name');
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Owner' }));
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'user:default/team' }),
+    );
+    await waitFor(() =>
+      expect(mockUpdateFilters).toHaveBeenCalledWith(
+        expect.objectContaining({
+          owners: expect.objectContaining({ values: ['user:default/team'] }),
+        }),
+      ),
+    );
+  });
+  it.each([
+    {
+      label: 'Tags',
+      parameter: 'tags',
+      initial: 'one',
+      selected: 'two',
+      backendKey: 'metadata.tags',
+    },
+    {
+      label: 'Owner',
+      parameter: 'owners',
+      initial: 'user:default/one',
+      selected: 'user:default/two',
+      backendKey: 'relations.ownedBy',
+    },
+  ])(
+    'restores $label when navigating back to the same bookmark after a dropdown edit',
+    async ({ label, parameter, initial, selected, backendKey }) => {
+      mockRealProvider = true;
+      mockGetEntityFacets.mockResolvedValue({
+        facets: {
+          'spec.owner': [
+            { value: 'user:default/one' },
+            { value: 'user:default/two' },
+          ],
+          'metadata.tags': [{ value: 'one' }, { value: 'two' }],
+        },
+      });
+      const queryEntities = jest.fn().mockResolvedValue({
+        items: [
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'bookmarked-ee', tags: ['one', 'two'] },
+            spec: { type: 'execution-environment' },
+            relations: [
+              { type: 'ownedBy', targetRef: 'user:default/one' },
+              { type: 'ownedBy', targetRef: 'user:default/two' },
+            ],
+          },
+        ],
+        totalItems: 1,
+        pageInfo: {},
+      });
+      const bookmark = `/content/ee/definitions?filters[${parameter}]=${initial}`;
+      render(
+        <MemoryRouter initialEntries={[bookmark]}>
+          <Link to={bookmark}>Original bookmark</Link>
+          <TestApiProvider
+            apis={[
+              [
+                catalogApiRef,
+                { queryEntities, getEntityFacets: mockGetEntityFacets },
+              ],
+            ]}
+          >
+            <EntityCatalogContent />
+          </TestApiProvider>
+        </MemoryRouter>,
+      );
+      await screen.findByRole('button', { name: 'bookmarked-ee' });
+      fireEvent.mouseDown(screen.getByRole('button', { name: label }));
+      fireEvent.click(await screen.findByRole('option', { name: 'All' }));
+      fireEvent.click(await screen.findByRole('option', { name: selected }));
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+      await waitFor(() =>
+        expect(queryEntities).toHaveBeenCalledWith(
+          expect.objectContaining({
+            filter: expect.objectContaining({ [backendKey]: [selected] }),
+          }),
+        ),
+      );
+      expect(screen.getByRole('button', { name: label })).toHaveTextContent(
+        selected,
+      );
+      queryEntities.mockClear();
+      fireEvent.click(screen.getByRole('link', { name: 'Original bookmark' }));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: label })).toHaveTextContent(
+          initial,
+        ),
+      );
+      await waitFor(() =>
+        expect(queryEntities).toHaveBeenCalledWith(
+          expect.objectContaining({
+            filter: expect.objectContaining({ [backendKey]: [initial] }),
+          }),
+        ),
+      );
+    },
+  );
 });

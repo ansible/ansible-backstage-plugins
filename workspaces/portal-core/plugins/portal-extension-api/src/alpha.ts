@@ -84,3 +84,12 @@ export {
   type LegacyScaffolderRedirect,
   type LegacyScaffolderRedirectProps,
 } from './nfs/LegacyScaffolderRedirectBlueprint';
+
+export {
+  PageAccessBlueprint,
+  pageAccessDataRef,
+} from './nfs/PageAccessBlueprint';
+export type {
+  PageAccessDescriptor,
+  PageAccessParams,
+} from './nfs/PageAccessBlueprint';

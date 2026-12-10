@@ -1,3 +1,4 @@
+import type { PageAccessDescriptor } from './PageAccessBlueprint';
 import type { EntityWorkflowDescriptor } from './EntityWorkflowBlueprint';
 import { createApiRef } from '@backstage/core-plugin-api';
 import type { EntityDetailTabDescriptor } from './EntityDetailTabBlueprint';
@@ -15,6 +16,14 @@ import type {
 
 /** Immutable NFS inputs, scoped to one app's API holder, not a registration singleton. */
 export interface PortalContributionsApi {
+  readonly pageAccess?: readonly PageAccessDescriptor[];
+  /** Rejected declarations. Missing page IDs require all discovery to fail closed. */
+  readonly pageAccessErrors?: readonly {
+    id: string;
+    ownerPlugin: string;
+    page?: string;
+    message: string;
+  }[];
   readonly entityWorkflows?: readonly EntityWorkflowDescriptor[];
   readonly appProfileMenuItems?: readonly AppProfileMenuItemDescriptor[];
   readonly tabs: readonly EntityDetailTabDescriptor[];

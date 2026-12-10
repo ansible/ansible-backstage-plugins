@@ -15,6 +15,7 @@ export function isLandingPath(path: string): boolean {
 export function resolveLandingDestination(
   appTree: AppTreeApi,
   destination = '/create',
+  allowedPageIds?: ReadonlySet<string>,
 ): string | undefined {
   if (!isLandingPath(destination)) return undefined;
 
@@ -22,6 +23,7 @@ export function resolveLandingDestination(
   const installed = Array.from(tree.nodes.values()).some(
     node =>
       node.spec.id !== 'page:portal/landing' &&
+      (!allowedPageIds || allowedPageIds.has(node.spec.id)) &&
       !node.spec.disabled &&
       node.edges.attachedTo?.node.spec.id === 'app/routes' &&
       node.edges.attachedTo.input === 'routes' &&

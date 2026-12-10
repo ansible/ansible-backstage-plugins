@@ -1,10 +1,12 @@
+import { resolvePageAccess } from './pageAccess';
 import {
   ApiBlueprint,
   createExtensionInput,
 } from '@backstage/frontend-plugin-api';
-import { createApiFactory } from '@backstage/core-plugin-api';
+import { createApiFactory, errorApiRef } from '@backstage/core-plugin-api';
 import {
   portalContributionsApiRef,
+  pageAccessDataRef,
   appProfileMenuItemDataRef,
   entityDetailTabDataRef,
   entityActionDataRef,
@@ -36,6 +38,7 @@ export function createPortalContributionProvider(hostApiVersion = '0.1.0') {
   return ApiBlueprint.makeWithOverrides({
     name: 'contributions',
     inputs: {
+      pageAccess: createExtensionInput([pageAccessDataRef]),
       entityWorkflows: createExtensionInput([entityWorkflowDataRef]),
       appProfileMenuItems: createExtensionInput([appProfileMenuItemDataRef]),
       entityTabs: createExtensionInput([entityDetailTabDataRef]),
@@ -65,7 +68,16 @@ export function createPortalContributionProvider(hostApiVersion = '0.1.0') {
           })),
         ),
       );
+      const pageAccess = resolvePageAccess(
+        inputs.pageAccess.map(input => ({
+          ...input.get(pageAccessDataRef),
+          id: input.node.spec.id,
+          ownerPlugin: input.node.spec.plugin.id,
+        })),
+      );
       const contributions = Object.freeze({
+        pageAccess: Object.freeze(pageAccess.rules),
+        pageAccessErrors: Object.freeze(pageAccess.errors),
         entityWorkflows,
         appProfileMenuItems: Object.freeze(
           collectAppProfileMenuItems(
@@ -177,8 +189,17 @@ export function createPortalContributionProvider(hostApiVersion = '0.1.0') {
         define(
           createApiFactory({
             api: portalContributionsApiRef,
-            deps: {},
-            factory: () => contributions,
+            deps: { errorApi: errorApiRef },
+            factory: ({ errorApi }) => {
+              for (const error of pageAccess.errors) {
+                errorApi.post(
+                  new Error(
+                    `${error.id} (${error.ownerPlugin}): ${error.message}`,
+                  ),
+                );
+              }
+              return contributions;
+            },
           }),
         ),
       );

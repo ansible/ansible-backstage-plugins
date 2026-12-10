@@ -35,3 +35,7 @@ export const gitRepositoriesRouteRef = createRouteRef({
 
 export const COLLECTIONS_ROUTE_PATH = '/self-service/collections';
 export const GIT_REPOSITORIES_ROUTE_PATH = '/self-service/repositories';
+
+export const templatesRouteRef = createExternalRouteRef({
+  defaultTarget: 'scaffolder.root',
+});
