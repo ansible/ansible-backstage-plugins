@@ -380,13 +380,10 @@ export const getSCMBranchProps = (scmBranch: string) => {
 export const getTagsProps = (tags: string[]) => {
   return {
     title: 'Tags',
-    description: 'Tags to use in job run.',
+    description:
+      'Tags to use in the job run. Remove all entries to clear the template defaults for this run.',
     type: 'array',
     items: { type: 'string' },
-    'ui:field': 'AAPResourcePicker',
-    resource: 'tags',
-    idKey: 'name',
-    nameKey: 'name',
     default: tags,
   };
 };
@@ -394,13 +391,10 @@ export const getTagsProps = (tags: string[]) => {
 export const getSkipTagsProps = (skipTags: string[]) => {
   return {
     title: 'Skip Tags',
-    description: 'Tags to skip in job run.',
+    description:
+      'Tags to skip in the job run. Remove all entries to clear the template defaults for this run.',
     type: 'array',
     items: { type: 'string' },
-    'ui:field': 'AAPResourcePicker',
-    resource: 'skip_tags',
-    idKey: 'name',
-    nameKey: 'name',
     default: skipTags,
   };
 };

@@ -677,7 +677,7 @@ describe('dynamicJobTemplate', () => {
       );
     });
 
-    it('declares inventory and tag picker schemas with launch-compatible values', () => {
+    it('declares inventory and editable tag lists with launch-compatible values', () => {
       const job = {
         ...mockJob,
         ask_inventory_on_launch: true,
@@ -698,18 +698,18 @@ describe('dynamicJobTemplate', () => {
         resource: 'inventories',
         default: job.summary_fields.inventory,
       });
-      expect(properties.tags).toMatchObject({
+      expect(properties.tags).toEqual({
+        title: 'Tags',
+        description: expect.any(String),
         type: 'array',
         items: { type: 'string' },
-        idKey: 'name',
-        nameKey: 'name',
         default: ['configure', 'deploy'],
       });
-      expect(properties.skip_tags).toMatchObject({
+      expect(properties.skip_tags).toEqual({
+        title: 'Skip Tags',
+        description: expect.any(String),
         type: 'array',
         items: { type: 'string' },
-        idKey: 'name',
-        nameKey: 'name',
         default: [],
       });
       expect(promptForm.required).toContain('inventory');
