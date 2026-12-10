@@ -103,7 +103,7 @@ nav:
       - Quickstart (legacy compatibility): next/portal-sdk-quickstart.md
       - Dynamic plugins (legacy notes): next/portal-sdk-rhdh-dynamic-plugin.md
   - Architecture:
-      - Automation Portal UI Customization Decision Rubric: architecture/bui-ui-decision-tree.md
+      - UI Customization Decision Rubric: architecture/bui-ui-decision-tree.md
       - UI customization references:
           - Detailed decision model and examples: architecture/bui-ui-decision-tree/details.md
           - UI glossary: architecture/bui-ui-decision-tree/glossary.md
