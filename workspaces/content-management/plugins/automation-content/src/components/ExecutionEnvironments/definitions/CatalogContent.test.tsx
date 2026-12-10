@@ -331,6 +331,78 @@ describe('EntityCatalogContent', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    { owners: 'group:', expectedOwner: undefined },
+    {
+      owners: 'group:&filters[owners]=User:Default/Team',
+      expectedOwner: 'user:default/team',
+    },
+  ])(
+    'ignores invalid Owner references in bookmarks: $owners',
+    async ({ owners, expectedOwner }) => {
+      mockRealProvider = true;
+      const queryEntities = jest.fn().mockResolvedValue({
+        items: [
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'valid-owner-ee' },
+            spec: { type: 'execution-environment' },
+            relations: [{ type: 'ownedBy', targetRef: 'user:default/team' }],
+          },
+        ],
+        totalItems: 1,
+        pageInfo: {},
+      });
+      render(
+        <MemoryRouter
+          initialEntries={[`/content/ee/definitions?filters[owners]=${owners}`]}
+        >
+          <Link to="/content/ee/definitions?filters[owners]=group:default/">
+            Invalid Owner bookmark
+          </Link>
+          <TestApiProvider
+            apis={[
+              [
+                catalogApiRef,
+                { queryEntities, getEntityFacets: mockGetEntityFacets },
+              ],
+            ]}
+          >
+            <EntityCatalogContent />
+          </TestApiProvider>
+        </MemoryRouter>,
+      );
+      await screen.findByRole('button', { name: 'valid-owner-ee' });
+      expect(screen.getByRole('button', { name: 'Owner' })).toHaveTextContent(
+        expectedOwner ?? 'All',
+      );
+      await waitFor(() => {
+        const request = queryEntities.mock.calls.at(-1)?.[0];
+        expect(request).toBeDefined();
+        expect(request.filter['relations.ownedBy']).toEqual(
+          expectedOwner ? [expectedOwner] : undefined,
+        );
+      });
+      fireEvent.click(
+        screen.getByRole('link', { name: 'Invalid Owner bookmark' }),
+      );
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Owner' })).toHaveTextContent(
+          'All',
+        ),
+      );
+      await waitFor(() =>
+        expect(queryEntities.mock.calls.at(-1)?.[0].filter).not.toHaveProperty(
+          'relations.ownedBy',
+        ),
+      );
+      expect(
+        screen.getByRole('button', { name: 'valid-owner-ee' }),
+      ).toBeInTheDocument();
+    },
+  );
+
   it('applies bookmarked owner and tag filters to catalog requests and controls', async () => {
     mockRealProvider = true;
     const queryEntities = jest

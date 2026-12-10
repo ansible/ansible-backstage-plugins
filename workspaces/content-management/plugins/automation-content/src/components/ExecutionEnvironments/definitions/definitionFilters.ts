@@ -1,5 +1,8 @@
 import type { Entity } from '@backstage/catalog-model';
-import { EntityTagFilter } from '@backstage/plugin-catalog-react';
+import {
+  EntityOwnerFilter,
+  EntityTagFilter,
+} from '@backstage/plugin-catalog-react';
 
 /** URL query values are untrusted and may contain nested objects or arrays. */
 export function normalizeDefinitionFilterValues(value: unknown): string[] {
@@ -13,16 +16,22 @@ export function normalizeDefinitionFilterValues(value: unknown): string[] {
   ];
 }
 
+/** Use the same valid, canonical references in controls and Catalog filtering. */
+export function normalizeDefinitionOwnerValues(value: unknown): string[] {
+  const filter = new EntityOwnerFilter(normalizeDefinitionFilterValues(value));
+  return [...new Set(filter.values)];
+}
+
 /** Match the Catalog backend's OR semantics for both rows and pagination/counts. */
 export class EEAnyTagFilter extends EntityTagFilter {
   filterEntity(entity: Entity): boolean {
-    const tags = (entity.metadata.tags ?? []).map(tag =>
-      tag.toLocaleLowerCase('en-US'),
+    const tags = new Set(
+      (entity.metadata.tags ?? []).map(tag => tag.toLocaleLowerCase('en-US')),
     );
     return (
       this.values.length === 0 ||
       this.values.some(value =>
-        tags.includes(value.trim().toLocaleLowerCase('en-US')),
+        tags.has(value.trim().toLocaleLowerCase('en-US')),
       )
     );
   }

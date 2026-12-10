@@ -1,6 +1,7 @@
 import {
   EEAnyTagFilter,
   normalizeDefinitionFilterValues,
+  normalizeDefinitionOwnerValues,
 } from './definitionFilters';
 import type { Entity } from '@backstage/catalog-model';
 
@@ -44,5 +45,18 @@ it.each(['Linux', ' LINUX ', 'linux'])(
     expect(filter.filterEntity(entity(['Windows']))).toBe(true);
     expect(filter.filterEntity(entity(['other']))).toBe(false);
     expect(filter.filterEntity(entity())).toBe(false);
+  },
+);
+
+it.each([
+  [undefined, []],
+  ['group:', []],
+  [['group:', 'group:default/', { nested: 'unsafe' }], []],
+  ['Team', ['group:default/team']],
+  [['group:', 'User:Default/Team', 'user:default/team'], ['user:default/team']],
+])(
+  'normalizes Owner references %j for controls and filters',
+  (value, expected) => {
+    expect(normalizeDefinitionOwnerValues(value)).toEqual(expected);
   },
 );

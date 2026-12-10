@@ -2,6 +2,7 @@ import { useLocation } from 'react-router-dom';
 import {
   EEAnyTagFilter,
   normalizeDefinitionFilterValues,
+  normalizeDefinitionOwnerValues,
 } from './definitionFilters';
 import { EEDefinitionsEmptyState } from './EEDefinitionsEmptyState';
 import { focusFirstAction, handleActionMenuKeyDown } from './actionMenuFocus';
@@ -204,13 +205,13 @@ export const EEListPage = () => {
   const { key: navigationKey } = useLocation();
   const page = offset && limit ? Math.floor(offset / limit) : 0;
   const ownerQuery = JSON.stringify(
-    normalizeDefinitionFilterValues(queryParameters.owners),
+    normalizeDefinitionOwnerValues(queryParameters.owners),
   );
   const tagQuery = JSON.stringify(
     normalizeDefinitionFilterValues(queryParameters.tags),
   );
   const [ownerFilter, setOwnerFilter] = useState<string[]>(() =>
-    normalizeDefinitionFilterValues(
+    normalizeDefinitionOwnerValues(
       queryParameters.owners ?? filters.owners?.values,
     ),
   );
@@ -224,7 +225,7 @@ export const EEListPage = () => {
     const previous = previousBookmark.current;
     const navigated = previous.navigationKey !== navigationKey;
     if (navigated || previous.ownerQuery !== ownerQuery) {
-      setOwnerFilter(normalizeDefinitionFilterValues(JSON.parse(ownerQuery)));
+      setOwnerFilter(normalizeDefinitionOwnerValues(JSON.parse(ownerQuery)));
     }
     if (navigated || previous.tagQuery !== tagQuery) {
       setTagFilter(normalizeDefinitionFilterValues(JSON.parse(tagQuery)));
@@ -536,7 +537,7 @@ export const EEListPage = () => {
                     setOwnerFilter(
                       (e.target.value as string[]).includes('All')
                         ? []
-                        : (e.target.value as string[]),
+                        : normalizeDefinitionOwnerValues(e.target.value),
                     )
                   }
                   displayEmpty
