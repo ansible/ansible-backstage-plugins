@@ -65,6 +65,7 @@ describe('SignInPage', () => {
   it('shows an actionable message without exposing nonce details', async () => {
     const authApi = createAuthApi();
     const error = new Error('Auth response is missing cookie nonce');
+    error.name = 'ProviderError token=secret session=internal.example.com';
     const consoleError = jest.spyOn(console, 'error').mockImplementation();
     authApi.getBackstageIdentity
       .mockResolvedValueOnce(undefined)
@@ -94,9 +95,10 @@ describe('SignInPage', () => {
       await waitFor(() =>
         expect(consoleError).toHaveBeenCalledWith(
           'Ansible Automation Platform sign-in failed.',
-          error,
+          'UnknownError',
         ),
       );
+      expect(consoleError).not.toHaveBeenCalledWith(expect.anything(), error);
       expect(screen.queryByText(/Login failed/i)).not.toBeInTheDocument();
     } finally {
       consoleError.mockRestore();
@@ -122,6 +124,12 @@ describe('SignInPage', () => {
       ).toBeInTheDocument();
       expect(screen.queryByText('access_denied')).not.toBeInTheDocument();
       expect(authApi.getBackstageIdentity).toHaveBeenCalledTimes(1);
+      await waitFor(() =>
+        expect(consoleError).toHaveBeenCalledWith(
+          'Ansible Automation Platform sign-in failed.',
+          'Error',
+        ),
+      );
 
       await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
 

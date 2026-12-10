@@ -66,9 +66,10 @@ app:
 Use the actual ID of the host sign-in page if it differs from the built-in ID.
 
 When AAP sign-in fails, the Portal page shows a short retry message instead of
-exposing OAuth implementation details such as cookie or nonce names. The full
-error is retained in the browser console for support diagnostics, including any
-request or correlation identifier supplied by the authentication provider.
+exposing OAuth implementation details such as cookie or nonce names. The browser
+console records only a fixed failure message and an allow-listed error name; it
+does not log provider-supplied messages, correlation identifiers, credentials,
+session values, or internal hostnames.
 
 To contribute AAP Sign out explicitly:
 

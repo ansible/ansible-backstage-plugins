@@ -7,6 +7,20 @@ import { rhAapAuthApiRef } from '../../api';
 
 const SIGN_IN_ERROR_MESSAGE =
   'We could not sign you in with Ansible Automation Platform. Please try again.';
+const SAFE_SIGN_IN_ERROR_NAMES = new Set([
+  'AuthenticationError',
+  'Error',
+  'NotAllowedError',
+  'PopupClosedError',
+  'PopupRejectedError',
+  'ResponseError',
+]);
+
+function safeSignInErrorName(error: Error): string {
+  return SAFE_SIGN_IN_ERROR_NAMES.has(error.name)
+    ? error.name
+    : 'UnknownError';
+}
 
 function AapSignInError({
   error,
@@ -16,7 +30,10 @@ function AapSignInError({
   useEffect(() => {
     if (error) {
       // eslint-disable-next-line no-console
-      console.error('Ansible Automation Platform sign-in failed.', error);
+      console.error(
+        'Ansible Automation Platform sign-in failed.',
+        safeSignInErrorName(error),
+      );
     }
 
     if (!searchParams.has('error')) {
