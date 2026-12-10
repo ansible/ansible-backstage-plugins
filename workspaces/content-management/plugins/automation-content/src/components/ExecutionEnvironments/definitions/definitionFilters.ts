@@ -16,9 +16,14 @@ export function normalizeDefinitionFilterValues(value: unknown): string[] {
 /** Match the Catalog backend's OR semantics for both rows and pagination/counts. */
 export class EEAnyTagFilter extends EntityTagFilter {
   filterEntity(entity: Entity): boolean {
+    const tags = (entity.metadata.tags ?? []).map(tag =>
+      tag.toLocaleLowerCase('en-US'),
+    );
     return (
       this.values.length === 0 ||
-      this.values.some(value => (entity.metadata.tags ?? []).includes(value))
+      this.values.some(value =>
+        tags.includes(value.trim().toLocaleLowerCase('en-US')),
+      )
     );
   }
 }

@@ -396,71 +396,83 @@ describe('EntityCatalogContent', () => {
       }),
     ).not.toBeInTheDocument();
   });
-  it('shows any matching tag on each backend page with a consistent total count', async () => {
-    mockRealProvider = true;
-    const queryEntities = jest.fn(async (request: any) => ({
-      items:
-        request.limit === 0
-          ? []
-          : [
-              {
-                apiVersion: 'backstage.io/v1alpha1',
-                kind: 'Component',
-                metadata: {
-                  name: request.offset ? 'second-ee' : 'first-ee',
-                  tags: request.offset ? ['two'] : ['one'],
+  it.each([
+    ['one', 'two'],
+    [' ONE ', 'Two'],
+  ])(
+    'shows normalized OR tag matches across backend pages (%s, %s)',
+    async (firstTag, secondTag) => {
+      mockRealProvider = true;
+      const queryEntities = jest.fn(async (request: any) => ({
+        items:
+          request.limit === 0
+            ? []
+            : [
+                {
+                  apiVersion: 'backstage.io/v1alpha1',
+                  kind: 'Component',
+                  metadata: {
+                    name: request.offset ? 'second-ee' : 'first-ee',
+                    tags: request.offset ? ['two'] : ['one'],
+                  },
+                  spec: { type: 'execution-environment' },
                 },
-                spec: { type: 'execution-environment' },
-              },
-            ],
-      totalItems: 2,
-      pageInfo: {},
-    }));
-    render(
-      <MemoryRouter
-        initialEntries={[
-          '/content/ee/definitions?filters[tags]=one&filters[tags]=two&limit=1',
-        ]}
-      >
-        <TestApiProvider
-          apis={[
-            [
-              catalogApiRef,
-              { queryEntities, getEntityFacets: mockGetEntityFacets },
-            ],
+              ],
+        totalItems: 2,
+        pageInfo: {},
+      }));
+      render(
+        <MemoryRouter
+          initialEntries={[
+            `/content/ee/definitions?filters[tags]=${encodeURIComponent(
+              firstTag,
+            )}&filters[tags]=${encodeURIComponent(secondTag)}&limit=1`,
           ]}
         >
-          <EntityCatalogContent />
-        </TestApiProvider>
-      </MemoryRouter>,
-    );
-    expect(
-      await screen.findByRole('button', { name: 'first-ee' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Execution Environments definition files \(2\)/),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(
-      await screen.findByRole('button', { name: 'second-ee' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'first-ee' }),
-    ).not.toBeInTheDocument();
-    expect(queryEntities).toHaveBeenCalledWith(
-      expect.objectContaining({
-        offset: 1,
-        limit: 1,
-        filter: expect.objectContaining({ 'metadata.tags': ['one', 'two'] }),
-      }),
-    );
-    expect(queryEntities).toHaveBeenCalledWith(
-      expect.objectContaining({
-        limit: 0,
-        filter: expect.objectContaining({ 'metadata.tags': ['one', 'two'] }),
-      }),
-    );
-  });
+          <TestApiProvider
+            apis={[
+              [
+                catalogApiRef,
+                { queryEntities, getEntityFacets: mockGetEntityFacets },
+              ],
+            ]}
+          >
+            <EntityCatalogContent />
+          </TestApiProvider>
+        </MemoryRouter>,
+      );
+      expect(
+        await screen.findByRole('button', { name: 'first-ee' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Execution Environments definition files \(2\)/),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      expect(
+        await screen.findByRole('button', { name: 'second-ee' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'first-ee' }),
+      ).not.toBeInTheDocument();
+      expect(queryEntities).toHaveBeenCalledWith(
+        expect.objectContaining({
+          offset: 1,
+          limit: 1,
+          filter: expect.objectContaining({
+            'metadata.tags': [firstTag, secondTag],
+          }),
+        }),
+      );
+      expect(queryEntities).toHaveBeenCalledWith(
+        expect.objectContaining({
+          limit: 0,
+          filter: expect.objectContaining({
+            'metadata.tags': [firstTag, secondTag],
+          }),
+        }),
+      );
+    },
+  );
 
   it('normalizes malformed bookmarks initially and after URL changes, and clears selections', async () => {
     mockRealProvider = true;

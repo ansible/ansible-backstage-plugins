@@ -33,3 +33,16 @@ it('matches any selected tag consistently with the backend and query value', () 
   expect(filter.filterEntity(entity())).toBe(false);
   expect(new EEAnyTagFilter([]).filterEntity(entity())).toBe(true);
 });
+
+it.each(['Linux', ' LINUX ', 'linux'])(
+  'matches normalized catalog tag values: %j',
+  value => {
+    const filter = new EEAnyTagFilter([value, 'WINDOWS']);
+    const entity = (tags?: string[]) =>
+      ({ kind: 'Component', metadata: { name: 'ee', tags } }) as Entity;
+    expect(filter.filterEntity(entity(['linux']))).toBe(true);
+    expect(filter.filterEntity(entity(['Windows']))).toBe(true);
+    expect(filter.filterEntity(entity(['other']))).toBe(false);
+    expect(filter.filterEntity(entity())).toBe(false);
+  },
+);
