@@ -144,7 +144,12 @@ export const complianceBackendPlugin = createBackendPlugin({
         logger.info('Compliance database migrations applied');
 
         const complianceDb = new ComplianceDatabase(dbClient);
-        registerComplianceActions({ actions, database: complianceDb, auth, permissions });
+        registerComplianceActions({
+          actions,
+          database: complianceDb,
+          auth,
+          permissions,
+        });
 
         // ─── Ingest token TTL (ADR-010 hardening) ──────────────
         const ingestTokenTtlMinutes =
@@ -156,8 +161,9 @@ export const complianceBackendPlugin = createBackendPlugin({
         const retentionDays =
           config.getOptionalNumber('ansible.compliance.retentionDays') ?? 90;
         try {
-          const cleanedUp =
-            await complianceDb.cleanupOldFindings(retentionDays);
+          const cleanedUp = await complianceDb.cleanupOldFindings(
+            retentionDays,
+          );
           if (cleanedUp > 0) {
             logger.info(
               `Data retention: cleaned up ${cleanedUp} findings older than ${retentionDays} days`,
@@ -165,7 +171,11 @@ export const complianceBackendPlugin = createBackendPlugin({
           }
         } catch (cleanupError) {
           logger.warn(
-            `Data retention cleanup failed: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+            `Data retention cleanup failed: ${
+              cleanupError instanceof Error
+                ? cleanupError.message
+                : String(cleanupError)
+            }`,
           );
         }
 
