@@ -23,6 +23,14 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4
+        with:
+          node-version: '24'
+
+      - name: Check Markdown links
+        run: npx --yes --package=@ansible/md-link-lint@0.1.0 md-link-lint docs
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
