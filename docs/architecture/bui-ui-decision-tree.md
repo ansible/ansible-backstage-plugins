@@ -8,11 +8,9 @@ Use this checklist to choose the smallest UI change that meets the user’s goal
 
 1. **Context**
 
-   - [ ] Record the user goal, starting point, required actions and forms, target RHDH release, product goal, and why the work is in scope.
-   - [ ] Ask UX to confirm that users can complete the task in the listed order.
-   - [ ] For each step, name its Portal screen or write “none.” Mark new or changed pages. Record navigation labels, entry point, and UX cost to add or remove the navigation.
-   - [ ] For backend-only changes, name the screen where users see the result.
-   - [ ] If every step maps to “none,” ask the Portal product manager whether the work is in scope or should go to [Plugin Factory intake](bui-ui-decision-tree/glossary.md#plugin-factory-intake). Record the decision, any referral, and the Portal team’s [Propose/Review outcome](../adrs/common/016-plugin-factory-template-vs-plugin.md#verification); link the record. See [Gate 0](bui-ui-decision-tree/details.md#decision-gates).
+   - [ ] Describe the user goal, task path, target RHDH release, and why the work is in scope. Ask UX to confirm users can complete the task.
+   - [ ] Map each step to a Portal screen or “None.” Note new or changed pages, navigation, and the UX cost of adding or removing it. For backend-only work, name the result screen.
+   - [ ] If every step maps to “None,” ask the Portal product manager whether the journey is in scope or should go to [Plugin Factory intake](bui-ui-decision-tree/glossary.md#plugin-factory-intake). Record the decision, any referral, and the [Propose/Review outcome](../adrs/common/016-plugin-factory-template-vs-plugin.md#verification); link the record. See [Gate 0](bui-ui-decision-tree/details.md#decision-gates).
 
    See [journey decomposition](bui-ui-decision-tree/details.md#journey-decomposition).
 
@@ -30,28 +28,26 @@ Use this checklist to choose the smallest UI change that meets the user’s goal
 
    See [detailed reuse guidance](bui-ui-decision-tree/details.md#reuse-levels) for examples and carrying costs.
 
-   - [ ] Compare L0–L3 in order. Record UX fit and release support as Yes, No, or Not sure; cite evidence for No and the next check for Not sure. The first level with two Yes answers is the lowest passing level.
-   - [ ] Resolve lower-level Not sure answers, or explain why they remain open and keep the recommendation provisional. Record any higher L0–L3 proposal and why it was rejected.
-   - [ ] For L4–L6, record the candidate level, why each lower level does not fit, and why you rejected any higher level someone proposed; link evidence.
+   - [ ] Check L0–L3 in order with UX and engineering. Record Yes, No, or Not sure, with evidence for No and the next check for Not sure. The first level with two Yes answers is the lowest passing level.
+   - [ ] Resolve lower-level Not sure answers or explain why the recommendation remains provisional. Record higher proposed options and reasons; compare relevant L4–L6 levels.
 
 3. **Gap and follow-up**
 
-   - [ ] If a level passes and no capability is missing, record “None” for the gap type. Name the custom UI kind, if any, and use “None” for filing and follow-up fields when there is nothing to track.
-   - [ ] If no level passes, check configuration or migration, release support, page inputs, and shared components. Fix configuration or migration issues and repeat step 2.
-   - [ ] Classify any remaining gap. Record its type, custom UI kind, filing stream, owner, next action, tracking issue or target release, and closure check.
+   - [ ] If no L0–L3 level passes, check configuration or migration, release support, page inputs, and shared components. Fix setup issues and repeat step 2.
+   - [ ] Record any gap and its follow-up in the ADR. If no capability is missing, record “None” for the gap type and unused follow-up fields.
 
    Use the [gap guide](bui-ui-decision-tree/reference.md#find-a-missing-capability) and [gap definitions](bui-ui-decision-tree/details.md#gap-classification) to classify and route the issue.
 
 4. **Decision**
 
-   - [ ] If accepted, use [ADR-016](../adrs/common/016-plugin-factory-template-vs-plugin.md#decision) to choose a software template, existing plugin, or new plugin; use its [Propose/Review stage](../adrs/common/016-plugin-factory-template-vs-plugin.md#verification) for plugin proposals.
-   - [ ] Record the proposed maintenance level (highest if work spans levels), lowest passing level from step 2, route and navigation, how the app registers and loads the UI, and what users see.
-   - [ ] List the custom pages or regions, what the team will maintain, and why each custom part is needed. The level measures maintenance effort; it does not rate UX or approve the proposal.
+   - [ ] If accepted, use [ADR-016](../adrs/common/016-plugin-factory-template-vs-plugin.md#decision) to choose a software template, existing plugin, or new plugin. Submit plugin proposals at [Propose/Review](../adrs/common/016-plugin-factory-template-vs-plugin.md#verification).
+   - [ ] Record the proposed level (highest if work spans levels), route and navigation, how the app registers and renders the UI, and any custom UI with its reason.
+   - [ ] Treat the level as maintenance effort; it does not rate UX or approve the proposal.
 
 5. **Consequences**
 
-   - [ ] Record the UI owner and what to retest on each supported RHDH release.
-   - [ ] Record removal impacts (routes, links, templates, and user tasks) and the accepted cost or limitation.
+   - [ ] Record the UI owner and release checks.
+   - [ ] Record removal impacts and accepted cost or limitation.
 
 The five checklist headings match the ADR sections. Record the answers in the [ADR template below](#adr-format), following the [repository’s ADR guidance](../adrs/host/006-sdlc-document-structure.md). Complete the standard ADR header and Related section as usual.
 
