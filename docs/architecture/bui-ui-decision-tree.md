@@ -6,7 +6,7 @@ Use this checklist to choose the smallest UI change that meets the user’s goal
 
 ## Decision tree
 
-1. **Describe the task.** _(ADR: Context)_
+1. **Context**
 
    - [ ] State the user’s goal in one sentence.
    - [ ] Name the starting page, link, or button.
@@ -14,43 +14,41 @@ Use this checklist to choose the smallest UI change that meets the user’s goal
    - [ ] Name the target RHDH release.
    - [ ] Name the product goal and why this work is in scope.
    - [ ] Ask the UX reviewer to check that users can complete the task by following the listed steps and forms in order.
-
-   See [journey decomposition](bui-ui-decision-tree/details.md#journey-decomposition).
-
-2. **Choose where the work belongs.** _(ADR: Context)_
-
    - [ ] For each step, name the Portal screen where the user completes the task. Write “none” if no screen supports it.
    - [ ] Mark steps that need a new or changed page.
    - [ ] Choose the navigation labels and entry point. Ask UX to estimate the cost of adding and removing this navigation.
    - [ ] If the change is backend only, name and assess the screen users rely on to see its results.
-   - [ ] If every step maps to “none,” pause and ask the Portal product manager whether to take on the journey or refer it to [Plugin Factory intake](bui-ui-decision-tree/glossary.md#plugin-factory-intake). See [Gate 0](bui-ui-decision-tree/details.md#decision-gates).
+   - [ ] If every step maps to “none,” ask the Portal product manager whether to take on the journey or refer it to [Plugin Factory intake](bui-ui-decision-tree/glossary.md#plugin-factory-intake). Record the product manager’s decision, any referral, and the Portal team’s [Propose/Review outcome](../adrs/common/016-plugin-factory-template-vs-plugin.md#verification). See [Gate 0](bui-ui-decision-tree/details.md#decision-gates).
 
-### Reuse levels
+   See [journey decomposition](bui-ui-decision-tree/details.md#journey-decomposition).
 
-| Level | Choose this when                                                                 | What the team maintains                   |
-| ----- | -------------------------------------------------------------------------------- | ----------------------------------------- |
-| L0    | Existing settings or metadata can deliver the needed behavior.                   | Configuration and metadata.               |
-| L1    | A built-in page supports the full task and its navigation.                       | Settings that enable the page.            |
-| L2    | A built-in sub-page or supported component swap provides the needed UI.          | The swapped component, if any.            |
-| L3    | The existing page declares an input for the tab, card, field, action, or widget. | The contribution and its release checks.  |
-| L4    | A new page is needed, and built-in components can provide the UI.                | The page, route, navigation, and tests.   |
-| L5    | The page or region needs custom visuals or behavior.                             | The custom UI and its tests.              |
-| L6    | The feature needs a new frontend plugin.                                         | Plugin packaging, delivery, and upgrades. |
+2. **Alternatives Considered**
 
-The [detailed reuse guidance](bui-ui-decision-tree/details.md#reuse-levels) explains each level and its carrying cost.
+   **Reuse levels**
 
-3. **Check reuse levels L0–L3 in order.** _(ADR: Alternatives Considered)_
+   | Level | Choose this when                                                                 | What the team maintains                   |
+   | ----- | -------------------------------------------------------------------------------- | ----------------------------------------- |
+   | L0    | Existing settings or metadata can deliver the needed behavior.                   | Configuration and metadata.               |
+   | L1    | A built-in page supports the full task and its navigation.                       | Settings that enable the page.            |
+   | L2    | A built-in sub-page or supported component swap provides the needed UI.          | The swapped component, if any.            |
+   | L3    | The existing page declares an input for the tab, card, field, action, or widget. | The contribution and its release checks.  |
+   | L4    | A new page is needed, and built-in components can provide the UI.                | The page, route, navigation, and tests.   |
+   | L5    | The page or region needs custom visuals or behavior.                             | The custom UI and its tests.              |
+   | L6    | The feature needs a new frontend plugin.                                         | Plugin packaging, delivery, and upgrades. |
 
-   - [ ] At each level, ask UX whether it meets the goal. Ask engineering whether the target release supports its required settings, page input, or component.
+   The [detailed reuse guidance](bui-ui-decision-tree/details.md#reuse-levels) explains each level and its carrying cost.
+
+   - [ ] Assess L0–L3 in order. At each level, ask UX whether it meets the goal and engineering whether the target release supports its required settings, page input, or component.
    - [ ] Record UX and engineering answers as Yes, No, or Not sure. For each No, link evidence; for each Not sure, list what to verify.
    - [ ] Resolve any lower-level Not sure before moving on. If you cannot, explain why and keep the recommendation provisional.
-   - [ ] Check from L0 up until UX and engineering both answer Yes. That is the lowest passing level.
+   - [ ] The first level where UX and engineering both answer Yes is the lowest passing level.
    - [ ] Record any higher L0–L3 level someone proposed and why it was rejected.
+   - [ ] Compare relevant L4–L6 options and identify a candidate level. Record why each lower level does not fit and why you rejected any higher level someone proposed. Confirm the proposed level in step 4.
 
-4. **Check and record any gap.** _(ADR: Gap and follow-up)_
+3. **Gap and follow-up**
 
    - [ ] If an L0–L3 level passes and no capability is missing, record “none” for the gap type and filing stream. Name the custom UI kind, if any, and use “none” for owner and follow-up fields when nothing needs tracking.
-   - [ ] If no level passes, check app configuration and migration status. If the feature is disabled or migration is incomplete, fix it and repeat step 3.
+   - [ ] If no level passes, check app configuration and migration status. If the feature is disabled or migration is incomplete, fix it and repeat step 2.
    - [ ] Check installed package versions. If the target release lacks the capability, name a release that adds it or state that the team will wait.
    - [ ] Check the owning page’s declared extension inputs. If an input is missing, name the page owner and file a request.
    - [ ] Search Backstage UI for a component with the needed behavior. If none exists, use the gap definitions to choose whether to request a platform component or build product-specific UI.
@@ -59,22 +57,23 @@ The [detailed reuse guidance](bui-ui-decision-tree/details.md#reuse-levels) expl
 
    Use the [gap guide](bui-ui-decision-tree/reference.md#find-a-missing-capability) to find where to request a fix. The [gap definitions](bui-ui-decision-tree/details.md#gap-classification) explain how to classify each blocker.
 
-5. **Set the proposed level.** _(ADR: Alternatives Considered and Decision)_
+4. **Decision**
 
-   - [ ] If the journey was accepted, use [ADR-016](../adrs/common/016-plugin-factory-template-vs-plugin.md#decision) to choose a software template, an existing plugin, or a new plugin. The [Portal team reviews plugin proposals at Propose/Review](../adrs/common/016-plugin-factory-template-vs-plugin.md#verification).
-   - [ ] Name the proposed route and navigation, how the app loads the UI, and what users see.
+   - [ ] If the journey was accepted, use [ADR-016](../adrs/common/016-plugin-factory-template-vs-plugin.md#decision) to choose a software template, an existing plugin, or a new plugin.
+   - [ ] Set the proposed maintenance level. If it spans levels, use the highest level required from the table above.
+   - [ ] Record the lowest passing reuse level from step 2, or “none” if no L0–L3 level passed.
+   - [ ] Name the proposed route and navigation.
+   - [ ] Record how the app registers and loads the UI, what renders it, and what users see.
    - [ ] List the pages and regions the team will own, the UI it will maintain, and why each custom part is needed.
-   - [ ] Record each L4–L6 level below the proposal and any higher level someone proposed; explain why it does not fit or why it was chosen.
-   - [ ] Use the level table above to score the proposal. If it spans levels, record the highest level required.
    - [ ] Treat the score as a maintenance level; it does not rate user experience or approve the proposal.
 
-6. **Plan ownership and maintenance.** _(ADR: Consequences)_
+5. **Consequences**
 
    - [ ] Name the UI owner and what to retest on each supported RHDH release.
    - [ ] List the routes, links, templates, and user tasks affected if the UI is removed.
    - [ ] Record the accepted cost or limitation.
 
-After completing the checklist, record the answers in an ADR using the [template below](#adr-format) and the [repository’s ADR guidance](../adrs/host/006-sdlc-document-structure.md). The labels beside each step show where its answers go. Complete the standard ADR header and Related section as usual.
+The five numbered checklist headings match the ADR sections. After completing the checklist, record the answers in an ADR using the [template below](#adr-format) and the [repository’s ADR guidance](../adrs/host/006-sdlc-document-structure.md). Complete the standard ADR header and Related section as usual.
 
 ## ADR format
 
