@@ -923,6 +923,7 @@
       if (!control) return;
       setField(state.data, control);
       state.copyMessage = '';
+      if (control.type === 'text' || control.tagName === 'TEXTAREA') return;
       render(root, state, true);
     });
 
