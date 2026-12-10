@@ -1078,7 +1078,8 @@ paths:
               properties:
                 username:
                   type: string
-                  pattern: '\S'
+                  # Allow surrounding whitespace, which the route trims before validation.
+                  pattern: '^\s*[^\s\u0000-\u001F\u007F-\u009F\u2028\u2029](?:[^\u0000-\u001F\u007F-\u009F\u2028\u2029]*[^\s\u0000-\u001F\u007F-\u009F\u2028\u2029])?\s*$'
                   description: AAP username without embedded control characters or line breaks
                 userID:
                   type: number
