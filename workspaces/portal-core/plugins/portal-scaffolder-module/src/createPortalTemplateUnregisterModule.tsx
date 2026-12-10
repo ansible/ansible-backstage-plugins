@@ -22,7 +22,7 @@ const unregisterExtensionId =
   'entity-context-menu-item:catalog/unregister-entity';
 
 function UnregisterDialog(
-  props: ComponentProps<typeof UnregisterEntityDialog>,
+  props: Readonly<ComponentProps<typeof UnregisterEntityDialog>>,
 ) {
   const { pathname } = useLocation();
   const initialPathname = useRef(pathname);
