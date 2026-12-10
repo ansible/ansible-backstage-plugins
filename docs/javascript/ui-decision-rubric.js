@@ -65,13 +65,13 @@
         const id = `rubric-${name}-${optionValue}`;
         return `<label class="rubric-radio" for="${id}">
           <input id="${id}" type="radio" name="rubric-${name}" data-field="${field}" value="${optionValue}"${
-          value === optionValue ? ' checked' : ''
-        }>
+            value === optionValue ? ' checked' : ''
+          }>
           <span><span class="rubric-radio__label">${label}</span>${
-          definition
-            ? `<span class="rubric-radio__definition">${definition}</span>`
-            : ''
-        }</span>
+            definition
+              ? `<span class="rubric-radio__definition">${definition}</span>`
+              : ''
+          }</span>
         </label>`;
       })
       .join('');
@@ -236,8 +236,8 @@
         data.gap === 'version'
           ? 'Target RHDH release'
           : data.action === 'wait'
-          ? 'Issue and deadline'
-          : 'Issue and condition for removing the workaround';
+            ? 'Issue and deadline'
+            : 'Issue and condition for removing the workaround';
       details += textField(label, 'nextEvidence', data.nextEvidence, '', true);
     } else if (data.gap && data.gap !== 'domain') {
       details += textField(
@@ -476,8 +476,8 @@
         <div class="rubric-review-row"><dt>Goal and navigation</dt><dd>${escapeHtml(
           data.goal || 'Not entered',
         )}${
-      data.entry ? `<br>Starts at: ${escapeHtml(data.entry)}` : ''
-    }</dd></div>
+          data.entry ? `<br>Starts at: ${escapeHtml(data.entry)}` : ''
+        }</dd></div>
         <div class="rubric-review-row"><dt>Target release</dt><dd>${escapeHtml(
           data.release || 'Not entered',
         )}</dd></div>
@@ -521,8 +521,8 @@
       .map(
         (step, index) => `
       <li class="${index === activeIndex ? 'is-current' : ''}${
-          index < activeIndex ? ' is-complete' : ''
-        }">
+        index < activeIndex ? ' is-complete' : ''
+      }">
         <button type="button" data-step="${step.id}"${
           index === activeIndex ? ' aria-current="step"' : ''
         }>
