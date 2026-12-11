@@ -178,7 +178,7 @@ function HostApiProbe() {
   const api = useApi(formFieldsApiRef);
   const [count, setCount] = useState<number>();
   useEffect(() => {
-    api.loadFormFields().then(fields => setCount(fields.length));
+    void api.loadFormFields().then(fields => setCount(fields.length));
   }, [api]);
   return <div>Host field API: {count}</div>;
 }

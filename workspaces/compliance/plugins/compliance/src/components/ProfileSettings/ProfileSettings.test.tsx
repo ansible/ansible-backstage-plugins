@@ -1,4 +1,4 @@
-import React from 'react';
+import type { ReactNode } from 'react';
 import '@testing-library/jest-dom';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
@@ -9,9 +9,7 @@ import { ProfileSettings } from './ProfileSettings';
 
 jest.mock('@backstage/plugin-permission-react', () => ({
   usePermission: jest.fn(() => ({ allowed: true, loading: false })),
-  RequirePermission: ({ children }: { children: React.ReactNode }) => (
-    <>{children}</>
-  ),
+  RequirePermission: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
 function createMockApi(overrides: Partial<Record<string, jest.Mock>> = {}) {

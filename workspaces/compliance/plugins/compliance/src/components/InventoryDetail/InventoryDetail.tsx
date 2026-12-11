@@ -335,7 +335,9 @@ export const InventoryDetail: React.FC = () => {
           <Typography variant="body2" color="textSecondary">
             {hostData?.scanTimestamp
               ? 'The scan completed but produced no host-level findings. This may indicate a scanner configuration issue.'
-              : `Run a compliance scan against this inventory with the "${selectedProfileName || 'selected'}" profile to see per-host results.`}
+              : `Run a compliance scan against this inventory with the "${
+                  selectedProfileName || 'selected'
+                }" profile to see per-host results.`}
           </Typography>
         </div>
       ) : (
@@ -449,7 +451,9 @@ export const InventoryDetail: React.FC = () => {
                       <Chip
                         size="small"
                         label={`${os} (${count})`}
-                        className={`${classes.osChip} ${osFilter === os ? classes.osChipActive : ''}`}
+                        className={`${classes.osChip} ${
+                          osFilter === os ? classes.osChipActive : ''
+                        }`}
                         variant={osFilter === os ? 'default' : 'outlined'}
                         onClick={() => setOsFilter(osFilter === os ? '' : os)}
                       />
@@ -484,7 +488,7 @@ export const InventoryDetail: React.FC = () => {
                 className={`${classes.summaryCard} ${classes.clickableCard}`}
                 onClick={e => {
                   e.stopPropagation();
-                  navigateToScanResults(false);
+                  void navigateToScanResults(false);
                 }}
               >
                 <Typography className={classes.summaryValue}>
@@ -505,7 +509,7 @@ export const InventoryDetail: React.FC = () => {
                   className={`${classes.summaryCard} ${classes.clickableCard}`}
                   onClick={e => {
                     e.stopPropagation();
-                    navigateToScanResults(true);
+                    void navigateToScanResults(true);
                   }}
                 >
                   <Typography

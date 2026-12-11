@@ -2676,7 +2676,7 @@ describe('AAPClient', () => {
 
         client.setLogger(newLogger);
 
-        client.executeGetRequest('test', 'token');
+        void client.executeGetRequest('test', 'token');
         expect(newLogger.info).toHaveBeenCalled();
       });
     });

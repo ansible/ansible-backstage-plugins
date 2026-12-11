@@ -1,3 +1,3 @@
-module.exports = require('@backstage/cli/config/eslint-factory')(__dirname, {
-  ...require('../../../../.config/eslint-architecture').common,
-});
+module.exports = require('../../../../.config/eslint-package-config')(
+  __dirname,
+);

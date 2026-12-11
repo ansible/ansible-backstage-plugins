@@ -818,7 +818,9 @@ export const RemediationExecution = ({
           if (parsed?.error?.message) {
             msg = parsed.error.message;
             if (detail?.startedAt) {
-              msg += ` (started ${new Date(detail.startedAt).toLocaleString()})`;
+              msg += ` (started ${new Date(
+                detail.startedAt,
+              ).toLocaleString()})`;
             }
           }
         }
@@ -985,12 +987,12 @@ export const RemediationExecution = ({
           // Context loading is best-effort
         }
       };
-      loadContext();
+      void loadContext();
       return () => {
         cancelled = true;
       };
     }
-    launchRemediation();
+    void launchRemediation();
     return undefined;
   }, [launchRemediation, isViewMode, jobId, api]);
 
@@ -1051,7 +1053,9 @@ export const RemediationExecution = ({
           setPhase('failed');
           setErrorMessage(
             failedJob
-              ? `Remediation failed after ${formatElapsed(failedJob.elapsed ?? 0)}`
+              ? `Remediation failed after ${formatElapsed(
+                  failedJob.elapsed ?? 0,
+                )}`
               : 'Remediation failed',
           );
           setProgress(100);
@@ -1147,7 +1151,7 @@ export const RemediationExecution = ({
       }
     };
 
-    pollStatus();
+    void pollStatus();
     const interval = setInterval(pollStatus, 5_000);
 
     return () => {
@@ -1331,9 +1335,15 @@ export const RemediationExecution = ({
                       style={{ marginTop: 8 }}
                     >
                       {totalRules > 0
-                        ? `${rulesCompleted}/${totalRules} rules complete, ${completedCount}/${tasks.length} tasks${failedCount > 0 ? ` (${failedCount} failed)` : ''}`
+                        ? `${rulesCompleted}/${totalRules} rules complete, ${completedCount}/${
+                            tasks.length
+                          } tasks${
+                            failedCount > 0 ? ` (${failedCount} failed)` : ''
+                          }`
                         : tasks.length > 0
-                          ? `${completedCount}/${tasks.length} tasks complete${failedCount > 0 ? ` (${failedCount} failed)` : ''}`
+                          ? `${completedCount}/${tasks.length} tasks complete${
+                              failedCount > 0 ? ` (${failedCount} failed)` : ''
+                            }`
                           : `${progress}% complete`}
                     </Typography>
                     <Typography variant="body2" className={classes.elapsed}>
@@ -1350,7 +1360,9 @@ export const RemediationExecution = ({
                     <Typography variant="body2" color="textSecondary">
                       {errorMessage ||
                         (overallStatus === 'canceled'
-                          ? `${completedCount} of ${tasks.length || '?'} tasks were applied before cancellation.`
+                          ? `${completedCount} of ${
+                              tasks.length || '?'
+                            } tasks were applied before cancellation.`
                           : 'The remediation workflow encountered an error.')}
                     </Typography>
                     {elapsed > 0 && (
@@ -1540,14 +1552,20 @@ export const RemediationExecution = ({
                 return (
                   <Accordion
                     key={group.ruleId}
-                    className={`${classes.ruleAccordion} ${!hasTasks && ruleStatus === 'pending' ? classes.pendingRule : ''}`}
+                    className={`${classes.ruleAccordion} ${
+                      !hasTasks && ruleStatus === 'pending'
+                        ? classes.pendingRule
+                        : ''
+                    }`}
                     expanded={isExpanded}
                     onChange={() => toggleRule(group.ruleId)}
                   >
                     <AccordionSummary
                       expandIcon={hasTasks ? <ExpandMoreIcon /> : undefined}
                       className={classes.ruleAccordionSummary}
-                      aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${group.title}`}
+                      aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${
+                        group.title
+                      }`}
                     >
                       <div className={classes.ruleHeader}>
                         <Box
