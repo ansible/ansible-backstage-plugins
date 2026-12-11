@@ -206,6 +206,7 @@ describe('UserProvisionerProvider', () => {
         'default',
       ]);
       expect(mockAnsibleService.getTeamsByUserId).toHaveBeenCalledWith(42);
+      expect(mockAnsibleService.getOrganizations).not.toHaveBeenCalled();
 
       expect(mockConnection.applyMutation).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -231,6 +232,60 @@ describe('UserProvisionerProvider', () => {
           removed: [],
         }),
       );
+    });
+
+    it('uses the sync provider identity for a colliding team at first sign-in', async () => {
+      mockAnsibleService.getTeamsByUserId.mockResolvedValue([
+        { ...MOCK_TEAMS[0], id: 7, name: 'Default' },
+      ]);
+      mockAnsibleService.getOrganizations.mockResolvedValue([
+        {
+          organization: { id: 1, name: 'Default' },
+          teams: [
+            { id: 7, name: 'Default' },
+            { id: 8, name: 'AAP Team 7' },
+          ],
+          users: [],
+        },
+      ] as any);
+      await provider.connect(mockConnection);
+      await provider.createUser('jdoe', 42);
+
+      expect(mockAnsibleService.getOrganizations).toHaveBeenCalledWith(true, [
+        'default',
+      ]);
+      expect(mockConnection.applyMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          added: [
+            expect.objectContaining({
+              entity: expect.objectContaining({
+                metadata: expect.objectContaining({ name: 'jdoe' }),
+                spec: expect.objectContaining({
+                  memberOf: [
+                    'group:default/aap-team-7-2',
+                    'group:default/default',
+                  ],
+                }),
+              }),
+            }),
+          ],
+        }),
+      );
+    });
+
+    it('does not publish ambiguous membership if collision lookup fails', async () => {
+      mockAnsibleService.getTeamsByUserId.mockResolvedValue([
+        { ...MOCK_TEAMS[0], name: 'Default' },
+      ]);
+      mockAnsibleService.getOrganizations.mockRejectedValue(
+        new Error('AAP group inventory unavailable'),
+      );
+      await provider.connect(mockConnection);
+
+      await expect(provider.createUser('jdoe', 42)).rejects.toThrow(
+        'AAP group inventory unavailable',
+      );
+      expect(mockConnection.applyMutation).not.toHaveBeenCalled();
     });
 
     it('adds aap-admins group entity when user is a superuser', async () => {
@@ -367,6 +422,49 @@ describe('UserProvisionerProvider', () => {
   });
 
   describe('multi-org config', () => {
+    it('does not require legacy-compatible organization names in ID mode', async () => {
+      const idProvisioner = new UserProvisionerProvider({
+        ansibleService: mockAnsibleService,
+        config: new ConfigReader({
+          ansible: { rhaap: { baseUrl: MOCK_BASE_URL } },
+          catalog: {
+            providers: {
+              aap: {
+                dev: { orgs: ['!!!'], multiOrgEnabled: true },
+              },
+            },
+          },
+        }),
+        logger: mockServices.logger.mock(),
+      });
+      mockAnsibleService.getOrgsByUserId.mockResolvedValue([
+        { ...MOCK_ORGS[0], name: '!!!' },
+      ]);
+      mockAnsibleService.getTeamsByUserId.mockResolvedValue([
+        { ...MOCK_TEAMS[0], orgName: '!!!' },
+      ]);
+      await idProvisioner.connect(mockConnection);
+      await expect(idProvisioner.createUser('jdoe', 42)).resolves.toBe(true);
+      expect(mockAnsibleService.getOrganizations).not.toHaveBeenCalled();
+      expect(mockConnection.applyMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          added: [
+            expect.objectContaining({
+              entity: expect.objectContaining({
+                metadata: expect.objectContaining({ name: 'aap-user-42' }),
+                spec: expect.objectContaining({
+                  memberOf: [
+                    'group:aap-1/aap-team-10',
+                    'group:aap-1/aap-org-1',
+                  ],
+                }),
+              }),
+            }),
+          ],
+        }),
+      );
+    });
+
     it('names users from catalog.providers.aap without a legacy rhaap copy', async () => {
       const config = new ConfigReader({
         ansible: { rhaap: { baseUrl: MOCK_BASE_URL } },

@@ -5,6 +5,7 @@ import {
   ANNOTATION_LOCATION,
   ANNOTATION_ORIGIN_LOCATION,
   Entity,
+  stringifyEntityRef,
 } from '@backstage/catalog-model';
 import type {
   EntityProvider,
@@ -17,6 +18,9 @@ import {
   toSourceNamespace,
   toOrgGroupRef,
   toTeamGroupRef,
+  toOrgEntityName,
+  toTeamEntityName,
+  resolveTeamEntityNames,
 } from '@ansible/aap-common';
 import {
   envPublishesAapIdentity,
@@ -186,6 +190,45 @@ export class UserProvisionerProvider implements EntityProvider {
     });
   }
 
+  private async resolveTeamMemberships(
+    userTeams: Awaited<ReturnType<IAAPService['getTeamsByUserId']>>,
+  ): Promise<string[]> {
+    const isMultiOrg = this.multiOrgEnabled;
+    const configuredTeams = userTeams.filter(team =>
+      this.orgs.includes(team.orgName.toLowerCase()),
+    );
+    // Only legacy collisions need the complete group inventory at sign-in.
+    const organizationNames = new Set(
+      isMultiOrg ? [] : this.orgs.map(name => toOrgEntityName(name, 0)),
+    );
+    const hasCollidingTeam =
+      !isMultiOrg &&
+      configuredTeams.some(team =>
+        organizationNames.has(toTeamEntityName(team.name, team.id)),
+      );
+    const teamNames = hasCollidingTeam
+      ? resolveTeamEntityNames(
+          (await this.ansibleService.getOrganizations(true, this.orgs)).filter(
+            org => this.orgs.includes(org.organization.name.toLowerCase()),
+          ),
+          false,
+        )
+      : undefined;
+
+    return configuredTeams.map(team => {
+      const identity = { multiOrgEnabled: isMultiOrg, orgId: team.orgId };
+      const ns = toSourceNamespace(team.orgName, 'aap', identity);
+      if (teamNames) {
+        const name = teamNames.get(team.id);
+        if (!name) {
+          throw new Error(`Missing catalog identity for AAP team ${team.id}`);
+        }
+        return stringifyEntityRef({ kind: 'Group', namespace: ns, name });
+      }
+      return toTeamGroupRef(ns, team.name, team.id, undefined, identity);
+    });
+  }
+
   async createUser(username: string, userID: number): Promise<boolean> {
     if (!this.connection) {
       throw new NotFoundError(
@@ -240,13 +283,7 @@ export class UserProvisionerProvider implements EntityProvider {
         return toOrgGroupRef(ns, org.name, org.id, undefined, identity);
       });
 
-    const teamsInConfiguredOrgs = userTeams
-      .filter(team => this.orgs.includes(team.orgName.toLowerCase()))
-      .map(team => {
-        const identity = { multiOrgEnabled: isMultiOrg, orgId: team.orgId };
-        const ns = toSourceNamespace(team.orgName, 'aap', identity);
-        return toTeamGroupRef(ns, team.name, team.id, undefined, identity);
-      });
+    const teamsInConfiguredOrgs = await this.resolveTeamMemberships(userTeams);
 
     const hasDirectOrgAccess = matchingOrgs.length > 0;
     const hasTeamAccess = teamsInConfiguredOrgs.length > 0;

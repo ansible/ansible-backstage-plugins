@@ -728,6 +728,99 @@ describe('AAPEntityProvider', () => {
     });
   });
 
+  it('keeps user and organization identities while separating a colliding team', async () => {
+    const team = {
+      id: 7,
+      organization: 1,
+      name: 'Default',
+      groupName: 'default',
+      description: '',
+    };
+    const user = {
+      id: 79,
+      username: 'test-user',
+      email: 'user@example.com',
+      first_name: '',
+      last_name: '',
+      is_superuser: false,
+      is_orguser: true,
+    };
+    mockAnsibleService.getOrganizations.mockResolvedValue([
+      {
+        organization: { id: 1, name: 'Default' },
+        teams: [team],
+        users: [user],
+      },
+    ] as any);
+    mockAnsibleService.getUserRoleAssignments.mockResolvedValue({});
+    mockAnsibleService.listSystemUsers.mockResolvedValue([
+      { ...user, id: 80, username: 'system-user' },
+    ] as any);
+    mockAnsibleService.getTeamsByUserId.mockResolvedValue([
+      { ...team, orgId: 1, orgName: 'Default' },
+    ] as any);
+    const schedule = new PersistingTaskRunner();
+    const provider = AAPEntityProvider.fromConfig(
+      new ConfigReader(MOCK_CONFIG.data),
+      mockAnsibleService,
+      { schedule, logger: mockServices.logger.mock() },
+    )[0];
+    const connection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+    await provider.connect(connection);
+    await provider.run();
+    const entities = (
+      connection.applyMutation as jest.Mock
+    ).mock.calls[0][0].entities.map((entry: any) => entry.entity);
+    expect(entities).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'Group',
+          metadata: expect.objectContaining({
+            name: 'default',
+            namespace: 'default',
+          }),
+          spec: expect.objectContaining({
+            type: 'organization',
+            children: ['aap-team-7'],
+          }),
+        }),
+        expect.objectContaining({
+          kind: 'Group',
+          metadata: expect.objectContaining({
+            name: 'aap-team-7',
+            namespace: 'default',
+            title: 'Default',
+          }),
+          spec: expect.objectContaining({ type: 'team', parent: 'default' }),
+        }),
+        expect.objectContaining({
+          kind: 'User',
+          metadata: expect.objectContaining({
+            name: 'test-user',
+            namespace: 'default',
+          }),
+          spec: expect.objectContaining({
+            memberOf: ['group:default/aap-team-7', 'group:default/default'],
+          }),
+        }),
+        expect.objectContaining({
+          kind: 'User',
+          metadata: expect.objectContaining({
+            name: 'system-user',
+            namespace: 'default',
+          }),
+          spec: expect.objectContaining({
+            memberOf: ['group:default/aap-team-7'],
+          }),
+        }),
+      ]),
+    );
+    expect(provider.getLastDuplicateEntityCount()).toBe(0);
+  });
+
   describe('duplicate catalog entity keys', () => {
     it('warns and keeps the first entity before applying the full mutation', async () => {
       const config = new ConfigReader(MOCK_CONFIG.data);

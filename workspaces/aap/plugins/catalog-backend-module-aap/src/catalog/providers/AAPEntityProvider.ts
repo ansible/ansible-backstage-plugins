@@ -11,7 +11,7 @@ import {
 import type { Config } from '@backstage/config';
 
 import { NotFoundError } from '@backstage/errors';
-import { Entity } from '@backstage/catalog-model';
+import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import {
   RoleAssignments,
   User,
@@ -20,9 +20,8 @@ import {
   Organization,
   toOrgEntityName,
   toOrgGroupRef,
-  toTeamEntityName,
-  toTeamGroupRef,
   toUserEntityRef,
+  resolveTeamEntityNames,
 } from '@ansible/aap-common';
 import {
   IAAPService,
@@ -270,6 +269,13 @@ export class AAPEntityProvider implements EntityProvider {
       }
 
       const isMultiOrg = this.multiOrgEnabled;
+      const teamEntityNames = resolveTeamEntityNames(orgsDetails, isMultiOrg);
+      const teamName = (team: Pick<Team, 'id'>): string => {
+        const name = teamEntityNames.get(team.id);
+        if (!name)
+          throw new Error(`Missing catalog identity for AAP team ${team.id}`);
+        return name;
+      };
 
       for (const org of Object.values(orgsDetails)) {
         const orgName = org.organization.name;
@@ -279,9 +285,7 @@ export class AAPEntityProvider implements EntityProvider {
         };
         const ns = getEffectiveNamespace(orgName, this.orgs, identity);
         const orgTeams = org.teams
-          ? Object.values(org.teams).map(team =>
-              toTeamEntityName(team.name, team.id, identity),
-            )
+          ? Object.values(org.teams).map(team => teamName(team))
           : [];
         const orgUsers = org.users
           ? Object.values(org.users).filter(user => user.is_orguser !== false)
@@ -312,6 +316,7 @@ export class AAPEntityProvider implements EntityProvider {
               baseUrl: this.baseUrl,
               nameSpace: ns,
               team: team as unknown as Team,
+              entityName: teamName(team),
               teamMembers: [],
               orgName: isMultiOrg ? orgName : undefined,
               orgGroupName: toOrgEntityName(
@@ -369,13 +374,11 @@ export class AAPEntityProvider implements EntityProvider {
                       memberIdentity,
                     );
                     userMembers.push(
-                      toTeamGroupRef(
-                        memberNs,
-                        matchingTeam.name,
-                        matchingTeam.id,
-                        undefined,
-                        memberIdentity,
-                      ),
+                      stringifyEntityRef({
+                        kind: 'Group',
+                        namespace: memberNs,
+                        name: teamName(matchingTeam),
+                      }),
                     );
                     matched = true;
                     break;
@@ -487,16 +490,11 @@ export class AAPEntityProvider implements EntityProvider {
                       },
                     );
                     userMembers.push(
-                      toTeamGroupRef(
-                        sysNs,
-                        matchingTeam.name,
-                        matchingTeam.id,
-                        undefined,
-                        {
-                          multiOrgEnabled: this.multiOrgEnabled,
-                          orgId: org.organization.id,
-                        },
-                      ),
+                      stringifyEntityRef({
+                        kind: 'Group',
+                        namespace: sysNs,
+                        name: teamName(matchingTeam),
+                      }),
                     );
                     break;
                   }
