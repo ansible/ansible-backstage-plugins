@@ -46,7 +46,7 @@ describe('compliance tab visibility', () => {
     ]);
   });
 
-  it('renders those tabs when compliance.scan.launch is denied', async () => {
+  it('renders those tabs when ansible.compliance.scan is denied', async () => {
     mockedUsePermission.mockReturnValue({ allowed: false, loading: false });
     const mockApi = createMockComplianceApi();
 
@@ -90,7 +90,7 @@ describe('NewScanRoute', () => {
     mockedUsePermission.mockReturnValue({ allowed: true, loading: false });
   });
 
-  it('blocks the launcher without compliance.scan.launch', async () => {
+  it('blocks the launcher without ansible.compliance.scan', async () => {
     mockedUsePermission.mockReturnValue({ allowed: false, loading: false });
 
     await renderInTestApp(<NewScanRoute />);
@@ -107,7 +107,7 @@ describe('NewScanRoute', () => {
     });
   });
 
-  it('renders the launcher when compliance.scan.launch is allowed', async () => {
+  it('renders the launcher when ansible.compliance.scan is allowed', async () => {
     const mockApi = createMockComplianceApi();
     mockApi.getRegisteredProfiles.mockResolvedValue([]);
 
