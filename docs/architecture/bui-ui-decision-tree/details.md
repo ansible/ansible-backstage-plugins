@@ -1229,7 +1229,6 @@ the choice between them is the journey question in section 2.4.
    `title` is the nav label.
 3. **Who authored it?** Three answers, and authorship is not the same as what
    the product supports:
-
    - **Backstage-authored sub-pages**, shipped inside RHDH and native to the new
      frontend system: Software Templates' `templates`, `tasks` and `actions`.
    - **RHDH-authored pages** in `redhat-developer/rhdh-plugins`: mostly pages

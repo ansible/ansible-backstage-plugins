@@ -7,7 +7,6 @@ Use this checklist to choose the smallest UI change that meets the user’s goal
 ## Decision tree
 
 1. **Context**
-
    - [ ] Describe the user goal, task path, target RHDH release, and why the work is in scope. Ask UX to confirm users can complete the task.
    - [ ] Map each step to a Portal screen or “None.” Note new or changed pages, navigation, and the UX cost of adding or removing it. For backend-only work, name the result screen.
    - [ ] If every step maps to “None,” ask the Portal product manager whether the journey is in scope or should go to [Plugin Factory intake](bui-ui-decision-tree/glossary.md#plugin-factory-intake). Record the decision, any referral, and the [Propose/Review outcome](../adrs/common/016-plugin-factory-template-vs-plugin.md#verification); link the record. See [Gate 0](bui-ui-decision-tree/details.md#decision-gates).
@@ -27,25 +26,21 @@ Use this checklist to choose the smallest UI change that meets the user’s goal
    | L6    | A new frontend plugin is needed                 |
 
    See [detailed reuse guidance](bui-ui-decision-tree/details.md#reuse-levels) for examples and carrying costs.
-
    - [ ] Check L0–L3 in order with UX and engineering. Record Yes, No, or Not sure, with evidence for No and the next check for Not sure. The first level with two Yes answers is the lowest passing level.
    - [ ] Resolve lower-level Not sure answers or explain why the recommendation remains provisional. Record higher proposed options and reasons; compare relevant L4–L6 levels.
 
 3. **Gap and follow-up**
-
    - [ ] If no L0–L3 level passes, check configuration or migration, release support, page inputs, and shared components. Fix setup issues and repeat step 2.
    - [ ] Record any gap and its follow-up in the ADR. If no capability is missing, record “None” for the gap type and unused follow-up fields.
 
    Use the [gap guide](bui-ui-decision-tree/reference.md#find-a-missing-capability) and [gap definitions](bui-ui-decision-tree/details.md#gap-classification) to classify and route the issue.
 
 4. **Decision**
-
    - [ ] If accepted, use [ADR-016](../adrs/common/016-plugin-factory-template-vs-plugin.md#decision) to choose a software template, existing plugin, or new plugin. Submit plugin proposals at [Propose/Review](../adrs/common/016-plugin-factory-template-vs-plugin.md#verification).
    - [ ] Record the proposed level (highest if work spans levels), route and navigation, how the app registers and renders the UI, and any custom UI with its reason.
    - [ ] Treat the level as maintenance effort; it does not rate UX or approve the proposal.
 
 5. **Consequences**
-
    - [ ] Record the UI owner and release checks.
    - [ ] Record removal impacts and accepted cost or limitation.
 
