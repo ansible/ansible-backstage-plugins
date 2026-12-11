@@ -27,6 +27,15 @@ backend:
       # ssl:
       #   ca: # if you have a CA file and want to verify it you can uncomment this section
       #     $file: <file-path>/ca/server.crt
+    plugin:
+      compliance:
+        ensureExists: false
+        connection:
+          host: ${POSTGRES_HOST}
+          port: ${POSTGRES_PORT}
+          user: ${COMPLIANCE_DB_USER}
+          password: ${COMPLIANCE_DB_PASSWORD}
+          database: backstage_plugin_compliance
 
 auth:
   providers:

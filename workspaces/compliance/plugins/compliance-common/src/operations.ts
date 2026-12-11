@@ -19,10 +19,16 @@
  * four operations are thin legacy transport adapters that call
  * `operations.execute()`.
  *
+<<<<<<< HEAD
  * `organizationScope: 'shared'` on every descriptor reflects compliance's
  * single-tenant-per-deployment data model until AAP-103178; without it,
  * `PortalOperations.execute()` would require a resolved `organizationId`
  * before dispatching.
+=======
+ * `organizationScope: 'organization'` makes `PortalOperations.execute()`
+ * require a resolved `organizationId` before dispatching (ADR-041). The
+ * handler then reads and writes only that organization's rows.
+>>>>>>> e66307d2 (WIP: organization partition, scanner fields, and local typecheck fixes)
  *
  * Priority order (write operations with real side effects first):
  * 1. `complianceScanLaunchOperation` — launches an OpenSCAP/compliance scan.
@@ -52,10 +58,9 @@ import { scanLaunchPermission, remediateLaunchPermission } from './permissions';
  * `POST /scan` handler and the `LaunchScanRequest` / `LaunchScanResponse` types.
  */
 export const complianceScanLaunchOperation = {
-  // Compliance has one deployment-wide AAP Controller, not per-organization
-  // AAP-103178 — `PortalOperations.execute()` would
-  // otherwise demand a resolved `organizationId` before dispatching.
-  organizationScope: 'shared' as const,
+  // ADR-041: the scan row is stamped with this organization, and ingest
+  // refuses a token whose scan belongs to a different one.
+  organizationScope: 'organization' as const,
   id: 'compliance.scan.launch',
   version: '1.0.0',
   description:
@@ -73,6 +78,8 @@ export const complianceScanLaunchOperation = {
       limit: { type: 'string' },
       workflowTemplateId: { type: 'integer', minimum: 1 },
       gatherFacts: { type: 'boolean' },
+      scanner: { type: 'string' },
+      scannerApiEndpoint: { type: 'string' },
       // Per-user AAP Controller OAuth token, forwarded by the legacy
       // transport adapter from the `x-aap-token` request header (see
       // `compliance-backend/src/routes/permissions.ts`'s `getUserAapToken`).
@@ -106,7 +113,7 @@ export const complianceScanLaunchOperation = {
  * handler and the `LaunchRemediationRequest` / `LaunchRemediationResponse` types.
  */
 export const complianceRemediationLaunchOperation = {
-  organizationScope: 'shared' as const,
+  organizationScope: 'organization' as const,
   id: 'compliance.remediation.launch',
   version: '1.0.0',
   description: 'Launch remediation for the selected findings on an inventory.',
@@ -166,7 +173,7 @@ export const complianceRemediationLaunchOperation = {
  * so this is named `.save`, not `.register`, to match actual route semantics.
  */
 export const complianceProfileSaveOperation = {
-  organizationScope: 'shared' as const,
+  organizationScope: 'organization' as const,
   id: 'compliance.profile.save',
   version: '1.0.0',
   description: 'Create or update a compliance profile.',
@@ -182,6 +189,8 @@ export const complianceProfileSaveOperation = {
       framework: { type: 'string', minLength: 1 },
       version: { type: 'string' },
       platform: { type: 'string' },
+      scanner: { type: 'string' },
+      scannerApiEndpoint: { type: 'string' },
       // The Settings form sends null when a template or execution environment
       // is unset. eeId is an AAP id, stored as an integer.
       workflowTemplateId: { type: ['integer', 'null'], minimum: 1 },
@@ -198,7 +207,7 @@ export const complianceProfileSaveOperation = {
  * Deletes a compliance profile. Mirrors `DELETE /compliance-profiles/:id`.
  */
 export const complianceProfileDeleteOperation = {
-  organizationScope: 'shared' as const,
+  organizationScope: 'organization' as const,
   id: 'compliance.profile.delete',
   version: '1.0.0',
   description: 'Permanently delete a compliance profile.',

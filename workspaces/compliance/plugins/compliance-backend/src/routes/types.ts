@@ -57,6 +57,13 @@ export interface RouterDependencies {
    */
   userInfo?: UserInfoService;
   organizations?: ActiveOrganizationResolver;
+  /**
+   * Lists Controller job templates from catalog Template entities. The
+   * settings page uses this instead of the Controller job-template API.
+   */
+  listCatalogJobTemplates?: (
+    req: express.Request,
+  ) => Promise<Array<{ id: number; name: string; description: string }>>;
 }
 
 export type ScanResolution = {

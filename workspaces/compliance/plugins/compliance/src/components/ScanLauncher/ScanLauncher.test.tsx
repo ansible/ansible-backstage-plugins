@@ -4,7 +4,10 @@ import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { scanLaunchPermission } from '@ansible/compliance-common';
 import { ScanLauncher } from './ScanLauncher';
 import { complianceApiRef } from '../../api';
-import { createMockComplianceApi } from '../../__testutils__/mockComplianceApi';
+import {
+  createMockComplianceApi,
+  MOCK_PROFILES,
+} from '../../__testutils__/mockComplianceApi';
 import type { ComplianceApi } from '../../api';
 
 jest.mock('@backstage/plugin-permission-react', () => ({
@@ -132,4 +135,94 @@ describe('ScanLauncher', () => {
     // by verifying validateScan is called when the user reaches launch
     expect(mockApi.validateScan).not.toHaveBeenCalled();
   });
+
+  it('hides the scanner endpoint for an OpenSCAP profile', async () => {
+    await renderLauncher();
+    await waitFor(() => {
+      expect(screen.getByText('DISA STIG for RHEL 9')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('DISA STIG for RHEL 9'));
+    fireEvent.click(screen.getByText('Next'));
+    await waitFor(() => {
+      expect(
+        screen.getByText('Select target hosts to scan'),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByLabelText('Scanner API endpoint'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('requires a scanner API endpoint before continuing a non-OpenSCAP scan', async () => {
+    mockApi.getRegisteredProfiles.mockResolvedValue([
+      {
+        ...MOCK_PROFILES[0],
+        id: 'supply',
+        displayName: 'Supply chain',
+        scanner: 'syft-grype',
+        scannerApiEndpoint: '',
+        ruleCount: 3,
+      },
+    ]);
+
+    await renderLauncher();
+    await waitFor(() => {
+      expect(screen.getByText('Supply chain')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('Supply chain'));
+    fireEvent.click(screen.getByText('Next'));
+    const endpoint = await waitFor(() =>
+      inputInControl('Scanner API endpoint'),
+    );
+    expect(screen.getByText('Next').closest('button')).toBeDisabled();
+
+    fireEvent.mouseDown(selectInControl('Inventory'));
+    fireEvent.click(
+      await screen.findByRole('option', {
+        name: 'production-web-servers (24 hosts)',
+      }),
+    );
+    expect(screen.getByText('Next').closest('button')).toBeDisabled();
+
+    fireEvent.change(endpoint, {
+      target: { value: 'https://scanner.example.com/api' },
+    });
+    expect(screen.getByText('Next').closest('button')).not.toBeDisabled();
+  });
 });
+
+function formControl(label: string): HTMLElement {
+  const match = screen
+    .getAllByText((_, node) => labelText(node) === label)
+    .map(node => node.closest('.MuiFormControl-root'))
+    .find((node): node is HTMLElement => node instanceof HTMLElement);
+  if (!match) {
+    throw new Error(`No form control for ${label}`);
+  }
+  return match;
+}
+
+function selectInControl(label: string): HTMLElement {
+  const select = formControl(label).querySelector('[role="button"]');
+  if (!(select instanceof HTMLElement)) {
+    throw new Error(`No select for ${label}`);
+  }
+  return select;
+}
+
+function inputInControl(label: string): HTMLInputElement {
+  const input = formControl(label).querySelector('input');
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error(`No input for ${label}`);
+  }
+  return input;
+}
+
+function labelText(node: Element | null): string {
+  if (!node) return '';
+  return Array.from(node.childNodes)
+    .map(child => (child.nodeType === Node.TEXT_NODE ? child.textContent : ''))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

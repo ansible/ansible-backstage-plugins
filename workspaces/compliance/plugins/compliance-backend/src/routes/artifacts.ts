@@ -3,6 +3,7 @@ import type { RouterDependencies } from './types';
 import { isValidScanId } from './validation';
 import { resolveScanId } from './helpers';
 import type { HttpAuthService } from '@backstage/backend-plugin-api';
+import { bindIngestOrganization, sendIngestClaim } from './organization';
 
 const TERMINAL_SCAN_STATUSES = new Set(['completed', 'failed']);
 
@@ -59,6 +60,15 @@ export function registerArtifactRoutes(
         res.status(400).json({ error: 'Invalid artifactKey format' });
         return;
       }
+
+      const claim = await bindIngestOrganization(
+        database,
+        scanId,
+        ingestToken,
+        state.ingestTokenTtlMinutes,
+        req.body.organizationId,
+      );
+      if (sendIngestClaim(res, scanId, claim)) return;
 
       const scan = await database.getScanById(scanId);
       if (!scan) {

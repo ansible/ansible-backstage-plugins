@@ -8,6 +8,15 @@ export type ComplianceFramework =
   | 'PQC_READINESS'
   | 'CUSTOM';
 
+export const SCANNER_OPTIONS: ReadonlyArray<{
+  value: string;
+  label: string;
+}> = [
+  { value: 'openscap', label: 'OpenSCAP' },
+  { value: 'syft-grype', label: 'Syft / Grype' },
+  { value: 'ocsf', label: 'OCSF' },
+] as const;
+
 export const FRAMEWORK_OPTIONS: ReadonlyArray<{
   value: ComplianceFramework;
   label: string;
