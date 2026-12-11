@@ -9,6 +9,18 @@ To be fully functional, it requires other plugins for Red Hat Ansible Automation
 - catalog-backend-module-rhaap
 - scaffolder-backend-module-backstage-rhaap
 
+## Sign-in errors
+
+The AAP sign-in page checks for an existing session before starting OAuth and
+keeps authentication failures on the sign-in page so users can retry.
+For errors displayed by the sign-in page, it shows a short retry message instead
+of exposing OAuth implementation details such as cookie or nonce names. Backstage
+does not display this message for `PopupRejectedError`, including when the browser
+blocks the sign-in popup. For displayed errors, the custom error component logs
+only a fixed failure message and an allow-listed error name; it does not log
+provider-supplied messages, correlation identifiers, credentials, session values,
+or internal hostnames.
+
 ## Getting started
 
 Your plugin has been added to the example app in this repository, meaning you'll be able to access it by running `yarn start` in the root directory, and then navigating to [/self-service](http://localhost:3000/self-service).
