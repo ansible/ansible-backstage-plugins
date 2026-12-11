@@ -12,17 +12,25 @@ import {
 
 describe('compliance permissions', () => {
   it('registers only the read, launch, and remediate permissions', () => {
-    expect(compliancePermissions.map(permission => permission.name)).toEqual([
-      'compliance.scan.launch',
-      'compliance.scan.read',
-      'compliance.remediate.launch',
+    const names = compliancePermissions.map(permission => permission.name);
+    expect(names).toEqual([
+      'ansible.compliance.scan',
+      'ansible.compliance.view',
+      'ansible.compliance.remediate',
     ]);
+    for (const retired of [
+      'compliance.scan.read',
+      'compliance.scan.launch',
+      'compliance.remediate.launch',
+    ]) {
+      expect(names).not.toContain(retired);
+    }
     expect(scanLaunchPermission).toMatchObject({
       type: 'basic',
-      name: 'compliance.scan.launch',
+      name: 'ansible.compliance.scan',
     });
-    expect(scanReadPermission.name).toBe('compliance.scan.read');
-    expect(remediateLaunchPermission.name).toBe('compliance.remediate.launch');
+    expect(scanReadPermission.name).toBe('ansible.compliance.view');
+    expect(remediateLaunchPermission.name).toBe('ansible.compliance.remediate');
   });
 
   it('keeps scan.read off write operations', () => {
@@ -39,10 +47,10 @@ describe('compliance permissions', () => {
     expect(
       complianceOperations.map(operation => operation.permission?.name),
     ).toEqual([
-      'compliance.scan.launch',
-      'compliance.remediate.launch',
-      'compliance.scan.launch',
-      'compliance.scan.launch',
+      'ansible.compliance.scan',
+      'ansible.compliance.remediate',
+      'ansible.compliance.scan',
+      'ansible.compliance.scan',
     ]);
   });
 });
