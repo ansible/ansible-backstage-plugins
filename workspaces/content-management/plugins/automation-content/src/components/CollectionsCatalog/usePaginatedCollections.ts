@@ -50,8 +50,10 @@ export interface UsePaginatedCollectionsResult {
   allTags: string[];
   sourceFilter: string;
   setSourceFilter: (filter: string) => void;
-  tagFilter: string;
-  setTagFilter: (filter: string) => void;
+  tagFilter: string | string[];
+  setTagFilter: (filter: string | string[]) => void;
+  ownerRefs: string[];
+  setOwnerRefs: (refs: string[]) => void;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   showLatestOnly: boolean;
@@ -66,11 +68,12 @@ const BASE_FILTER: Record<string, string> = {
 
 function buildEntityFilter(
   sourceFilter: string,
-  tagFilter: string,
+  tagFilter: string | string[],
   sourceTypeMap: Map<string, 'pah' | 'scm'>,
   showLatestOnly: boolean,
+  ownerRefs: string[],
 ): Record<string, string | string[]> {
-  const filter: Record<string, string> = { ...BASE_FILTER };
+  const filter: Record<string, string | string[]> = { ...BASE_FILTER };
 
   if (sourceFilter !== 'All') {
     const sourceType = sourceTypeMap.get(sourceFilter);
@@ -82,8 +85,20 @@ function buildEntityFilter(
     }
   }
 
-  if (tagFilter !== 'All') {
+  if (Array.isArray(tagFilter)) {
+    if (tagFilter.length === 1) {
+      filter['metadata.tags'] = tagFilter[0];
+    } else if (tagFilter.length > 1) {
+      filter['metadata.tags'] = tagFilter;
+    }
+  } else if (tagFilter !== 'All') {
     filter['metadata.tags'] = tagFilter;
+  }
+
+  if (ownerRefs.length === 1) {
+    filter['relations.ownedBy'] = ownerRefs[0];
+  } else if (ownerRefs.length > 1) {
+    filter['relations.ownedBy'] = ownerRefs;
   }
 
   if (showLatestOnly) {
@@ -148,7 +163,19 @@ export function usePaginatedCollections({
   const [allSources, setAllSources] = useState<string[]>(['All']);
   const [allTags, setAllTags] = useState<string[]>(['All']);
   const [sourceFilter, setSourceFilter] = useState('All');
-  const [tagFilter, setTagFilter] = useState('All');
+  const [tagFilter, setTagFilter] = useState<string | string[]>('All');
+  const [ownerRefs, setOwnerRefsState] = useState<string[]>([]);
+  const setOwnerRefs = useCallback((refs: string[]) => {
+    setOwnerRefsState(prev => {
+      if (
+        prev.length === refs.length &&
+        prev.every((value, index) => value === refs[index])
+      ) {
+        return prev;
+      }
+      return refs;
+    });
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [showLatestOnly, setShowLatestOnly] = useState(true);
@@ -343,6 +370,7 @@ export function usePaginatedCollections({
           tagFilter,
           sourceTypeMapRef.current,
           showLatestOnly,
+          ownerRefs,
         );
         const result = await catalogApi.queryEntities({
           filter,
@@ -383,6 +411,7 @@ export function usePaginatedCollections({
       catalogApi,
       sourceFilter,
       tagFilter,
+      ownerRefs,
       debouncedSearchQuery,
       showLatestOnly,
       filterByRepositoryEntity,
@@ -455,6 +484,8 @@ export function usePaginatedCollections({
     setSourceFilter,
     tagFilter,
     setTagFilter,
+    ownerRefs,
+    setOwnerRefs,
     searchQuery,
     setSearchQuery,
     showLatestOnly,

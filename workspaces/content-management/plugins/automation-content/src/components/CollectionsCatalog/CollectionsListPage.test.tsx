@@ -49,6 +49,85 @@ jest.mock('@backstage/plugin-catalog-react', () => {
 
   const useEntityList = () => React.useContext(MockEntityListContext);
 
+  const EntitySearchBar = () => {
+    const { filters, updateFilters } = useEntityList();
+    const value =
+      typeof filters.text?.value === 'string' ? filters.text.value : '';
+    return React.createElement(
+      'div',
+      null,
+      React.createElement('input', {
+        placeholder: 'Search',
+        'aria-label': 'Search',
+        value,
+        onChange: (event: { target: { value: string } }) => {
+          updateFilters((prev: Record<string, unknown>) => ({
+            ...prev,
+            text: { value: event.target.value },
+          }));
+        },
+      }),
+      value
+        ? React.createElement(
+            'button',
+            {
+              'aria-label': 'Clear search',
+              onClick: () => {
+                updateFilters((prev: Record<string, unknown>) => ({
+                  ...prev,
+                  text: { value: '' },
+                }));
+              },
+            },
+            'Clear',
+          )
+        : null,
+    );
+  };
+
+  const EntityTagPicker = () => {
+    const { updateFilters } = useEntityList();
+    return React.createElement(
+      'div',
+      { 'data-testid': 'entity-tag-picker' },
+      React.createElement(
+        'button',
+        {
+          type: 'button',
+          'data-testid': 'apply-tag-network',
+          onClick: () => {
+            updateFilters((prev: Record<string, unknown>) => ({
+              ...prev,
+              tags: { values: ['network'] },
+            }));
+          },
+        },
+        'network',
+      ),
+      React.createElement(
+        'button',
+        {
+          type: 'button',
+          'data-testid': 'clear-tag-filter',
+          onClick: () => {
+            updateFilters((prev: Record<string, unknown>) => ({
+              ...prev,
+              tags: { values: [] },
+            }));
+          },
+        },
+        'Clear tags',
+      ),
+    );
+  };
+
+  const EntityOwnerPicker = () =>
+    React.createElement(
+      'div',
+      { 'data-testid': 'entity-owner-picker' },
+      'Owner',
+    );
+
   const UserListPicker = ({
     availableFilters,
   }: {
@@ -100,6 +179,9 @@ jest.mock('@backstage/plugin-catalog-react', () => {
     ...actual,
     CatalogFilterLayout,
     EntityListProvider,
+    EntityOwnerPicker,
+    EntitySearchBar,
+    EntityTagPicker,
     useEntityList,
     UserListPicker,
     catalogApiRef: actual.catalogApiRef,
@@ -266,8 +348,8 @@ describe('CollectionsListPage', () => {
 
     // UI shell should be visible during loading
     expect(screen.getByPlaceholderText('Search')).toBeInTheDocument();
-    // Search should be disabled during loading
-    expect(screen.getByPlaceholderText('Search')).toBeDisabled();
+    expect(screen.getByTestId('entity-owner-picker')).toBeInTheDocument();
+    expect(screen.getByTestId('entity-tag-picker')).toBeInTheDocument();
     // Empty state should not be shown during loading
     expect(
       screen.queryByText('No content sources configured'),
@@ -646,13 +728,7 @@ describe('CollectionsListPage', () => {
       expect(screen.getByText('ns.plain')).toBeInTheDocument();
     });
 
-    const tagInput = screen.getByPlaceholderText('Search tags...');
-    fireEvent.focus(tagInput);
-    fireEvent.keyDown(tagInput, { key: 'ArrowDown' });
-    await waitFor(() => {
-      expect(screen.getByText('network')).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByText('network'));
+    fireEvent.click(screen.getByTestId('apply-tag-network'));
 
     await waitFor(() => {
       expect(screen.getByText('ns.tagged')).toBeInTheDocument();
@@ -704,23 +780,13 @@ describe('CollectionsListPage', () => {
       expect(screen.getByText('ns.tagged')).toBeInTheDocument();
     });
 
-    const tagInput = screen.getByPlaceholderText('Search tags...');
-    fireEvent.focus(tagInput);
-    fireEvent.keyDown(tagInput, { key: 'ArrowDown' });
-    await waitFor(() => {
-      expect(screen.getByText('network')).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByText('network'));
+    fireEvent.click(screen.getByTestId('apply-tag-network'));
 
     await waitFor(() => {
       expect(screen.queryByText('ns.collection')).not.toBeInTheDocument();
     });
 
-    const clearButton = tagInput
-      .closest('.MuiAutocomplete-root')
-      ?.querySelector('.MuiAutocomplete-clearIndicator');
-    expect(clearButton).toBeTruthy();
-    fireEvent.click(clearButton!);
+    fireEvent.click(screen.getByTestId('clear-tag-filter'));
 
     await waitFor(() => {
       expect(screen.getByText('ns.collection')).toBeInTheDocument();
