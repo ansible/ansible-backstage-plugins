@@ -41,7 +41,7 @@ The downstream `ansible-rhdh-plugins` (self-service, EE build) all use a two-tie
 **Backstage session (all environments):**
 
 - User-facing API routes require a signed-in Backstage user (guest auth in local dev still creates a session).
-- Only `GET /health` is unauthenticated at the Backstage auth-policy layer.
+- `GET /health`, findings ingest, and scan-artifact registration are unauthenticated at the Backstage auth-policy layer. Ingest routes then require `ansible.compliance.ingestServiceToken`. Other routes require a signed-in user.
 - Mutating endpoints require the appropriate compliance permission (see `@ansible/compliance-common`).
 
 ## Consequences

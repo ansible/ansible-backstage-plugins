@@ -3,6 +3,7 @@ import type { RouterDependencies } from './types';
 import { isValidScanId } from './validation';
 import { resolveScanId } from './helpers';
 import type { HttpAuthService } from '@backstage/backend-plugin-api';
+import { requireIngestServiceToken } from './ingestServiceAuth';
 
 const TERMINAL_SCAN_STATUSES = new Set(['completed', 'failed']);
 
@@ -39,6 +40,9 @@ export function registerArtifactRoutes(
     '/scans/:scanId/artifacts',
     express.json({ limit: '1kb' }),
     async (req, res) => {
+      if (!requireIngestServiceToken(req, res, deps.ingestServiceToken)) {
+        return;
+      }
       const { scanId } = req.params;
       if (!isValidScanId(scanId)) {
         res.status(400).json({ error: 'Invalid scanId' });

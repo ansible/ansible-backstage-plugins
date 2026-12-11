@@ -46,9 +46,11 @@ interactive Backstage user), so `/findings/ingest` and the scan-artifact
 registration route cannot rely on a normal user session. Security is
 layered:
 
-1. **AuthN** — the Controller job authenticates as a Backstage service
-   caller using a `backend.auth.externalAccess` static token, stored as an
-   AAP Controller Credential (not a plaintext `extra_var`).
+1. **AuthN** — those routes are unauthenticated at the Backstage layer.
+   The plugin requires `Authorization: Bearer` to match
+   `ansible.compliance.ingestServiceToken` (`${COMPLIANCE_INGEST_TOKEN}`
+   in `app-config.yaml`). Store that value as an AAP Controller
+   Credential, not a plaintext `extra_var`.
 2. **Scoping** — a per-scan ingest token (ADR-010) further restricts the
    caller to the specific scan it was issued for, with a TTL, a
    scan-state guard, and invalidation on finalize.

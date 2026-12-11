@@ -13,6 +13,7 @@ import {
   fetchLiveFindings,
 } from './helpers';
 import type { ComplianceDatabase } from '../database/ComplianceDatabase';
+import { requireIngestServiceToken } from './ingestServiceAuth';
 
 const ingestLimiter = rateLimit({
   windowMs: 60_000,
@@ -202,6 +203,9 @@ export function registerFindingsRoutes(
   const jsonParser = express.json({ limit: '200mb' });
 
   router.post('/findings/ingest', ingestLimiter, (req, res) => {
+    if (!requireIngestServiceToken(req, res, deps.ingestServiceToken)) {
+      return;
+    }
     const ingestDeps: IngestDeps = { logger, service, database, state };
     const ct = req.headers['content-type'] || '';
     if (ct.includes('ndjson')) {
