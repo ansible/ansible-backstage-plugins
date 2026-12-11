@@ -8,9 +8,6 @@ copyright: Copyright © 2025 Red Hat, Inc.
 docs_dir: docs
 strict: true
 
-# extra_css:
-#   - stylesheets/extra.css
-
 theme:
   name: ansible
   features:
@@ -100,7 +97,11 @@ nav:
       - Quickstart (legacy compatibility): next/portal-sdk-quickstart.md
       - Dynamic plugins (legacy notes): next/portal-sdk-rhdh-dynamic-plugin.md
   - Architecture:
-      - UI decision tree (BUI): architecture/bui-ui-decision-tree.md
+      - UI Customization Decision Rubric: architecture/bui-ui-decision-tree.md
+      - UI customization references:
+          - Detailed decision model and examples: architecture/bui-ui-decision-tree/details.md
+          - UI glossary: architecture/bui-ui-decision-tree/glossary.md
+          - UI implementation reference: architecture/bui-ui-decision-tree/reference.md
       - Historical architecture and planning:
           - Content experience refactoring plan: architecture/content-experience-refactor-and-sdk.md
           - Historical self-service extensions: architecture/self-service-extension-sdk.md
@@ -169,6 +170,7 @@ markdown_extensions:
   - admonition
   - def_list
   - footnotes
+  - pymdownx.tasklist
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
