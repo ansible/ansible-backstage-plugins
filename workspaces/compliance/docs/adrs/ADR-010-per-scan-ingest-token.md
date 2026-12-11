@@ -55,10 +55,12 @@ monorepo as `workspaces/compliance/`, this token became the second of two
 defense-in-depth layers protecting `/findings/ingest` and scan-artifact
 registration, rather than the only one:
 
-1. **AuthN** -- the Controller job now authenticates with a Backstage
-   `backend.auth.externalAccess` static token (stored as an AAP Controller
-   Credential, not a plaintext `extra_var`), instead of the route being
-   `allow: 'unauthenticated'`.
+1. **AuthN** -- the Controller job sends `Authorization: Bearer` matching
+   `ansible.compliance.ingestServiceToken` (`${COMPLIANCE_INGEST_TOKEN}` in
+   `app-config.yaml`), stored as an AAP Controller Credential, not a
+   plaintext `extra_var`. Findings ingest and scan-artifact registration
+   are unauthenticated at the Backstage layer so the plugin can check that
+   bearer token. Compliance ingest does not use `backend.auth.externalAccess`.
 2. **Scoping (this ADR)** -- the per-scan ingest token, now hardened with:
    - a configurable TTL (`ansible.compliance.ingestTokenTtlMinutes`,
      default 60 minutes) -- addresses the "negative" above about the

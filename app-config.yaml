@@ -309,6 +309,8 @@ ansible:
     enabled: true
     retentionDays: 90
     ingestTokenTtlMinutes: 60
+    # Controller ingest AuthN. Value comes from the environment.
+    ingestServiceToken: ${COMPLIANCE_INGEST_TOKEN}
 kubernetes: null
 
 permission:
