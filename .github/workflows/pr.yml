@@ -23,14 +23,6 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4
-        with:
-          node-version: '24'
-
-      - name: Check Markdown links
-        run: npx --yes --package=@ansible/md-link-lint@0.1.0 md-link-lint docs
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -76,6 +68,10 @@ jobs:
         uses: backstage/actions/yarn-install@b3c1841fd69e1658ac631afafd0fb140a2309024 # v0.6.17
         with:
           cache-prefix: ${{ github.ref_name }}-${{ runner.os }}-${{ matrix.node-version }}
+
+      - name: Check Markdown links
+        if: ${{ matrix.node-version == 22 }}
+        run: yarn lint:md-links
 
       - name: Check quality workflow guards
         run: node --test scripts/ci/*.test.mjs
