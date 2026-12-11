@@ -11,7 +11,7 @@ This plugin provides external authentication capabilities using AAP's OAuth2 imp
 - [Split catalog modules](../../../../docs/plugins/catalog.md) for user/team synchronization and JIT provisioning, with explicit [AAP backend services](../aap-backend/README.md)
 - Proper RBAC configuration for access control
 
-For comprehensive setup and configuration instructions, see the [External Authentication Documentation](../../docs/features/external-authentication.md).
+For comprehensive setup and configuration instructions, see the [External Authentication Documentation](../../../../docs/features/external-authentication.md).
 
 ## Installation
 
@@ -57,6 +57,6 @@ The PKCE code verifier used during OAuth login is stored in a browser cookie (`r
 
 For comprehensive configuration, troubleshooting, and advanced usage, see:
 
-- [External Authentication Documentation](../../docs/features/external-authentication.md) - Complete setup and configuration guide
-- [Users, Teams, and Organizations Sync](../../docs/features/users-teams-organizations.md) - User catalog synchronization
-- [Job Template Execution](../../docs/features/job-templates.md) - Executing AAP job templates with authenticated users
+- [External Authentication Documentation](../../../../docs/features/external-authentication.md) - Complete setup and configuration guide
+- [Users, Teams, and Organizations Sync](../../../../docs/features/users-teams-organizations.md) - User catalog synchronization
+- [Job Template Execution](../../../../docs/features/job-templates.md) - Executing AAP job templates with authenticated users

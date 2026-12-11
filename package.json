@@ -26,6 +26,7 @@
     "fix": "backstage-cli repo fix",
     "lint": "backstage-cli repo lint --since origin/main",
     "lint:all": "backstage-cli repo lint",
+    "lint:md-links": "md-link-lint",
     "prettier:check": "prettier --check .",
     "new": "backstage-cli new",
     "openapi:lint": "spectral lint api/openapi.yaml --ruleset api/.spectral.yaml",
@@ -49,6 +50,7 @@
     "testResultsProcessor": "jest-junit"
   },
   "devDependencies": {
+    "@ansible/md-link-lint": "0.1.0",
     "@backstage/cli": "0.36.5",
     "@backstage/cli-defaults": "0.1.5",
     "@backstage/config-loader": "1.11.2",
