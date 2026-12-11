@@ -44,13 +44,23 @@ export class CollectionEntityProvider implements EntityProvider {
     if (this.registries.length === 0) return;
 
     const entities: Entity[] = [];
+    let incomplete = false;
 
     for (const registry of this.registries) {
       try {
-        entities.push(...(await this.scanRegistry(registry)));
+        const scanned = await this.scanRegistry(registry);
+        if (scanned) entities.push(...scanned);
+        else incomplete = true;
       } catch {
-        // skip failed registries
+        incomplete = true;
       }
+    }
+
+    // A full mutation removes absent entities; only publish complete inventories.
+    if (incomplete) {
+      throw new Error(
+        'Collection entity scan incomplete; catalog snapshot unchanged',
+      );
     }
 
     await this.connection.applyMutation({
@@ -62,7 +72,9 @@ export class CollectionEntityProvider implements EntityProvider {
     });
   }
 
-  private async scanRegistry(registry: RegistryConnection): Promise<Entity[]> {
+  private async scanRegistry(
+    registry: RegistryConnection,
+  ): Promise<Entity[] | undefined> {
     const client = new OCIClient(registry);
 
     await new CapabilityProbe(client, {
@@ -72,14 +84,15 @@ export class CollectionEntityProvider implements EntityProvider {
     const repositories = await this.resolveRepositories(client, registry);
 
     const entities: Entity[] = [];
+    let incomplete = false;
     for (const repo of repositories) {
       try {
         entities.push(...(await this.scanRepository(client, registry, repo)));
       } catch {
-        // skip failed repos
+        incomplete = true;
       }
     }
-    return entities;
+    return incomplete ? undefined : entities;
   }
 
   private async resolveRepositories(
@@ -109,13 +122,16 @@ export class CollectionEntityProvider implements EntityProvider {
     })) {
       if (isOciAttachmentTag(tag)) continue;
       const head = await client.headManifest(repository, tag, { strict: true });
-      if (!head.digest) continue;
       byDigest.set(head.digest, [...(byDigest.get(head.digest) ?? []), tag]);
     }
 
     for (const [digest, tags] of byDigest) {
       const artifact = await client.getManifest(repository, digest);
-      if (!isOciManifest(artifact.manifest)) continue;
+      if (artifact.digest !== digest || !isOciManifest(artifact.manifest)) {
+        throw new Error(
+          'Registry returned an invalid collection inventory manifest',
+        );
+      }
 
       const ociManifest = artifact.manifest as ImageManifest;
       if (
@@ -135,9 +151,10 @@ export class CollectionEntityProvider implements EntityProvider {
         annotations['org.opencontainers.image.title'] ??
         `${collNamespace}.${collName}`;
       const sourceUrl = annotations['org.opencontainers.image.source'];
-      const collTags = annotations['org.opencontainers.image.tags'].split(',');
+      const collTags =
+        annotations['org.opencontainers.image.tags']?.split(',') ?? [];
       const collAuthors =
-        annotations['org.opencontainers.image.authors'].split(',');
+        annotations['org.opencontainers.image.authors']?.split(',') ?? [];
 
       const name = entityName([
         registry.name,
