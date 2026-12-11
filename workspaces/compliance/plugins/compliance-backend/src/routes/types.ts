@@ -57,6 +57,11 @@ export interface RouterDependencies {
    */
   userInfo?: UserInfoService;
   organizations?: ActiveOrganizationResolver;
+  /**
+   * `ansible.compliance.ingestServiceToken`. Required on findings ingest
+   * and scan-artifact registration. Empty or absent rejects those routes.
+   */
+  ingestServiceToken?: string;
 }
 
 export type ScanResolution = {
