@@ -1,0 +1,49 @@
+%%{init: {'themeVariables': {'fontFamily': 'Red Hat Text'}}}%%
+flowchart TD
+  subgraph App["packages/ (Backstage app)"]
+    Frontend["packages/app<br/>(React SPA)"]
+    Backend["packages/backend<br/>(backend.add modules)"]
+  end
+
+  subgraph Common["Shared library"]
+    Common1["backstage-rhaap-common<br/>AAPClient, ansibleServiceRef,<br/>types, permissions"]
+    ContentCommon["content-development-common<br/>Creator SCM client and Scaffolder-facing EE lifecycle service"]
+    PortalNode["portal-plugin-node<br/>Generic catalog-provider registry"]
+  end
+
+  subgraph FrontendPlugins["Frontend plugins"]
+    RhaapFE["backstage-rhaap<br/>AnsiblePage sidebar/pages"]
+    SelfService["Native Scaffolder and Content Management<br/>Templates, Tasks, EEs,<br/>Collections, Git repositories"]
+  end
+
+  subgraph BackendModules["Backend modules"]
+    CatalogMod["catalog-backend-module-aap + content<br/>Owner-specific entity providers"]
+    AapScaffolderMod["scaffolder-backend-module-aap<br/>AAP actions and autocomplete"]
+    ContentDevelopmentScaffolderMod["content-development scaffolder module<br/>Creator and EE actions"]
+    ContentManagementCatalogMod["content-management catalog module<br/>PAH, Git, and EE providers"]
+    AuthMod["auth-backend-module-rhaap-provider<br/>AAP OAuth"]
+  end
+
+  AAP[("Ansible Automation<br/>Platform (AAP)")]
+
+  Backend --> CatalogMod
+  Backend --> AapScaffolderMod
+  Backend --> ContentDevelopmentScaffolderMod
+  Backend --> ContentManagementCatalogMod
+  Backend --> AuthMod
+
+  RhaapFE -. proxy/API routes .-> Backend
+  SelfService -. proxy/API routes .-> Backend
+  Frontend --> RhaapFE
+  Frontend --> SelfService
+
+  AapScaffolderMod --> Common1
+  ContentDevelopmentScaffolderMod --> ContentCommon
+  ContentDevelopmentScaffolderMod --> PortalNode
+  ContentManagementCatalogMod --> PortalNode
+  AuthMod --> Common1
+
+  Common1 -->|HTTP| AAP
+
+  style Common1 fill:#fff2cc,stroke:#d6b656
+  style AAP fill:#dae8fc,stroke:#6c8ebf
