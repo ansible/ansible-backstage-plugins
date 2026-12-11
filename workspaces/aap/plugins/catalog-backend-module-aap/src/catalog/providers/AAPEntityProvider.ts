@@ -26,6 +26,7 @@ import {
 import {
   IAAPService,
   findMissingConfiguredOrganizations,
+  getAapIdentityOrganizations,
 } from '@ansible/aap-node';
 import { readAapApiEntityConfigs } from './config';
 import { organizationParser, teamParser, userParser } from './entityParser';
@@ -61,6 +62,7 @@ export class AAPEntityProvider implements EntityProvider {
   private readonly env: string;
   private readonly baseUrl: string;
   private readonly orgs: string[];
+  private readonly identityOrganizations: string[];
   private readonly multiOrgEnabled: boolean;
   private readonly logger: LoggerService;
   private readonly ansibleServiceRef: IAAPService;
@@ -104,7 +106,7 @@ export class AAPEntityProvider implements EntityProvider {
 
   private constructor(
     providerConfig: AapConfig,
-    _config: Config,
+    config: Config,
     logger: LoggerService,
     taskRunner: SchedulerServiceTaskRunner,
     ansibleServiceRef: IAAPService,
@@ -112,6 +114,7 @@ export class AAPEntityProvider implements EntityProvider {
     this.env = providerConfig.id;
     this.baseUrl = providerConfig.baseUrl;
     this.orgs = providerConfig.organizations;
+    this.identityOrganizations = getAapIdentityOrganizations(config);
     this.multiOrgEnabled = providerConfig.multiOrgEnabled;
     this.logger = logger.child({
       target: this.getProviderName(),
@@ -269,7 +272,11 @@ export class AAPEntityProvider implements EntityProvider {
       }
 
       const isMultiOrg = this.multiOrgEnabled;
-      const teamEntityNames = resolveTeamEntityNames(orgsDetails, isMultiOrg);
+      const teamEntityNames = resolveTeamEntityNames(
+        orgsDetails,
+        isMultiOrg,
+        this.identityOrganizations,
+      );
       const teamName = (team: Pick<Team, 'id'>): string => {
         const name = teamEntityNames.get(team.id);
         if (!name)

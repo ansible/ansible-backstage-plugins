@@ -17,16 +17,11 @@ import {
   toUserEntityRef,
   toSourceNamespace,
   toOrgGroupRef,
-  toTeamGroupRef,
-  toOrgEntityName,
-  toTeamEntityName,
   resolveTeamEntityNames,
 } from '@ansible/aap-common';
 import {
-  envPublishesAapIdentity,
-  getResolvedAapProvidersConfig,
+  getAapIdentityOrganizations,
   isAapMultiOrgEnabled,
-  resolveActiveOrganizations,
   type IAAPService,
 } from '@ansible/aap-node';
 
@@ -156,27 +151,8 @@ export class UserProvisionerProvider implements EntityProvider {
 
     this.baseUrl = options.config.getString('ansible.rhaap.baseUrl');
 
-    // Collect all organizations across all configured catalog provider environments.
-    const providerConfigs = getResolvedAapProvidersConfig(options.config);
-    const allOrgs = new Set<string>();
     this.multiOrgEnabled = isAapMultiOrgEnabled(options.config);
-    if (providerConfigs) {
-      const envKeys = providerConfigs.keys();
-      const hasIdentityPublisher = envKeys.some(key =>
-        envPublishesAapIdentity(providerConfigs.getConfig(key)),
-      );
-      for (const envKey of envKeys) {
-        const envConfig = providerConfigs.getConfig(envKey);
-        if (hasIdentityPublisher && !envPublishesAapIdentity(envConfig)) {
-          continue;
-        }
-        const orgs = resolveActiveOrganizations(envConfig);
-        for (const org of orgs) {
-          allOrgs.add(org.toLowerCase());
-        }
-      }
-    }
-    this.orgs = Array.from(allOrgs);
+    this.orgs = getAapIdentityOrganizations(options.config);
   }
 
   getProviderName(): string {
@@ -190,43 +166,30 @@ export class UserProvisionerProvider implements EntityProvider {
     });
   }
 
-  private async resolveTeamMemberships(
+  private resolveTeamMemberships(
     userTeams: Awaited<ReturnType<IAAPService['getTeamsByUserId']>>,
-  ): Promise<string[]> {
-    const isMultiOrg = this.multiOrgEnabled;
+  ): string[] {
     const configuredTeams = userTeams.filter(team =>
       this.orgs.includes(team.orgName.toLowerCase()),
     );
-    // Only legacy collisions need the complete group inventory at sign-in.
-    const organizationNames = new Set(
-      isMultiOrg ? [] : this.orgs.map(name => toOrgEntityName(name, 0)),
+    const teamNames = resolveTeamEntityNames(
+      configuredTeams.map(team => ({
+        organization: { id: team.orgId, name: team.orgName },
+        teams: [team],
+      })),
+      this.multiOrgEnabled,
+      this.orgs,
     );
-    const hasCollidingTeam =
-      !isMultiOrg &&
-      configuredTeams.some(team =>
-        organizationNames.has(toTeamEntityName(team.name, team.id)),
-      );
-    const teamNames = hasCollidingTeam
-      ? resolveTeamEntityNames(
-          (await this.ansibleService.getOrganizations(true, this.orgs)).filter(
-            org => this.orgs.includes(org.organization.name.toLowerCase()),
-          ),
-          false,
-        )
-      : undefined;
-
-    return configuredTeams.map(team => {
-      const identity = { multiOrgEnabled: isMultiOrg, orgId: team.orgId };
-      const ns = toSourceNamespace(team.orgName, 'aap', identity);
-      if (teamNames) {
-        const name = teamNames.get(team.id);
-        if (!name) {
-          throw new Error(`Missing catalog identity for AAP team ${team.id}`);
-        }
-        return stringifyEntityRef({ kind: 'Group', namespace: ns, name });
-      }
-      return toTeamGroupRef(ns, team.name, team.id, undefined, identity);
-    });
+    return configuredTeams.map(team =>
+      stringifyEntityRef({
+        kind: 'Group',
+        namespace: toSourceNamespace(team.orgName, 'aap', {
+          multiOrgEnabled: this.multiOrgEnabled,
+          orgId: team.orgId,
+        }),
+        name: teamNames.get(team.id)!,
+      }),
+    );
   }
 
   async createUser(username: string, userID: number): Promise<boolean> {
@@ -283,7 +246,7 @@ export class UserProvisionerProvider implements EntityProvider {
         return toOrgGroupRef(ns, org.name, org.id, undefined, identity);
       });
 
-    const teamsInConfiguredOrgs = await this.resolveTeamMemberships(userTeams);
+    const teamsInConfiguredOrgs = this.resolveTeamMemberships(userTeams);
 
     const hasDirectOrgAccess = matchingOrgs.length > 0;
     const hasTeamAccess = teamsInConfiguredOrgs.length > 0;

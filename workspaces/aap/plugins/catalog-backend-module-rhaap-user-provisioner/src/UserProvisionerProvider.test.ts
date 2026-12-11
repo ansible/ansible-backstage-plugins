@@ -234,58 +234,58 @@ describe('UserProvisionerProvider', () => {
       );
     });
 
-    it('uses the sync provider identity for a colliding team at first sign-in', async () => {
+    it('provisions a colliding team without requesting group or member inventories', async () => {
       mockAnsibleService.getTeamsByUserId.mockResolvedValue([
         { ...MOCK_TEAMS[0], id: 7, name: 'Default' },
       ]);
-      mockAnsibleService.getOrganizations.mockResolvedValue([
-        {
-          organization: { id: 1, name: 'Default' },
-          teams: [
-            { id: 7, name: 'Default' },
-            { id: 8, name: 'AAP Team 7' },
-          ],
-          users: [],
-        },
-      ] as any);
-      await provider.connect(mockConnection);
-      await provider.createUser('jdoe', 42);
-
-      expect(mockAnsibleService.getOrganizations).toHaveBeenCalledWith(true, [
-        'default',
-      ]);
-      expect(mockConnection.applyMutation).toHaveBeenCalledWith(
-        expect.objectContaining({
-          added: [
-            expect.objectContaining({
-              entity: expect.objectContaining({
-                metadata: expect.objectContaining({ name: 'jdoe' }),
-                spec: expect.objectContaining({
-                  memberOf: [
-                    'group:default/aap-team-7-2',
-                    'group:default/default',
-                  ],
-                }),
-              }),
-            }),
-          ],
-        }),
+      mockAnsibleService.getOrganizations.mockRejectedValue(
+        new Error('Unrelated member endpoint unavailable'),
       );
+      await provider.connect(mockConnection);
+      await expect(provider.createUser('jdoe', 42)).resolves.toBe(true);
+      expect(mockAnsibleService.getOrganizations).not.toHaveBeenCalled();
+      const mutation = mockConnection.applyMutation.mock.calls[0][0] as any;
+      expect(mutation.added[0].entity.metadata.name).toBe('jdoe');
+      expect(mutation.added[0].entity.spec.memberOf).toEqual([
+        'group:default/aap.team-7',
+        'group:default/default',
+      ]);
     });
 
-    it('does not publish ambiguous membership if collision lookup fails', async () => {
+    it('matches scheduled team identities across two legacy identity publishers', async () => {
+      const splitProvider = new UserProvisionerProvider({
+        ansibleService: mockAnsibleService,
+        config: new ConfigReader({
+          ansible: { rhaap: { baseUrl: MOCK_BASE_URL } },
+          catalog: {
+            providers: {
+              aap: {
+                first: { orgs: ['Default'], sync: { orgsUsersTeams: {} } },
+                second: { orgs: ['Engineering'], sync: { orgsUsersTeams: {} } },
+                jobs: { orgs: ['Platform'], sync: { jobTemplates: {} } },
+              },
+            },
+          },
+        }),
+        logger: mockServices.logger.mock(),
+      });
       mockAnsibleService.getTeamsByUserId.mockResolvedValue([
-        { ...MOCK_TEAMS[0], name: 'Default' },
+        { ...MOCK_TEAMS[0], id: 7, name: 'Engineering' },
+        { ...MOCK_TEAMS[0], id: 8, name: 'Platform' },
       ]);
-      mockAnsibleService.getOrganizations.mockRejectedValue(
-        new Error('AAP group inventory unavailable'),
-      );
-      await provider.connect(mockConnection);
-
-      await expect(provider.createUser('jdoe', 42)).rejects.toThrow(
-        'AAP group inventory unavailable',
-      );
-      expect(mockConnection.applyMutation).not.toHaveBeenCalled();
+      await splitProvider.connect(mockConnection);
+      await splitProvider.createUser('jdoe', 42);
+      expect(mockAnsibleService.getOrgsByUserId).toHaveBeenCalledWith(42, [
+        'default',
+        'engineering',
+      ]);
+      expect(mockAnsibleService.getOrganizations).not.toHaveBeenCalled();
+      const mutation = mockConnection.applyMutation.mock.calls[0][0] as any;
+      expect(mutation.added[0].entity.spec.memberOf).toEqual([
+        'group:default/aap.team-7',
+        'group:default/platform',
+        'group:default/default',
+      ]);
     });
 
     it('adds aap-admins group entity when user is a superuser', async () => {

@@ -1,8 +1,4 @@
-import {
-  toOrgEntityName,
-  toTeamEntityName,
-  toSourceNamespace,
-} from './nameFormatting';
+import { toOrgEntityName, toTeamEntityName } from './nameFormatting';
 import type { Organization, Team } from '../types';
 
 type OrganizationGroups = {
@@ -10,54 +6,40 @@ type OrganizationGroups = {
   teams: Pick<Team, 'id' | 'name'>[];
 };
 
-/** Keep legacy identities except teams that would overwrite an organization. */
+/**
+ * Keep legacy identities except teams whose slugs collide with an organization.
+ * All callers must supply the same identity-publishing organization scope.
+ * The reserved dot in collision names cannot be produced by legacy sanitization,
+ * so adding or renaming another group cannot take a published team reference.
+ */
 export function resolveTeamEntityNames(
   organizations: OrganizationGroups[],
   multiOrgEnabled: boolean,
+  identityOrganizations: readonly string[],
 ): Map<number, string> {
-  const organizationNames = new Set<string>();
-  const teams = organizations.flatMap(({ organization, teams: orgTeams }) => {
-    const identity = { multiOrgEnabled, orgId: organization.id };
-    const namespace = toSourceNamespace(organization.name, 'aap', identity);
-    organizationNames.add(
-      `${namespace}/${toOrgEntityName(
-        organization.name,
-        organization.id,
-        identity,
-      )}`,
-    );
-    return orgTeams.map(team => ({
-      team,
-      namespace,
-      identity,
-      name: toTeamEntityName(team.name, team.id, identity),
-    }));
-  });
-  // Reserve existing names so fixing one collision cannot overwrite another group.
-  const reservedNames = new Set([
-    ...organizationNames,
-    ...teams.map(({ namespace, name }) => `${namespace}/${name}`),
-  ]);
+  const organizationNames = new Set(
+    multiOrgEnabled
+      ? []
+      : identityOrganizations.map(name => toOrgEntityName(name, 0)),
+  );
   const names = new Map<number, string>();
-  for (const { team, namespace, identity, name } of [...teams].sort(
-    (a, b) => a.team.id - b.team.id,
-  )) {
-    if (names.has(team.id)) continue;
-    if (!organizationNames.has(`${namespace}/${name}`)) {
-      names.set(team.id, name);
-      continue;
+  for (const { organization, teams } of organizations) {
+    for (const team of teams) {
+      const name = toTeamEntityName(team.name, team.id, {
+        multiOrgEnabled,
+        orgId: organization.id,
+      });
+      if (!multiOrgEnabled && organizationNames.has(name)) {
+        if (!Number.isSafeInteger(team.id) || team.id < 1) {
+          throw new Error(
+            'A colliding AAP team requires a stable positive numeric ID',
+          );
+        }
+        names.set(team.id, `aap.team-${team.id}`);
+      } else {
+        names.set(team.id, name);
+      }
     }
-    const base = toTeamEntityName(team.name, team.id, {
-      ...identity,
-      multiOrgEnabled: true,
-    });
-    let resolved = base;
-    let suffix = 2;
-    while (reservedNames.has(`${namespace}/${resolved}`)) {
-      resolved = `${base}-${suffix++}`;
-    }
-    reservedNames.add(`${namespace}/${resolved}`);
-    names.set(team.id, resolved);
   }
   return names;
 }
