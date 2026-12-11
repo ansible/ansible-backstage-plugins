@@ -155,7 +155,7 @@ describe('ProfileSettings', () => {
     });
   });
 
-  it('shows settings without edit actions when compliance.scan.launch is denied', async () => {
+  it('shows settings without edit actions when ansible.compliance.scan is denied', async () => {
     jest.mocked(usePermission).mockReturnValue({
       allowed: false,
       loading: false,

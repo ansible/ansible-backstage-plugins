@@ -8,9 +8,9 @@
  * (and any future MCP surface) can reason about them generically.
  *
  * Modeled on `@ansible/backstage-apme-common`'s `operations.ts`. Scan launch,
- * profile save, and profile delete require `compliance.scan.launch`.
- * Remediation launch requires `compliance.remediate.launch`.
- * `compliance.scan.read` is not used on any of these writes.
+ * profile save, and profile delete require `ansible.compliance.scan`.
+ * Remediation launch requires `ansible.compliance.remediate`.
+ * `ansible.compliance.view` is not used on any of these writes.
  * These descriptors are registered with the host's `PortalOperations`
  * service in `compliance-backend/src/operations.ts`'s
  * `registerComplianceOperations()` — the registered handler validates
