@@ -755,27 +755,36 @@ The record for Appendix A, in full:
   new nav pattern.
 - **Architecture:** stock page extensions registered through `app.extensions`,
   with no legacy mount points.
-- **Level:** L5 — the Create tab renders its own template list, and section 4.1
-  records the highest level any part of the change occupies. `custom_surfaces`
-  says where that part sits; the page around it is L4, and the proposal is to
-  come back down to L3.
+- **Level:** The current implementation is L5: the Create tab renders its own
+  template list inside an L4 page. The proposed change is L4: keep the EE page
+  and its route, remove the custom list, and let its Create entry open the stock
+  templates page. That page can use `groups` on RHDH 2.1, which pins Backstage
+  1.54.9, but grouping does not filter out other templates. Accept that
+  limitation for this release. `templateFilter` is available from Backstage
+  1.55.0; a later supported RHDH release can use it, but it filters the whole
+  templates sub-page for every visitor, not only this Create entry. The
+  proposal selects the L4 page alternative, not an L3 filter contribution.
 - **Alternatives, cheapest first:**
   - L0 with `groups` — sections the templates, but the page still lists them
     all.
-  - L0 with `templateFilter` — the answer we want, unavailable in 1.54.9 and
-    present from Backstage 1.55.0. It is a configuration key, so landing it
-    costs a value rather than a contribution.
+  - L0 with `templateFilter` — available from Backstage 1.55.0, not the 1.54.9
+    version pinned by RHDH 2.1. It is page-wide configuration: when available,
+    it filters the sub-page for every visitor, not only people arriving from the
+    EE Create entry.
   - L1 — the stock page and its stock nav item, which serves browsing the
     product rather than the person who opened a page about execution
     environments.
   - L2 — one nested component is not the unit; the Create tab is a whole
     section.
-  - L3 — a filter through the sub-page's `templateFilter` input. Correct in
-    kind, and unnecessary here: a `spec.type` predicate is serialisable, so
-    configuration expresses it and a module would say what a value can say.
-  - L4 — a page of ours built from stock parts. The page shell is at L4 already;
-    the part in question, the Create tab's list, is not made of stock parts, so
-    L4 does not describe it.
+  - L3 — a filter contribution through the sub-page's `templateFilter` input is
+    not selected. The predicate is serialisable and can use page-wide
+    configuration when the host supports it; that does not scope the filter to
+    the EE Create entry.
+  - L4 — selected: keep the EE page and route, but remove its custom template
+    list. The Create entry opens the stock templates page with `groups`. On RHDH
+    2.1, users will still see templates outside the EE group. A later release
+    with Backstage 1.55.0 or newer can apply `templateFilter`, accepting that it
+    affects every visitor to that sub-page.
 - **Custom surfaces:** the EE page shell and its tabs; the Create tab's template
   list.
 - **Revalidated per release:** both, plus the `spec.type` predicate when
@@ -1758,8 +1767,9 @@ portal can contribute a filter to the stock page at all.
 
 ## Context
 
-Users need to enter a name in an execution environment template. The existing
-Scaffolder form owns the field, navigation, and submission.
+Users need to enter a name in an execution environment template. The field
+validates the name and checks the Catalog for an existing execution-environment
+entity. The existing Scaffolder form owns navigation and submission.
 
 ## Alternatives Considered
 
@@ -1769,6 +1779,17 @@ Scaffolder form owns the field, navigation, and submission.
 | L1–L2 | The existing page and sub-pages can host the form, but cannot provide the needed field behavior.      |
 | L3    | A custom form field can add the field, but the built-in input cannot search Catalog or show feedback. |
 | L4    | A built-in text input can show the field, but custom code is still needed for search and feedback.    |
+
+## Gap and follow-up
+
+- **Gap type:** None. The name and duplicate checks apply to execution
+  environments; they do not work around a missing platform capability.
+- **Custom UI kind:** Domain-specific behavior.
+- **Filing stream:** None.
+- **Owner:** None; no platform gap is being tracked.
+- **Next action:** None.
+- **Tracking issue or target release:** None.
+- **Completion or removal check:** None.
 
 ## Decision
 
