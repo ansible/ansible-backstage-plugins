@@ -13,19 +13,11 @@ import {
 } from '@ansible/automation-content-common';
 import { readRegistryConfigs } from '@ansible/plugin-catalog-backend-module-automation-content';
 import type { Config } from '@backstage/config';
+import { entityName, isValidUrl } from './collectionEntityHelpers';
 
 const COLLECTION_ARTIFACT_TYPES = new Set([
   'application/vnd.ansible.collection.v1',
 ]);
-
-function isValidUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
 
 export class CollectionEntityProvider implements EntityProvider {
   private connection?: EntityProviderConnection;
@@ -144,8 +136,10 @@ export class CollectionEntityProvider implements EntityProvider {
         `${collNamespace}.${collName}`;
       const sourceUrl = annotations['org.opencontainers.image.source'];
       const collTags = annotations['org.opencontainers.image.tags'].split(',');
+      const collAuthors =
+        annotations['org.opencontainers.image.authors'].split(',');
 
-      const name = this.entityName([
+      const name = entityName([
         registry.name,
         collNamespace,
         collName,
@@ -186,18 +180,11 @@ export class CollectionEntityProvider implements EntityProvider {
           collection_version: collVersion,
           collection_full_name: `${collNamespace}.${collName}`,
           collection_tags: collTags,
+          collection_authors: collAuthors,
         },
       });
     }
 
     return entities;
-  }
-
-  private entityName(parts: string[]): string {
-    const raw = parts
-      .join('-')
-      .toLowerCase()
-      .replace(/[^a-z0-9._-]+/g, '-');
-    return raw.length <= 63 ? raw : raw.slice(0, 63);
   }
 }
