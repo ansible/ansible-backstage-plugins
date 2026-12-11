@@ -3,7 +3,10 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { InfoCard, Breadcrumbs, Progress } from '@backstage/core-components';
 import { useApi } from '@backstage/core-plugin-api';
 import { usePermission } from '@backstage/plugin-permission-react';
-import { scanLaunchPermission } from '@ansible/compliance-common';
+import {
+  explainComplianceFailure,
+  scanLaunchPermission,
+} from '@ansible/compliance-common';
 import { ScanProgress } from '../ScanProgress';
 import {
   Typography,
@@ -569,6 +572,7 @@ export const ResultsViewer = () => {
               setScanFailed(scan.errorDetails || scan.status);
               setLoading(false);
             } else if (scan.status === 'completed') {
+              setScanCompletedEmpty(true);
               setLoading(false);
             } else if (scan.status === 'pending' || scan.status === 'running') {
               if (scan.workflowJobId && !isWorkflowPoll) {
@@ -769,6 +773,9 @@ export const ResultsViewer = () => {
   }, [loading, isWorkflowPoll, pendingScanWorkflowJobId]);
 
   const [scanFailed, setScanFailed] = useState<string | null>(null);
+  const [scanCompletedEmpty, setScanCompletedEmpty] = useState(false);
+  const [zeroFindingsExplanation, setZeroFindingsExplanation] =
+    useState<ReturnType<typeof explainComplianceFailure> | null>(null);
 
   const triggerFetch = useCallback(() => {
     if (!jobId) return;
@@ -789,6 +796,21 @@ export const ResultsViewer = () => {
         setLoading(false);
       });
   }, [api, jobId, rowsPerPage]);
+
+  useEffect(() => {
+    if (!scanCompletedEmpty || !jobId) return;
+    let cancelled = false;
+    api.getScan(jobId).then(scan => {
+      if (cancelled) return;
+      const raw =
+        scan?.errorDetails?.trim() ||
+        'The scan finished in the Controller but the portal stored zero findings.';
+      setZeroFindingsExplanation(explainComplianceFailure(raw));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, jobId, scanCompletedEmpty]);
 
   const handleScanFailed = useCallback(
     (status: string) => {
@@ -876,6 +898,73 @@ export const ResultsViewer = () => {
         onComplete={triggerFetch}
         onFailed={handleScanFailed}
       />
+    );
+  }
+
+  if (scanCompletedEmpty && findings.length === 0 && !error) {
+    const explained =
+      zeroFindingsExplanation ??
+      explainComplianceFailure(
+        'The scan finished but the portal stored zero findings.',
+      );
+    return (
+      <>
+        <Breadcrumbs>
+          <Typography
+            color="primary"
+            style={{ cursor: 'pointer' }}
+            onClick={() => navigate('/compliance')}
+          >
+            Compliance
+          </Typography>
+          <Typography>Assessment Results</Typography>
+        </Breadcrumbs>
+        <Box mt={2} />
+        <InfoCard title="Scan finished with no findings">
+          <div className={classes.emptyState}>
+            <WarningIcon
+              style={{
+                fontSize: 64,
+                color: STATUS_COLORS.warning,
+                marginBottom: 16,
+              }}
+            />
+            <Typography variant="h6" color="textSecondary" gutterBottom>
+              {/did not complete successfully/i.test(explained.summary)
+                ? 'The scan finished and the portal stored zero findings.'
+                : explained.summary}
+            </Typography>
+            <Typography variant="body2" color="textSecondary" paragraph>
+              The Controller job completed successfully, but the compliance
+              portal has zero stored findings for this scan.
+            </Typography>
+            {explained.detail ? (
+              <Paper
+                variant="outlined"
+                style={{
+                  maxHeight: 280,
+                  overflow: 'auto',
+                  padding: 16,
+                  margin: '0 auto',
+                  maxWidth: 720,
+                  textAlign: 'left',
+                }}
+              >
+                <pre
+                  style={{
+                    margin: 0,
+                    whiteSpace: 'pre-wrap',
+                    fontFamily: 'monospace',
+                    fontSize: '0.85rem',
+                  }}
+                >
+                  {explained.detail}
+                </pre>
+              </Paper>
+            ) : null}
+          </div>
+        </InfoCard>
+      </>
     );
   }
 

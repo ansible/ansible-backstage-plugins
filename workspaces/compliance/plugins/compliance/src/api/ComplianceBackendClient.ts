@@ -126,7 +126,16 @@ export class ComplianceBackendClient implements ComplianceApi {
 
     if (!resp.ok) {
       const errBody = await resp.text();
-      throw new Error(`${resp.status} ${resp.statusText}: ${errBody}`);
+      let message = errBody;
+      try {
+        const parsed = JSON.parse(errBody) as { error?: unknown };
+        if (typeof parsed.error === 'string' && parsed.error.length > 0) {
+          message = parsed.error;
+        }
+      } catch {
+        // use raw body
+      }
+      throw new Error(`${resp.status}: ${message}`);
     }
 
     // 204 No Content -- return undefined (cast to T for void responses)
