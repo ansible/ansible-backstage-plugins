@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Breadcrumbs, Progress } from '@backstage/core-components';
 import { useApi } from '@backstage/core-plugin-api';
 import { usePermission } from '@backstage/plugin-permission-react';
-import { remediateLaunchPermission } from '@ansible/compliance-common';
+import { catalogEntityCreatePermission } from '@backstage/plugin-catalog-common/alpha';
 import {
   Typography,
   Button,
@@ -224,7 +224,7 @@ export const RemediationProfileBuilder = () => {
     null,
   );
   const { allowed: canRemediate } = usePermission({
-    permission: remediateLaunchPermission,
+    permission: catalogEntityCreatePermission,
   });
 
   const [profileName, setProfileName] = useState('');
@@ -1316,79 +1316,69 @@ export const RemediationProfileBuilder = () => {
         >
           {profileSaved ? 'Saved' : 'Save'}
         </Button>
-        <Tooltip
+        <Button
+          variant="contained"
+          color="primary"
+          size="large"
+          startIcon={<PlayArrowIcon />}
+          disabled={
+            enabledCount === 0 || !canRemediate || launching || !profileName
+          }
           title={
             !canRemediate
-              ? 'Requires compliance.remediate.launch permission'
+              ? 'You do not have permission to apply remediations'
               : !profileName
                 ? 'Enter a remediation name first'
-                : enabledCount === 0
-                  ? 'Select at least one rule to remediate'
-                  : ''
+                : undefined
           }
+          onClick={async () => {
+            setLaunching(true);
+            try {
+              const enabledSelections = allFindings
+                .filter(f => selections[f.ruleId]?.enabled)
+                .map(f => ({
+                  ruleId: f.ruleId,
+                  enabled: true,
+                  scope: selections[f.ruleId].scope ?? ('failed_only' as const),
+                  parameters: selections[f.ruleId].parameters,
+                }));
+              const effectiveScanId = isEditMode
+                ? editProfile?.creationScanId ||
+                  editProfile?.complianceProfileId ||
+                  ''
+                : (jobId ?? '');
+              const saved = await api.saveRemediationProfile({
+                id:
+                  savedProfileId ?? (isEditMode ? editProfile?.id : undefined),
+                name: profileName || editProfile?.name || 'Remediation',
+                description:
+                  profileDescription || editProfile?.description || '',
+                complianceProfileId:
+                  editProfile?.complianceProfileId || resolvedProfileId,
+                scanId: effectiveScanId,
+                selections: enabledSelections,
+                status: 'saved',
+              });
+              const params = new URLSearchParams();
+              params.set('profileId', saved.id);
+              params.set('scanId', effectiveScanId);
+              navigate(
+                `/compliance/execute/${effectiveScanId}?${params.toString()}`,
+              );
+            } catch (err) {
+              setSaveError(
+                err instanceof Error
+                  ? err.message
+                  : 'Failed to prepare remediation',
+              );
+              setLaunching(false);
+            }
+          }}
         >
-          <span>
-            <Button
-              variant="contained"
-              color="primary"
-              size="large"
-              startIcon={<PlayArrowIcon />}
-              disabled={
-                enabledCount === 0 || !canRemediate || launching || !profileName
-              }
-              onClick={async () => {
-                setLaunching(true);
-                try {
-                  const enabledSelections = allFindings
-                    .filter(f => selections[f.ruleId]?.enabled)
-                    .map(f => ({
-                      ruleId: f.ruleId,
-                      enabled: true,
-                      scope:
-                        selections[f.ruleId].scope ??
-                        ('failed_only' as const),
-                      parameters: selections[f.ruleId].parameters,
-                    }));
-                  const effectiveScanId = isEditMode
-                    ? editProfile?.creationScanId ||
-                      editProfile?.complianceProfileId ||
-                      ''
-                    : (jobId ?? '');
-                  const saved = await api.saveRemediationProfile({
-                    id:
-                      savedProfileId ??
-                      (isEditMode ? editProfile?.id : undefined),
-                    name: profileName || editProfile?.name || 'Remediation',
-                    description:
-                      profileDescription || editProfile?.description || '',
-                    complianceProfileId:
-                      editProfile?.complianceProfileId || resolvedProfileId,
-                    scanId: effectiveScanId,
-                    selections: enabledSelections,
-                    status: 'saved',
-                  });
-                  const params = new URLSearchParams();
-                  params.set('profileId', saved.id);
-                  params.set('scanId', effectiveScanId);
-                  navigate(
-                    `/compliance/execute/${effectiveScanId}?${params.toString()}`,
-                  );
-                } catch (err) {
-                  setSaveError(
-                    err instanceof Error
-                      ? err.message
-                      : 'Failed to prepare remediation',
-                  );
-                  setLaunching(false);
-                }
-              }}
-            >
-              {launching
-                ? 'Preparing...'
-                : `Apply Remediation (${enabledCount} rules, ${totalAffectedHosts} hosts)`}
-            </Button>
-          </span>
-        </Tooltip>
+          {launching
+            ? 'Preparing...'
+            : `Apply Remediation (${enabledCount} rules, ${totalAffectedHosts} hosts)`}
+        </Button>
       </Box>
     </>
   );

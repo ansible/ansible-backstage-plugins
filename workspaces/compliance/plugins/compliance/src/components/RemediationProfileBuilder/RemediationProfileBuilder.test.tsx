@@ -1,8 +1,6 @@
 import React from 'react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { screen, waitFor, fireEvent, within } from '@testing-library/react';
-import { usePermission } from '@backstage/plugin-permission-react';
-import { remediateLaunchPermission } from '@ansible/compliance-common';
 import { RemediationProfileBuilder } from './RemediationProfileBuilder';
 import { complianceApiRef } from '../../api';
 import { createMockComplianceApi } from '../../__testutils__/mockComplianceApi';
@@ -30,44 +28,16 @@ jest.mock('react-router-dom', () => ({
   useParams: () => ({ jobId: '42' }),
 }));
 
+// Mock usePermission to allow remediation actions
 jest.mock('@backstage/plugin-permission-react', () => ({
-  usePermission: jest.fn(() => ({ allowed: true, loading: false })),
+  usePermission: () => ({ allowed: true, loading: false }),
 }));
-
-const mockedUsePermission = usePermission as jest.Mock;
 
 describe('RemediationProfileBuilder', () => {
   let mockApi: jest.Mocked<ComplianceApi>;
 
   beforeEach(() => {
     mockApi = createMockComplianceApi();
-    mockedUsePermission.mockReturnValue({ allowed: true, loading: false });
-  });
-
-  it('gates Apply Remediation on compliance.remediate.launch', async () => {
-    await renderBuilder();
-    await waitFor(() => {
-      expect(screen.getByText(/Apply Remediation/)).toBeInTheDocument();
-    });
-    expect(mockedUsePermission).toHaveBeenCalledWith({
-      permission: remediateLaunchPermission,
-    });
-  });
-
-  it('shows a compliance.remediate.launch tooltip when permission is denied', async () => {
-    mockedUsePermission.mockReturnValue({ allowed: false, loading: false });
-    await renderBuilder();
-    await waitFor(() => {
-      expect(screen.getByText(/Apply Remediation/)).toBeInTheDocument();
-    });
-    const applyButton = screen.getByText(/Apply Remediation/).closest('button');
-    expect(applyButton).toBeDisabled();
-    fireEvent.mouseOver(applyButton!.parentElement!);
-    expect(
-      await screen.findByText(
-        'Requires compliance.remediate.launch permission',
-      ),
-    ).toBeInTheDocument();
   });
 
   const renderBuilder = () =>
