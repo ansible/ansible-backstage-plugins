@@ -84,7 +84,7 @@ function DiscoveredContribution({
   const [content, setContent] = useState<ReactNode>(null);
   useEffect(() => {
     let current = true;
-    descriptor.loader(entityContext).then(element => {
+    void descriptor.loader(entityContext).then(element => {
       if (current) setContent(element);
     });
     return () => {

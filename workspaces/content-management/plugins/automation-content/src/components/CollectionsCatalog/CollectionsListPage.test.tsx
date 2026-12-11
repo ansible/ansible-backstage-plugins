@@ -758,7 +758,7 @@ describe('CollectionsListPage', () => {
 
   it('when starred filter is active only starred entities are shown', async () => {
     const starredApi = new MockStarredEntitiesApi();
-    starredApi.toggleStarred('component:default/test-collection');
+    void starredApi.toggleStarred('component:default/test-collection');
 
     const entities = [
       mockEntity,

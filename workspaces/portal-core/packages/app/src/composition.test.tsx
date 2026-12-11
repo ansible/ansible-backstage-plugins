@@ -225,7 +225,7 @@ function ContributionContent({
   const [content, setContent] = useState<ReactNode>(null);
   useEffect(() => {
     let active = true;
-    descriptor
+    void descriptor
       .loader({ entity, contentType: CONTENT_TYPES.PLAYBOOK_REPOSITORY })
       .then(element => {
         if (active) setContent(element);

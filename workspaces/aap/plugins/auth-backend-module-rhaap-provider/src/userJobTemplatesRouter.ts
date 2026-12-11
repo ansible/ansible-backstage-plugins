@@ -16,6 +16,8 @@ export function createUserJobTemplatesRouter(options: {
   authBaseUrl: string;
 }): express.Router {
   const { logger, config, httpAuth, ansibleService, authBaseUrl } = options;
+  // Transitional: moves to aap-backend (PR 1224); new routers are banned here.
+  // eslint-disable-next-line no-restricted-syntax
   const router = Router();
   router.use(cookieParser());
 

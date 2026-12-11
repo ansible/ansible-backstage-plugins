@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import { Progress, ResponseErrorPanel } from '@backstage/core-components';
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import {
   Alert,
   Button,
@@ -28,8 +29,11 @@ import {
   FormSelect,
   FormSelectOption,
 } from '@patternfly/react-core';
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import CheckCircleIcon from '@patternfly/react-icons/dist/esm/icons/check-circle-icon';
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import ExclamationCircleIcon from '@patternfly/react-icons/dist/esm/icons/exclamation-circle-icon';
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import '@patternfly/react-core/dist/styles/base.css';
 import { AI_MODEL_STORAGE_KEY } from '@apme/ui-workflow';
 import type { ApmePortalSettings } from '@ansible/backstage-apme-common/types';
@@ -47,7 +51,9 @@ function connectionLabel(
   configuredModelCount?: number,
 ): string {
   if (connected && modelCount > 0) {
-    return `Connected — ${modelCount} inference model${modelCount === 1 ? '' : 's'} available`;
+    return `Connected — ${modelCount} inference model${
+      modelCount === 1 ? '' : 's'
+    } available`;
   }
   if (connected) {
     const configured =

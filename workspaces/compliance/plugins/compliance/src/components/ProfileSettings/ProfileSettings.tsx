@@ -219,12 +219,12 @@ export const ProfileSettings = () => {
   }, [api]);
 
   useEffect(() => {
-    loadProfiles();
+    void loadProfiles();
   }, [loadProfiles]);
 
   const handleOpenDialog = () => {
     setEditProfile(null);
-    loadControllerResources();
+    void loadControllerResources();
     setDialogOpen(true);
   };
 
@@ -235,7 +235,7 @@ export const ProfileSettings = () => {
       return;
     }
     setEditProfile(fresh);
-    loadControllerResources();
+    void loadControllerResources();
     setDialogOpen(true);
   };
 

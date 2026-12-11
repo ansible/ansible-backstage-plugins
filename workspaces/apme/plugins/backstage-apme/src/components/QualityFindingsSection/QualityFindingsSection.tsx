@@ -7,6 +7,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import { Flex } from '@patternfly/react-core';
 import { AssessFindingsPanel } from '@apme/ui-workflow';
 import type { Violation } from '@ansible/backstage-apme-common/types';

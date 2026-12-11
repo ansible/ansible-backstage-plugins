@@ -1,4 +1,4 @@
-import React from 'react';
+import { forwardRef, useImperativeHandle } from 'react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { RemediationProfileBuilder } from './RemediationProfileBuilder';
@@ -8,9 +8,9 @@ import type { ComplianceApi } from '../../api';
 
 // react-window: render all items directly in tests (JSDOM has no layout dimensions)
 jest.mock('react-window', () => ({
-  VariableSizeList: React.forwardRef(
+  VariableSizeList: forwardRef(
     ({ children: Row, itemCount }: any, ref: any) => {
-      React.useImperativeHandle(ref, () => ({ resetAfterIndex: () => {} }));
+      useImperativeHandle(ref, () => ({ resetAfterIndex: () => {} }));
       return (
         <div data-testid="virtualized-list">
           {Array.from({ length: itemCount }, (_, i) => (

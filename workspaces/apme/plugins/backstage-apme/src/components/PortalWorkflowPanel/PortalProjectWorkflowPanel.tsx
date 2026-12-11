@@ -22,6 +22,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import {
   Alert,
   AlertActionCloseButton,

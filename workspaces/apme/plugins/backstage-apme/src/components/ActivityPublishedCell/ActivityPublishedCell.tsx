@@ -4,7 +4,9 @@
  * Compact SCM publish summary for quality activity lists (AAP-90183).
  */
 
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import { Button } from '@patternfly/react-core';
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import { ExternalLinkAltIcon } from '@patternfly/react-icons';
 import { toPrFilesDiffUrl } from '@apme/ui-workflow';
 

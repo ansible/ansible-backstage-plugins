@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import { Flex, FlexItem } from '@patternfly/react-core';
 import { EditInDevSpacesButton } from './EditInDevSpacesButton';
 

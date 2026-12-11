@@ -202,7 +202,7 @@ export const ComplianceDashboard = () => {
   useEffect(() => {
     let cancelled = false;
     if (refreshKey > 0) setLoading(true);
-    Promise.all([
+    void Promise.all([
       api.getDashboardStats().catch(err => {
         console.error('Failed to load dashboard stats:', err);
         return null;

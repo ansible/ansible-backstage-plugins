@@ -141,7 +141,7 @@ it('coalesces requests for fresh access into a new lookup after an in-flight bac
         completeFresh = resolve;
       }),
   );
-  act(() => window.dispatchEvent(new Event('focus')));
+  void act(() => window.dispatchEvent(new Event('focus')));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
 
   fireEvent.click(refreshButton);

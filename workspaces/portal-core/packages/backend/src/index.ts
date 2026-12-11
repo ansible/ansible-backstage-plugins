@@ -87,4 +87,4 @@ backend.add(import('@ansible/portal-operations-backend/alpha'));
 // Compliance — scanning, findings review, and selective remediation
 backend.add(import('@ansible/plugin-compliance-backend'));
 
-backend.start();
+void backend.start();

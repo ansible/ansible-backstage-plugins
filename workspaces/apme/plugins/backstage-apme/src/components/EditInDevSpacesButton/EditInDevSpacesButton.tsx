@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import { Button } from '@patternfly/react-core';
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import { CodeIcon } from '@patternfly/react-icons';
 
 export interface EditInDevSpacesButtonProps {

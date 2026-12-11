@@ -10,8 +10,11 @@ import { configApiRef, useApi } from '@backstage/core-plugin-api';
 import { useEntity } from '@backstage/plugin-catalog-react';
 import { Progress, ResponseErrorPanel } from '@backstage/core-components';
 import { makeStyles, useTheme } from '@material-ui/core';
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import { Button, Card, CardBody, Flex, FlexItem } from '@patternfly/react-core';
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import { ExternalLinkAltIcon } from '@patternfly/react-icons';
+// eslint-disable-next-line no-restricted-imports -- PatternFly Appendix B legacy exception
 import '@patternfly/react-core/dist/styles/base.css';
 import { ApmeApiProvider, toPrFilesDiffUrl } from '@apme/ui-workflow';
 import type {

@@ -1,11 +1,8 @@
-const arch = require('../../../../.config/eslint-architecture');
-
-module.exports = arch.mergeRestrictedSyntax(
-  require('@backstage/cli/config/eslint-factory')(__dirname, {
-    ...arch.frontend,
-    rules: {
-      '@backstage/no-relative-monorepo-imports': 'off',
-    },
-  }),
-  arch.frontendBoundarySelectors,
+// Shared package ESLint config; relative-import dispensation predates the
+// workspace split.
+module.exports = require('../../../../.config/eslint-package-config')(
+  __dirname,
+  {
+    rules: { '@backstage/no-relative-monorepo-imports': 'off' },
+  },
 );
