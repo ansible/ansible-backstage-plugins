@@ -257,7 +257,9 @@ export class AAPClient implements IAAPService {
     }
     if (!response.ok) {
       this.logger.error(`[${this.pluginLogName}]: ${response.statusText}`);
-      if (response.status === 403) {
+      if (response.status === 401) {
+        throw new AuthenticationError('AAP session expired or token revoked.');
+      } else if (response.status === 403) {
         throw new Error(
           `Insufficient privileges. Please contact your administrator.`,
         );
