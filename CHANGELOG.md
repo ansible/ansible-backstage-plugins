@@ -26,6 +26,8 @@ where versioned packages apply.
 
 ### Fixed
 
+- **Job template catalog sync** requests `/api/controller/v2/job_templates/` directly, avoiding a redirect that can fail with large organization filters.
+
 - **AAP resource picker** (self-service): selection handling and typing for single vs multi-select resource lists.
 - Various **Sonar** / quality findings in catalog survey generation and UI components.
 
