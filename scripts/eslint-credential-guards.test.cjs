@@ -18,38 +18,34 @@ const { ESLint } = require('eslint');
 const repoRoot = path.resolve(__dirname, '..');
 
 /** The packages the credential boundary protects. */
-// The type-aware parser requires a real file included by each package tsconfig.
 const PACKAGES = [
-  {
-    dir: 'workspaces/content-management/plugins/automation-content-common',
-    sourceFile: 'src/index.ts',
-    testFile: 'src/permissions.test.ts',
-  },
-  {
-    dir: 'workspaces/content-management/plugins/automation-content-backend',
-    sourceFile: 'src/index.ts',
-    testFile: 'src/credentialRedaction.test.ts',
-  },
-  {
-    dir: 'workspaces/content-management/plugins/catalog-backend-module-automation-content',
-    sourceFile: 'src/index.ts',
-    testFile: 'src/config.test.ts',
-  },
-].map(({ dir, sourceFile, testFile }) => ({
-  root: path.join(repoRoot, dir),
-  sourceFile,
-  testFile,
-}));
+  'workspaces/content-management/plugins/automation-content-common',
+  'workspaces/content-management/plugins/automation-content-backend',
+  'workspaces/content-management/plugins/catalog-backend-module-automation-content',
+].map(dir => path.join(repoRoot, dir));
 
 // One shared engine. Config resolution happens through the real .eslintrc.js
-// chain of each package, driven by the in-project source/test paths above — so
-// a package that stops wiring in the shared policy fails these tests too.
-const eslint = new ESLint({ cwd: repoRoot, cache: false });
+// chain of each package, driven by the synthetic probe path below — so a
+// package that stops wiring in the shared policy fails these tests too. The
+// probes exercise syntax selectors only, so disable the type-aware rules and
+// project lookup that require checked-in files.
+const eslint = new ESLint({
+  cwd: repoRoot,
+  cache: false,
+  overrideConfig: {
+    parserOptions: { project: null },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'off',
+      '@typescript-eslint/no-misused-promises': 'off',
+      'deprecation/deprecation': 'off',
+    },
+  },
+});
 
 async function guardMessages(pkg, code, { testFile = false } = {}) {
   const filePath = path.join(
-    pkg.root,
-    testFile ? pkg.testFile : pkg.sourceFile,
+    pkg,
+    testFile ? 'src/guard-probe.test.ts' : 'src/guard-probe.ts',
   );
   const [result] = await eslint.lintText(code, { filePath });
 
@@ -176,7 +172,7 @@ const LEGITIMATE_READS = [
 const CLUSTER_MARKER = 'must not load Kubernetes/OpenShift clients';
 
 for (const pkg of PACKAGES) {
-  const name = path.relative(repoRoot, pkg.root);
+  const name = path.relative(repoRoot, pkg);
 
   test(`cluster clients cannot be loaded (${name})`, async () => {
     for (const code of CLUSTER_CLIENT_LOADS) {
