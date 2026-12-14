@@ -25,7 +25,7 @@
     "test:e2e": "playwright test",
     "fix": "backstage-cli repo fix",
     "lint": "backstage-cli repo lint --since origin/main",
-    "lint:all": "yarn workspaces foreach --all --parallel --jobs 2 run lint",
+    "lint:all": "yarn workspaces foreach --all run lint",
     "prettier:check": "prettier --check .",
     "new": "backstage-cli new",
     "openapi:lint": "spectral lint api/openapi.yaml --ruleset api/.spectral.yaml",
