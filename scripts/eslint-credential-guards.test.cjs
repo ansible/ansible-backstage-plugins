@@ -18,21 +18,38 @@ const { ESLint } = require('eslint');
 const repoRoot = path.resolve(__dirname, '..');
 
 /** The packages the credential boundary protects. */
+// The type-aware parser requires a real file included by each package tsconfig.
 const PACKAGES = [
-  'workspaces/content-management/plugins/automation-content-common',
-  'workspaces/content-management/plugins/automation-content-backend',
-  'workspaces/content-management/plugins/catalog-backend-module-automation-content',
-].map(dir => path.join(repoRoot, dir));
+  {
+    dir: 'workspaces/content-management/plugins/automation-content-common',
+    sourceFile: 'src/index.ts',
+    testFile: 'src/permissions.test.ts',
+  },
+  {
+    dir: 'workspaces/content-management/plugins/automation-content-backend',
+    sourceFile: 'src/index.ts',
+    testFile: 'src/credentialRedaction.test.ts',
+  },
+  {
+    dir: 'workspaces/content-management/plugins/catalog-backend-module-automation-content',
+    sourceFile: 'src/index.ts',
+    testFile: 'src/config.test.ts',
+  },
+].map(({ dir, sourceFile, testFile }) => ({
+  root: path.join(repoRoot, dir),
+  sourceFile,
+  testFile,
+}));
 
 // One shared engine. Config resolution happens through the real .eslintrc.js
-// chain of each package, driven by the synthetic probe path below — so a
-// package that stops wiring in the shared policy fails these tests too.
+// chain of each package, driven by the in-project source/test paths above — so
+// a package that stops wiring in the shared policy fails these tests too.
 const eslint = new ESLint({ cwd: repoRoot, cache: false });
 
 async function guardMessages(pkg, code, { testFile = false } = {}) {
   const filePath = path.join(
-    pkg,
-    testFile ? 'src/guard-probe.test.ts' : 'src/guard-probe.ts',
+    pkg.root,
+    testFile ? pkg.testFile : pkg.sourceFile,
   );
   const [result] = await eslint.lintText(code, { filePath });
 
@@ -159,7 +176,7 @@ const LEGITIMATE_READS = [
 const CLUSTER_MARKER = 'must not load Kubernetes/OpenShift clients';
 
 for (const pkg of PACKAGES) {
-  const name = path.relative(repoRoot, pkg);
+  const name = path.relative(repoRoot, pkg.root);
 
   test(`cluster clients cannot be loaded (${name})`, async () => {
     for (const code of CLUSTER_CLIENT_LOADS) {
