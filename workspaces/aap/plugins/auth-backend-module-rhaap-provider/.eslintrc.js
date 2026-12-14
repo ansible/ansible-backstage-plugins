@@ -22,6 +22,10 @@ module.exports = require('../../../../.config/eslint-package-config')(
       },
       {
         message: routerMessage,
+        selector: "CallExpression[callee.property.name='Router']",
+      },
+      {
+        message: routerMessage,
         selector: "CallExpression[callee.name='Router']",
       },
     ],

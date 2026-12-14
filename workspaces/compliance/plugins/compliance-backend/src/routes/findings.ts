@@ -209,7 +209,13 @@ export function registerFindingsRoutes(
     const ingestDeps: IngestDeps = { logger, service, database, state };
     const ct = req.headers['content-type'] || '';
     if (ct.includes('ndjson')) {
-      void handleNdjsonIngest(req, res, ingestDeps);
+      void handleNdjsonIngest(req, res, ingestDeps).catch(error => {
+        const msg = error instanceof Error ? error.message : String(error);
+        logger.error(`Failed to ingest NDJSON findings: ${msg}`);
+        if (!res.headersSent) {
+          res.status(500).json({ error: 'Failed to ingest findings' });
+        }
+      });
     } else {
       jsonParser(req, res, () => handleJsonIngest(req, res, ingestDeps));
     }
