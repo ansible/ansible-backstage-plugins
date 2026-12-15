@@ -2,24 +2,19 @@ import { useEffect } from 'react';
 import { Progress } from '@backstage/core-components';
 import {
   Box,
-  Checkbox,
   CircularProgress,
-  FormControlLabel,
   IconButton,
-  InputAdornment,
-  Paper,
-  TextField,
   Typography,
 } from '@material-ui/core';
-import Autocomplete from '@material-ui/lab/Autocomplete';
-import SearchIcon from '@material-ui/icons/Search';
-import ClearIcon from '@material-ui/icons/Clear';
 import NavigateBeforeIcon from '@material-ui/icons/NavigateBefore';
 import NavigateNextIcon from '@material-ui/icons/NavigateNext';
+import { CatalogTable } from '@backstage/plugin-catalog';
 import {
   CatalogFilterLayout,
   EntityKindFilter,
   EntityListProvider,
+  EntitySearchBar,
+  EntityTagPicker,
   EntityTypeFilter,
   UserListPicker,
   catalogApiRef,
@@ -103,149 +98,14 @@ interface CollectionsListPageProps {
   syncProgress?: SyncProgressEntry[];
 }
 
-interface CollectionsFiltersProps {
-  searchQuery: string;
-  setSearchQuery: (q: string) => void;
-  initialLoading: boolean;
-  allSources: string[];
-  sourceFilter: string;
-  setSourceFilter: (f: string) => void;
-  allTags: string[];
-  tagFilter: string;
-  setTagFilter: (f: string) => void;
-  showLatestOnly: boolean;
-  setShowLatestOnly: (v: boolean) => void;
-}
-
-const CollectionsFilters = ({
-  searchQuery,
-  setSearchQuery,
-  initialLoading,
-  allSources,
-  sourceFilter,
-  setSourceFilter,
-  allTags,
-  tagFilter,
-  setTagFilter,
-  showLatestOnly,
-  setShowLatestOnly,
-}: CollectionsFiltersProps) => {
-  const classes = useCollectionsStyles();
-  return (
-    <CatalogFilterLayout.Filters>
-      <TextField
-        className={classes.searchInput}
-        placeholder="Search"
-        variant="standard"
-        fullWidth
-        value={searchQuery}
-        onChange={e => setSearchQuery(e.target.value)}
-        disabled={initialLoading}
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchIcon color="disabled" />
-            </InputAdornment>
-          ),
-          endAdornment: searchQuery ? (
-            <InputAdornment position="end">
-              <IconButton
-                size="small"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-              >
-                <ClearIcon fontSize="small" />
-              </IconButton>
-            </InputAdornment>
-          ) : null,
-        }}
-      />
-      <UserListPicker availableFilters={['starred', 'all']} />
-
-      <Typography
-        style={{
-          marginTop: 16,
-          fontWeight: 600,
-          fontSize: '0.875rem',
-        }}
-      >
-        Source Type
-      </Typography>
-      <Paper className={classes.paper}>
-        <Autocomplete
-          options={allSources}
-          value={sourceFilter}
-          onChange={(_event, newValue) => setSourceFilter(newValue || 'All')}
-          openOnFocus
-          disabled={initialLoading}
-          renderInput={params => (
-            <TextField
-              {...params}
-              placeholder="Search sources..."
-              variant="standard"
-              InputProps={{
-                ...params.InputProps,
-                disableUnderline: true,
-                style: { fontSize: '0.875rem' },
-              }}
-            />
-          )}
-          disableClearable={sourceFilter === 'All'}
-          size="small"
-          fullWidth
-        />
-      </Paper>
-
-      <Typography
-        style={{
-          marginTop: 16,
-          fontWeight: 600,
-          fontSize: '0.875rem',
-        }}
-      >
-        Tags
-      </Typography>
-      <Paper className={classes.paper}>
-        <Autocomplete
-          options={allTags}
-          value={tagFilter}
-          onChange={(_event, newValue) => setTagFilter(newValue || 'All')}
-          openOnFocus
-          disabled={initialLoading}
-          renderInput={params => (
-            <TextField
-              {...params}
-              placeholder="Search tags..."
-              variant="standard"
-              InputProps={{
-                ...params.InputProps,
-                disableUnderline: true,
-                style: { fontSize: '0.875rem' },
-              }}
-            />
-          )}
-          disableClearable={tagFilter === 'All'}
-          size="small"
-          fullWidth
-        />
-      </Paper>
-
-      <FormControlLabel
-        control={
-          <Checkbox
-            checked={showLatestOnly}
-            onChange={e => setShowLatestOnly(e.target.checked)}
-            color="primary"
-            size="small"
-            disabled={initialLoading}
-          />
-        }
-        label="Show latest version only"
-        style={{ marginTop: 16 }}
-      />
-    </CatalogFilterLayout.Filters>
-  );
-};
+/** Experiment: lowest-cost table — L1 filters + stock CatalogTable. */
+const CollectionsFilters = () => (
+  <CatalogFilterLayout.Filters>
+    <EntitySearchBar />
+    <UserListPicker availableFilters={['starred', 'all']} />
+    <EntityTagPicker />
+  </CatalogFilterLayout.Filters>
+);
 
 function getDisplayedEntities(
   paginatedEntities: Entity[],
@@ -399,30 +259,74 @@ const CollectionsPagination = ({
   );
 };
 
-function collectionsTitleCountSuffix(
-  initialLoading: boolean,
-  filterByRepositoryEntity: Entity | null | undefined,
-  showNoFilterMatches: boolean,
-  loadedEntityCount: number | null,
-  totalCount: number,
-): string {
-  if (initialLoading || loadedEntityCount === null) {
-    return '';
-  }
-  if (!filterByRepositoryEntity && showNoFilterMatches) {
-    return ` (0 of ${loadedEntityCount})`;
-  }
-  if (
-    !filterByRepositoryEntity &&
-    loadedEntityCount > 0 &&
-    totalCount !== loadedEntityCount
-  ) {
-    return ` (${totalCount} of ${loadedEntityCount})`;
-  }
-  return ` (${totalCount})`;
-}
+/**
+ * Main Collections route experiment: stock CatalogTable (row list) + L1 filters.
+ * Sync empty-state still uses the existing collections hook for source status only.
+ */
+const CollectionsTableListPage = ({
+  onSyncClick,
+  onSourcesStatusChange,
+  syncDisabled,
+  syncDisabledReason,
+  syncInProgress,
+  syncProgress,
+}: Omit<CollectionsListPageProps, 'filterByRepositoryEntity'>) => {
+  const classes = useCollectionsStyles();
+  const catalogApi = useApi(catalogApiRef);
+  const discoveryApi = useApi(discoveryApiRef);
+  const fetchApi = useApi(fetchApiRef);
+  const { loading, entities, error } = useEntityList();
 
-export const CollectionsListPage = ({
+  const { hasConfiguredSources } = usePaginatedCollections({
+    catalogApi,
+    discoveryApi,
+    fetchApi,
+  });
+
+  useEffect(() => {
+    if (onSourcesStatusChange) {
+      onSourcesStatusChange(hasConfiguredSources);
+    }
+  }, [hasConfiguredSources, onSourcesStatusChange]);
+
+  if (error) {
+    return <div>Error: {error.toString()}</div>;
+  }
+
+  const showCatalogEmptyState =
+    !loading && entities.length === 0 && hasConfiguredSources === false;
+
+  if (showCatalogEmptyState) {
+    return (
+      <EmptyStateWrapper
+        filterByRepositoryEntity={false}
+        onSyncClick={onSyncClick}
+        hasConfiguredSources={hasConfiguredSources}
+        syncDisabled={syncDisabled}
+        syncDisabledReason={syncDisabledReason}
+        syncInProgress={syncInProgress}
+        syncProgress={syncProgress}
+      />
+    );
+  }
+
+  return (
+    <div style={{ flexDirection: 'column', width: '100%' }}>
+      <CollectionsTypeFilter />
+      <Box className={classes.catalogLayout}>
+        <CatalogFilterLayout>
+          <CollectionsFilters />
+          <CatalogFilterLayout.Content>
+            <CatalogTable title="Ansible Collections" />
+          </CatalogFilterLayout.Content>
+        </CatalogFilterLayout>
+      </Box>
+    </div>
+  );
+};
+
+/** Git-repo embed path: keep existing card pagination (not part of this experiment). */
+const CollectionsRepoCardsListPage = ({
   onSyncClick,
   onSourcesStatusChange,
   filterByRepositoryEntity,
@@ -430,18 +334,16 @@ export const CollectionsListPage = ({
   syncDisabledReason,
   syncInProgress,
   syncProgress,
-}: CollectionsListPageProps) => {
+}: CollectionsListPageProps & { filterByRepositoryEntity: Entity }) => {
   const classes = useCollectionsStyles();
   const catalogApi = useApi(catalogApiRef);
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   const navigate = useNavigate();
   const { isStarredEntity, toggleStarredEntity } = useStarredEntities();
-  const { filters } = useEntityList();
 
   const {
     entities: paginatedEntities,
-    loadedEntityCount,
     totalCount,
     initialLoading,
     pageLoading,
@@ -454,16 +356,6 @@ export const CollectionsListPage = ({
     prevPage,
     syncStatusMap,
     hasConfiguredSources,
-    allSources,
-    allTags,
-    sourceFilter,
-    setSourceFilter,
-    tagFilter,
-    setTagFilter,
-    searchQuery,
-    setSearchQuery,
-    showLatestOnly,
-    setShowLatestOnly,
   } = usePaginatedCollections({
     catalogApi,
     discoveryApi,
@@ -477,14 +369,11 @@ export const CollectionsListPage = ({
     }
   }, [hasConfiguredSources, onSourcesStatusChange]);
 
-  const isStarredFilter =
-    !filterByRepositoryEntity && filters.user?.value === 'starred';
-
   const displayedEntities = getDisplayedEntities(
     paginatedEntities,
     filterByRepositoryEntity,
-    isStarredFilter,
-    showLatestOnly,
+    false,
+    false,
     isStarredEntity,
   );
 
@@ -495,123 +384,88 @@ export const CollectionsListPage = ({
     return <div>Error: {error}</div>;
   }
 
-  const showCatalogEmptyState =
-    !initialLoading &&
-    loadedEntityCount !== null &&
-    (filterByRepositoryEntity ? totalCount === 0 : loadedEntityCount === 0);
-
-  const showNoFilterMatches =
-    !initialLoading &&
-    !filterByRepositoryEntity &&
-    !isStarredFilter &&
-    loadedEntityCount !== null &&
-    loadedEntityCount > 0 &&
-    totalCount === 0;
-
-  const showNoStarredOnPage =
-    !initialLoading &&
-    !pageLoading &&
-    isStarredFilter &&
-    totalCount > 0 &&
-    displayedEntities.length === 0;
-
-  const collectionsTitleCount = isStarredFilter
-    ? ` (${displayedEntities.length} starred)`
-    : collectionsTitleCountSuffix(
-        initialLoading,
-        filterByRepositoryEntity,
-        showNoFilterMatches,
-        loadedEntityCount,
-        totalCount,
-      );
+  if (!initialLoading && totalCount === 0) {
+    return (
+      <EmptyStateWrapper
+        filterByRepositoryEntity
+        onSyncClick={onSyncClick}
+        hasConfiguredSources={hasConfiguredSources}
+        syncDisabled={syncDisabled}
+        syncDisabledReason={syncDisabledReason}
+        syncInProgress={syncInProgress}
+        syncProgress={syncProgress}
+      />
+    );
+  }
 
   return (
     <div style={{ flexDirection: 'column', width: '100%' }}>
-      <CollectionsTypeFilter />
-      {showCatalogEmptyState ? (
-        <EmptyStateWrapper
-          filterByRepositoryEntity={!!filterByRepositoryEntity}
-          onSyncClick={onSyncClick}
-          hasConfiguredSources={hasConfiguredSources}
-          syncDisabled={syncDisabled}
-          syncDisabledReason={syncDisabledReason}
-          syncInProgress={syncInProgress}
-          syncProgress={syncProgress}
-        />
-      ) : (
-        <Box
-          className={
-            filterByRepositoryEntity
-              ? `${classes.catalogLayout} ${classes.catalogLayoutStretch}`
-              : classes.catalogLayout
-          }
-        >
-          <CatalogFilterLayout>
-            {!filterByRepositoryEntity && (
-              <CollectionsFilters
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
-                initialLoading={initialLoading}
-                allSources={allSources}
-                sourceFilter={sourceFilter}
-                setSourceFilter={setSourceFilter}
-                allTags={allTags}
-                tagFilter={tagFilter}
-                setTagFilter={setTagFilter}
-                showLatestOnly={showLatestOnly}
-                setShowLatestOnly={setShowLatestOnly}
-              />
-            )}
-
-            <CatalogFilterLayout.Content>
-              <Box>
-                <Box className={classes.contentHeader}>
-                  <Typography variant="h6" className={classes.contentTitle}>
-                    Ansible Collections
-                    {collectionsTitleCount}
-                    {(initialLoading || pageLoading) && (
-                      <CircularProgress
-                        size={16}
-                        style={{ marginLeft: 8, verticalAlign: 'middle' }}
-                      />
-                    )}
-                  </Typography>
-                </Box>
-
-                <CollectionsCards
-                  initialLoading={initialLoading}
-                  pageLoading={pageLoading}
-                  showNoFilterMatches={showNoFilterMatches}
-                  showNoStarredOnPage={showNoStarredOnPage}
-                  displayedEntities={displayedEntities}
-                  navigate={navigate}
-                  isStarredEntity={isStarredEntity}
-                  toggleStarredEntity={toggleStarredEntity}
-                  syncStatusMap={syncStatusMap}
-                />
-
-                {!initialLoading && totalPages > 1 && (
-                  <CollectionsPagination
-                    isStarredFilter={isStarredFilter}
-                    displayedCount={displayedEntities.length}
-                    startIndex={startIndex}
-                    endIndex={endIndex}
-                    totalCount={totalCount}
-                    currentPage={currentPage}
-                    totalPages={totalPages}
-                    hasPrevPage={hasPrevPage}
-                    hasNextPage={hasNextPage}
-                    prevPage={prevPage}
-                    nextPage={nextPage}
-                  />
-                )}
+      <Box
+        className={`${classes.catalogLayout} ${classes.catalogLayoutStretch}`}
+      >
+        <CatalogFilterLayout>
+          <CatalogFilterLayout.Content>
+            <Box>
+              <Box className={classes.contentHeader}>
+                <Typography variant="h6" className={classes.contentTitle}>
+                  Ansible Collections ({totalCount})
+                  {(initialLoading || pageLoading) && (
+                    <CircularProgress
+                      size={16}
+                      style={{ marginLeft: 8, verticalAlign: 'middle' }}
+                    />
+                  )}
+                </Typography>
               </Box>
-            </CatalogFilterLayout.Content>
-          </CatalogFilterLayout>
-        </Box>
-      )}
+
+              <CollectionsCards
+                initialLoading={initialLoading}
+                pageLoading={pageLoading}
+                showNoFilterMatches={false}
+                showNoStarredOnPage={false}
+                displayedEntities={displayedEntities}
+                navigate={navigate}
+                isStarredEntity={isStarredEntity}
+                toggleStarredEntity={toggleStarredEntity}
+                syncStatusMap={syncStatusMap}
+              />
+
+              {!initialLoading && totalPages > 1 && (
+                <CollectionsPagination
+                  isStarredFilter={false}
+                  displayedCount={displayedEntities.length}
+                  startIndex={startIndex}
+                  endIndex={endIndex}
+                  totalCount={totalCount}
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  hasPrevPage={hasPrevPage}
+                  hasNextPage={hasNextPage}
+                  prevPage={prevPage}
+                  nextPage={nextPage}
+                />
+              )}
+            </Box>
+          </CatalogFilterLayout.Content>
+        </CatalogFilterLayout>
+      </Box>
     </div>
   );
+};
+
+export const CollectionsListPage = ({
+  filterByRepositoryEntity,
+  ...rest
+}: CollectionsListPageProps) => {
+  if (filterByRepositoryEntity) {
+    return (
+      <CollectionsRepoCardsListPage
+        filterByRepositoryEntity={filterByRepositoryEntity}
+        {...rest}
+      />
+    );
+  }
+  return <CollectionsTableListPage {...rest} />;
 };
 
 interface CollectionsContentProps {
@@ -636,7 +490,7 @@ export const CollectionsContent = ({
   return (
     <Box display="flex" justifyContent="space-between" width="100%">
       <Box className={classes.flex} width="100%">
-        <EntityListProvider>
+        <EntityListProvider pagination>
           <CollectionsListPage
             onSyncClick={onSyncClick}
             onSourcesStatusChange={onSourcesStatusChange}
