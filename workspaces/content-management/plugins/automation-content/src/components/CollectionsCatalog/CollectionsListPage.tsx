@@ -1,14 +1,20 @@
-import { useEffect } from 'react';
-import { Progress } from '@backstage/core-components';
+import { useEffect, useMemo } from 'react';
+import {
+  FavoriteToggleIcon,
+  Progress,
+  TableColumn,
+} from '@backstage/core-components';
 import {
   Box,
   CircularProgress,
   IconButton,
+  Link,
   Typography,
 } from '@material-ui/core';
 import NavigateBeforeIcon from '@material-ui/icons/NavigateBefore';
 import NavigateNextIcon from '@material-ui/icons/NavigateNext';
-import { CatalogTable } from '@backstage/plugin-catalog';
+import OpenInNewIcon from '@material-ui/icons/OpenInNew';
+import { CatalogTable, CatalogTableRow } from '@backstage/plugin-catalog';
 import {
   CatalogFilterLayout,
   EntityKindFilter,
@@ -25,17 +31,65 @@ import {
   useApi,
   discoveryApiRef,
   fetchApiRef,
+  useRouteRef,
 } from '@backstage/core-plugin-api';
 import { Entity } from '@backstage/catalog-model';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 
 import { CollectionsEmptyState } from '../common';
 import type { SyncProgressEntry, SyncStatusMap } from '../common';
+import { collectionsRouteRef } from '../../routes';
 import { useCollectionsStyles } from './styles';
 import { PAGE_SIZE } from './constants';
-import { sortEntities } from './utils';
+import {
+  buildSourceString,
+  formatTimeAgo,
+  getSourceUrl,
+  sortEntities,
+} from './utils';
 import { CollectionCard } from './CollectionCard';
 import { usePaginatedCollections } from './usePaginatedCollections';
+
+function getCollectionDisplayName(entity: Entity): string {
+  const spec = entity.spec || {};
+  if (
+    typeof spec.collection_full_name === 'string' &&
+    spec.collection_full_name
+  ) {
+    return spec.collection_full_name;
+  }
+  const ns =
+    typeof spec.collection_namespace === 'string'
+      ? spec.collection_namespace
+      : '';
+  const name =
+    typeof spec.collection_name === 'string' ? spec.collection_name : '';
+  if (ns || name) {
+    return `${ns}.${name}`;
+  }
+  return entity.metadata.name;
+}
+
+function getCollectionVersion(entity: Entity): string {
+  const version = entity.spec?.collection_version;
+  return typeof version === 'string' && version ? version : 'N/A';
+}
+
+function getLastSyncLabel(
+  entity: Entity,
+  syncStatusMap: SyncStatusMap,
+): string {
+  const sourceId =
+    entity.metadata?.annotations?.['ansible.io/discovery-source-id'];
+  const syncStatus = sourceId ? syncStatusMap[sourceId] : null;
+  if (syncStatus?.lastSyncTime) {
+    return formatTimeAgo(syncStatus.lastSyncTime);
+  }
+  if (!syncStatus?.lastSyncTime && !syncStatus?.lastFailedSyncTime) {
+    return 'Never Synced';
+  }
+  return 'Not Available';
+}
 
 export const CollectionsTypeFilter = () => {
   const { filters, updateFilters } = useEntityList();
@@ -260,8 +314,8 @@ const CollectionsPagination = ({
 };
 
 /**
- * Main Collections route experiment: stock CatalogTable (row list) + L1 filters.
- * Sync empty-state still uses the existing collections hook for source status only.
+ * Main Collections route experiment: stock CatalogTable + L2 column set
+ * (Collection / Version / Source / Last sync / Actions) — portal Desired fields only.
  */
 const CollectionsTableListPage = ({
   onSyncClick,
@@ -275,9 +329,11 @@ const CollectionsTableListPage = ({
   const catalogApi = useApi(catalogApiRef);
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
+  const collectionsPath = useRouteRef(collectionsRouteRef)();
+  const { isStarredEntity, toggleStarredEntity } = useStarredEntities();
   const { loading, entities, error } = useEntityList();
 
-  const { hasConfiguredSources } = usePaginatedCollections({
+  const { hasConfiguredSources, syncStatusMap } = usePaginatedCollections({
     catalogApi,
     discoveryApi,
     fetchApi,
@@ -288,6 +344,77 @@ const CollectionsTableListPage = ({
       onSourcesStatusChange(hasConfiguredSources);
     }
   }, [hasConfiguredSources, onSourcesStatusChange]);
+
+  const columns: TableColumn<CatalogTableRow>[] = useMemo(
+    () => [
+      {
+        title: 'Collection',
+        field: 'resolved.name',
+        highlight: true,
+        render: ({ entity }) => {
+          const name = getCollectionDisplayName(entity);
+          const linkPath = `${collectionsPath}/${encodeURIComponent(
+            entity.metadata.name,
+          )}`;
+          return (
+            <Link component={RouterLink} to={linkPath}>
+              {name}
+            </Link>
+          );
+        },
+      },
+      {
+        title: 'Version',
+        width: '120px',
+        render: ({ entity }) => getCollectionVersion(entity),
+      },
+      {
+        title: 'Source',
+        render: ({ entity }) => {
+          const sourceString = buildSourceString(entity);
+          const sourceUrl = getSourceUrl(entity);
+          if (!sourceUrl) {
+            return sourceString;
+          }
+          return (
+            <Link
+              href={sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()}
+            >
+              {sourceString}
+              <OpenInNewIcon
+                style={{ fontSize: 14, marginLeft: 4, verticalAlign: 'middle' }}
+              />
+            </Link>
+          );
+        },
+      },
+      {
+        title: 'Last sync',
+        width: '160px',
+        render: ({ entity }) => getLastSyncLabel(entity, syncStatusMap),
+      },
+    ],
+    [collectionsPath, syncStatusMap],
+  );
+
+  const actions = useMemo(
+    () => [
+      ({ entity }: CatalogTableRow) => {
+        const isStarred = isStarredEntity(entity);
+        return {
+          icon: () => <FavoriteToggleIcon isFavorite={isStarred} />,
+          tooltip: isStarred ? 'Remove from favorites' : 'Add to favorites',
+          onClick: () => {
+            void toggleStarredEntity(entity);
+          },
+        };
+      },
+    ],
+    [isStarredEntity, toggleStarredEntity],
+  );
 
   if (error) {
     return <div>Error: {error.toString()}</div>;
@@ -317,7 +444,11 @@ const CollectionsTableListPage = ({
         <CatalogFilterLayout>
           <CollectionsFilters />
           <CatalogFilterLayout.Content>
-            <CatalogTable title="Ansible Collections" />
+            <CatalogTable
+              title="Ansible Collections"
+              columns={columns}
+              actions={actions}
+            />
           </CatalogFilterLayout.Content>
         </CatalogFilterLayout>
       </Box>
