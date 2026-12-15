@@ -25,7 +25,6 @@ import {
   EntityKindFilter,
   EntityListProvider,
   EntityOwnerPicker,
-  EntitySearchBar,
   EntityTagPicker,
   EntityTypeFilter,
   UserListPicker,
@@ -224,7 +223,6 @@ const CollectionsFilters = ({
 
   return (
     <CatalogFilterLayout.Filters>
-      <EntitySearchBar />
       <UserListPicker availableFilters={['starred', 'all']} />
       <EntityOwnerPicker />
       <EntityTagPicker />
