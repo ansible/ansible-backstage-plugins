@@ -19,6 +19,7 @@ import {
   CatalogFilterLayout,
   EntityKindFilter,
   EntityListProvider,
+  EntityOwnerPicker,
   EntitySearchBar,
   EntityTagPicker,
   EntityTypeFilter,
@@ -152,11 +153,12 @@ interface CollectionsListPageProps {
   syncProgress?: SyncProgressEntry[];
 }
 
-/** Experiment: lowest-cost table — L1 filters + stock CatalogTable. */
+/** Experiment: L1 filters + Owner (stock) + CatalogTable. */
 const CollectionsFilters = () => (
   <CatalogFilterLayout.Filters>
     <EntitySearchBar />
     <UserListPicker availableFilters={['starred', 'all']} />
+    <EntityOwnerPicker />
     <EntityTagPicker />
   </CatalogFilterLayout.Filters>
 );
