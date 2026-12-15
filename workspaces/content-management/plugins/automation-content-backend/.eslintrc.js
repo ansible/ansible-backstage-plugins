@@ -1,9 +1,7 @@
-// Shared package ESLint config (see .config/eslint-package-config.js) plus
-// the automation-content credential boundary (AAP-96687).
-module.exports = require('../../../../.config/eslint-package-config')(
-  __dirname,
-  {
-    ...require('../../../../.config/eslint-architecture')
-      .contentCredentialBoundary,
-  },
-);
+// Shared package ESLint config plus the automation-content credential
+// boundary (AAP-96687).
+const config = require('@ansible/eslint-config');
+
+module.exports = config(__dirname, {
+  ...config.contentCredentialBoundary,
+});

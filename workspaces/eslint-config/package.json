@@ -1,0 +1,9 @@
+{
+  "name": "@ansible/eslint-config",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.js",
+  "dependencies": {
+    "@backstage/cli": "0.36.5"
+  }
+}

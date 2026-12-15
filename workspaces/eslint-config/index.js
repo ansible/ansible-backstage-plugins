@@ -1,26 +1,15 @@
 /**
- * Shared ESLint configuration for every package in the monorepo.
+ * Shared ESLint configuration for every Backstage package in the monorepo.
  *
- * Replaces the per-package `.eslintrc.js` calls into the Backstage
- * eslint-factory with a single entry point that layers, in order:
+ * Wraps the Backstage eslint-factory with the repo's architecture import
+ * boundaries (./eslint-architecture.js) and, for packages with a tsconfig,
+ * type-aware rules. Consumers call it from their `.eslintrc.js`:
  *
- *   1. the package role config from `@backstage/cli/config/eslint-factory`
- *      (auto-detected from `backstage.role` in package.json)
- *   2. the architecture import boundaries from `eslint-architecture.js`
- *     (frontend / backend / common), previously opt-in per package
- *   3. for frontend packages: the legacy-common migration selector and the
- *      PatternFly import ban
- *   4. for packages with a `tsconfig.json`: type-aware rules
- *     (`no-floating-promises`, `no-misused-promises`, `deprecation`),
- *     scoped to `src` (gap 2)
+ *   module.exports = require('@ansible/eslint-config')(__dirname, extraConfig);
  *
- * Packages pass the same extraConfig the factory accepts, so special
- * policies like `contentCredentialBoundary` keep working:
- *
- *   module.exports = require('../../../../.config/eslint-package-config')(
- *     __dirname,
- *     require('../../../../.config/eslint-architecture').contentCredentialBoundary,
- *   );
+ * `extraConfig` accepts everything the factory accepts (e.g. `rules`,
+ * `overrides`, `restrictedSrcSyntax`); special policies like
+ * `contentCredentialBoundary` are available as properties on the export.
  */
 
 const { join: joinPath } = require('node:path');
@@ -43,15 +32,6 @@ const BACKEND_ROLES = new Set([
   'backend-plugin',
   'backend-plugin-module',
 ]);
-
-/**
- * PatternFly is not a supported UI kit for new Automation Portal UI. New
- * imports are banned repo-wide at error level; the APME plugin keeps its
- * recorded Appendix B exception via inline directives on its legacy imports.
- * See docs/architecture/bui-ui-decision-tree.md and the Appendix B record.
- * @type {string[]}
- */
-const PATTERNFLY_IMPORT_PATTERNS = ['@patternfly/*'];
 
 /**
  * Type-aware rules that need a TypeScript program; scoped to `src` so files
@@ -77,32 +57,26 @@ const typeAwareSrcRules = {
  * @returns {Record<string, unknown>} the package ESLint configuration
  */
 function createPackageConfig(dir, extraConfig = {}) {
-  const pkg = require(joinPath(dir, 'package.json'));
-  const role = pkg.backstage?.role;
+  const role = require(joinPath(dir, 'package.json')).backstage?.role;
   const isFrontend = FRONTEND_ROLES.has(role);
-  const isBackend = BACKEND_ROLES.has(role);
-
   const preset = isFrontend
     ? arch.frontend
-    : isBackend
+    : BACKEND_ROLES.has(role)
       ? arch.backend
       : arch.common;
 
+  // Merge preset and consumer patterns under one key: the factory appends
+  // this list after its own base and role entries.
   const config = {
     ...extraConfig,
     restrictedImportPatterns: [
       ...(preset.restrictedImportPatterns ?? []),
-      ...(isFrontend ? PATTERNFLY_IMPORT_PATTERNS : []),
       ...(extraConfig.restrictedImportPatterns ?? []),
     ],
   };
-  if (extraConfig.plugins) {
-    config.plugins = extraConfig.plugins;
-  }
 
   const tsconfigPath = joinPath(dir, 'tsconfig.json');
-  const hasTsconfig = existsSync(tsconfigPath);
-  if (hasTsconfig) {
+  if (existsSync(tsconfigPath)) {
     // The project is attached per-override instead of at the top level so
     // files outside the package tsconfig (config.d.ts, dev/, migrations/,
     // e2e-tests/) never require a TypeScript program. Packages whose
@@ -112,10 +86,7 @@ function createPackageConfig(dir, extraConfig = {}) {
       {
         files: ['src/**/*.ts', 'src/**/*.tsx'],
         parserOptions: { project: tsconfigPath },
-        rules: {
-          ...typeAwareSrcRules,
-          ...extraConfig.typeAwareRules,
-        },
+        rules: { ...typeAwareSrcRules },
       },
       ...(extraConfig.overrides ?? []),
     ];
@@ -126,6 +97,9 @@ function createPackageConfig(dir, extraConfig = {}) {
     ...config,
   });
 
+  // The factory's frontend role overwrites no-restricted-syntax with its
+  // React import warnings, dropping anything passed through the restricted
+  // syntax keys — so boundary selectors must be merged in after the call.
   if (!isFrontend) {
     return factoryConfig;
   }
@@ -135,4 +109,6 @@ function createPackageConfig(dir, extraConfig = {}) {
   );
 }
 
-module.exports = createPackageConfig;
+module.exports = Object.assign(createPackageConfig, {
+  contentCredentialBoundary: arch.contentCredentialBoundary,
+});

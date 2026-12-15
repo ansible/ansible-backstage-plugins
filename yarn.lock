@@ -497,6 +497,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@ansible/eslint-config@workspace:workspaces/eslint-config":
+  version: 0.0.0-use.local
+  resolution: "@ansible/eslint-config@workspace:workspaces/eslint-config"
+  dependencies:
+    "@backstage/cli": "npm:0.36.5"
+  languageName: unknown
+  linkType: soft
+
 "@ansible/plugin-aap-module-automation@workspace:^, @ansible/plugin-aap-module-automation@workspace:workspaces/aap/plugins/aap-module-automation":
   version: 0.0.0-use.local
   resolution: "@ansible/plugin-aap-module-automation@workspace:workspaces/aap/plugins/aap-module-automation"

@@ -1,3 +1,1 @@
-module.exports = require('../../../../.config/eslint-package-config')(
-  __dirname,
-);
+module.exports = require('@ansible/eslint-config')(__dirname);

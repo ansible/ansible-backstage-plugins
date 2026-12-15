@@ -42,6 +42,7 @@
       "workspaces/content-management/plugins/*",
       "workspaces/content/plugins/*",
       "workspaces/compliance/plugins/*",
+      "workspaces/eslint-config",
       "e2e-tests/*"
     ]
   },
