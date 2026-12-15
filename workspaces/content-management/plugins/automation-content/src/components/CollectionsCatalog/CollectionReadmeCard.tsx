@@ -33,14 +33,10 @@ export const CollectionReadmeCard = ({
       }
       if (isOci) {
         // OCI README text is untrusted registry content: render markdown
-        // without inline HTML, and neutralize image URIs so a README cannot
-        // trigger outbound requests or tracking from the browser.
+        // without inline HTML. Default react-markdown URI handling keeps
+        // image requests http(s)-only; javascript: URIs never execute.
         return (
-          <MarkdownContent
-            content={readmeContent}
-            dialect="common-mark"
-            transformImageUri={() => 'data:,'}
-          />
+          <MarkdownContent content={readmeContent} dialect="common-mark" />
         );
       }
 
