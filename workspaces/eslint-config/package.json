@@ -1,11 +1,15 @@
 {
-  "name": "@ansible/eslint-config",
+  "name": "@repo/eslint-config",
   "version": "0.1.0",
   "private": true,
+  "description": "Repo-internal shared ESLint config; never published. The @repo scope is reserved for monorepo tooling.",
   "main": "index.js",
   "scripts": {
     "lint": "eslint .",
     "test": "node --test eslint-credential-guards.test.cjs"
+  },
+  "publishConfig": {
+    "access": "restricted"
   },
   "dependencies": {
     "@backstage/cli": "0.36.5"

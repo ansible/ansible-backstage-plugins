@@ -20,7 +20,7 @@
     "test:watch": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --experimental-vm-modules\" backstage-cli repo test",
     "test:all": "bash scripts/test-with-console-log.sh --coverage",
     "test:composition": "node --test scripts/portal-development.test.cjs",
-    "test:credential-guards": "yarn workspace @ansible/eslint-config test",
+    "test:credential-guards": "yarn workspace @repo/eslint-config test",
     "validate:sdk-packages": "node scripts/sdk-package-validation/run.mjs",
     "test:e2e": "playwright test",
     "fix": "backstage-cli repo fix",

@@ -5,7 +5,7 @@
  * boundaries (./eslint-architecture.js) and, for packages with a tsconfig,
  * type-aware rules. Consumers call it from their `.eslintrc.js`:
  *
- *   module.exports = require('@ansible/eslint-config')(__dirname, extraConfig);
+ *   module.exports = require('@repo/eslint-config')(__dirname, extraConfig);
  *
  * `extraConfig` accepts everything the factory accepts (e.g. `rules`,
  * `overrides`, `restrictedSrcSyntax`); special policies like

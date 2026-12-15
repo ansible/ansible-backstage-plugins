@@ -4,7 +4,7 @@
 const routerMessage =
   'Auth provider modules must not create HTTP routers; business routes belong to the owning backend plugin (aap-backend, see PR 1224).';
 
-module.exports = require('@ansible/eslint-config')(__dirname, {
+module.exports = require('@repo/eslint-config')(__dirname, {
   restrictedSrcSyntax: [
     {
       message: routerMessage,

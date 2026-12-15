@@ -1,4 +1,4 @@
-module.exports = require('@ansible/eslint-config')(__dirname, {
+module.exports = require('@repo/eslint-config')(__dirname, {
   overrides: [
     // Tests are excluded from this tsconfig; keep them untyped for now.
     {

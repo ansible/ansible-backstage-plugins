@@ -1,6 +1,6 @@
 // Literal req.path comparisons mis-dispatch on trailing slashes (PR 1239);
 // select behavior at route registration instead.
-module.exports = require('@ansible/eslint-config')(__dirname, {
+module.exports = require('@repo/eslint-config')(__dirname, {
   restrictedSrcSyntax: [
     {
       message:

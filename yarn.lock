@@ -497,15 +497,6 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@ansible/eslint-config@workspace:workspaces/eslint-config":
-  version: 0.0.0-use.local
-  resolution: "@ansible/eslint-config@workspace:workspaces/eslint-config"
-  dependencies:
-    "@backstage/cli": "npm:0.36.5"
-    eslint: "npm:8.57.1"
-  languageName: unknown
-  linkType: soft
-
 "@ansible/plugin-aap-module-automation@workspace:^, @ansible/plugin-aap-module-automation@workspace:workspaces/aap/plugins/aap-module-automation":
   version: 0.0.0-use.local
   resolution: "@ansible/plugin-aap-module-automation@workspace:workspaces/aap/plugins/aap-module-automation"
@@ -19735,6 +19726,15 @@ __metadata:
   checksum: 10c0/52e21dabd5b5149206f2ef2d8ff59e38a0b7f4a043435ba65b1b8d1c41c755daea84da6c64e80f2ada0e582b4436366dbcef318add96ec11393b08b259b49df8
   languageName: node
   linkType: hard
+
+"@repo/eslint-config@workspace:workspaces/eslint-config":
+  version: 0.0.0-use.local
+  resolution: "@repo/eslint-config@workspace:workspaces/eslint-config"
+  dependencies:
+    "@backstage/cli": "npm:0.36.5"
+    eslint: "npm:8.57.1"
+  languageName: unknown
+  linkType: soft
 
 "@rjsf/core@npm:5.24.13, @rjsf/core@npm:^5.24.0, @rjsf/core@npm:^5.24.8":
   version: 5.24.13

@@ -1,6 +1,6 @@
 // Ported-UI debt from aap-compliance-pipelines, waived until the annotated
 // expiry (2027-06-30).
-const config = require('@ansible/eslint-config')(__dirname, {
+const config = require('@repo/eslint-config')(__dirname, {
   rules: {
     // TODO(eslint-gaps): route through Backstage logger/toast instead.
     'no-console': 'off',
