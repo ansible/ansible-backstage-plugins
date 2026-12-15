@@ -181,7 +181,6 @@ export class CollectionEntityProvider implements EntityProvider {
             'ansible.com/registry': registry.name,
             'ansible.com/repository': repository,
             'ansible.com/digest': digest,
-            'ansible.com/tags': tags.join(','),
             'ansible.com/collection': `${collNamespace}.${collName}`,
             'ansible.com/version': collVersion,
             'ansible.io/collection-source': 'oci-registry',
