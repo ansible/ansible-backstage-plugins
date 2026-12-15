@@ -37,6 +37,12 @@ import {
   collectionsViewPermission,
   executionEnvironmentsViewPermission,
 } from '@ansible/automation-content-common/permissions';
+import {
+  OCIClient,
+  readOciCollectionReadme,
+  RegistryError,
+} from '@ansible/automation-content-common';
+import { readRegistryConfigs } from '@ansible/plugin-catalog-backend-module-automation-content';
 import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
 
 import type {
@@ -148,6 +154,17 @@ export function createRouter(
   // eslint-disable-next-line new-cap
   const router = Router();
   const scmClientFactory = new ScmClientFactory({ rootConfig: config, logger });
+
+  // OCI registry connections for the file-content OCI dispatch. Endpoints and
+  // credentials come only from Backstage configuration — the same reader the
+  // automation-content module uses at startup, so the route can serve a
+  // registry but never learn about one the deployment did not configure.
+  const ociRegistryConnections = new Map(
+    readRegistryConfigs(config).map(entry => [
+      entry.connection.name,
+      entry.connection,
+    ]),
+  );
 
   // Note: Don't apply express.json() globally to avoid conflicts with catalog backend.
   // Apply it only to specific routes that need JSON body parsing (e.g. POST handlers).
@@ -564,6 +581,72 @@ export function createRouter(
         response
           .status(403)
           .json({ error: 'Forbidden: insufficient permissions' });
+        return;
+      }
+
+      const { source } = request.query;
+
+      // One route, two sources: Git repositories (the original contract) and
+      // OCI collection artifacts (dispatched by ?source=oci). The permission
+      // gate above is shared; everything past here is per-source.
+      if (source === 'oci') {
+        const { registry, repository, digest } = request.query;
+
+        if (
+          typeof registry !== 'string' ||
+          !registry ||
+          typeof repository !== 'string' ||
+          !repository ||
+          typeof digest !== 'string' ||
+          !digest
+        ) {
+          response.status(400).json({
+            error:
+              'Missing required query parameters: registry, repository, digest',
+          });
+          return;
+        }
+
+        // Registry endpoints are install-time configuration — the SSRF
+        // boundary from the credential guide. The request may only name a
+        // configured registry; it can never introduce one.
+        const connection = ociRegistryConnections.get(registry);
+        if (!connection) {
+          response.status(404).json({
+            error: `Unknown registry '${registry}'`,
+          });
+          return;
+        }
+
+        try {
+          const readme = await readOciCollectionReadme(
+            new OCIClient(connection),
+            { repository, digest },
+          );
+          if (!readme) {
+            response.status(404).json({
+              error: 'README not found for this collection',
+            });
+            return;
+          }
+          response.type(readme.mediaType);
+          response.send(readme.text);
+        } catch (error) {
+          const status =
+            error instanceof RegistryError && error.status ? error.status : undefined;
+          if (status === 404) {
+            response.status(404).json({
+              error: 'README not found for this collection',
+            });
+            return;
+          }
+          const errorMessage =
+            error instanceof Error ? error.message : String(error);
+          logger.warn(`Failed to fetch OCI README: ${errorMessage}`);
+          response.status(502).json({
+            error: `Failed to fetch README from registry: ${errorMessage}`,
+          });
+        }
         return;
       }
 

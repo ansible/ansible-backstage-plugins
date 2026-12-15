@@ -9,6 +9,7 @@ export const CollectionReadmeCard = ({
   readmeContent,
   isLoading = false,
   isHtml = false,
+  isOci = false,
 }: CollectionReadmeCardProps) => {
   const classes = useCollectionsStyles();
 
@@ -30,6 +31,19 @@ export const CollectionReadmeCard = ({
           />
         );
       }
+      if (isOci) {
+        // OCI README text is untrusted registry content: render markdown
+        // without inline HTML, and neutralize image URIs so a README cannot
+        // trigger outbound requests or tracking from the browser.
+        return (
+          <MarkdownContent
+            content={readmeContent}
+            dialect="common-mark"
+            transformImageUri={() => 'data:,'}
+          />
+        );
+      }
+
       return <MarkdownContent content={readmeContent} />;
     }
 

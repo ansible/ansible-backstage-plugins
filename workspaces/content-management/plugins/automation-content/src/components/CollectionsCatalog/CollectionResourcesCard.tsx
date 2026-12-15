@@ -47,8 +47,12 @@ export const CollectionResourcesCard = ({
   const entityLinks = entity.metadata.links || [];
 
   const spec = entity.spec || {};
+  // OCI README pointers (oci://<layer digest>) are not web links; the
+  // README card fetches that content through the catalog proxy. Only
+  // HTTP(S) URLs belong in the resources list.
   const readmeUrl =
-    typeof spec.collection_readme_url === 'string'
+    typeof spec.collection_readme_url === 'string' &&
+    !spec.collection_readme_url.startsWith('oci://')
       ? spec.collection_readme_url
       : undefined;
 

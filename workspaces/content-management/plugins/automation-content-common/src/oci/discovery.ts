@@ -17,6 +17,19 @@ export function isVerifiedOciDigest(value: unknown): value is string {
   return /^(?:sha256:[0-9a-f]{64}|sha512:[0-9a-f]{128})$/.test(value);
 }
 
+/**
+ * Validate an OCI repository name: 1..255 characters where every
+ * '/'-separated path component matches the repository component grammar.
+ */
+export function isOciRepositoryName(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 255 &&
+    value.split('/').every(part => REPOSITORY_PART.test(part))
+  );
+}
+
 export function isOciDigest(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const match = /^([a-z0-9]+(?:[+._-][a-z0-9]+)*):([A-Za-z0-9=_-]+)$/.exec(
@@ -43,9 +56,7 @@ export function readInventoryNames(
   const valid = names.every(
     name =>
       typeof name === 'string' &&
-      (field === 'tags'
-        ? OCI_TAG.test(name)
-        : name.split('/').every(part => REPOSITORY_PART.test(part))),
+      (field === 'tags' ? OCI_TAG.test(name) : isOciRepositoryName(name)),
   );
   return valid ? names : undefined;
 }
