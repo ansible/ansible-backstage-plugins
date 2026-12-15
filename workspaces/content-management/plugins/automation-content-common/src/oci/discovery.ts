@@ -11,6 +11,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Accept only digest algorithms whose content verified codebase. */
+export function isVerifiedOciDigest(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  return /^(?:sha256:[0-9a-f]{64}|sha512:[0-9a-f]{128})$/.test(value);
+}
+
 export function isOciDigest(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const match = /^([a-z0-9]+(?:[+._-][a-z0-9]+)*):([A-Za-z0-9=_-]+)$/.exec(
