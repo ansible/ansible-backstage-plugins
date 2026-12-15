@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FavoriteToggleIcon,
   Progress,
@@ -6,11 +6,16 @@ import {
 } from '@backstage/core-components';
 import {
   Box,
+  Checkbox,
   CircularProgress,
+  FormControlLabel,
   IconButton,
   Link,
+  Paper,
+  TextField,
   Typography,
 } from '@material-ui/core';
+import Autocomplete from '@material-ui/lab/Autocomplete';
 import NavigateBeforeIcon from '@material-ui/icons/NavigateBefore';
 import NavigateNextIcon from '@material-ui/icons/NavigateNext';
 import OpenInNewIcon from '@material-ui/icons/OpenInNew';
@@ -28,6 +33,7 @@ import {
   useEntityList,
   useStarredEntities,
 } from '@backstage/plugin-catalog-react';
+import type { EntityFilter } from '@backstage/plugin-catalog-react';
 import {
   useApi,
   discoveryApiRef,
@@ -153,15 +159,126 @@ interface CollectionsListPageProps {
   syncProgress?: SyncProgressEntry[];
 }
 
-/** Experiment: L1 filters + Owner (stock) + CatalogTable. */
-const CollectionsFilters = () => (
-  <CatalogFilterLayout.Filters>
-    <EntitySearchBar />
-    <UserListPicker availableFilters={['starred', 'all']} />
-    <EntityOwnerPicker />
-    <EntityTagPicker />
-  </CatalogFilterLayout.Filters>
-);
+/** Portal Source Type → catalog annotation filter (L4). */
+class CollectionSourceFilter implements EntityFilter {
+  constructor(
+    private readonly source: string,
+    private readonly sourceKind: 'pah' | 'scm' | undefined,
+  ) {}
+
+  getCatalogFilters(): Record<string, string | string[]> {
+    if (!this.source || this.source === 'All') {
+      return {};
+    }
+    if (this.sourceKind === 'pah') {
+      return {
+        'metadata.annotations.ansible.io/collection-source-repository':
+          this.source,
+      };
+    }
+    return {
+      'metadata.annotations.ansible.io/scm-host-name': this.source,
+    };
+  }
+}
+
+/** Portal latest-only → is-latest-version annotation (L4). */
+class CollectionLatestOnlyFilter implements EntityFilter {
+  constructor(private readonly enabled: boolean) {}
+
+  getCatalogFilters(): Record<string, string | string[]> {
+    if (!this.enabled) {
+      return {};
+    }
+    return {
+      'metadata.annotations.ansible.io/is-latest-version': 'true',
+    };
+  }
+}
+
+interface CollectionsFiltersProps {
+  allSources: string[];
+  sourceTypeByName: Record<string, 'pah' | 'scm'>;
+  initialLoading: boolean;
+}
+
+const CollectionsFilters = ({
+  allSources,
+  sourceTypeByName,
+  initialLoading,
+}: CollectionsFiltersProps) => {
+  const classes = useCollectionsStyles();
+  const { updateFilters } = useEntityList();
+  const [sourceFilter, setSourceFilter] = useState('All');
+  const [showLatestOnly, setShowLatestOnly] = useState(true);
+
+  useEffect(() => {
+    updateFilters({
+      collectionSource: new CollectionSourceFilter(
+        sourceFilter,
+        sourceTypeByName[sourceFilter],
+      ),
+      collectionLatest: new CollectionLatestOnlyFilter(showLatestOnly),
+    } as Parameters<typeof updateFilters>[0]);
+  }, [sourceFilter, showLatestOnly, sourceTypeByName, updateFilters]);
+
+  return (
+    <CatalogFilterLayout.Filters>
+      <EntitySearchBar />
+      <UserListPicker availableFilters={['starred', 'all']} />
+      <EntityOwnerPicker />
+      <EntityTagPicker />
+
+      <Typography
+        style={{
+          marginTop: 16,
+          fontWeight: 600,
+          fontSize: '0.875rem',
+        }}
+      >
+        Source Type
+      </Typography>
+      <Paper className={classes.paper}>
+        <Autocomplete
+          options={allSources}
+          value={sourceFilter}
+          onChange={(_event, newValue) => setSourceFilter(newValue || 'All')}
+          openOnFocus
+          disabled={initialLoading}
+          renderInput={params => (
+            <TextField
+              {...params}
+              placeholder="Search sources..."
+              variant="standard"
+              InputProps={{
+                ...params.InputProps,
+                disableUnderline: true,
+                style: { fontSize: '0.875rem' },
+              }}
+            />
+          )}
+          disableClearable={sourceFilter === 'All'}
+          size="small"
+          fullWidth
+        />
+      </Paper>
+
+      <FormControlLabel
+        control={
+          <Checkbox
+            checked={showLatestOnly}
+            onChange={e => setShowLatestOnly(e.target.checked)}
+            color="primary"
+            size="small"
+            disabled={initialLoading}
+          />
+        }
+        label="Show latest version only"
+        style={{ marginTop: 16 }}
+      />
+    </CatalogFilterLayout.Filters>
+  );
+};
 
 function getDisplayedEntities(
   paginatedEntities: Entity[],
@@ -335,7 +452,13 @@ const CollectionsTableListPage = ({
   const { isStarredEntity, toggleStarredEntity } = useStarredEntities();
   const { loading, entities, error } = useEntityList();
 
-  const { hasConfiguredSources, syncStatusMap } = usePaginatedCollections({
+  const {
+    hasConfiguredSources,
+    syncStatusMap,
+    allSources,
+    sourceTypeByName,
+    initialLoading: sourcesLoading,
+  } = usePaginatedCollections({
     catalogApi,
     discoveryApi,
     fetchApi,
@@ -444,7 +567,11 @@ const CollectionsTableListPage = ({
       <CollectionsTypeFilter />
       <Box className={classes.catalogLayout}>
         <CatalogFilterLayout>
-          <CollectionsFilters />
+          <CollectionsFilters
+            allSources={allSources}
+            sourceTypeByName={sourceTypeByName}
+            initialLoading={sourcesLoading}
+          />
           <CatalogFilterLayout.Content>
             <CatalogTable
               title="Ansible Collections"
