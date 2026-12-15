@@ -19,6 +19,7 @@ const repoRoot = path.resolve(__dirname, '..', '..');
 
 /** The packages the credential boundary protects. */
 const PACKAGES = [
+  'workspaces/content-management/plugins/automation-content',
   'workspaces/content-management/plugins/automation-content-common',
   'workspaces/content-management/plugins/automation-content-backend',
   'workspaces/content-management/plugins/catalog-backend-module-automation-content',

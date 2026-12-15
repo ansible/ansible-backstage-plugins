@@ -52,6 +52,29 @@ const typeAwareSrcRules = {
 };
 
 /**
+ * The factory's test/story override rebuilds no-restricted-imports with a
+ * paths-only configuration, which drops the shared patterns (PatternFly and
+ * the architecture import bans) from test files. Restore the shared
+ * patterns while keeping the factory's test-import path allowances; the
+ * base test-file bans (*.test*, __testUtils__) stay test-only.
+ * @param {Record<string, unknown>} config - eslint-factory output
+ * @param {string[]} patterns - the merged shared restrictedImportPatterns
+ * @returns {Record<string, unknown>} config with patched test override
+ */
+function retainImportPatternsInTestOverride(config, patterns) {
+  if (!patterns || patterns.length === 0) return config;
+
+  const override = config.overrides?.find(
+    o => Array.isArray(o.files) && o.files.some(f => f.includes('*.test.*')),
+  );
+  const rule = override?.rules?.['no-restricted-imports'];
+  if (!Array.isArray(rule) || !rule[1]?.paths) return config;
+
+  override.rules['no-restricted-imports'] = [rule[0], { ...rule[1], patterns }];
+  return config;
+}
+
+/**
  * @param {string} dir - the package directory (like `__dirname` from its `.eslintrc.js`)
  * @param {Record<string, unknown>} [extraConfig] - factory extraConfig, merged after the role preset
  * @returns {Record<string, unknown>} the package ESLint configuration
@@ -97,15 +120,33 @@ function createPackageConfig(dir, extraConfig = {}) {
     ...config,
   });
 
+  const withTestPatterns = retainImportPatternsInTestOverride(
+    factoryConfig,
+    config.restrictedImportPatterns,
+  );
+
+  if (!isFrontend) {
+    return withTestPatterns;
+  }
   // The factory's frontend role overwrites no-restricted-syntax with its
   // React import warnings, dropping anything passed through the restricted
   // syntax keys — so boundary selectors must be merged in after the call.
-  if (!isFrontend) {
-    return factoryConfig;
-  }
+  // A credential boundary is a security control and must fail lint: the
+  // shared array cannot express per-selector severities, so raise the whole
+  // rule to error for packages that carry one. The guard tests hold the
+  // package to that standard.
+  const credentialSelectors = [
+    ...(Array.isArray(extraConfig.restrictedSyntax)
+      ? extraConfig.restrictedSyntax
+      : []),
+    ...(Array.isArray(extraConfig.restrictedSrcSyntax)
+      ? extraConfig.restrictedSrcSyntax
+      : []),
+  ];
   return arch.mergeRestrictedSyntax(
-    factoryConfig,
-    arch.frontendBoundarySelectors,
+    withTestPatterns,
+    [...credentialSelectors, ...arch.frontendBoundarySelectors],
+    credentialSelectors.length > 0 ? 'error' : undefined,
   );
 }
 

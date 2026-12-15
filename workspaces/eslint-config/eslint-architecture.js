@@ -60,22 +60,31 @@ const common = {
  * React import warnings from createConfigForRole). Called by the factory
  * in ./index.js after the eslint-factory call for frontend roles.
  *
+ * `severity` overrides the rule's severity when given; the shared array
+ * cannot express per-selector severities, so a caller that must fail lint
+ * (e.g. a credential boundary) raises the whole rule.
+ *
  * @param {Record<string, unknown>} config - eslint-factory output
  * @param {Array<{selector: string, message: string}>} selectors - additional selectors
+ * @param {'error'|'warn'} [severity] - optional severity for the merged rule
  * @returns {Record<string, unknown>} config with merged no-restricted-syntax
  */
-function mergeRestrictedSyntax(config, selectors) {
+function mergeRestrictedSyntax(config, selectors, severity) {
   if (!selectors || selectors.length === 0) return config;
 
   const existing = config.rules?.['no-restricted-syntax'] ?? ['warn'];
-  const severity = existing[0] ?? 'warn';
+  const finalSeverity = severity ?? existing[0] ?? 'warn';
   const existingSelectors = existing.slice(1);
 
   return {
     ...config,
     rules: {
       ...config.rules,
-      'no-restricted-syntax': [severity, ...existingSelectors, ...selectors],
+      'no-restricted-syntax': [
+        finalSeverity,
+        ...existingSelectors,
+        ...selectors,
+      ],
     },
   };
 }
