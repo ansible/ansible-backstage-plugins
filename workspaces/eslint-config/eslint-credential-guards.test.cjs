@@ -15,7 +15,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { ESLint } = require('eslint');
 
-const repoRoot = path.resolve(__dirname, '..');
+const repoRoot = path.resolve(__dirname, '..', '..');
 
 /** The packages the credential boundary protects. */
 const PACKAGES = [

@@ -502,6 +502,7 @@ __metadata:
   resolution: "@ansible/eslint-config@workspace:workspaces/eslint-config"
   dependencies:
     "@backstage/cli": "npm:0.36.5"
+    eslint: "npm:8.57.1"
   languageName: unknown
   linkType: soft
 
