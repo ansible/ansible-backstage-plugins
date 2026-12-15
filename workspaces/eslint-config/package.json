@@ -4,6 +4,7 @@
   "private": true,
   "main": "index.js",
   "scripts": {
+    "lint": "eslint .",
     "test": "node --test eslint-credential-guards.test.cjs"
   },
   "dependencies": {
