@@ -6,14 +6,19 @@ import type { Entity } from '@backstage/catalog-model';
 import {
   CapabilityProbe,
   isOciAttachmentTag,
+  isIndex,
   isOciManifest,
+  isVerifiedOciDigest,
   OCIClient,
   type RegistryConnection,
-  type ImageManifest,
 } from '@ansible/automation-content-common';
 import { readRegistryConfigs } from '@ansible/plugin-catalog-backend-module-automation-content';
 import type { Config } from '@backstage/config';
 import { entityName, isValidUrl } from './collectionEntityHelpers';
+import {
+  isCollectionReadmeMediaType,
+  MAX_COLLECTION_README_BYTES,
+} from './collectionReadme';
 
 const COLLECTION_ARTIFACT_TYPES = new Set([
   'application/vnd.ansible.collection.v1',
@@ -133,7 +138,7 @@ export class CollectionEntityProvider implements EntityProvider {
         );
       }
 
-      const ociManifest = artifact.manifest as ImageManifest;
+      const ociManifest = artifact.manifest;
       if (
         !ociManifest.artifactType ||
         !COLLECTION_ARTIFACT_TYPES.has(ociManifest.artifactType)
@@ -155,6 +160,31 @@ export class CollectionEntityProvider implements EntityProvider {
         annotations['org.opencontainers.image.tags']?.split(',') ?? [];
       const collAuthors =
         annotations['org.opencontainers.image.authors']?.split(',') ?? [];
+      const readmePath = annotations['org.opencontainers.image.readme'];
+      const readmeLayers =
+        !isIndex(ociManifest) &&
+        typeof readmePath === 'string' &&
+        readmePath.length > 0
+          ? ociManifest.layers.filter(
+              layer =>
+                layer.annotations?.['org.opencontainers.image.title'] ===
+                readmePath,
+            )
+          : [];
+      const [readmeLayer] = readmeLayers;
+      const readmeDigest = readmeLayer?.digest;
+      const readmeUrl =
+        readmeLayers.length === 1 &&
+        !!readmeLayer &&
+        typeof readmePath === 'string' &&
+        readmePath.length > 0 &&
+        isCollectionReadmeMediaType(readmeLayer.mediaType) &&
+        isVerifiedOciDigest(readmeDigest) &&
+        Number.isSafeInteger(readmeLayer.size) &&
+        readmeLayer.size >= 0 &&
+        readmeLayer.size <= MAX_COLLECTION_README_BYTES
+          ? `oci://${readmeDigest}`
+          : undefined;
 
       const name = entityName([
         registry.name,
@@ -198,6 +228,7 @@ export class CollectionEntityProvider implements EntityProvider {
           collection_full_name: `${collNamespace}.${collName}`,
           collection_tags: collTags,
           collection_authors: collAuthors,
+          ...(readmeUrl ? { collection_readme_url: readmeUrl } : {}),
         },
       });
     }

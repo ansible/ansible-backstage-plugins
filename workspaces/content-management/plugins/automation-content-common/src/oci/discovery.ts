@@ -7,6 +7,15 @@ const SIGSTORE_BUNDLE = 'application/vnd.dev.sigstore.bundle';
 const OCI_TAG = /^\w[\w.-]{0,127}$/;
 const REPOSITORY_PART = /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/;
 
+export function isOciRepositoryName(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 255 &&
+    value.split('/').every(part => REPOSITORY_PART.test(part))
+  );
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -43,9 +52,7 @@ export function readInventoryNames(
   const valid = names.every(
     name =>
       typeof name === 'string' &&
-      (field === 'tags'
-        ? OCI_TAG.test(name)
-        : name.split('/').every(part => REPOSITORY_PART.test(part))),
+      (field === 'tags' ? OCI_TAG.test(name) : isOciRepositoryName(name)),
   );
   return valid ? names : undefined;
 }

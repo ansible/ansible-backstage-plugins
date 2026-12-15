@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import knexFactory from 'knex';
 import { defaultContentTypes } from '@ansible/plugin-catalog-backend-module-automation-content';
@@ -63,6 +64,301 @@ async function storeOver(
   (client as unknown as { fetchImpl: unknown }).fetchImpl = registry.fetch;
   return store;
 }
+
+describe('OCI collection README', () => {
+  const repository = 'team/collection';
+  const title = 'org.opencontainers.image.title';
+  const digestOf = (body: string | Buffer) =>
+    `sha256:${createHash('sha256').update(body).digest('hex')}`;
+  let db: Awaited<ReturnType<typeof createTestDB>>;
+
+  beforeEach(async () => {
+    db = await createTestDB();
+  });
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  async function fixture({
+    declaration = 'docs/README.md',
+    omitManifestAnnotation = false,
+    mediaType = 'text/markdown',
+    artifactType = 'application/vnd.ansible.collection.v1',
+    duplicate = false,
+    indexed = true,
+    registry = 'mock',
+    indexedIdentity,
+    scope = { namespaces: ['team'] } as Partial<RegistryConnection>,
+    readmeResponse,
+    invalidUtf8 = false,
+    badManifestDigest = false,
+    manifestDigestHeader,
+    descriptorSize,
+    sharedDigest = false,
+  }: {
+    declaration?: string;
+    omitManifestAnnotation?: boolean;
+    mediaType?: string;
+    artifactType?: string;
+    duplicate?: boolean;
+    indexed?: boolean;
+    registry?: string;
+    indexedIdentity?: Partial<{
+      registry: string;
+      repository: string;
+      digest: string;
+    }>;
+    scope?: Partial<RegistryConnection>;
+    readmeResponse?: Response;
+    invalidUtf8?: boolean;
+    badManifestDigest?: boolean;
+    manifestDigestHeader?: string;
+    descriptorSize?: number;
+    sharedDigest?: boolean;
+  } = {}) {
+    const readme = '# Canonical README using fixture-token';
+    const demo = '# Annotation README';
+    const layer = (
+      name: string,
+      type: string,
+      body: string | Buffer,
+      size?: number,
+    ) => ({
+      annotations: { [title]: name },
+      mediaType: type,
+      digest: digestOf(body),
+      size: size ?? Buffer.byteLength(body),
+    });
+    const readmeBody = invalidUtf8 ? Buffer.from([0xc3, 0x28]) : readme;
+    const readmeLayer = layer(
+      'docs/README.md',
+      mediaType,
+      readmeBody,
+      descriptorSize,
+    );
+    const ignoredLayer = layer('docs/NOTES.md', 'text/markdown', '# Notes');
+    const demoLayer = layer('README.txt', 'text/plain', demo);
+    if (sharedDigest) demoLayer.digest = readmeLayer.digest;
+    const raw = JSON.stringify({
+      schemaVersion: 2,
+      mediaType: MediaTypes.ociManifest,
+      artifactType,
+      config: {
+        mediaType: 'application/vnd.oci.empty.v1+json',
+        digest: digestOf('{}'),
+        size: 2,
+      },
+      annotations: omitManifestAnnotation
+        ? {}
+        : { 'org.opencontainers.image.readme': declaration },
+      layers: [
+        readmeLayer,
+        ignoredLayer,
+        demoLayer,
+        ...(duplicate
+          ? [{ ...readmeLayer, digest: digestOf('# Duplicate README') }]
+          : []),
+      ],
+    });
+    const digest = digestOf(badManifestDigest ? 'different manifest' : raw);
+    if (indexed) {
+      await db('artifacts').insert({
+        ref: `${registry}/${repository}@${digest}`,
+        registry,
+        repository,
+        digest,
+        ...indexedIdentity,
+        tags: '["1.0.0"]',
+        pull_reference: `mock.registry/${repository}@${digest}`,
+        type: 'oci-image',
+        classification: '{}',
+      });
+    }
+    const fetch = jest.fn(async (url: string) => {
+      const pathname = new URL(url).pathname;
+      if (pathname === '/v2/') return new Response('{}');
+      if (pathname.endsWith(`/manifests/${digest}`)) {
+        return new Response(raw, {
+          headers: {
+            'content-type': MediaTypes.ociManifest,
+            ...(manifestDigestHeader && {
+              'docker-content-digest': manifestDigestHeader,
+            }),
+          },
+        });
+      }
+      if (pathname.endsWith(`/blobs/${readmeLayer.digest}`))
+        return readmeResponse ?? new Response(readmeBody);
+      if (pathname.endsWith(`/blobs/${demoLayer.digest}`))
+        return new Response(demo);
+      return new Response(null, { status: 404 });
+    });
+    const store = new ContentStore(
+      [{ ...connection(), repositories: undefined, ...scope, name: registry }],
+      db,
+      silent,
+    );
+    store.redactor.addRuntimeSecret('fixture-token', 60_000, registry);
+    const clients = (
+      store as unknown as { clients: Map<string, { fetchImpl: FetchLike }> }
+    ).clients;
+    clients.get(registry)!.fetchImpl = fetch;
+    return {
+      store,
+      read: (
+        requestedRegistry = registry,
+        requestedDigest = readmeLayer.digest,
+      ) =>
+        store.getCollectionReadme(
+          requestedRegistry,
+          repository,
+          digest,
+          requestedDigest,
+        ),
+      requests: () => fetch.mock.calls.map(([url]) => new URL(url).pathname),
+      manifestPath: `/v2/${repository}/manifests/${digest}`,
+      readmePath: `/v2/${repository}/blobs/${readmeLayer.digest}`,
+      demoPath: `/v2/${repository}/blobs/${demoLayer.digest}`,
+      readmeDigest: readmeLayer.digest,
+      demoDigest: demoLayer.digest,
+    };
+  }
+
+  it('reads the exact uniquely declared README layer and redacts its text', async () => {
+    const { read, requests, manifestPath, readmePath } = await fixture();
+    await expect(read()).resolves.toBe('# Canonical README using [REDACTED]');
+    expect(requests()).toEqual(['/v2/', manifestPath, readmePath]);
+  });
+
+  it('resolves the README by title when another layer shares its digest', async () => {
+    const { read, requests, manifestPath, readmePath } = await fixture({
+      sharedDigest: true,
+    });
+    await expect(read()).resolves.toBe('# Canonical README using [REDACTED]');
+    expect(requests()).toEqual(['/v2/', manifestPath, readmePath]);
+  });
+
+  it('rejects duplicate README titles even when one layer has the requested digest', async () => {
+    const { read, requests, manifestPath } = await fixture({
+      duplicate: true,
+    });
+    await expect(read()).resolves.toBeUndefined();
+    expect(requests()).toEqual(['/v2/', manifestPath]);
+  });
+
+  it('uses the exact configured registry name, including spaces', async () => {
+    const { read, requests } = await fixture({ registry: 'Team Registry' });
+    await expect(read('team registry')).resolves.toBeUndefined();
+    await expect(read('Team Registry ')).resolves.toBeUndefined();
+    expect(requests()).toEqual([]);
+    await expect(read()).resolves.toBe('# Canonical README using [REDACTED]');
+  });
+
+  it.each([
+    { declaration: 'docs/NOTES.md' },
+    { declaration: 'README.md' },
+    { mediaType: 'application/octet-stream' },
+    { descriptorSize: -1 },
+    { descriptorSize: 1024 * 1024 + 1 },
+  ])(
+    'rejects a layer that is not the unique valid declared README: %j',
+    async options => {
+      const { read, requests, manifestPath } = await fixture(options);
+      await expect(read()).resolves.toBeUndefined();
+      expect(requests()).toEqual(['/v2/', manifestPath]);
+    },
+  );
+
+  it('rejects a requested digest that is not the declared README layer', async () => {
+    const { read, requests, manifestPath, demoDigest } = await fixture();
+    await expect(read('mock', demoDigest)).resolves.toBeUndefined();
+    expect(requests()).toEqual(['/v2/', manifestPath]);
+  });
+
+  it('returns no README when the manifest omits the README annotation', async () => {
+    const { read, requests, manifestPath } = await fixture({
+      omitManifestAnnotation: true,
+    });
+    await expect(read()).resolves.toBeUndefined();
+    expect(requests()).toEqual(['/v2/', manifestPath]);
+  });
+
+  it('rejects an invalid artifact identity before making OCI requests', async () => {
+    const { store, requests } = await fixture();
+    await expect(
+      store.getCollectionReadme(
+        'mock',
+        'Team/collection',
+        digestOf('artifact'),
+        digestOf('README'),
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      store.getCollectionReadme(
+        'mock',
+        repository,
+        digestOf('artifact'),
+        'sha999:bad',
+      ),
+    ).resolves.toBeUndefined();
+    expect(requests()).toEqual([]);
+  });
+
+  it.each(['', '# unsafe\u0000content'])(
+    'rejects empty or control-character README content',
+    async readme => {
+      const { read, requests, manifestPath, readmePath } = await fixture({
+        readmeResponse: new Response(readme),
+      });
+      await expect(read()).resolves.toBeUndefined();
+      expect(requests()).toEqual(['/v2/', manifestPath, readmePath]);
+    },
+  );
+
+  it.each([
+    { artifactType: 'application/vnd.example.image' },
+    { badManifestDigest: true },
+    { manifestDigestHeader: digestOf('different manifest') },
+  ])(
+    'rejects invalid collection manifests before fetching layers: %j',
+    async options => {
+      const { read, requests, manifestPath } = await fixture(options);
+      await expect(read()).resolves.toBeUndefined();
+      expect(requests()).toEqual(['/v2/', manifestPath]);
+    },
+  );
+
+  it.each([
+    { indexed: false },
+    { indexedIdentity: { registry: 'different registry' } },
+    { indexedIdentity: { repository: 'team/another' } },
+    { indexedIdentity: { digest: digestOf('different artifact') } },
+    { scope: { namespaces: ['te'] } },
+    { scope: { namespaces: ['team'], repositories: ['team/another'] } },
+  ])(
+    'makes no OCI requests outside the allowed inventory: %j',
+    async options => {
+      const { read, requests } = await fixture(options);
+      await expect(read()).resolves.toBeUndefined();
+      expect(requests()).toEqual([]);
+    },
+  );
+
+  it('rejects invalid UTF-8 from a validly declared README blob', async () => {
+    const { read, requests, manifestPath, readmePath } = await fixture({
+      invalidUtf8: true,
+    });
+    await expect(read()).resolves.toBeUndefined();
+    expect(requests()).toEqual(['/v2/', manifestPath, readmePath]);
+  });
+
+  it('rejects a README body with the declared size but a different digest', async () => {
+    const { read } = await fixture({
+      readmeResponse: new Response('# Canonical README using another-token'),
+    });
+    await expect(read()).resolves.toBeUndefined();
+  });
+});
 
 const EE_LABEL = 'ansible-execution-environment';
 

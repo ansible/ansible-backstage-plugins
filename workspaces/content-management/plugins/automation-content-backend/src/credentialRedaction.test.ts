@@ -173,6 +173,7 @@ function seededStore(_logs: string[] = []): ContentStore {
       return { items: filtered, totalCount: filtered.length };
     },
     getArtifact: async (ref: string) => (ref === REF ? artifact : undefined),
+    getCollectionReadme: async () => `# Collection README using ${SECRET}`,
     getMetadataOverlay: async () => ({
       version: '2.1',
       metadata: { summary: SECRET },
@@ -414,6 +415,23 @@ const CASES: RouteCase[] = [
       expect(res.status).toBe(200);
       expect(res.body.items[0].fqcn).toBe('demo.net');
       expect(res.body.items[0].description).toContain('[REDACTED]');
+    },
+  },
+  {
+    route: 'GET /oci-collections/readme',
+    run: app =>
+      request(app)
+        .get('/oci-collections/readme')
+        .query({
+          registry: 'basic-reg',
+          repository: 'demo/net',
+          artifactDigest: `sha256:${'a'.repeat(64)}`,
+          readmeDigest: `sha256:${'b'.repeat(64)}`,
+        }),
+    check: res => {
+      expect(res.status).toBe(200);
+      expect(res.body.readme).toBe('# Collection README using [REDACTED]');
+      expect(res.headers['cache-control']).toBe('private, no-store');
     },
   },
   {

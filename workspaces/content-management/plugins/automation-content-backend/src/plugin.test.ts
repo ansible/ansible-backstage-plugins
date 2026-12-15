@@ -186,6 +186,32 @@ describe('the sign-in barrier at the plugin boundary', () => {
     },
   );
 
+  it.each([false, true])(
+    'requires Portal credentials and collections view permission for OCI README (grant: %s)',
+    async allow => {
+      const served = await serveRegistry();
+      const backend = await startBackend(
+        served.url,
+        allow ? ['ansible.collections.view'] : [],
+      );
+      const url = '/api/automation-content/oci-collections/readme';
+      const identity = {
+        registry: 'e2e',
+        repository: 'team/collection',
+        artifactDigest: `sha256:${'a'.repeat(64)}`,
+        readmeDigest: `sha256:${'b'.repeat(64)}`,
+      };
+      await request(backend.server).get(url).query(identity).expect(401);
+      const response = await request(backend.server)
+        .get(url)
+        .query(identity)
+        .set('Authorization', mockCredentials.user.header())
+        .expect(allow ? 404 : 403);
+      expect(response.body.code).toBe(allow ? 'README_NOT_FOUND' : 'FORBIDDEN');
+      expect(served.registry.requests).toHaveLength(0);
+    },
+  );
+
   it('honors the deployed EE view grant without granting sync', async () => {
     const served = await serveRegistry();
     const backend = await startBackend(served.url, [

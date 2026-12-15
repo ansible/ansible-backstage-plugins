@@ -608,6 +608,63 @@ describe('GET /health', () => {
   });
 });
 
+describe('GET /oci-collections/readme query validation', () => {
+  const validQuery =
+    'registry=mock&repository=team%2Fcollection&artifactDigest=sha256%3A' +
+    `${'a'.repeat(64)}&readmeDigest=sha256%3A${'b'.repeat(64)}`;
+
+  it('returns 404 when the README store fails closed', async () => {
+    const getCollectionReadme = jest.fn(async () => undefined);
+    const res = await request(
+      await appWith(stubDB({ getCollectionReadme })),
+    ).get(`/oci-collections/readme?${validQuery}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe('README_NOT_FOUND');
+    expect(getCollectionReadme).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['missing registry', validQuery.replace('registry=mock&', '')],
+    ['missing readme digest', validQuery.replace(/&readmeDigest=.*$/, '')],
+    [
+      'malformed repository',
+      validQuery.replace('team%2Fcollection', 'Team%2Fcollection'),
+    ],
+    [
+      'malformed artifact digest',
+      validQuery.replace(
+        /artifactDigest=.*?&/,
+        `artifactDigest=sha256%3A${'a'.repeat(63)}&`,
+      ),
+    ],
+    [
+      'malformed readme digest',
+      validQuery.replace(
+        /readmeDigest=.*$/,
+        `readmeDigest=sha999%3A${'b'.repeat(64)}`,
+      ),
+    ],
+    [
+      'repeated readme digest',
+      `${validQuery}&readmeDigest=sha256%3A${'b'.repeat(64)}`,
+    ],
+  ])(
+    'returns 400 for %s without reading OCI content',
+    async (_label, query) => {
+      const getCollectionReadme = jest.fn(async () => undefined);
+      const db = stubDB({ getCollectionReadme });
+      const res = await request(await appWith(db)).get(
+        `/oci-collections/readme?${query}`,
+      );
+
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({ code: 'BAD_REQUEST' });
+      expect(getCollectionReadme).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe('GET /content pagination', () => {
   function makeArtifact(n: number): IndexedArtifact {
     return {
@@ -958,7 +1015,7 @@ describe('manual refresh audit outcomes', () => {
       }));
       const app = await appWith(
         stubDB({
-          getRegistry: () => ({ connection: { name: 'reg' } }) as never,
+          getRegistry: () => ({ connection: { name: 'reg' } } as never),
           pollRegistry,
         }),
         undefined,
@@ -995,7 +1052,7 @@ describe('manual refresh audit outcomes', () => {
       }));
       const app = await appWith(
         stubDB({
-          getRegistry: () => ({ connection: { name: 'reg' } }) as never,
+          getRegistry: () => ({ connection: { name: 'reg' } } as never),
           refreshRegistry,
         }),
         undefined,

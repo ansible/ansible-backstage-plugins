@@ -3549,6 +3549,72 @@ paths:
           description: Authorization temporarily unavailable
 
 
+  /oci-collections/readme:
+    servers:
+      - url: /api/automation-content
+    get:
+      operationId: getOciCollectionReadme
+      tags: [Automation Content Collections]
+      security:
+        - JWT: []
+      summary: Fetch a collection README through the Portal
+      description: |
+        Returns the README layer for an indexed OCI collection. The Portal verifies that the
+        collection artifact is in the configured registry scope and that the requested README
+        digest is the uniquely declared text layer. The browser does not contact the registry.
+      parameters:
+        - name: registry
+          in: query
+          required: true
+          schema: { type: string }
+        - name: repository
+          in: query
+          required: true
+          schema: { type: string }
+        # Digest patterns mirror isVerifiedOciDigest in automation-content-common.
+        - name: artifactDigest
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^(sha256:[0-9a-f]{64}|sha512:[0-9a-f]{128})$'
+        - name: readmeDigest
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^(sha256:[0-9a-f]{64}|sha512:[0-9a-f]{128})$'
+      responses:
+        '200':
+          description: Collection README text
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [readme]
+                properties:
+                  readme: { type: string }
+                additionalProperties: false
+        '400':
+          description: Invalid collection identity or digest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContentErrorResponse' }
+        '401':
+          description: Authentication required
+        '403':
+          description: Collections view permission denied
+        '404':
+          description: Collection or declared README layer not available
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContentErrorResponse' }
+        '503':
+          description: Authorization service unavailable
+
   /collections:
     servers:
       - url: /api/automation-content

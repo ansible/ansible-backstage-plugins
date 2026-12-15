@@ -1,9 +1,11 @@
 /** @jest-environment node */
+import { createHash } from 'node:crypto';
 import type { EntityProviderConnection } from '@backstage/plugin-catalog-node';
 import { ConfigReader } from '@backstage/config';
 import {
   makeImage,
   MockRegistry,
+  MediaTypes,
   OCIClient,
   type FetchLike,
 } from '@ansible/automation-content-common';
@@ -18,7 +20,18 @@ const { OCIClient: RealOCIClient } = jest.requireActual<
   typeof import('@ansible/automation-content-common')
 >('@ansible/automation-content-common');
 
-function collection(annotations: Record<string, string> = {}) {
+function collection(
+  annotations: Record<string, string> = {},
+  readmePath: string | null = 'README.md',
+  readmeLayers = [
+    {
+      mediaType: 'text/markdown',
+      digest: `sha256:${'b'.repeat(64)}`,
+      size: 12,
+      annotations: { 'org.opencontainers.image.title': 'README.md' },
+    },
+  ],
+) {
   const image = makeImage({ tag: '1.0.0' });
   return {
     ...image,
@@ -28,8 +41,15 @@ function collection(annotations: Record<string, string> = {}) {
       annotations: {
         'org.opencontainers.image.namespace': 'demo',
         'org.opencontainers.image.name': 'example',
+        ...(readmePath === null
+          ? {}
+          : { 'org.opencontainers.image.readme': readmePath }),
         ...annotations,
       },
+      layers: [
+        ...('layers' in image.manifest ? image.manifest.layers : []),
+        ...readmeLayers,
+      ],
     },
   };
 }
@@ -66,7 +86,7 @@ async function connectProvider(registries: Record<string, FetchLike>) {
 }
 
 describe('CollectionEntityProvider', () => {
-  it('publishes a collection without optional tags or authors', async () => {
+  it('publishes the unique declared README layer digest without blob requests', async () => {
     const registry = new MockRegistry({
       catalogEnabled: true,
       repositories: { 'demo/example': [collection()] },
@@ -87,12 +107,155 @@ describe('CollectionEntityProvider', () => {
               collection_full_name: 'demo.example',
               collection_tags: [],
               collection_authors: [],
+              collection_readme_url: `oci://sha256:${'b'.repeat(64)}`,
             }),
           }),
         },
       ],
     });
+    expect(
+      registry.requests.some(request => request.path.includes('/blobs/')),
+    ).toBe(false);
   });
+
+  it('emits an annotated collection index in a full snapshot without README discovery', async () => {
+    const image = collection();
+    const manifest = {
+      schemaVersion: 2,
+      mediaType: MediaTypes.ociIndex,
+      artifactType: 'application/vnd.ansible.collection.v1',
+      annotations: {
+        'org.opencontainers.image.namespace': 'demo',
+        'org.opencontainers.image.name': 'example',
+        'org.opencontainers.image.readme': 'README.md',
+      },
+      manifests: [
+        {
+          mediaType: MediaTypes.ociManifest,
+          digest: image.digest,
+          size: 1,
+        },
+      ],
+    };
+    const indexedCollection = {
+      ...image,
+      manifest,
+      digest: `sha256:${createHash('sha256')
+        .update(JSON.stringify(manifest))
+        .digest('hex')}`,
+    };
+    const registry = new MockRegistry({
+      catalogEnabled: true,
+      repositories: { 'demo/example': [indexedCollection] },
+    });
+    const { provider, applyMutation } = await connectProvider({
+      primary: registry.fetch,
+    });
+
+    await expect(provider.run()).resolves.toBeUndefined();
+
+    expect(applyMutation).toHaveBeenCalledWith({
+      type: 'full',
+      entities: [
+        {
+          locationKey: 'CollectionEntityProvider',
+          entity: expect.objectContaining({
+            spec: expect.objectContaining({
+              collection_full_name: 'demo.example',
+            }),
+          }),
+        },
+      ],
+    });
+    const mutation = applyMutation.mock.calls[0][0];
+    if (mutation.type !== 'full') throw new Error('Expected full mutation');
+    expect(mutation.entities[0].entity.spec).not.toHaveProperty(
+      'collection_readme_url',
+    );
+  });
+
+  it.each([
+    ['missing annotation', null, []],
+    [
+      'invalid digest',
+      'README.md',
+      [
+        {
+          mediaType: 'text/markdown',
+          digest: 'invalid',
+          size: 1,
+          annotations: { 'org.opencontainers.image.title': 'README.md' },
+        },
+      ],
+    ],
+    [
+      'ambiguous title',
+      'README.md',
+      [
+        {
+          mediaType: 'text/markdown',
+          digest: `sha256:${'b'.repeat(64)}`,
+          size: 1,
+          annotations: { 'org.opencontainers.image.title': 'README.md' },
+        },
+        {
+          mediaType: 'text/plain',
+          digest: `sha256:${'c'.repeat(64)}`,
+          size: 1,
+          annotations: { 'org.opencontainers.image.title': 'README.md' },
+        },
+      ],
+    ],
+    [
+      'non-text layer',
+      'README.md',
+      [
+        {
+          mediaType: 'application/octet-stream',
+          digest: `sha256:${'b'.repeat(64)}`,
+          size: 1,
+          annotations: { 'org.opencontainers.image.title': 'README.md' },
+        },
+      ],
+    ],
+    [
+      'oversized README layer',
+      'README.md',
+      [
+        {
+          mediaType: 'text/markdown',
+          digest: `sha256:${'b'.repeat(64)}`,
+          size: 1024 * 1024 + 1,
+          annotations: { 'org.opencontainers.image.title': 'README.md' },
+        },
+      ],
+    ],
+  ])(
+    'omits README pointer for %s and makes no blob requests',
+    async (_, path, layers) => {
+      const registry = new MockRegistry({
+        catalogEnabled: true,
+        repositories: {
+          'demo/example': [collection({}, path, layers)],
+        },
+      });
+      const { provider, applyMutation } = await connectProvider({
+        primary: registry.fetch,
+      });
+
+      await provider.run();
+
+      const mutation = applyMutation.mock.calls[0][0];
+      if (mutation.type !== 'full') throw new Error('Expected full mutation');
+      const entities = mutation.entities;
+      expect(entities[0].entity.spec).not.toHaveProperty(
+        'collection_readme_url',
+      );
+      expect(
+        registry.requests.some(request => request.path.includes('/blobs/')),
+      ).toBe(false);
+    },
+  );
 
   it.each([
     ['repository listing', '/v2/_catalog?n=100', 'GET', null],

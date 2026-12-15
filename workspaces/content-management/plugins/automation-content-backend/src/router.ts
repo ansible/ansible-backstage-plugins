@@ -13,6 +13,7 @@ import {
   type BasicPermission,
 } from '@backstage/plugin-permission-common';
 import {
+  collectionsViewPermission,
   contentSyncPermission,
   executionEnvironmentsViewPermission,
 } from '@ansible/automation-content-common/permissions';
@@ -21,12 +22,14 @@ import {
   EE_REPOSITORY_SOURCE_TYPE,
   EE_REPOSITORY_STATUSES,
   publicUrl,
+  isVerifiedOciDigest,
   type EERepositoryQuery,
 } from '@ansible/automation-content-common';
 import {
   ContentStore,
   IndexedArtifact,
   IndexedItem,
+  isCollectionReadmeIdentity,
   type MetadataOverlay,
   RegistryScanIncomplete,
   RegistryWriterBusy,
@@ -570,6 +573,43 @@ function buildRouter(options: RouterOptions): express.Router {
 
   router.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
+  });
+
+  router.get('/oci-collections/readme', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (respondToDenial(res, await authorize(req, collectionsViewPermission)))
+      return;
+
+    const { registry, repository, artifactDigest, readmeDigest } = req.query;
+    if (
+      typeof registry !== 'string' ||
+      typeof repository !== 'string' ||
+      typeof artifactDigest !== 'string' ||
+      typeof readmeDigest !== 'string' ||
+      !isCollectionReadmeIdentity(registry, repository, artifactDigest) ||
+      !isVerifiedOciDigest(readmeDigest)
+    ) {
+      res.status(400).json({
+        code: 'BAD_REQUEST',
+        error: 'Invalid OCI collection identity',
+      });
+      return;
+    }
+
+    const readme = await db.getCollectionReadme(
+      registry,
+      repository,
+      artifactDigest,
+      readmeDigest,
+    );
+    if (readme === undefined) {
+      res.status(404).json({
+        code: 'README_NOT_FOUND',
+        error: 'Collection README not available',
+      });
+      return;
+    }
+    res.json({ readme });
   });
 
   // -- Registries ---------------------------------------------------------

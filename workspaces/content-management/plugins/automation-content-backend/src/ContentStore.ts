@@ -13,9 +13,12 @@ import {
   eeRepositoryEntityRef,
   eeRepositoryStatus,
   EE_REPOSITORY_SOURCE_TYPE,
+  isIndex,
   isOciAttachmentTag,
   isOciImageConfig,
   isOciManifest,
+  isVerifiedOciDigest,
+  isOciRepositoryName,
   MediaTypes,
   ImageManifest,
   MemoryDigestCache,
@@ -42,6 +45,37 @@ import type {
 } from '@ansible/automation-content-common';
 
 import { Knex } from 'knex';
+import {
+  isCollectionReadmeMediaType,
+  MAX_COLLECTION_README_BYTES,
+} from './collectionReadme';
+
+const COLLECTION_ARTIFACT_TYPE = 'application/vnd.ansible.collection.v1';
+const OCI_TITLE = 'org.opencontainers.image.title';
+const OCI_README = 'org.opencontainers.image.readme';
+const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
+
+export function isCollectionReadmeIdentity(
+  registry: string,
+  repository: string,
+  digest: string,
+): boolean {
+  return (
+    registry.length > 0 &&
+    isOciRepositoryName(repository) &&
+    isVerifiedOciDigest(digest)
+  );
+}
+
+function repositoryInScope(
+  { repositories, namespaces }: RegistryConnection,
+  repository: string,
+): boolean {
+  return repositories?.length
+    ? repositories.includes(repository)
+    : !namespaces?.length ||
+        namespaces.some(ns => repository.startsWith(`${ns}/`));
+}
 
 /** What the index concluded about an artifact, and why. */
 export interface IdentifiedType {
@@ -785,6 +819,87 @@ export class ContentStore {
     return row ? this.rowToArtifact(row) : undefined;
   }
 
+  /** Read only a declared README from an indexed collection artifact. */
+  async getCollectionReadme(
+    registry: string,
+    repository: string,
+    artifactDigest: string,
+    readmeDigest: string,
+  ): Promise<string | undefined> {
+    if (
+      !isCollectionReadmeIdentity(registry, repository, artifactDigest) ||
+      !isVerifiedOciDigest(readmeDigest)
+    )
+      return undefined;
+    const connection = this.getRegistry(registry)?.connection;
+    const client = this.clients.get(registry);
+    if (!connection || !client || !repositoryInScope(connection, repository))
+      return undefined;
+
+    // Collection artifacts can be indexed as generic OCI images. Verify the
+    // collection type on the actual manifest before fetching any layer.
+    const indexed = await this.db('artifacts')
+      .where({
+        ref: `${registry}/${repository}@${artifactDigest}`,
+        registry,
+        repository,
+        digest: artifactDigest,
+      })
+      .first('ref');
+    if (!indexed) return undefined;
+
+    try {
+      const {
+        manifest,
+        mediaType,
+        digest: returnedDigest,
+      } = await client.getManifest(repository, artifactDigest, {
+        maxBytes: MAX_MANIFEST_BYTES,
+      });
+      if (
+        returnedDigest !== artifactDigest ||
+        !isOciManifest(manifest) ||
+        isIndex(manifest) ||
+        mediaType.split(';', 1)[0].trim() !== MediaTypes.ociManifest ||
+        (manifest.mediaType !== undefined &&
+          manifest.mediaType !== MediaTypes.ociManifest) ||
+        manifest.artifactType !== COLLECTION_ARTIFACT_TYPE
+      )
+        return undefined;
+
+      const declaredTitle = manifest.annotations?.[OCI_README];
+      if (typeof declaredTitle !== 'string' || declaredTitle.length === 0)
+        return undefined;
+      const layers = manifest.layers.filter(
+        layer => layer.annotations?.[OCI_TITLE] === declaredTitle,
+      );
+      const [layer] = layers;
+      if (
+        layers.length !== 1 ||
+        !layer ||
+        !isCollectionReadmeMediaType(layer.mediaType) ||
+        !isVerifiedOciDigest(layer.digest) ||
+        !Number.isSafeInteger(layer.size) ||
+        layer.size < 0 ||
+        layer.size > MAX_COLLECTION_README_BYTES ||
+        layer.digest !== readmeDigest
+      )
+        return undefined;
+      const decoder = new TextDecoder('utf-8', { fatal: true });
+      const bytes = await client.getBlob(repository, layer, {
+        maxBytes: layer.size,
+      });
+      if (!bytes) return undefined;
+      const readme = decoder.decode(bytes);
+      return readme.trim() && !/\p{Cc}/u.test(readme.replace(/[\t\n\r]/g, ''))
+        ? this.redactor.redact(readme)
+        : undefined;
+    } catch {
+      this.logger.debug('OCI collection README could not be read');
+      return undefined;
+    }
+  }
+
   async getMetadataOverlay(ref: string): Promise<MetadataOverlay | undefined> {
     const row = await this.db('ee_metadata_overlays')
       .where('artifact_ref', ref)
@@ -1405,15 +1520,11 @@ export class ContentStore {
     const configured = state.connection.repositories ?? [];
     if (configured.length > 0) return configured;
 
-    const namespaces = state.connection.namespaces;
     const discovered: string[] = [];
     for await (const repository of client.listRepositories(100, {
       strict: true,
     })) {
-      if (
-        !namespaces?.length ||
-        namespaces.some(ns => repository.startsWith(`${ns}/`))
-      ) {
+      if (repositoryInScope(state.connection, repository)) {
         discovered.push(repository);
       }
     }
