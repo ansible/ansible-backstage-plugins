@@ -1,3 +1,8 @@
+/**
+ * @jest-environment node
+ */
+import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { OCIClient, nextLink } from './OCIClient';
 import { CredentialRedactor } from '../security/CredentialRedactor';
 import {
@@ -73,6 +78,29 @@ describe('OCIClient.parseChallenge', () => {
 });
 
 describe('authentication', () => {
+  it('preserves the original 401 body when token exchange fails', async () => {
+    const body = 'registry authentication failed';
+    const client = new OCIClient(connection(), {
+      fetch: async url =>
+        url.includes('/token')
+          ? new Response('unavailable', { status: 503 })
+          : new Response(body, {
+              status: 401,
+              headers: {
+                'www-authenticate':
+                  'Bearer realm="https://mock.registry/token",service="registry"',
+              },
+            }),
+    });
+
+    const response = await client.request(
+      '/v2/team/collection/manifests/latest',
+    );
+
+    expect(response.status).toBe(401);
+    await expect(response.text()).resolves.toBe(body);
+  });
+
   it('completes the 401 → token → retry flow and caches the token', async () => {
     const registry = new MockRegistry({
       repositories: { 'ansible/ee': [makeImage({ tag: 'latest' })] },
@@ -393,11 +421,9 @@ describe('signature discovery', () => {
     };
     const client = new OCIClient(connection(), {
       fetch: async input => {
-        if (
-          new URL(input).pathname.endsWith(
-            `/manifests/sha256-${'a'.repeat(64)}`,
-          )
-        ) {
+        const { pathname } = new URL(input);
+        if (pathname === '/v2/') return new Response(null);
+        if (pathname.endsWith(`/manifests/sha256-${'a'.repeat(64)}`)) {
           events.push('fallback');
           return jsonResponse(index(signatureType));
         }
@@ -535,6 +561,36 @@ describe('manifests', () => {
     await expect(
       clientFor(registry).getManifest('ansible/ee', 'latest'),
     ).rejects.toMatchObject({ name: 'RegistryError', status: 404 });
+  });
+});
+
+describe('bounded blob reads', () => {
+  it('uses decoded bytes rather than compressed Content-Length for the limit', async () => {
+    const body = Buffer.from('valid decoded README');
+    const compressed = gzipSync(body);
+    const digest = `sha256:${createHash('sha256').update(body).digest('hex')}`;
+    const fetchImpl = async (url: string) => {
+      if (new URL(url).pathname === '/v2/') return new Response('{}');
+      return new Response(body, {
+        headers: {
+          'content-encoding': 'gzip',
+          'content-length': String(compressed.length),
+        },
+      });
+    };
+    const client = new OCIClient(connection(), { fetch: fetchImpl as never });
+
+    await expect(
+      client.getBlob(
+        'team/collection',
+        {
+          digest,
+          mediaType: 'text/markdown',
+          size: body.length,
+        },
+        { maxBytes: body.length },
+      ),
+    ).resolves.toEqual(body);
   });
 });
 
@@ -1503,6 +1559,8 @@ describe('runtime token redaction capacity', () => {
    */
   it('continues authenticating after the registry has issued too many scopes', async () => {
     const tokenHits: Record<string, number> = {};
+    const tokenForScope = (scope: string) =>
+      Buffer.from(scope).toString('base64url');
     const warn = jest.fn();
     const fetchImpl = async (
       url: string,
@@ -1513,7 +1571,7 @@ describe('runtime token redaction capacity', () => {
         const scope = target.searchParams.get('scope') ?? '<none>';
         tokenHits[scope] = (tokenHits[scope] ?? 0) + 1;
         return new Response(
-          JSON.stringify({ token: `t-${scope}`, expires_in: 300 }),
+          JSON.stringify({ token: tokenForScope(scope), expires_in: 300 }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         );
       }
@@ -1528,7 +1586,7 @@ describe('runtime token redaction capacity', () => {
       };
       // A token scoped to another repository is rejected, as real registries
       // do — which makes failed token acquisition observable.
-      if (init?.headers?.Authorization !== `Bearer t-${scope}`) {
+      if (init?.headers?.Authorization !== `Bearer ${tokenForScope(scope)}`) {
         return new Response('{}', { status: 401, headers: challenge });
       }
       return new Response(JSON.stringify({ name: repository, tags: ['a'] }), {

@@ -35,6 +35,7 @@
   "dependencies": {
     "@ansible/automation-content-common": "workspace:^",
     "@ansible/content-model": "workspace:^",
+    "@ansible/plugin-catalog-backend-module-automation-content": "workspace:^",
     "@ansible/portal-extension-common": "workspace:^",
     "@ansible/portal-plugin-node": "workspace:^",
     "@backstage/backend-dynamic-feature-service": "0.8.6",
