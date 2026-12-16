@@ -1,6 +1,5 @@
 /** @jest-environment node */
 import type { EntityProviderConnection } from '@backstage/plugin-catalog-node';
-import { ConfigReader } from '@backstage/config';
 import {
   makeImage,
   MockRegistry,
@@ -9,6 +8,7 @@ import {
   type ImageManifest,
 } from '@ansible/automation-content-common';
 import { CollectionEntityProvider } from './CollectionEntityProvider';
+import { OciCollectionSource } from './collectionSources';
 
 jest.mock('@ansible/automation-content-common', () => ({
   ...jest.requireActual('@ansible/automation-content-common'),
@@ -55,20 +55,13 @@ async function connectProvider(registries: Record<string, FetchLike>) {
       connection =>
         new RealOCIClient(connection, { fetch: registries[connection.name] }),
     );
-  const provider = new CollectionEntityProvider(
-    new ConfigReader({
-      catalog: {
-        providers: {
-          automationContent: {
-            registries: Object.keys(registries).map(name => ({
-              name,
-              url: `https://${name}.example`,
-            })),
-          },
-        },
-      },
-    }),
-  );
+  const connections = Object.keys(registries).map(name => ({
+    name,
+    url: `https://${name}.example`,
+    auth: { type: 'anonymous' as const },
+  }));
+  const source = new OciCollectionSource(connections);
+  const provider = new CollectionEntityProvider([source]);
   const applyMutation = jest
     .fn<
       ReturnType<EntityProviderConnection['applyMutation']>,

@@ -21,6 +21,11 @@ import {
   STORE_REFRESH_TASK_ID,
 } from './scheduler';
 import { CollectionEntityProvider } from './CollectionEntityProvider';
+import {
+  GalaxyCollectionSource,
+  OciCollectionSource,
+  type CollectionSource,
+} from './collectionSources';
 
 const migrationsDir = resolvePackagePath(
   '@ansible/plugin-automation-content-backend',
@@ -242,7 +247,28 @@ export const catalogModuleCollectionEntityProvider = createBackendModule({
         scheduler: coreServices.scheduler,
       },
       async init({ catalogProcessing, config, scheduler }) {
-        const provider = new CollectionEntityProvider(config);
+        const registryEntries = readRegistryConfigs(config);
+        const sources: CollectionSource[] = [];
+        if (registryEntries.length > 0) {
+          sources.push(
+            new OciCollectionSource(registryEntries.map(e => e.connection)),
+          );
+        }
+
+        const galaxyConfig = config.getOptionalConfig(
+          'catalog.providers.galaxyCommunity',
+        );
+        if (galaxyConfig) {
+          sources.push(
+            new GalaxyCollectionSource({
+              baseUrl: galaxyConfig.getString('baseUrl'),
+              namespaces: galaxyConfig.getOptionalStringArray('namespaces'),
+              collections: galaxyConfig.getOptionalStringArray('collections'),
+            }),
+          );
+        }
+
+        const provider = new CollectionEntityProvider(sources);
         catalogProcessing.addEntityProvider(provider);
 
         await scheduler.scheduleTask({
