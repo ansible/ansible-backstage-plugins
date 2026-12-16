@@ -18,7 +18,6 @@
     "@ansible/aap-app-auth": "workspace:^",
     "@ansible/plugin-aap-module-automation": "workspace:^",
     "@ansible/plugin-automation-content": "workspace:^",
-    "@ansible/plugin-backstage-apme": "workspace:^",
     "@ansible/plugin-backstage-rhaap": "workspace:^",
     "@ansible/plugin-compliance": "workspace:^",
     "@ansible/plugin-content-development": "workspace:^",

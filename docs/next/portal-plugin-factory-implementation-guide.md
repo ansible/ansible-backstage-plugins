@@ -59,7 +59,9 @@ lockfile:
 - `content-management/plugins`: EE, collection, and repository catalog pages.
 - `aap/plugins`: AAP integration clients, authentication, catalog providers,
   user provisioning, and scaffolder actions.
-- `apme/plugins`: the third-party contribution example and its backend modules.
+
+APME plugins moved to [ansible/apme](https://github.com/ansible/apme/pull/993)
+and are no longer bundled in this repository.
 
 Root `plugins/` and `packages/` directories no longer contain application code.
 The WP-001 inventory tool and its `inventory:scan` script are maintained separately
@@ -124,7 +126,9 @@ Built-in catalog overview content is not an APME Quality capability.
 
 ## Delivered functional slices
 
-The current native implementation includes:
+The native implementation delivered the slices below. APME-owned slices are now
+maintained externally in [ansible/apme](https://github.com/ansible/apme/pull/993)
+and are not included in this repository's source app:
 
 - Collections, execution environment, repository, template, task history, and
   catalog-import routes, without duplicate `/portal/*` pages.

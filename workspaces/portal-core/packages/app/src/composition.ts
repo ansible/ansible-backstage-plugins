@@ -34,7 +34,6 @@ export const optionalContributorLoader = createFrontendFeatureLoader({
         : []),
       ...(profile === 'full'
         ? [
-            import('@ansible/plugin-backstage-apme/alpha'),
             import('@ansible/plugin-backstage-rhaap/alpha'),
             import('@ansible/plugin-compliance/alpha'),
           ]

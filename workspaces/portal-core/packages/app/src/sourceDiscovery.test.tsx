@@ -28,9 +28,6 @@ import { optionalContributorLoader } from './composition';
 jest.mock('@ansible/plugin-content-development/alpha', () => {
   throw new Error('Core profile must not evaluate Content Development');
 });
-jest.mock('@ansible/plugin-backstage-apme/alpha', () => {
-  throw new Error('Core profile must not evaluate APME');
-});
 jest.mock('@ansible/plugin-backstage-rhaap/alpha', () => {
   throw new Error('Core profile must not evaluate the Ansible page');
 });

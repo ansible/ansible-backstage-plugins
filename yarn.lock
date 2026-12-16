@@ -281,23 +281,6 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@ansible/backstage-apme-common@workspace:^, @ansible/backstage-apme-common@workspace:workspaces/apme/plugins/backstage-apme-common":
-  version: 0.0.0-use.local
-  resolution: "@ansible/backstage-apme-common@workspace:workspaces/apme/plugins/backstage-apme-common"
-  dependencies:
-    "@backstage/backend-plugin-api": "npm:1.10.0"
-    "@backstage/catalog-model": "npm:1.10.2"
-    "@backstage/cli": "npm:0.36.5"
-    "@backstage/config": "npm:1.3.8"
-    "@backstage/core-plugin-api": "npm:1.12.9"
-    "@backstage/errors": "npm:1.3.1"
-    "@backstage/plugin-permission-common": "npm:0.9.10"
-    typescript: "npm:^5.0.0"
-    undici: "npm:^6.26.0"
-    web-streams-polyfill: "npm:^4.1.0"
-  languageName: unknown
-  linkType: soft
-
 "@ansible/backstage-plugin-auth-backend-module-rhaap-provider@workspace:^, @ansible/backstage-plugin-auth-backend-module-rhaap-provider@workspace:workspaces/aap/plugins/auth-backend-module-rhaap-provider":
   version: 0.0.0-use.local
   resolution: "@ansible/backstage-plugin-auth-backend-module-rhaap-provider@workspace:workspaces/aap/plugins/auth-backend-module-rhaap-provider"
@@ -368,35 +351,6 @@ __metadata:
     supertest: "npm:^7.1.1"
     undici: "npm:^6.26.0"
     zod: "npm:^4.0.0"
-  languageName: unknown
-  linkType: soft
-
-"@ansible/backstage-plugin-catalog-backend-module-apme@workspace:^, @ansible/backstage-plugin-catalog-backend-module-apme@workspace:workspaces/apme/plugins/catalog-backend-module-apme":
-  version: 0.0.0-use.local
-  resolution: "@ansible/backstage-plugin-catalog-backend-module-apme@workspace:workspaces/apme/plugins/catalog-backend-module-apme"
-  dependencies:
-    "@ansible/backstage-apme-common": "workspace:^"
-    "@ansible/portal-plugin-node": "workspace:^"
-    "@backstage/backend-plugin-api": "npm:1.10.0"
-    "@backstage/backend-test-utils": "npm:1.11.6"
-    "@backstage/catalog-client": "npm:1.16.1"
-    "@backstage/catalog-model": "npm:1.10.2"
-    "@backstage/cli": "npm:0.36.5"
-    "@backstage/config": "npm:1.3.8"
-    "@backstage/errors": "npm:1.3.1"
-    "@backstage/integration": "npm:2.1.1"
-    "@backstage/plugin-catalog-backend": "npm:3.9.1"
-    "@backstage/plugin-catalog-common": "npm:1.1.10"
-    "@backstage/plugin-catalog-node": "npm:2.2.4"
-    "@backstage/plugin-permission-common": "npm:0.9.10"
-    "@backstage/plugin-permission-node": "npm:0.11.3"
-    "@types/express": "npm:^4.17.21"
-    "@types/supertest": "npm:^6.0.3"
-    express: "npm:^4.18.2"
-    express-promise-router: "npm:^4.1.1"
-    supertest: "npm:^7.1.1"
-    typescript: "npm:^5.0.0"
-    zod: "npm:^3.25.76 || ^4.0.0"
   languageName: unknown
   linkType: soft
 
@@ -624,52 +578,6 @@ __metadata:
     react: ^18.3.1
     react-dom: ^18.3.1
     react-router-dom: ^6.30.5
-  languageName: unknown
-  linkType: soft
-
-"@ansible/plugin-backstage-apme@workspace:^, @ansible/plugin-backstage-apme@workspace:workspaces/apme/plugins/backstage-apme":
-  version: 0.0.0-use.local
-  resolution: "@ansible/plugin-backstage-apme@workspace:workspaces/apme/plugins/backstage-apme"
-  dependencies:
-    "@ansible/backstage-apme-common": "workspace:^"
-    "@ansible/portal-extension-common": "workspace:^"
-    "@ansible/portal-extension-host": "workspace:^"
-    "@apme/ui-workflow": "https://github.com/ansible/apme/releases/download/v2026.9.3/apme-ui-workflow-2026.9.3.tgz"
-    "@backstage/catalog-model": "npm:1.10.2"
-    "@backstage/cli": "npm:0.36.5"
-    "@backstage/config": "npm:1.3.8"
-    "@backstage/core-compat-api": "npm:0.5.14"
-    "@backstage/core-components": "npm:0.18.13"
-    "@backstage/core-plugin-api": "npm:1.12.9"
-    "@backstage/frontend-plugin-api": "npm:0.18.0"
-    "@backstage/frontend-test-utils": "npm:0.6.3"
-    "@backstage/integration-react": "npm:1.2.21"
-    "@backstage/plugin-catalog": "npm:2.0.8"
-    "@backstage/plugin-catalog-react": "npm:3.2.2"
-    "@backstage/plugin-permission-common": "npm:0.9.10"
-    "@backstage/plugin-permission-react": "npm:0.5.4"
-    "@backstage/plugin-scaffolder-react": "npm:2.0.3"
-    "@backstage/plugin-user-settings": "npm:0.9.6"
-    "@backstage/test-utils": "npm:1.7.21"
-    "@backstage/theme": "npm:0.7.3"
-    "@material-ui/core": "npm:^4.12.4"
-    "@material-ui/icons": "npm:^4.11.3"
-    "@material-ui/lab": "npm:^4.0.0-alpha.61"
-    "@patternfly/react-core": "npm:^6.3.1"
-    "@patternfly/react-icons": "npm:^6.3.1"
-    "@rjsf/utils": "npm:^5.24.12"
-    "@testing-library/jest-dom": "npm:^6.0.0"
-    "@testing-library/react": "npm:^14.0.0"
-    "@types/js-yaml": "npm:^4"
-    "@types/react": "npm:^18.0.0"
-    js-yaml: "npm:^4.1.0"
-    react-use: "npm:^17.4.0"
-    typescript: "npm:^5.0.0"
-  peerDependencies:
-    "@ansible/portal-extension-api": "workspace:^"
-    react: ^17.0.0 || ^18.0.0
-    react-dom: ^17.0.0 || ^18.0.0
-    react-router-dom: ^6.0.0
   languageName: unknown
   linkType: soft
 
@@ -1239,21 +1147,6 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@ansible/scaffolder-backend-module-apme@workspace:^, @ansible/scaffolder-backend-module-apme@workspace:workspaces/apme/plugins/scaffolder-backend-module-apme":
-  version: 0.0.0-use.local
-  resolution: "@ansible/scaffolder-backend-module-apme@workspace:workspaces/apme/plugins/scaffolder-backend-module-apme"
-  dependencies:
-    "@ansible/backstage-apme-common": "workspace:^"
-    "@ansible/portal-plugin-node": "workspace:^"
-    "@backstage/backend-plugin-api": "npm:1.10.0"
-    "@backstage/backend-test-utils": "npm:1.11.6"
-    "@backstage/catalog-model": "npm:1.10.2"
-    "@backstage/cli": "npm:0.36.5"
-    "@backstage/errors": "npm:1.3.1"
-    "@backstage/plugin-scaffolder-node": "npm:0.13.6"
-  languageName: unknown
-  linkType: soft
-
 "@apidevtools/json-schema-ref-parser@npm:11.7.2":
   version: 11.7.2
   resolution: "@apidevtools/json-schema-ref-parser@npm:11.7.2"
@@ -1303,18 +1196,6 @@ __metadata:
   peerDependencies:
     openapi-types: ">=7"
   checksum: 10c0/21be668c64311d54579ef06e71b6d5640df032f4cdd959dfde93210f26128cbe3c84eb29ead1895c93af703cd4f2fd7efae31dd316549f1f9d29293c78b0ccd4
-  languageName: node
-  linkType: hard
-
-"@apme/ui-workflow@https://github.com/ansible/apme/releases/download/v2026.9.3/apme-ui-workflow-2026.9.3.tgz":
-  version: 2026.9.3
-  resolution: "@apme/ui-workflow@https://github.com/ansible/apme/releases/download/v2026.9.3/apme-ui-workflow-2026.9.3.tgz"
-  peerDependencies:
-    "@patternfly/react-core": ^6.3.1
-    "@patternfly/react-icons": ^6.3.1
-    react: ^18.3.1 || ^19.2.7
-    react-dom: ^18.3.1 || ^19.2.7
-  checksum: 10c0/63499026213827d59fc638a5f753a2e2b23ca1768ab5076ff3ffee48e7f1ae6dae1a458e73b565886986adbf46be77d59f453e94ceb5408d507aa97c6f97f437
   languageName: node
   linkType: hard
 
@@ -16910,49 +16791,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@patternfly/react-core@npm:^6.3.1":
-  version: 6.6.2
-  resolution: "@patternfly/react-core@npm:6.6.2"
-  dependencies:
-    "@patternfly/react-icons": "npm:^6.6.1"
-    "@patternfly/react-styles": "npm:^6.6.1"
-    "@patternfly/react-tokens": "npm:^6.6.1"
-    focus-trap: "npm:7.6.6"
-    react-dropzone: "npm:^14.3.5"
-    tslib: "npm:^2.8.1"
-  peerDependencies:
-    react: ^17 || ^18 || ^19
-    react-dom: ^17 || ^18 || ^19
-  checksum: 10c0/78ad1ecc697fff3794a5cb686f973c7f7662ed3873a92a9dbe733774c450b170fc194e6a4a49e7b9a00dec17a5e82e74ca2f616cd86b8708bd7008e2cdda79d1
-  languageName: node
-  linkType: hard
-
-"@patternfly/react-icons@npm:^6.3.1, @patternfly/react-icons@npm:^6.6.1":
-  version: 6.6.1
-  resolution: "@patternfly/react-icons@npm:6.6.1"
-  dependencies:
-    tslib: "npm:^2.8.1"
-  peerDependencies:
-    react: ^17 || ^18 || ^19
-    react-dom: ^17 || ^18 || ^19
-  checksum: 10c0/9161058b4c70f66a180c568064b5fe4279494f11ffc9f3e842d101a6e1714faf0e7200c36153169d03e90ba38547810ab5f2d041ac23fdc066297fd767bbbb56
-  languageName: node
-  linkType: hard
-
-"@patternfly/react-styles@npm:^6.6.1":
-  version: 6.6.1
-  resolution: "@patternfly/react-styles@npm:6.6.1"
-  checksum: 10c0/0c50bf72fade26d30e6ff9abe0d2d8dbb5b546fe434067f70665ce704e63767a9f8ea7627871e2c6ce17ea4f475daa931fd420e1f1aee891c1f48b5905e57433
-  languageName: node
-  linkType: hard
-
-"@patternfly/react-tokens@npm:^6.6.1":
-  version: 6.6.1
-  resolution: "@patternfly/react-tokens@npm:6.6.1"
-  checksum: 10c0/818f0539722c147a83c35bd53860b80566117c823706e51228f652754c2053410da987712b21def02d55c39845c9d129819e96a78870cc390db80df59c127a8b
-  languageName: node
-  linkType: hard
-
 "@peculiar/asn1-cms@npm:^2.6.0, @peculiar/asn1-cms@npm:^2.8.0":
   version: 2.8.0
   resolution: "@peculiar/asn1-cms@npm:2.8.0"
@@ -25924,7 +25762,6 @@ __metadata:
     "@ansible/aap-app-auth": "workspace:^"
     "@ansible/plugin-aap-module-automation": "workspace:^"
     "@ansible/plugin-automation-content": "workspace:^"
-    "@ansible/plugin-backstage-apme": "workspace:^"
     "@ansible/plugin-backstage-rhaap": "workspace:^"
     "@ansible/plugin-compliance": "workspace:^"
     "@ansible/plugin-content-development": "workspace:^"
@@ -26401,13 +26238,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"attr-accept@npm:^2.2.4":
-  version: 2.2.5
-  resolution: "attr-accept@npm:2.2.5"
-  checksum: 10c0/9b4cb82213925cab2d568f71b3f1c7a7778f9192829aac39a281e5418cd00c04a88f873eb89f187e0bf786fa34f8d52936f178e62cbefb9254d57ecd88ada99b
-  languageName: node
-  linkType: hard
-
 "auto-bind@npm:4.0.0":
   version: 4.0.0
   resolution: "auto-bind@npm:4.0.0"
@@ -26679,7 +26509,6 @@ __metadata:
     "@ansible/aap-node": "workspace:^"
     "@ansible/backstage-plugin-auth-backend-module-rhaap-provider": "workspace:^"
     "@ansible/backstage-plugin-catalog-backend-module-aap": "workspace:^"
-    "@ansible/backstage-plugin-catalog-backend-module-apme": "workspace:^"
     "@ansible/backstage-plugin-catalog-backend-module-content": "workspace:^"
     "@ansible/backstage-plugin-catalog-backend-module-rhaap-user-provisioner": "workspace:^"
     "@ansible/plugin-automation-content-backend": "workspace:^"
@@ -26691,7 +26520,6 @@ __metadata:
     "@ansible/portal-health-backend": "workspace:^"
     "@ansible/portal-operations-backend": "workspace:^"
     "@ansible/portal-plugin-node": "workspace:^"
-    "@ansible/scaffolder-backend-module-apme": "workspace:^"
     "@backstage-community/plugin-rbac-backend": "npm:7.12.1"
     "@backstage/backend-defaults": "npm:0.17.8"
     "@backstage/backend-plugin-api": "npm:1.10.0"
@@ -31748,15 +31576,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"file-selector@npm:^2.1.0":
-  version: 2.1.2
-  resolution: "file-selector@npm:2.1.2"
-  dependencies:
-    tslib: "npm:^2.7.0"
-  checksum: 10c0/fe827e0e95410aacfcc3eabc38c29cc36055257f03c1c06b631a2b5af9730c142ad2c52f5d64724d02231709617bda984701f52bd1f4b7aca50fb6585a27c1d2
-  languageName: node
-  linkType: hard
-
 "file-type@npm:^21.3.1":
   version: 21.3.4
   resolution: "file-type@npm:21.3.4"
@@ -31943,15 +31762,6 @@ __metadata:
   version: 1.1.0
   resolution: "fn.name@npm:1.1.0"
   checksum: 10c0/8ad62aa2d4f0b2a76d09dba36cfec61c540c13a0fd72e5d94164e430f987a7ce6a743112bbeb14877c810ef500d1f73d7f56e76d029d2e3413f20d79e3460a9a
-  languageName: node
-  linkType: hard
-
-"focus-trap@npm:7.6.6":
-  version: 7.6.6
-  resolution: "focus-trap@npm:7.6.6"
-  dependencies:
-    tabbable: "npm:^6.3.0"
-  checksum: 10c0/61ccb0c4d990a03dfbb0878ff3f79cadfb84e36f39bb138fbf4ae88edbfecd42d0f02152f928c338185324cf4cde307c8d4889b6bf19876e4bfc84ea29f40bee
   languageName: node
   linkType: hard
 
@@ -41665,19 +41475,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-dropzone@npm:^14.3.5":
-  version: 14.4.1
-  resolution: "react-dropzone@npm:14.4.1"
-  dependencies:
-    attr-accept: "npm:^2.2.4"
-    file-selector: "npm:^2.1.0"
-    prop-types: "npm:^15.8.1"
-  peerDependencies:
-    react: ">= 16.8 || 18.0.0"
-  checksum: 10c0/ee66f88a06fcd1250f0e0d79cc967055f9b9fb9ce1d024c2ca92ff165b81fb44fe680b5f4e1bd49f9ca64dd834018868a6d8996548426cafcc0d770c075570c8
-  languageName: node
-  linkType: hard
-
 "react-error-boundary@npm:^4.1.2":
   version: 4.1.2
   resolution: "react-error-boundary@npm:4.1.2"
@@ -45166,13 +44963,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tabbable@npm:^6.3.0":
-  version: 6.5.0
-  resolution: "tabbable@npm:6.5.0"
-  checksum: 10c0/7d778af05a3093800265831198cad9d0024f3d65cdd4405007490f7430b42ff4e80060b4679f45281fb96ddbddc5fb895e8ea36e3ebdc811051e14acc9c7c02c
-  languageName: node
-  linkType: hard
-
 "tagged-tag@npm:^1.0.0":
   version: 1.0.0
   resolution: "tagged-tag@npm:1.0.0"
@@ -45992,7 +45782,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tslib@npm:^2.0.0, tslib@npm:^2.0.1, tslib@npm:^2.0.3, tslib@npm:^2.1.0, tslib@npm:^2.2.0, tslib@npm:^2.3.0, tslib@npm:^2.3.1, tslib@npm:^2.4.0, tslib@npm:^2.5.0, tslib@npm:^2.6.0, tslib@npm:^2.6.2, tslib@npm:^2.7.0, tslib@npm:^2.8.0, tslib@npm:^2.8.1":
+"tslib@npm:^2.0.0, tslib@npm:^2.0.1, tslib@npm:^2.0.3, tslib@npm:^2.1.0, tslib@npm:^2.2.0, tslib@npm:^2.3.0, tslib@npm:^2.3.1, tslib@npm:^2.4.0, tslib@npm:^2.5.0, tslib@npm:^2.6.0, tslib@npm:^2.6.2, tslib@npm:^2.8.0, tslib@npm:^2.8.1":
   version: 2.8.1
   resolution: "tslib@npm:2.8.1"
   checksum: 10c0/9c4759110a19c53f992d9aae23aac5ced636e99887b51b9e61def52611732872ff7668757d4e4c61f19691e36f4da981cd9485e869b4a7408d689f6bf1f14e62
@@ -46390,7 +46180,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"typescript@npm:^5.0.0, typescript@npm:^5.9.3":
+"typescript@npm:^5.9.3":
   version: 5.9.3
   resolution: "typescript@npm:5.9.3"
   bin:
@@ -46440,7 +46230,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"typescript@patch:typescript@npm%3A^5.0.0#optional!builtin<compat/typescript>, typescript@patch:typescript@npm%3A^5.9.3#optional!builtin<compat/typescript>":
+"typescript@patch:typescript@npm%3A^5.9.3#optional!builtin<compat/typescript>":
   version: 5.9.3
   resolution: "typescript@patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>::version=5.9.3&hash=5786d5"
   bin:
@@ -47294,13 +47084,6 @@ __metadata:
   version: 3.3.3
   resolution: "web-streams-polyfill@npm:3.3.3"
   checksum: 10c0/64e855c47f6c8330b5436147db1c75cb7e7474d924166800e8e2aab5eb6c76aac4981a84261dd2982b3e754490900b99791c80ae1407a9fa0dcff74f82ea3a7f
-  languageName: node
-  linkType: hard
-
-"web-streams-polyfill@npm:^4.1.0":
-  version: 4.1.0
-  resolution: "web-streams-polyfill@npm:4.1.0"
-  checksum: 10c0/1022a7d13f0994002c1fa65f53576d85ea76ec59f8ffb3413f052dfcc0ca656bbcbe2611a35180b14f9bca6f3fe83802028b641ec9d200362797c99fa3e68e4e
   languageName: node
   linkType: hard
 

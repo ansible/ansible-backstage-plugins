@@ -71,14 +71,12 @@ From the repository root, run:
 yarn test --runInBand \
   workspaces/portal-core/plugins/portal-extension-host \
   workspaces/portal-core/plugins/portal-scaffolder-module \
-  workspaces/portal-core/packages/app/src/controllerLaunchPrefill.test.tsx \
-  workspaces/apme/plugins/backstage-apme/src/alpha.test.tsx
+  workspaces/portal-core/packages/app/src/controllerLaunchPrefill.test.tsx
 ```
 
 The host tests exercise real NFS discovery, filtering, selection, permission
 denial, configuration and experience gates, entitlement fail-closed behavior,
-manifest rejection, and failure isolation. The APME test uses its actual NFS
-declaration and substitutes the Quality component to avoid a live backend.
+manifest rejection, and failure isolation.
 Shared-provider tests also cover cross-page discovery, NFS-disabled extensions,
 operation subjects, follow-on navigation, and refresh of already-selected results.
 Field composition tests cover absent and alternative templates hosts,
@@ -356,7 +354,11 @@ launch chains, and workflow launches on other action surfaces are unsupported.
 The common `CapabilityLaunch` union is broader than the native renderer subset;
 legacy launcher behavior is not the native contract.
 
-## APME entry point
+## External APME entry point
+
+APME is maintained in [ansible/apme](https://github.com/ansible/apme/pull/993).
+The following describes its integration contract; this repository does not bundle
+or install the APME packages.
 
 `@ansible/plugin-backstage-apme/alpha` default-exports an `apme` frontend plugin.
 It declares the Quality tab, overview summary, scan action, catalog action,

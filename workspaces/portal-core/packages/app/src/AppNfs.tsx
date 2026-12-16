@@ -35,7 +35,7 @@ function useRegistrationAccess() {
   return { allowed: isSuperuser && !error, loading };
 }
 
-/** Native source app: no legacy APME entry point or registration side effects. */
+/** Native source app: native contributors without registration side effects. */
 export const portalNfsFeatures: (FrontendFeature | FrontendFeatureLoader)[] = [
   convertLegacyAppOptions({
     apis: baseApis.filter(factory => factory.api.id !== 'portal.operations'),
