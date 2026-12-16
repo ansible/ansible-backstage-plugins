@@ -89,7 +89,7 @@ singleton. Library packages are not standalone page plugins.
 
 ### External APME ownership
 
-APME plugins moved to [ansible/apme](https://github.com/ansible/apme/pull/993).
+APME plugins moved to [ansible/apme](https://github.com/ansible/apme).
 They are not bundled or automatically installed by this repository.
 
 ### AAP

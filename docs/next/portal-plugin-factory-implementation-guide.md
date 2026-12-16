@@ -60,7 +60,7 @@ lockfile:
 - `aap/plugins`: AAP integration clients, authentication, catalog providers,
   user provisioning, and scaffolder actions.
 
-APME plugins moved to [ansible/apme](https://github.com/ansible/apme/pull/993)
+APME plugins moved to [ansible/apme](https://github.com/ansible/apme)
 and are no longer bundled in this repository.
 
 Root `plugins/` and `packages/` directories no longer contain application code.
@@ -126,35 +126,40 @@ Built-in catalog overview content is not an APME Quality capability.
 
 ## Delivered functional slices
 
-The native implementation delivered the slices below. APME-owned slices are now
-maintained externally in [ansible/apme](https://github.com/ansible/apme/pull/993)
-and are not included in this repository's source app:
+This repository provides:
 
 - Collections, execution environment, repository, template, task history, and
   catalog-import routes, without duplicate `/portal/*` pages.
 - Entity tabs, overview cards, entity actions, catalog item actions, catalog
   tabs/columns, workflow launchers, and native scaffolder fields.
-- APME Quality, Quality activity, Dependencies, scan actions, Add repository,
-  and manual registration/deregistration.
 - Configurable sidebar links/groups with plugin-owned route/icon metadata.
   Administration can contain RBAC or link directly to it; Settings is independent.
 - Native RBAC, Settings, Search, and source-app global-header integration,
   preserving authorization and existing logout behavior.
-- Catalog-removal reconciliation before redirect/refresh, without resubmitting
-  an accepted removal operation.
-- APME-owned summary refresh while background operations remain active.
 - Trusted AAP direct/team memberships intersected with configured organizations,
   and server-side entitlement grants. Any granted membership enables a shared
   capability, subject to RBAC; multiple memberships do not select an active
   organization for organization-specific state.
-- Consistent organization context across operation and registration transports,
-  central enforcement of declared operation entitlements, and authorized APME
-  interactive workflow forwarding. Git repositories remain shared resources;
-  new manual entries use `default` without AAP ownership annotations or catalog
-  namespace mappings. Existing records are not rewritten.
+- Consistent organization context across Portal operation transports and
+  central enforcement of declared operation entitlements.
 - Flag-controlled stable AAP user/group/template identities, aligned across
   authentication, catalog sync, and the extracted user provisioner. The frontend
   SDK reads trusted membership context from the backend rather than user namespace.
+
+### Moved to ansible/apme
+
+The following APME-owned slices are maintained in [ansible/apme](https://github.com/ansible/apme)
+and are not bundled in this repository's source app:
+
+- Quality, Quality activity, Dependencies, scan actions, Add repository, and
+  manual registration/deregistration.
+- Catalog-removal reconciliation before redirect/refresh, without resubmitting
+  an accepted removal operation.
+- Summary refresh while background operations remain active.
+- Organization context for registration transports and authorized APME interactive
+  workflow forwarding. Git repositories remain shared resources; new manual
+  entries use `default` without AAP ownership annotations or catalog namespace
+  mappings. Existing records are not rewritten.
 
 The source app uses NFS only. The former `?portalFrontend=legacy` fallback
 has been removed. Install contributors through their native frontend features,

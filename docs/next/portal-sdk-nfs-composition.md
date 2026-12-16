@@ -356,7 +356,7 @@ legacy launcher behavior is not the native contract.
 
 ## External APME entry point
 
-APME is maintained in [ansible/apme](https://github.com/ansible/apme/pull/993).
+APME is maintained in [ansible/apme](https://github.com/ansible/apme).
 The following describes its integration contract; this repository does not bundle
 or install the APME packages.
 

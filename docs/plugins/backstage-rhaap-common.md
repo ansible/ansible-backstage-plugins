@@ -115,7 +115,7 @@ The scaffolder guard keeps its existing global key. The client log label
 
 ## Phase 4: APME import migration
 
-The APME plugin, now maintained in [ansible/apme](https://github.com/ansible/apme/pull/993), uses the following owner and SDK
+The APME plugin, now maintained in [ansible/apme](https://github.com/ansible/apme), uses the following owner and SDK
 packages:
 
 - Repository identity: `@ansible/backstage-apme-common/catalogEntity` and

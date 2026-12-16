@@ -304,7 +304,7 @@ A library does not create a page or sidebar item merely by being installed.
 
 ### APME ownership
 
-APME plugins are maintained in [ansible/apme](https://github.com/ansible/apme/pull/993).
+APME plugins are maintained in [ansible/apme](https://github.com/ansible/apme).
 This repository does not bundle or automatically install APME plugins.
 
 See the [workspace overview](./workspaces/README.md) for source ownership and

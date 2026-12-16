@@ -802,7 +802,7 @@ that team must complete the following from a fresh clone:
    behavior before the consuming team depends on it.
 
 APME provides an external integration reference in
-[ansible/apme](https://github.com/ansible/apme/pull/993). Each consuming team's plugin
+[ansible/apme](https://github.com/ansible/apme). Each consuming team's plugin
 still needs fresh-clone acceptance. Success in an existing developer checkout
 does not prove reproducibility, and package publication alone does not complete
 the consuming team's acceptance checks.
