@@ -38,7 +38,7 @@ const eslint = new ESLint({
   },
 });
 
-async function guardMessages(pkg, code, { testFile = false } = {}) {
+async function guardMessages(pkg, code, { testFile = false, ruleId } = {}) {
   const filePath = path.join(
     pkg,
     testFile ? 'src/guard-probe.test.ts' : 'src/guard-probe.ts',
@@ -54,7 +54,7 @@ async function guardMessages(pkg, code, { testFile = false } = {}) {
   );
 
   return result.messages.filter(
-    message => message.ruleId === 'no-restricted-syntax',
+    message => message.ruleId === (ruleId ?? 'no-restricted-syntax'),
   );
 }
 

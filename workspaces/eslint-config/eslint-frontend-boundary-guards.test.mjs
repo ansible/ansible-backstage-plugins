@@ -8,11 +8,17 @@
  * every package shape: option-carrying overrides (packages that pass
  * restrictedSyntax) replace the rule options outright and would otherwise
  * drop it, while bare severity-only overrides keep the base options.
+ *
+ * The import-pattern probes cover the other patch,
+ * retainImportPatternsInTestOverride, which restores the shared
+ * no-restricted-imports patterns (PatternFly, architecture bans) that the
+ * factory's paths-only test override would otherwise drop. The patch runs
+ * for every role, so a backend package is probed too.
  */
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { repoRoot, expectViolation } from './guard-harness.mjs';
+import { repoRoot, expectViolation, expectClean } from './guard-harness.mjs';
 
 /** Frontend packages in both override shapes: option-carrying (credential boundary) and bare. */
 const PACKAGES = [
@@ -51,5 +57,58 @@ test("plain frontend test files keep the factory's React deprecation guard", asy
     "import React from 'react';",
     'React default imports are deprecated',
     { testFile: true },
+  );
+});
+
+// ── Shared import patterns in the test/story override ──────────────
+
+const FRONTEND_PKG = path.join(
+  repoRoot,
+  'workspaces/aap/plugins/backstage-rhaap',
+);
+const BACKEND_PKG = path.join(
+  repoRoot,
+  'workspaces/aap/plugins/catalog-backend-module-aap',
+);
+const PATTERN_MARKER = 'is restricted from being used by a pattern';
+const PATTERN_RULE = { ruleId: 'no-restricted-imports' };
+
+test('the shared PatternFly ban reaches test files', async () => {
+  await expectViolation(
+    FRONTEND_PKG,
+    "import { Button } from '@patternfly/react-core';",
+    PATTERN_MARKER,
+    { testFile: true, ...PATTERN_RULE },
+  );
+});
+
+test('the shared PatternFly ban holds in src files', async () => {
+  await expectViolation(
+    FRONTEND_PKG,
+    "import { Button } from '@patternfly/react-core';",
+    PATTERN_MARKER,
+    PATTERN_RULE,
+  );
+});
+
+test('the production-only *.test* import bans stay production-only', async () => {
+  await expectViolation(
+    FRONTEND_PKG,
+    "import foo from './foo.test';",
+    PATTERN_MARKER,
+    PATTERN_RULE,
+  );
+  await expectClean(FRONTEND_PKG, "import foo from './foo.test';", {
+    testFile: true,
+    ...PATTERN_RULE,
+  });
+});
+
+test('backend packages keep their import patterns in test files too', async () => {
+  await expectViolation(
+    BACKEND_PKG,
+    "import { x } from '@ansible/plugin-backstage-rhaap';",
+    PATTERN_MARKER,
+    { testFile: true, ...PATTERN_RULE },
   );
 });
