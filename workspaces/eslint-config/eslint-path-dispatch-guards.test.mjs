@@ -53,8 +53,19 @@ const LEGITIMATE_USES = [
   // Other request properties are unaffected.
   "if (req.url === '/sync') { handler(); }",
   "if (other.path === '/sync') { handler(); }",
-  // Switches whose cases are not string literals.
-  "const P = '/sync';\nswitch (req.path) { case P: break; default: break; }",
+  // Switches whose cases are not string literals, including a literal case
+  // in a switch nested inside a non-literal case: only direct SwitchCase
+  // children count.
+  "const P = '/sync';\nswitch (req.path) { case P: switch (req.method) { case 'GET': break; } break; default: break; }",
+  // Computed accesses through variables that merely share the names
+  // `path`/`includes` read different keys at runtime; only literal
+  // spellings are the dispatch bug class.
+  "const path = 'url';\nif (req[path] === '/sync') { handler(); }",
+  "const path = 'url';\nswitch (req[path]) { case '/sync': break; default: break; }",
+  "const includes = 'indexOf';\nif (['/sync'][includes](req.path)) { handler(); }",
+  "if (['/sync'].includes(req[key])) { handler(); }",
+  // Objects other than the request are unaffected, in both spellings.
+  "if (['/sync'].includes(entity['path'])) { handler(); }",
   // Arrays held in variables can change at runtime; only literal
   // membership checks are the trailing-slash bug class.
   "const allowed = ['/sync'];\nif (allowed.includes(req.path)) { handler(); }",
