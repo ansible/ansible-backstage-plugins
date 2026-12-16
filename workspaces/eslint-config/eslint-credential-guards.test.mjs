@@ -9,14 +9,10 @@
  *
  * Run: yarn test:lint-guards
  */
-const path = require('node:path');
-const { test } = require('node:test');
+import path from 'node:path';
+import { test } from 'node:test';
 
-const {
-  repoRoot,
-  expectViolation,
-  expectClean,
-} = require('./guard-harness.cjs');
+import { repoRoot, expectViolation, expectClean } from './guard-harness.mjs';
 
 /** The packages the credential boundary protects. */
 const PACKAGES = [

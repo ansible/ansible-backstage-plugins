@@ -10,11 +10,16 @@
  * Probing a package's own configuration means a package that stops wiring
  * in a policy fails these tests too.
  */
-const assert = require('node:assert/strict');
-const path = require('node:path');
-const { ESLint } = require('eslint');
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ESLint } from 'eslint';
 
-const repoRoot = path.resolve(__dirname, '..', '..');
+const repoRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+);
 
 // One shared engine. Config resolution happens through the real .eslintrc.js
 // chain of each package, driven by the synthetic probe path below. The
@@ -71,4 +76,4 @@ async function expectClean(pkg, code, options) {
   assert.deepEqual(violations, [], `expected no guard violations for: ${code}`);
 }
 
-module.exports = { repoRoot, guardMessages, expectViolation, expectClean };
+export { repoRoot, guardMessages, expectViolation, expectClean };

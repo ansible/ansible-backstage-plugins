@@ -6,7 +6,7 @@
   "main": "index.js",
   "scripts": {
     "lint": "eslint .",
-    "test": "node --test eslint-credential-guards.test.cjs eslint-path-dispatch-guards.test.cjs"
+    "test": "node --test eslint-credential-guards.test.mjs eslint-path-dispatch-guards.test.mjs"
   },
   "publishConfig": {
     "access": "restricted"

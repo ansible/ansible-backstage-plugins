@@ -7,14 +7,10 @@
  * registration instead. The selectors match only the comparison operands
  * themselves, so ordinary uses of req.path keep compiling and linting.
  */
-const path = require('node:path');
-const { test } = require('node:test');
+import path from 'node:path';
+import { test } from 'node:test';
 
-const {
-  repoRoot,
-  expectViolation,
-  expectClean,
-} = require('./guard-harness.cjs');
+import { repoRoot, expectViolation, expectClean } from './guard-harness.mjs';
 
 const pkg = path.join(
   repoRoot,
