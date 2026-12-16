@@ -116,7 +116,10 @@ function retainSyntaxSelectorsInTestOverride(
   const missing = selectors.filter(
     option => !existingSelectors.has(option.selector),
   );
-  if (rule.length < 2 || missing.length > 0) {
+  // When the override is bare, reaching here means the base options would
+  // leak src-only selectors into tests; missing is always non-empty then,
+  // because the boundary selectors are unconditional.
+  if (missing.length > 0) {
     override.rules['no-restricted-syntax'] = [rule[0], ...existing, ...missing];
   }
   return config;

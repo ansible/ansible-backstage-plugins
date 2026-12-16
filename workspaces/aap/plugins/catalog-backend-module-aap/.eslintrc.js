@@ -2,7 +2,7 @@
 // behavior at route registration instead. The selectors match only the
 // comparison operands themselves (direct children), so nested uses of
 // req.path — req.path.length, req.path === join(...), foo(req.path) — stay
-// legal. Behavioural probes: workspaces/eslint-config/eslint-path-dispatch-guards.test.cjs
+// legal. Behavioural probes: workspaces/eslint-config/eslint-path-dispatch-guards.test.mjs
 const dispatchMessage =
   'Do not dispatch on request.path against a string literal: Express matching is trailing-slash insensitive, select behavior at route registration instead (see PR 1239).';
 
