@@ -33,7 +33,7 @@ test('finds workspace dependencies in either position of a grouped lock key', ()
   const result = check(
     {
       'workspaces/portal-core/packages/backend': '^3.6.1',
-      'workspaces/apme/plugins/catalog': '3.8.1',
+      'workspaces/compliance/plugins/catalog': '3.8.1',
     },
     `"${dependency}@npm:3.8.1, ${dependency}@npm:^3.6.1":\n  version: 3.8.1\n`,
   );

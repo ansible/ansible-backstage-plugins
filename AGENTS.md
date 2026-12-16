@@ -64,7 +64,7 @@ npx tsc --noEmit -p workspaces/<workspace>/plugins/<plugin>   # package-scoped t
 
 ### Plugin Map
 
-This branch organizes plugins into workspaces by ownership: `aap`, `apme`, `portal-core`, and `self-service`.
+This branch organizes plugins into workspaces by ownership: `aap`, `content-development`, `content-management`, `compliance`, and `portal-core`.
 
 | Directory                                                                              | Package Name                                                    | Role                                                                          | Type            |
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------- |
@@ -130,7 +130,7 @@ AAP actions are located in `workspaces/aap/plugins/scaffolder-backend-module-aap
 - `createEEDefinition.ts` — EE definition generation
 - `prepareForPublish.ts` — pre-publish preparation
 
-Native Scaffolder fields are contributed by the AAP automation module, Content Development, Content Management, and APME.
+Native Scaffolder fields are contributed by the AAP automation module, Content Development, and Content Management.
 
 ### Permissions (RBAC)
 

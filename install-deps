@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# This branch uses workspaces (workspaces/{aap,apme,portal-core,self-service}/plugins/*).
+# This branch uses workspaces (workspaces/{aap,content-development,content-management,compliance,portal-core}/plugins/*).
 # Root yarn install resolves all workspace dependencies automatically.
 
 printf "==================== Step: Root Deps Installation => Start ====================\n"

@@ -38,7 +38,6 @@
       "workspaces/portal-core/plugins/*",
       "workspaces/content-development/plugins/*",
       "workspaces/aap/plugins/*",
-      "workspaces/apme/plugins/*",
       "workspaces/content-management/plugins/*",
       "workspaces/content/plugins/*",
       "workspaces/compliance/plugins/*",
