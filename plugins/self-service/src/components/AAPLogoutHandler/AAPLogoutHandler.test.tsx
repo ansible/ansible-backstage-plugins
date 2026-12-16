@@ -58,6 +58,7 @@ describe('AAPLogoutHandler', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    originalSignOut.mockReset().mockResolvedValue(undefined);
     mockIdentityApi.signOut = originalSignOut;
     delete (window as any).location;
     (window as any).location = { href: '', origin: 'http://localhost:3000' };
@@ -128,6 +129,17 @@ describe('AAPLogoutHandler', () => {
         'https://aap.example.com/api/gateway/v1/logout/',
       );
     });
+  });
+
+  it('reports a failed Portal sign-out without redirecting', async () => {
+    originalSignOut.mockRejectedValueOnce(new Error('Portal sign-out failed'));
+
+    await renderComponent();
+
+    await expect(mockIdentityApi.signOut()).rejects.toThrow(
+      'Portal sign-out failed',
+    );
+    expect(window.location.href).toBe('');
   });
 
   it('should strip trailing slash from AAP base URL', async () => {

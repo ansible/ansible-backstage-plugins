@@ -41,6 +41,7 @@ export const AAPLogoutHandler = () => {
         } catch (err) {
           // eslint-disable-next-line no-console
           console.error('Failed to clear Portal session during logout:', err);
+          throw err;
         }
 
         try {
