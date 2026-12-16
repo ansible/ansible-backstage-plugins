@@ -1129,4 +1129,139 @@ describe('CollectionDetailsPage', () => {
     );
     openSpy.mockRestore();
   });
+
+  it('renders OCI README from the file-content route when the entity is an oci-registry collection', async () => {
+    const entityWithOciReadme: Entity = {
+      ...mockEntity,
+      metadata: {
+        ...mockEntity.metadata,
+        annotations: {
+          ...mockEntity.metadata.annotations,
+          'ansible.io/collection-source': 'oci-registry',
+          'ansible.com/registry': 'zot',
+          'ansible.com/repository': 'community/general',
+          'ansible.com/digest': `sha256:${'a'.repeat(64)}`,
+        },
+      },
+      spec: {
+        ...mockEntity.spec,
+        collection_readme_url: `oci://sha256:${'b'.repeat(64)}`,
+      } as Entity['spec'],
+    };
+
+    mockCatalogApi.getEntities.mockResolvedValue({
+      items: [entityWithOciReadme],
+    });
+    mockFetchApi.fetch.mockImplementation((url: string) => {
+      if (url.includes('ansible/sync/status')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ content: { providers: [] } }),
+        });
+      }
+      if (
+        url.includes('ansible/git/file-content') &&
+        url.includes('source=oci')
+      ) {
+        return Promise.resolve({
+          ok: true,
+          text: () => Promise.resolve('# OCI collection readme'),
+        });
+      }
+      return Promise.resolve({ ok: false });
+    });
+
+    renderWithRouter('my-namespace-my-collection');
+
+    await waitFor(() => {
+      expect(screen.getByText('OCI collection readme')).toBeInTheDocument();
+    });
+    expect(mockFetchApi.fetch).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /file-content\?source=oci&registry=zot&repository=community%2Fgeneral&digest=sha256%3A/,
+      ),
+    );
+  });
+  it('renders empty README when oci-registry entity lacks an oci:// pointer', async () => {
+    const entityWithoutOciReadme: Entity = {
+      ...mockEntity,
+      metadata: {
+        ...mockEntity.metadata,
+        annotations: {
+          ...mockEntity.metadata.annotations,
+          'ansible.io/collection-source': 'oci-registry',
+          'ansible.com/registry': 'zot',
+          'ansible.com/repository': 'community/general',
+          'ansible.com/digest': `sha256:${'a'.repeat(64)}`,
+        },
+      },
+      spec: {
+        ...mockEntity.spec,
+        collection_readme_url: '',
+      } as Entity['spec'],
+    };
+
+    mockCatalogApi.getEntities.mockResolvedValue({
+      items: [entityWithoutOciReadme],
+    });
+    mockFetchApi.fetch.mockImplementation((url: string) => {
+      if (url.includes('ansible/sync/status')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ content: { providers: [] } }),
+        });
+      }
+      if (
+        url.includes('ansible/git/file-content') &&
+        url.includes('source=oci')
+      ) {
+        return Promise.resolve({
+          ok: true,
+          text: () => Promise.resolve('# OCI collection readme'),
+        });
+      }
+      return Promise.resolve({ ok: false });
+    });
+
+    renderWithRouter('my-namespace-my-collection');
+
+    await waitFor(() => {
+      expect(
+        screen.getAllByText('my_namespace.my_collection').length,
+      ).toBeGreaterThan(0);
+    });
+    expect(mockFetchApi.fetch).not.toHaveBeenCalledWith(
+      expect.stringMatching(
+        /file-content\?source=oci&registry=zot&repository=community%2Fgeneral&digest=sha256%3A/,
+      ),
+    );
+  });
+
+  it('shows the empty readme state when an OCI collection lacks the pointer annotations', async () => {
+    const entityWithoutOciPointer: Entity = {
+      ...mockEntity,
+      metadata: {
+        ...mockEntity.metadata,
+        annotations: {
+          ...mockEntity.metadata.annotations,
+          'ansible.io/collection-source': 'oci-registry',
+        },
+      },
+    };
+
+    mockCatalogApi.getEntities.mockResolvedValue({
+      items: [entityWithoutOciPointer],
+    });
+
+    renderWithRouter('my-namespace-my-collection');
+
+    await waitFor(() => {
+      expect(
+        screen.getAllByText('my_namespace.my_collection').length,
+      ).toBeGreaterThan(0);
+    });
+    expect(mockFetchApi.fetch).not.toHaveBeenCalledWith(
+      expect.stringMatching(/source=oci/),
+    );
+  });
 });

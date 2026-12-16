@@ -7,6 +7,9 @@ import {
   CapabilityProbe,
   isOciAttachmentTag,
   isOciManifest,
+  isVerifiedOciDigest,
+  isCollectionReadmeMediaType,
+  MAX_COLLECTION_README_BYTES,
   OCIClient,
   type RegistryConnection,
   type ImageManifest,
@@ -156,6 +159,30 @@ export class CollectionEntityProvider implements EntityProvider {
       const collAuthors =
         annotations['org.opencontainers.image.authors']?.split(',') ?? [];
 
+      // The README is the single layer whose title annotation matches the
+      // manifest's declared readme path. Ambiguity means no README pointer.
+      const readmePath = annotations['org.opencontainers.image.readme'];
+      const readmeLayers =
+        typeof readmePath === 'string' && readmePath.length > 0
+          ? (ociManifest as ImageManifest).layers.filter(
+              layer =>
+                layer.annotations?.['org.opencontainers.image.title'] ===
+                readmePath,
+            )
+          : [];
+      const [readmeLayer] = readmeLayers;
+      const readmeDigest = readmeLayer?.digest;
+      const readmeUrl =
+        readmeLayers.length === 1 &&
+        !!readmeLayer &&
+        isCollectionReadmeMediaType(readmeLayer.mediaType) &&
+        isVerifiedOciDigest(readmeDigest) &&
+        Number.isSafeInteger(readmeLayer.size) &&
+        readmeLayer.size >= 0 &&
+        readmeLayer.size <= MAX_COLLECTION_README_BYTES
+          ? `oci://${readmeDigest}`
+          : undefined;
+
       const name = entityName([
         registry.name,
         collNamespace,
@@ -197,6 +224,7 @@ export class CollectionEntityProvider implements EntityProvider {
           collection_full_name: `${collNamespace}.${collName}`,
           collection_tags: collTags,
           collection_authors: collAuthors,
+          collection_readme_url: readmeUrl ?? '',
         },
       });
     }

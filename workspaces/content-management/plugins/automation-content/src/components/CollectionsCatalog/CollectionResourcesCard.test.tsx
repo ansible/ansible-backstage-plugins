@@ -62,6 +62,20 @@ describe('CollectionResourcesCard', () => {
     expect(screen.getByText('README')).toBeInTheDocument();
   });
 
+  it('omits README resource link when readme url is an oci pointer', () => {
+    const entity = {
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Component',
+      metadata: { name: 'c' },
+      spec: {
+        collection_readme_url: 'oci://sha256:abc',
+      },
+    } as Entity;
+    renderWithTheme(<CollectionResourcesCard entity={entity} />);
+
+    expect(screen.queryByText('README')).not.toBeInTheDocument();
+  });
+
   it('does not duplicate README when already in links', () => {
     const entity: Entity = {
       apiVersion: 'backstage.io/v1alpha1',

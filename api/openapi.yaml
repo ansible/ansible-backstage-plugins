@@ -1600,10 +1600,15 @@ paths:
   /ansible/git/file-content:
     get:
       operationId: getGitFileContent
-      summary: Fetch file content from a Git repository
+      summary: Fetch file content from a Git repository or OCI collection artifact
       description: |
-        Retrieves the content of a file from a GitHub or GitLab repository.
-        The response content type is determined by the file extension.
+        Retrieves the content of a file from a GitHub or GitLab repository,
+        or the README layer of an OCI collection artifact when
+        `source=oci` is given. The response content type is determined by
+        the file extension (Git) or the layer media type (OCI).
+        The OCI source may only name a registry configured under
+        `catalog.providers.automationContent.registries`; registry endpoints
+        are install-time configuration and cannot be introduced by a request.
         **Permissions**: Requires at least one of `ansible.git-repositories.view`,
         `ansible.execution-environments.view`, or `ansible.collections.view`,
         plus `catalog.entity.read`.
@@ -1612,45 +1617,74 @@ paths:
       security:
         - JWT: []
       parameters:
+        - name: source
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - oci
+          description: >
+            When set to `oci`, the route serves an OCI collection README
+            layer and the registry/repository/digest parameters apply instead
+            of the Git ones.
+        - name: registry
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Configured registry name (OCI source only)
+        - name: repository
+          in: query
+          required: false
+          schema:
+            type: string
+          description: OCI repository name (OCI source only)
+        - name: digest
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Digest of the collection artifact manifest (OCI source only)
         - name: scmProvider
           in: query
-          required: true
+          required: false
           schema:
             type: string
             enum:
               - github
               - gitlab
-          description: Source control provider
+          description: Source control provider (Git source only)
         - name: host
           in: query
-          required: true
+          required: false
           schema:
             type: string
-          description: SCM hostname (e.g. github.com, gitlab.example.com)
+          description: SCM hostname (e.g. github.com, gitlab.example.com) (Git source only)
         - name: owner
           in: query
-          required: true
+          required: false
           schema:
             type: string
-          description: Repository owner or organization
+          description: Repository owner or organization (Git source only)
         - name: repo
           in: query
-          required: true
+          required: false
           schema:
             type: string
-          description: Repository name
+          description: Repository name (Git source only)
         - name: filePath
           in: query
-          required: true
+          required: false
           schema:
             type: string
-          description: Path to the file within the repository (e.g. README.md)
+          description: Path to the file within the repository (e.g. README.md) (Git source only)
         - name: ref
           in: query
-          required: true
+          required: false
           schema:
             type: string
-          description: Git reference (branch, tag, or commit SHA)
+          description: Git reference (branch, tag, or commit SHA) (Git source only)
       responses:
         '200':
           description: File content retrieved successfully
@@ -1665,6 +1699,9 @@ paths:
               schema:
                 type: string
             text/plain:
+              schema:
+                type: string
+            text/x-rst:
               schema:
                 type: string
         '400':
@@ -1698,13 +1735,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: File not found in the repository
+          description: File not found in the repository, unknown registry, or no README on the artifact
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal error fetching file content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Registry error while fetching an OCI README
           content:
             application/json:
               schema:
