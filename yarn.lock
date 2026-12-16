@@ -19565,6 +19565,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@repo/eslint-config@workspace:workspaces/eslint-config":
+  version: 0.0.0-use.local
+  resolution: "@repo/eslint-config@workspace:workspaces/eslint-config"
+  dependencies:
+    "@backstage/cli": "npm:0.36.5"
+    eslint: "npm:8.57.1"
+  languageName: unknown
+  linkType: soft
+
 "@rjsf/core@npm:5.24.13, @rjsf/core@npm:^5.24.0, @rjsf/core@npm:^5.24.8":
   version: 5.24.13
   resolution: "@rjsf/core@npm:5.24.13"

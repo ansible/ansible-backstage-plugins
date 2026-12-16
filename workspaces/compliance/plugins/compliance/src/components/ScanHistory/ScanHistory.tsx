@@ -323,7 +323,7 @@ export const ScanHistory = () => {
   }, []);
 
   useEffect(() => {
-    Promise.all([
+    void Promise.all([
       refreshScans(),
       api
         .getRegisteredProfiles()

@@ -247,7 +247,7 @@ describe('AnsibleComponents', () => {
     beforeEach(() => {
       mockCatalogApi.getEntities.mockResolvedValue({ items: mockEntities });
       // Star the first entity for testing
-      mockStarredEntitiesApi.toggleStarred(
+      void mockStarredEntitiesApi.toggleStarred(
         'component:default/ansible-component-1',
       );
     });

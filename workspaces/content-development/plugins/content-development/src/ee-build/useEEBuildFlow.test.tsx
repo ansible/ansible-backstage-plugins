@@ -491,7 +491,7 @@ describe('useEEBuildFlow', () => {
     const { result } = renderHook(() => useEEBuildFlow(), { wrapper });
 
     act(() => {
-      result.current.startBuildFlow(entityWithGithub);
+      void result.current.startBuildFlow(entityWithGithub);
     });
 
     await act(async () => {

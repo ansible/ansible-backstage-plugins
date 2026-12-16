@@ -716,7 +716,7 @@ export const RemediationProfileBuilder = () => {
       clearTimeout(autoSaveTimerRef.current);
     }
     autoSaveTimerRef.current = setTimeout(() => {
-      performAutoSave();
+      void performAutoSave();
     }, 2000);
     return () => {
       if (autoSaveTimerRef.current) {

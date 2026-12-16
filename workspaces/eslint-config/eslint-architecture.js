@@ -6,10 +6,10 @@
  *   shared cross-owner contracts → existing Portal SDK packages
  *   frontend plugins → Backstage APIs, never server-side AAP/SCM clients
  *
- * Frontend boundary selectors are exposed separately because the Backstage
- * eslint-factory createConfigForRole overwrites no-restricted-syntax with
- * its own React import warnings. Plugin .eslintrc.js files must merge these
- * selectors after the factory call using mergeRestrictedSyntax().
+ * The factory in ./index.js applies the `frontendBoundarySelectors` itself:
+ * the Backstage eslint-factory overwrites no-restricted-syntax for frontend
+ * roles with its React import warnings, so the selectors must be merged in
+ * after the factory call (see mergeRestrictedSyntax below).
  */
 
 /**
@@ -25,12 +25,19 @@ const frontendBoundarySelectors = [
   },
 ];
 
-/** @type {Record<string, unknown>} */
+/**
+ * PatternFly is not a supported UI kit for new Automation Portal UI. New
+ * imports are banned at error level; the APME plugin keeps its recorded
+ * Appendix B exception via inline directives on its legacy imports.
+ * See docs/architecture/bui-ui-decision-tree.md and the Appendix B record.
+ * @type {Record<string, unknown>}
+ */
 const frontend = {
   restrictedImportPatterns: [
     '@ansible/plugin-scaffolder-backend-*',
     '@ansible/backstage-plugin-catalog-backend-*',
     '@ansible/backstage-plugin-auth-backend-*',
+    '@patternfly/*',
   ],
 };
 
@@ -50,28 +57,34 @@ const common = {
 /**
  * Merge architecture boundary selectors into an existing eslint-factory
  * config's no-restricted-syntax rule, preserving factory defaults (e.g.
- * React import warnings from createConfigForRole).
+ * React import warnings from createConfigForRole). Called by the factory
+ * in ./index.js after the eslint-factory call for frontend roles.
  *
- * Usage in plugin .eslintrc.js:
- *   const factory = require('@backstage/cli/config/eslint-factory')(__dirname, { ...arch.frontend });
- *   module.exports = mergeRestrictedSyntax(factory, frontendBoundarySelectors);
+ * `severity` overrides the rule's severity when given; the shared array
+ * cannot express per-selector severities, so a caller that must fail lint
+ * (e.g. a credential boundary) raises the whole rule.
  *
  * @param {Record<string, unknown>} config - eslint-factory output
  * @param {Array<{selector: string, message: string}>} selectors - additional selectors
+ * @param {'error'|'warn'} [severity] - optional severity for the merged rule
  * @returns {Record<string, unknown>} config with merged no-restricted-syntax
  */
-function mergeRestrictedSyntax(config, selectors) {
+function mergeRestrictedSyntax(config, selectors, severity) {
   if (!selectors || selectors.length === 0) return config;
 
   const existing = config.rules?.['no-restricted-syntax'] ?? ['warn'];
-  const severity = existing[0] ?? 'warn';
+  const finalSeverity = severity ?? existing[0] ?? 'warn';
   const existingSelectors = existing.slice(1);
 
   return {
     ...config,
     rules: {
       ...config.rules,
-      'no-restricted-syntax': [severity, ...existingSelectors, ...selectors],
+      'no-restricted-syntax': [
+        finalSeverity,
+        ...existingSelectors,
+        ...selectors,
+      ],
     },
   };
 }

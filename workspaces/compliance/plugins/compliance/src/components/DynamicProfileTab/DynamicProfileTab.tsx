@@ -121,7 +121,7 @@ export const DynamicProfileTab = ({
       }
     };
 
-    loadData();
+    void loadData();
     return () => {
       cancelled = true;
     };

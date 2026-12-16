@@ -158,7 +158,7 @@ describe('useActionActivation', () => {
     const { result } = renderHook(() =>
       useActionActivation(makeAction({ onActivate }), entity),
     );
-    result.current?.();
+    void result.current?.();
     expect(onActivate).toHaveBeenCalledWith(
       expect.objectContaining({ entity }),
     );
