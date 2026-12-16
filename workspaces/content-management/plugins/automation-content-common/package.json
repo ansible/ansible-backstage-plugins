@@ -47,7 +47,8 @@
     "./eeRepository": "./src/eeRepository.ts",
     "./package.json": "./package.json",
     "./testing-tls": "./src/testing/tlsCertificates.ts",
-    "./constants": "./src/constants.ts"
+    "./constants": "./src/constants.ts",
+    "./collectionVersionOptions": "./src/collectionVersionOptions.ts"
   },
   "typesVersions": {
     "*": {
@@ -62,6 +63,9 @@
       ],
       "constants": [
         "src/constants.ts"
+      ],
+      "collectionVersionOptions": [
+        "src/collectionVersionOptions.ts"
       ]
     }
   }

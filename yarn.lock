@@ -501,6 +501,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ansible/plugin-aap-module-automation@workspace:workspaces/aap/plugins/aap-module-automation"
   dependencies:
+    "@ansible/automation-content-common": "workspace:^"
     "@ansible/portal-extension-host": "workspace:^"
     "@ansible/portal-plugin-sdk": "workspace:^"
     "@backstage/cli": "npm:0.36.5"
@@ -515,6 +516,8 @@ __metadata:
     "@backstage/test-utils": "npm:1.7.21"
     "@backstage/ui": "npm:0.17.1"
     "@material-ui/core": "npm:4.12.4"
+    "@material-ui/icons": "npm:^4.11.3"
+    "@material-ui/lab": "npm:^4.0.0-alpha.61"
     "@mui/icons-material": "npm:5.18.0"
     "@mui/material": "npm:5.18.0"
     "@remixicon/react": "npm:>=4.6.0 <4.9.0"

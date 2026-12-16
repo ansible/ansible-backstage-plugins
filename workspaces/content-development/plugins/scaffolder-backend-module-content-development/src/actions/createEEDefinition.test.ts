@@ -1194,7 +1194,8 @@ describe('createEEDefinition', () => {
     expect(content).toContain('type: execution-environment');
     expect(content).toContain('ansible.io/saved-template');
     expect(content).toContain('BaseImagePicker');
-    expect(content).toContain('CollectionsPicker');
+    expect(content).toContain('ui:field: PortalResourcePicker');
+    expect(content).toContain('variant: collections');
     expect(content).toContain('PackagesPicker');
     expect(content).toContain('AdditionalBuildStepsPicker');
   });
