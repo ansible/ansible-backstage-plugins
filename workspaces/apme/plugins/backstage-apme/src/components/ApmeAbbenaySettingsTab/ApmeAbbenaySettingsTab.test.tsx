@@ -67,7 +67,7 @@ describe('ApmeAbbenaySettingsTab', () => {
     );
 
   it('renders connection status and saves default model (enableAi toggled in Quality settings)', async () => {
-    void renderTab();
+    await renderTab();
 
     expect(
       await screen.findByText(/Connected — 1 inference model available/i),
