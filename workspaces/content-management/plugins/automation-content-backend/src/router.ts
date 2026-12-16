@@ -59,7 +59,7 @@ export interface RouterOptions {
  * portal-plugin-node and newer modules on express 5); annotating handlers with a
  * named express type ties them to one identity and clashes with the router's.
  * Structural types sidestep that — same pattern and rationale as
- * `workspaces/apme/plugins/catalog-backend-module-apme/src/router.ts`.
+ * the external APME catalog module.
  */
 type RouteRequest = {
   params: Record<string, string>;

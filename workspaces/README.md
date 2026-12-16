@@ -11,7 +11,6 @@ workspaces/
 │   └── plugins/                Contracts, host, SDKs, operations, health
 ├── content-development/plugins/  EE authoring and Scaffolder actions
 ├── aap/plugins/                AAP clients, auth, catalog, provisioning, actions
-├── apme/plugins/               Third-party contribution example and backend modules
 └── content-management/plugins/ Automation content over OCI registries (PoC)
 ```
 
@@ -29,21 +28,20 @@ flowchart TB
     Services["Backend services<br/>operations-backend, health-backend"]
   end
   Self["Content-development workspace<br/>scaffolder actions and authoring surfaces"]
-  APME["APME workspace<br/>Frontend, shared domain library,<br/>catalog and scaffolder backend modules"]
+  External["External feature contributors"]
   AAP["AAP workspace<br/>Clients, permissions, authentication,<br/>catalog providers and scaffolder actions"]
 
-  Contracts -->|"Typed contribution contracts"| APME
-  SDK -->|"Reusable UI and injected backend infrastructure"| APME
-  APME -->|"Static NFS descriptors"| Host
+  Contracts -->|"Typed contribution contracts"| External
+  SDK -->|"Reusable UI and injected backend infrastructure"| External
+  External -->|"Static NFS descriptors"| Host
   Host -->|"Eligible contributions"| Self
-  APME -->|"Registered operations and health reporting"| Services
+  External -->|"Registered operations and health reporting"| Services
   AAP -->|"Shared integration contracts"| Self
-  AAP -->|"Shared integration contracts"| APME
+  AAP -->|"Shared integration contracts"| External
 ```
 
-Self-service does not import APME's implementation. It consumes host adapters
-that render eligible native descriptors. The SDK does not need to know APME's
-domain rules.
+Feature workspaces consume host adapters that render eligible native descriptors.
+The SDK does not depend on external contributors' domain rules.
 
 ## Package responsibilities
 
@@ -89,18 +87,10 @@ singleton. Library packages are not standalone page plugins.
   EE catalog providers. EE lifecycle coordination resolves its provider through
   the generic catalog-provider registry in `@ansible/portal-plugin-node`.
 
-### APME
+### External APME ownership
 
-- `backstage-apme` directory: `@ansible/plugin-backstage-apme` native frontend.
-- `backstage-apme-common`: domain types, clients and operation descriptors.
-- `catalog-backend-module-apme`: catalog integration and registered domain operations.
-- `scaffolder-backend-module-apme`: repository-registration scaffolder action
-  delegating to an APME-owned operation.
-
-The frontend declares Quality, activity, dependencies, overview cards, actions,
-catalog extensions, workflows and fields through its static `./alpha` entry
-point. Contributor code owns components and domain behavior; the host owns
-eligibility and layout.
+APME plugins moved to [ansible/apme](https://github.com/ansible/apme).
+They are not bundled or automatically installed by this repository.
 
 ### AAP
 

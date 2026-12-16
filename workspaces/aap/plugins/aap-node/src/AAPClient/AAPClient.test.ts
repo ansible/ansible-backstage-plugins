@@ -519,6 +519,41 @@ describe('AAPClient', () => {
     });
 
     describe('executeGetRequest', () => {
+      it('reports Controller 401 as an authentication failure', async () => {
+        mockFetch.mockResolvedValue({ ok: false, status: 401 });
+
+        await expect(
+          client.executeGetRequest(
+            'api/controller/v2/job_templates/',
+            'expired-token',
+          ),
+        ).rejects.toBeInstanceOf(AuthenticationError);
+      });
+
+      it('reports Controller 403 as insufficient privileges', async () => {
+        mockFetch.mockResolvedValue({ ok: false, status: 403 });
+
+        const request = client.executeGetRequest(
+          'api/controller/v2/job_templates/',
+          'token',
+        );
+        await expect(request).rejects.toThrow(
+          'Insufficient privileges. Please contact your administrator.',
+        );
+        await expect(request).rejects.not.toBeInstanceOf(AuthenticationError);
+      });
+
+      it('reports other Controller failures as fetch errors', async () => {
+        mockFetch.mockResolvedValue({ ok: false, status: 500 });
+
+        const request = client.executeGetRequest(
+          'api/controller/v2/job_templates/',
+          'token',
+        );
+        await expect(request).rejects.toThrow('Failed to fetch data.');
+        await expect(request).rejects.not.toBeInstanceOf(AuthenticationError);
+      });
+
       it('should successfully execute a GET request', async () => {
         const mockResponse = {
           ok: true,

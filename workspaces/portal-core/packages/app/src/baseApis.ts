@@ -12,7 +12,7 @@ import { AapAuthApi } from '@ansible/aap-app-auth';
 import { signalsPlugin } from '@backstage/plugin-signals';
 import { portalOperationsApiFactory } from '@ansible/portal-extension-api';
 
-/** Shared platform APIs; never import an APME legacy entry point here. */
+/** Shared platform APIs; feature plugins contribute their own APIs. */
 export const baseApis: AnyApiFactory[] = [
   ...signalsPlugin.getApis(),
   portalOperationsApiFactory,

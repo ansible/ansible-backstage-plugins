@@ -20,18 +20,8 @@ import {
 } from '@ansible/portal-extension-api/alpha';
 
 const mockContentDevelopmentFactory = jest.fn();
-const mockApmeFactory = jest.fn();
 const mockAnsibleFactory = jest.fn();
 
-jest.mock('@ansible/plugin-backstage-apme/alpha', () => {
-  mockApmeFactory();
-  return {
-    __esModule: true,
-    default: jest
-      .requireActual('@backstage/frontend-plugin-api')
-      .createFrontendPlugin({ pluginId: 'apme', extensions: [] }),
-  };
-});
 jest.mock('@ansible/plugin-backstage-rhaap/alpha', () => {
   mockAnsibleFactory();
   return {
@@ -96,43 +86,21 @@ describe('development contributor selection', () => {
   it.each([
     [
       undefined,
-      [
-        'content-development',
-        'scaffolder',
-        'app',
-        'apme',
-        'ansible',
-        'compliance',
-      ],
-      1,
+      ['content-development', 'scaffolder', 'app', 'ansible', 'compliance'],
       1,
       1,
     ],
     [
       'full',
-      [
-        'content-development',
-        'scaffolder',
-        'app',
-        'apme',
-        'ansible',
-        'compliance',
-      ],
-      1,
+      ['content-development', 'scaffolder', 'app', 'ansible', 'compliance'],
       1,
       1,
     ],
-    ['scaffolder', ['content-development', 'scaffolder', 'app'], 1, 0, 0],
-    ['core', [], 0, 0, 0],
+    ['scaffolder', ['content-development', 'scaffolder', 'app'], 1, 0],
+    ['core', [], 0, 0],
   ] as const)(
     'loads only selected contributor modules for %s',
-    async (
-      profile,
-      expectedIds,
-      contentDevelopmentLoads,
-      apmeLoads,
-      ansibleLoads,
-    ) => {
+    async (profile, expectedIds, contentDevelopmentLoads, ansibleLoads) => {
       await withFreshComposition(async ({ optionalContributorLoader }) => {
         const { features } = await resolveAsyncFeatures({
           config: new MockConfigApi(
@@ -150,7 +118,6 @@ describe('development contributor selection', () => {
         expect(mockContentDevelopmentFactory).toHaveBeenCalledTimes(
           contentDevelopmentLoads,
         );
-        expect(mockApmeFactory).toHaveBeenCalledTimes(apmeLoads);
         expect(mockAnsibleFactory).toHaveBeenCalledTimes(ansibleLoads);
       });
     },
@@ -174,7 +141,6 @@ describe('development contributor selection', () => {
             }),
           ).rejects.toThrow(/portal.development.profile/);
           expect(mockContentDevelopmentFactory).not.toHaveBeenCalled();
-          expect(mockApmeFactory).not.toHaveBeenCalled();
           expect(mockAnsibleFactory).not.toHaveBeenCalled();
         },
       );
