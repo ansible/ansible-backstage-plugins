@@ -1,15 +1,13 @@
 /**
- * Shared ESLint configuration for every Backstage package in the monorepo.
- *
- * Wraps the Backstage eslint-factory with the repo's architecture import
- * boundaries (./eslint-architecture.js) and, for packages with a tsconfig,
- * type-aware rules. Consumers call it from their `.eslintrc.js`:
+ * Shared ESLint config for the monorepo's Backstage packages: the Backstage
+ * eslint-factory wrapped with the repo's architecture import boundaries
+ * (./eslint-architecture.js). Consumers call it from their `.eslintrc.js`:
  *
  *   module.exports = require('@repo/eslint-config')(__dirname, extraConfig);
  *
  * `extraConfig` accepts everything the factory accepts (e.g. `rules`,
- * `overrides`, `restrictedSrcSyntax`); special policies like
- * `contentCredentialBoundary` are available as properties on the export.
+ * `overrides`, `restrictedSrcSyntax`); special policies such as
+ * `contentCredentialBoundary` hang off the export itself.
  */
 
 const { join: joinPath } = require('node:path');
@@ -75,6 +73,56 @@ function retainImportPatternsInTestOverride(config, patterns) {
 }
 
 /**
+ * Rebuild the factory's test/story no-restricted-syntax override so test
+ * files enforce exactly the selectors that apply to them: the package's
+ * `restrictedSyntax`, the shared boundary selectors, and the factory's
+ * `restrictedTestSyntax` — never `restrictedSrcSyntax`.
+ *
+ * An options-carrying override replaces the base rule's options for test
+ * files, so packages that pass `restrictedSyntax` lose the boundary
+ * selectors merged into the base rule unless they are added here too. A
+ * bare `['error']` override keeps the base options instead — including,
+ * for a package that passes only `restrictedSrcSyntax`, src-only selectors
+ * that must not reach tests — so in that case the override is given
+ * explicit options. Other bare overrides are left alone: severity-only
+ * semantics keep the base options (boundary included).
+ *
+ * @param {Record<string, unknown>} config - eslint-factory output
+ * @param {Array<{selector: string, message: string}>} selectors - syntax selectors that apply in test files
+ * @param {boolean} carriesSrcOnlySelectors - whether the base rule merged `restrictedSrcSyntax`
+ * @returns {Record<string, unknown>} config with patched test override
+ */
+function retainSyntaxSelectorsInTestOverride(
+  config,
+  selectors,
+  carriesSrcOnlySelectors,
+) {
+  if (!selectors || selectors.length === 0) return config;
+
+  const override = config.overrides?.find(
+    o => Array.isArray(o.files) && o.files.some(f => f.includes('*.test.*')),
+  );
+  const rule = override?.rules?.['no-restricted-syntax'];
+  if (!Array.isArray(rule)) return config;
+
+  const existing = rule.slice(1);
+  if (rule.length < 2 && !carriesSrcOnlySelectors) return config;
+
+  const existingSelectors = new Set(
+    existing.map(option =>
+      typeof option === 'string' ? option : option.selector,
+    ),
+  );
+  const missing = selectors.filter(
+    option => !existingSelectors.has(option.selector),
+  );
+  if (rule.length < 2 || missing.length > 0) {
+    override.rules['no-restricted-syntax'] = [rule[0], ...existing, ...missing];
+  }
+  return config;
+}
+
+/**
  * @param {string} dir - the package directory (like `__dirname` from its `.eslintrc.js`)
  * @param {Record<string, unknown>} [extraConfig] - factory extraConfig, merged after the role preset
  * @returns {Record<string, unknown>} the package ESLint configuration
@@ -128,6 +176,15 @@ function createPackageConfig(dir, extraConfig = {}) {
   if (!isFrontend) {
     return withTestPatterns;
   }
+
+  const restrictedSyntax = Array.isArray(extraConfig.restrictedSyntax)
+    ? extraConfig.restrictedSyntax
+    : [];
+  const restrictedSrcSyntax = Array.isArray(extraConfig.restrictedSrcSyntax)
+    ? extraConfig.restrictedSrcSyntax
+    : [];
+  const credentialSelectors = [...restrictedSyntax, ...restrictedSrcSyntax];
+
   // The factory's frontend role overwrites no-restricted-syntax with its
   // React import warnings, dropping anything passed through the restricted
   // syntax keys — so boundary selectors must be merged in after the call.
@@ -135,18 +192,16 @@ function createPackageConfig(dir, extraConfig = {}) {
   // shared array cannot express per-selector severities, so raise the whole
   // rule to error for packages that carry one. The guard tests hold the
   // package to that standard.
-  const credentialSelectors = [
-    ...(Array.isArray(extraConfig.restrictedSyntax)
-      ? extraConfig.restrictedSyntax
-      : []),
-    ...(Array.isArray(extraConfig.restrictedSrcSyntax)
-      ? extraConfig.restrictedSrcSyntax
-      : []),
-  ];
-  return arch.mergeRestrictedSyntax(
+  const withBoundary = arch.mergeRestrictedSyntax(
     withTestPatterns,
     [...credentialSelectors, ...arch.frontendBoundarySelectors],
     credentialSelectors.length > 0 ? 'error' : undefined,
+  );
+
+  return retainSyntaxSelectorsInTestOverride(
+    withBoundary,
+    [...restrictedSyntax, ...arch.frontendBoundarySelectors],
+    restrictedSrcSyntax.length > 0,
   );
 }
 
