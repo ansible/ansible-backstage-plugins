@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import { ConfigReader } from '@backstage/config';
+import { makeValidator } from '@backstage/catalog-model';
 import {
   MOCK_BASE_URL,
   MOCK_CONFIG,
@@ -16,6 +17,7 @@ import {
   mockAnsibleService,
 } from '../mock';
 import { AAPEntityProvider } from './AAPEntityProvider';
+import { runWithCatalogProvidersConfigRoot } from '../catalogProviderConfig';
 import {
   SchedulerServiceTaskInvocationDefinition,
   SchedulerServiceTaskRunner,
@@ -726,6 +728,200 @@ describe('AAPEntityProvider', () => {
       expect(provider.getLastMissingOrganizations()).toEqual(['engineering']);
       expect(provider.getLastSyncStatus()).toBe('success');
     });
+  });
+
+  it('keeps user and organization identities while separating a colliding team', async () => {
+    const team = {
+      id: 7,
+      organization: 1,
+      name: 'Default',
+      groupName: 'default',
+      description: '',
+    };
+    const user = {
+      id: 79,
+      username: 'test-user',
+      email: 'user@example.com',
+      first_name: '',
+      last_name: '',
+      is_superuser: false,
+      is_orguser: true,
+    };
+    mockAnsibleService.getOrganizations.mockResolvedValue([
+      {
+        organization: { id: 1, name: 'Default' },
+        teams: [team],
+        users: [user],
+      },
+    ] as any);
+    mockAnsibleService.getUserRoleAssignments.mockResolvedValue({});
+    mockAnsibleService.listSystemUsers.mockResolvedValue([
+      { ...user, id: 80, username: 'system-user' },
+    ] as any);
+    mockAnsibleService.getTeamsByUserId.mockResolvedValue([
+      { ...team, orgId: 1, orgName: 'Default' },
+    ] as any);
+    const schedule = new PersistingTaskRunner();
+    const provider = AAPEntityProvider.fromConfig(
+      new ConfigReader(MOCK_CONFIG.data),
+      mockAnsibleService,
+      { schedule, logger: mockServices.logger.mock() },
+    )[0];
+    const connection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+    await provider.connect(connection);
+    await provider.run();
+    const entities = (
+      connection.applyMutation as jest.Mock
+    ).mock.calls[0][0].entities.map((entry: any) => entry.entity);
+    expect(entities).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'Group',
+          metadata: expect.objectContaining({
+            name: 'default',
+            namespace: 'default',
+          }),
+          spec: expect.objectContaining({
+            type: 'organization',
+            children: ['aap.team-7'],
+          }),
+        }),
+        expect.objectContaining({
+          kind: 'Group',
+          metadata: expect.objectContaining({
+            name: 'aap.team-7',
+            namespace: 'default',
+            title: 'Default',
+          }),
+          spec: expect.objectContaining({ type: 'team', parent: 'default' }),
+        }),
+        expect.objectContaining({
+          kind: 'User',
+          metadata: expect.objectContaining({
+            name: 'test-user',
+            namespace: 'default',
+          }),
+          spec: expect.objectContaining({
+            memberOf: ['group:default/aap.team-7', 'group:default/default'],
+          }),
+        }),
+        expect.objectContaining({
+          kind: 'User',
+          metadata: expect.objectContaining({
+            name: 'system-user',
+            namespace: 'default',
+          }),
+          spec: expect.objectContaining({
+            memberOf: ['group:default/aap.team-7'],
+          }),
+        }),
+      ]),
+    );
+    expect(provider.getLastDuplicateEntityCount()).toBe(0);
+  });
+
+  it('resolves group collisions across two identity publishers without expanding their sync scopes', async () => {
+    const config = new ConfigReader({
+      ansible: { rhaap: { baseUrl: MOCK_BASE_URL, token: 'test-token' } },
+      catalog: {
+        providers: {
+          aap: {
+            first: { orgs: ['Default'], sync: { orgsUsersTeams: {} } },
+            second: { orgs: ['Engineering'], sync: { orgsUsersTeams: {} } },
+            jobs: {
+              orgs: ['Platform'],
+              sync: { orgsUsersTeams: { enabled: false }, jobTemplates: {} },
+            },
+          },
+        },
+      },
+    });
+    const user = {
+      id: 79,
+      username: 'test-user',
+      url: `${MOCK_BASE_URL}/users/79`,
+      email: 'test-user@example.com',
+      first_name: '',
+      last_name: '',
+      is_superuser: false,
+      is_orguser: true,
+    };
+    const team = {
+      id: 7,
+      name: 'Engineering',
+      organization: 1,
+      description: '',
+      groupName: 'engineering',
+    };
+    mockAnsibleService.getOrganizations.mockImplementation(
+      async (_details, orgs) => {
+        return orgs?.includes('engineering')
+          ? [
+              {
+                organization: { id: 2, name: 'Engineering' },
+                teams: [],
+                users: [],
+              },
+            ]
+          : [
+              {
+                organization: { id: 1, name: 'Default' },
+                teams: [team],
+                users: [user],
+              },
+            ];
+      },
+    );
+    mockAnsibleService.getUserRoleAssignments.mockResolvedValue({});
+    mockAnsibleService.listSystemUsers.mockResolvedValue([]);
+    mockAnsibleService.getTeamsByUserId.mockResolvedValue([
+      { ...team, orgId: 1, orgName: 'Default' },
+    ] as any);
+    const providers = runWithCatalogProvidersConfigRoot(
+      'catalog.providers.aap',
+      () =>
+        AAPEntityProvider.fromConfig(config, mockAnsibleService, {
+          schedule: new PersistingTaskRunner(),
+          logger: mockServices.logger.mock(),
+        }),
+    );
+    expect(providers).toHaveLength(2);
+    const allEntities: any[] = [];
+    for (const provider of providers.filter(
+      p => !p.getProviderName().endsWith(':jobs'),
+    )) {
+      const connection = { applyMutation: jest.fn(), refresh: jest.fn() };
+      await provider.connect(connection);
+      expect(await provider.run()).toBe(true);
+      allEntities.push(
+        ...connection.applyMutation.mock.calls[0][0].entities.map(
+          (entry: any) => entry.entity,
+        ),
+      );
+    }
+    expect(
+      mockAnsibleService.getOrganizations.mock.calls.map(call => call[1]),
+    ).toEqual([['default'], ['engineering']]);
+    const teamEntity = allEntities.find(
+      entity =>
+        entity.spec.type === 'team' &&
+        entity.metadata.annotations[
+          'backstage.io/managed-by-location'
+        ].endsWith('/teams/7/details'),
+    );
+    expect(teamEntity.metadata.name).toBe('aap.team-7');
+    expect(makeValidator().isValidEntityName(teamEntity.metadata.name)).toBe(
+      true,
+    );
+    const orgEntity = allEntities.find(
+      entity => entity.metadata.name === 'engineering',
+    );
+    expect(orgEntity.spec.type).toBe('organization');
+    const userEntity = allEntities.find(entity => entity.kind === 'User');
+    expect(userEntity.spec.memberOf).toContain('group:default/aap.team-7');
   });
 
   describe('duplicate catalog entity keys', () => {
