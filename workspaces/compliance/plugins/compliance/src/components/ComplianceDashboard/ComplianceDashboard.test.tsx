@@ -65,7 +65,7 @@ describe('ComplianceDashboard', () => {
     expect(screen.getByText('Browse Profiles')).toBeInTheDocument();
   });
 
-  it('hides New Scan without compliance.scan.launch', async () => {
+  it('hides New Scan without ansible.compliance.scan', async () => {
     mockedUsePermission.mockReturnValue({ allowed: false, loading: false });
     await renderDashboard();
     await waitFor(() => {

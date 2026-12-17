@@ -15,9 +15,9 @@ let mockCanRemediate = true;
 jest.mock('@backstage/plugin-permission-react', () => ({
   usePermission: ({ permission }: { permission: { name: string } }) => ({
     allowed:
-      permission.name === 'compliance.scan.launch'
+      permission.name === 'ansible.compliance.scan'
         ? mockCanLaunchScan
-        : permission.name === 'compliance.remediate.launch'
+        : permission.name === 'ansible.compliance.remediate'
           ? mockCanRemediate
           : mockPermissionAllowed,
     loading: false,

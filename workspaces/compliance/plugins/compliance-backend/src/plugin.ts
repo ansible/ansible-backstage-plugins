@@ -7,11 +7,11 @@
  *   - REST router at /api/compliance/*
  *
  * Auth model:
- *   - Backstage layer: `compliance.scan.read` gates GET routes other than
+ *   - Backstage layer: `ansible.compliance.view` gates GET routes other than
  *     the remediations view, which any signed-in user can read.
- *     `compliance.scan.launch` gates scan launch and profile/settings
- *     writes. `compliance.remediate.launch` gates remediation writes.
- *     A caller who holds only `compliance.scan.read` cannot launch a
+ *     `ansible.compliance.scan` gates scan launch and profile/settings
+ *     writes. `ansible.compliance.remediate` gates remediation writes.
+ *     A caller who holds only `ansible.compliance.view` cannot launch a
  *     scan or change profiles or settings.
  *   - Ingest layer: `/findings/ingest` and the scan-artifact registration
  *     route are called by an AAP Controller job rather than an interactive

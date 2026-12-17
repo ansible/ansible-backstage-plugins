@@ -3,10 +3,10 @@ import type { BasicPermission } from '@backstage/plugin-permission-common';
 /**
  * Compliance plugin RBAC permissions.
  *
- * `compliance.scan.read` authorizes GET routes other than the remediations
+ * `ansible.compliance.view` authorizes GET routes other than the remediations
  * view. Any signed-in user can read remediations. Launching a scan or
- * changing profiles and settings requires `compliance.scan.launch`.
- * Remediation writes require `compliance.remediate.launch`.
+ * changing profiles and settings requires `ansible.compliance.scan`.
+ * Remediation writes require `ansible.compliance.remediate`.
  *
  * Findings ingest and scan-artifact registration are called by an AAP
  * Controller job with a Backstage `externalAccess` static token and a
@@ -15,19 +15,19 @@ import type { BasicPermission } from '@backstage/plugin-permission-common';
 
 export const scanLaunchPermission: BasicPermission = {
   type: 'basic',
-  name: 'compliance.scan.launch',
+  name: 'ansible.compliance.scan',
   attributes: {},
 };
 
 export const scanReadPermission: BasicPermission = {
   type: 'basic',
-  name: 'compliance.scan.read',
+  name: 'ansible.compliance.view',
   attributes: {},
 };
 
 export const remediateLaunchPermission: BasicPermission = {
   type: 'basic',
-  name: 'compliance.remediate.launch',
+  name: 'ansible.compliance.remediate',
   attributes: {},
 };
 
