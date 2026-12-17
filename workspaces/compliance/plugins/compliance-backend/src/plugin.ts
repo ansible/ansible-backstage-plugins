@@ -15,10 +15,11 @@
  *     scan or change profiles or settings.
  *   - Ingest layer: `/findings/ingest` and the scan-artifact registration
  *     route are called by an AAP Controller job rather than an interactive
- *     user. They authenticate via a Backstage `backend.auth.externalAccess`
- *     static token (AuthN) and are scoped by a per-scan ingest token with
- *     a TTL and scan-state guard (ADR-010). See the compliance workspace
- *     README for the full design.
+ *     user. Those paths are unauthenticated at the Backstage layer. The
+ *     plugin then requires `Authorization: Bearer` to match
+ *     `ansible.compliance.ingestServiceToken`, and a per-scan ingest token
+ *     with a TTL and scan-state guard (ADR-010). See the compliance
+ *     workspace README for the full design.
  *   - AAP layer: per-user AAP OAuth2 tokens are passed through to
  *     Controller API calls via x-aap-token header. AAP RBAC decides
  *     what inventories/JTs/credentials the user can access.
@@ -43,6 +44,7 @@ import { ComplianceService } from './service/ComplianceService';
 import { ComplianceDatabase } from './database/ComplianceDatabase';
 import { createRouter } from './router';
 import { registerComplianceOperations } from './operations';
+import { complianceUnauthenticatedAuthPolicies } from './authPolicies';
 
 export const complianceBackendPlugin = createBackendPlugin({
   pluginId: 'compliance',
@@ -144,6 +146,9 @@ export const complianceBackendPlugin = createBackendPlugin({
           config.getOptionalNumber(
             'ansible.compliance.ingestTokenTtlMinutes',
           ) ?? 60;
+        const ingestServiceToken = config.getOptionalString(
+          'ansible.compliance.ingestServiceToken',
+        );
 
         // ─── Data retention cleanup ────────────────────────────
         const retentionDays =
@@ -186,6 +191,7 @@ export const complianceBackendPlugin = createBackendPlugin({
           database: complianceDb,
           configRetentionDays: retentionDays,
           configIngestTokenTtlMinutes: ingestTokenTtlMinutes,
+          ingestServiceToken,
           httpAuth,
           permissions,
           operations,
@@ -204,14 +210,13 @@ export const complianceBackendPlugin = createBackendPlugin({
 
         // ─── Auth Policies ───────────────────────────────────────
         //
-        // Only /health is unauthenticated. `/findings/ingest` and
-        // scan-artifact registration (POST under `/scans`) are called by
-        // the Controller job using `backend.auth.externalAccess` static
-        // token credentials — see the compliance workspace README.
-        httpRouter.addAuthPolicy({
-          path: '/health',
-          allow: 'unauthenticated',
-        });
+        // `/health`, findings ingest, and scan-artifact registration are
+        // unauthenticated at the Backstage layer. Ingest routes then check
+        // `ansible.compliance.ingestServiceToken`. GET artifact handlers
+        // still require a signed-in user.
+        for (const policy of complianceUnauthenticatedAuthPolicies()) {
+          httpRouter.addAuthPolicy(policy);
+        }
       },
     });
   },

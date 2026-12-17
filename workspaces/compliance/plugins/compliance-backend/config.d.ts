@@ -22,6 +22,14 @@ export interface Config {
       ingestTokenTtlMinutes?: number;
 
       /**
+       * Static bearer token Controller jobs send as `Authorization: Bearer`
+       * on findings ingest and scan-artifact registration. Set from the
+       * environment. Do not commit a token value.
+       * @visibility backend
+       */
+      ingestServiceToken?: string;
+
+      /**
        * Private Automation Hub registry hostname for EE image pulls.
        * Falls back to AAP_HOST_URL env var if not set.
        * @visibility backend

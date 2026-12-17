@@ -248,4 +248,4 @@ The inventory detail page reads `?profileId=` from the URL to pre-select the cor
 - **Rate limiting**: 30 req/min on `/findings/ingest`
 - **Input validation**: Body size (50MB — raised from 10MB because fix_text enrichment produces large payloads), finding count (50K), parameterized SQL queries throughout
 - **No XSS**: Zero `dangerouslySetInnerHTML` usage
-- **Backstage auth**: All user-facing routes require a signed-in user; ingest uses `backend.auth.externalAccess` + per-scan tokens (see workspace README)
+- **Backstage auth**: User-facing routes require a signed-in user. Findings ingest and scan-artifact registration check `ansible.compliance.ingestServiceToken`, then the per-scan token (see workspace README).
