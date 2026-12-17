@@ -29,6 +29,8 @@ import {
 } from './routes';
 import { registerInventoryRoutes } from './routes/inventory';
 import { registerArtifactRoutes } from './routes/artifacts';
+import { bindRequestOrganization } from './routes/organization';
+import { LEGACY_ORGANIZATION_ID } from './database/organizationScope';
 
 export interface RouterOptions {
   logger: LoggerService;
@@ -54,6 +56,12 @@ export interface RouterOptions {
    */
   userInfo?: UserInfoService;
   organizations?: ActiveOrganizationResolver;
+  listCatalogJobTemplates?: RouterDependencies['listCatalogJobTemplates'];
+  /**
+   * Organization id written onto rows that predate ADR-041, and the id
+   * used when the process has no portal organization (development mode).
+   */
+  legacyOrganizationId?: string;
 }
 
 /** Reads used to render the Remediations tab, including execution history. */
@@ -84,8 +92,10 @@ export async function createRouter(
     operations,
     userInfo,
     organizations,
+    listCatalogJobTemplates,
     configRetentionDays,
     configIngestTokenTtlMinutes,
+    legacyOrganizationId = LEGACY_ORGANIZATION_ID,
   } = options;
   const router = Router();
   router.use((req, res, next) => {
@@ -95,6 +105,14 @@ export async function createRouter(
     }
     express.json({ limit: '1mb' })(req, res, next);
   });
+  router.use(
+    bindRequestOrganization({
+      httpAuth,
+      userInfo,
+      organizations,
+      legacyOrganizationId,
+    }),
+  );
 
   const state: SharedState = {
     retentionDays: configRetentionDays ?? 90,
@@ -115,6 +133,7 @@ export async function createRouter(
     state,
     userInfo,
     organizations,
+    listCatalogJobTemplates,
   };
 
   // compliance.scan.read is read-only. GETs require it, except health and

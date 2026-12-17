@@ -1,6 +1,6 @@
 import React from 'react';
 import '@testing-library/jest-dom';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { usePermission } from '@backstage/plugin-permission-react';
 import { scanLaunchPermission } from '@ansible/compliance-common';
@@ -361,4 +361,69 @@ describe('ProfileSettings', () => {
       expect(screen.getAllByText('Save').length).toBeGreaterThanOrEqual(1);
     });
   });
+
+  it('requires a scanner API endpoint for scanners other than OpenSCAP', async () => {
+    const mockApi = createMockApi();
+    await renderWithApi(mockApi);
+
+    fireEvent.click(await screen.findByText('Add Profile'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(inputIn(dialog, 'Profile Name'), {
+      target: { value: 'Supply chain' },
+    });
+
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    expect(save).toBeEnabled();
+    expect(
+      within(dialog).queryByText('Scanner API endpoint'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.mouseDown(selectIn(dialog, 'Scanner'));
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'Syft / Grype' }),
+    );
+
+    const endpoint = inputIn(dialog, 'Scanner API endpoint');
+    expect(save).toBeDisabled();
+    fireEvent.change(endpoint, {
+      target: { value: 'https://scanner.example.com/api' },
+    });
+    expect(save).toBeEnabled();
+  });
 });
+
+function controlIn(container: HTMLElement, label: string): HTMLElement {
+  const match = within(container)
+    .getAllByText((_, node) => labelText(node) === label)
+    .map(node => node.closest('.MuiFormControl-root'))
+    .find((node): node is HTMLElement => node instanceof HTMLElement);
+  if (!match) {
+    throw new Error(`No form control for ${label}`);
+  }
+  return match;
+}
+
+function selectIn(container: HTMLElement, label: string): HTMLElement {
+  const select = controlIn(container, label).querySelector('[role="button"]');
+  if (!(select instanceof HTMLElement)) {
+    throw new Error(`No select for ${label}`);
+  }
+  return select;
+}
+
+function inputIn(container: HTMLElement, label: string): HTMLInputElement {
+  const input = controlIn(container, label).querySelector('input');
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error(`No input for ${label}`);
+  }
+  return input;
+}
+
+function labelText(node: Element | null): string {
+  if (!node) return '';
+  return Array.from(node.childNodes)
+    .map(child => (child.nodeType === Node.TEXT_NODE ? child.textContent : ''))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

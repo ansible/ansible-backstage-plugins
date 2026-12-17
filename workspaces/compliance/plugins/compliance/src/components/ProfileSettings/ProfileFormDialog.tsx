@@ -25,7 +25,10 @@ import type {
   SaveProfileRequest,
   CertificationStatus,
 } from '@ansible/compliance-common/types';
-import { FRAMEWORK_OPTIONS } from '@ansible/compliance-common/types';
+import {
+  FRAMEWORK_OPTIONS,
+  SCANNER_OPTIONS,
+} from '@ansible/compliance-common/types';
 
 const useStyles = makeStyles(theme => ({
   formField: {
@@ -53,6 +56,8 @@ const EMPTY_FORM: SaveProfileRequest = {
   displayName: '',
   description: '',
   framework: 'DISA_STIG',
+  scanner: 'openscap',
+  scannerApiEndpoint: '',
   version: '',
   platform: '',
   platformSpec: null,
@@ -123,6 +128,8 @@ export const ProfileFormDialog = ({
         displayName: editProfile.displayName,
         description: editProfile.description,
         framework: editProfile.framework,
+        scanner: editProfile.scanner || 'openscap',
+        scannerApiEndpoint: editProfile.scannerApiEndpoint || '',
         version: editProfile.version,
         platform: editProfile.platform,
         platformSpec: editProfile.platformSpec ?? null,
@@ -193,6 +200,13 @@ export const ProfileFormDialog = ({
       displayName: (vars.profile_name as string) || prev.displayName,
       description: (vars.description as string) || prev.description,
       framework: (vars.framework as string) || prev.framework,
+      scanner: (vars.scanner as string) || prev.scanner || 'openscap',
+      scannerApiEndpoint:
+        ((vars.scanner as string) || prev.scanner || 'openscap') === 'openscap'
+          ? ''
+          : (vars.scanner_api_endpoint as string) ||
+            prev.scannerApiEndpoint ||
+            '',
       version: (vars.version as string) || prev.version,
       platform: (vars.platform as string) || prev.platform,
       remediationPlaybookPath:
@@ -436,6 +450,44 @@ export const ProfileFormDialog = ({
               )}
             />
 
+            <FormControl
+              variant="outlined"
+              fullWidth
+              className={classes.formField}
+            >
+              <InputLabel>Scanner</InputLabel>
+              <Select
+                value={form.scanner || 'openscap'}
+                onChange={e => {
+                  const scanner = String(e.target.value);
+                  updateForm('scanner', scanner);
+                  if (scanner === 'openscap')
+                    updateForm('scannerApiEndpoint', '');
+                }}
+                label="Scanner"
+              >
+                {SCANNER_OPTIONS.map(option => (
+                  <MenuItem key={option.value} value={option.value}>
+                    {option.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            {(form.scanner || 'openscap') !== 'openscap' && (
+              <TextField
+                label="Scanner API endpoint"
+                variant="outlined"
+                fullWidth
+                required
+                placeholder="https://scanner.example.com/api"
+                value={form.scannerApiEndpoint || ''}
+                onChange={e => updateForm('scannerApiEndpoint', e.target.value)}
+                helperText="Required when the scanner is not OpenSCAP. Sent with the scan launch."
+                className={classes.formField}
+              />
+            )}
+
             <TextField
               label="Standard Version"
               variant="outlined"
@@ -608,7 +660,13 @@ export const ProfileFormDialog = ({
             variant="contained"
             color="primary"
             onClick={handleSave}
-            disabled={saving || !form.displayName || !form.framework}
+            disabled={
+              saving ||
+              !form.displayName ||
+              !form.framework ||
+              ((form.scanner || 'openscap') !== 'openscap' &&
+                !(form.scannerApiEndpoint || '').trim())
+            }
           >
             {saving ? 'Saving...' : editProfile ? 'Update' : 'Save'}
           </Button>

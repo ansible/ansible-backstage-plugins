@@ -15,7 +15,7 @@ export type {
   RemediationProfile,
 } from './profiles';
 
-export { FRAMEWORK_OPTIONS } from './profiles';
+export { FRAMEWORK_OPTIONS, SCANNER_OPTIONS } from './profiles';
 
 export type {
   DisplayColumn,

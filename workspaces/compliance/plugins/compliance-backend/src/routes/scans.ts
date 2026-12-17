@@ -567,6 +567,8 @@ export function registerScanRoutes(
       workflowTemplateId: body.workflowTemplateId ?? undefined,
       gatherFacts: body.gatherFacts ?? false,
       scanType: body.scanType,
+      scanner: body.scanner,
+      scannerApiEndpoint: body.scannerApiEndpoint,
       aapToken: getUserAapToken(req),
     };
     const fallback = {
