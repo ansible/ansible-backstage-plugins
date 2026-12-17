@@ -1,6 +1,6 @@
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { usePermission } from '@backstage/plugin-permission-react';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { scanLaunchPermission } from '@ansible/compliance-common';
 import { complianceApiRef } from '../../api';
 import { createMockComplianceApi } from '../../__testutils__/mockComplianceApi';
@@ -35,10 +35,12 @@ describe('LaunchScanDialog', () => {
 
     const button = screen.getByRole('button', { name: 'Launch Scan' });
     expect(button).toBeDisabled();
-    expect(button).toHaveAttribute(
-      'title',
-      'You do not have permission to launch scans',
-    );
+    fireEvent.mouseOver(button.parentElement!);
+    expect(
+      await screen.findByText(
+        'Launch requires the compliance.scan.launch permission.',
+      ),
+    ).toBeInTheDocument();
     expect(usePermission).toHaveBeenCalledWith({
       permission: scanLaunchPermission,
     });

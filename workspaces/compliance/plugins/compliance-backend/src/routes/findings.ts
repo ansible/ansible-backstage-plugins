@@ -394,7 +394,7 @@ async function handleJsonIngest(
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     logger.error(`Failed to ingest findings: ${msg}`);
-    res.status(500).json({ error: 'Failed to ingest findings' });
+    res.status(500).json({ error: `Failed to ingest findings: ${msg}` });
   }
 }
 
