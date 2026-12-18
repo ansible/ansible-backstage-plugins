@@ -290,15 +290,15 @@ one is a legitimate answer. These are not permissions — each level is priced, 
 prohibited (`0`) — they are the price of the skip: a level may be left, but the
 receipt comes with it, and the receipt lands in `alternatives` (`4.2`).
 
-| Level | Before leaving it                                                                | Artifact                              | Owner                                   |
-| ----- | -------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------- |
-| L0    | every config key read, alpha schema included, and the predicates tried           | the keys, in one line                 | engineering                             |
-| L1    | the page walked in a running host, not the storybook (`C.5`)                     | one sentence on the journey gap       | UX                                      |
-| L2    | the swap prop or input named, its absence shown in the page's source             | the prop and the line it is hardcoded | engineering                             |
-| L3    | the page's `inputs` read, the missing one filed or already an issue              | `upstream_issue`, `filing_stream`     | engineering, product for the stream     |
-| L4    | a stakeholder saw it in a running build, not a mock, with the receipts           | the review and its date               | UX and the product owner                |
-| L5    | each bespoke component names the primitive it needed; upstream filed or declined | `custom_surfaces`, a reason each      | engineering lead, product for a decline |
-| L6    | intake accepted the plugin: owner, name, lifecycle, delivery stream              | the intake decision                   | intake                                  |
+| Level | Before leaving it                                                                                                              | Artifact                                                                                  | Owner                                   |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | --------------------------------------- |
+| L0    | every config key read, alpha schema included, and the predicates tried                                                         | the keys, in one line                                                                     | engineering                             |
+| L1    | the page walked in a running host, not the storybook (`C.5`)                                                                   | one sentence on the journey gap                                                           | UX                                      |
+| L2    | the swap prop or input named, its absence shown in the page's source                                                           | the prop and the line it is hardcoded                                                     | engineering                             |
+| L3    | the page's `inputs` read, the missing one filed or already an issue (for version lag, the target host release that carries it) | `upstream_issue`, `filing_stream` (target host release for version lag — no issue needed) | engineering, product for the stream     |
+| L4    | a stakeholder saw it in a running build, not a mock, with the receipts                                                         | the review and its date                                                                   | UX and the product owner                |
+| L5    | each bespoke component names the primitive it needed; upstream filed or declined                                               | `custom_surfaces`, a reason each                                                          | engineering lead, product for a decline |
+| L6    | intake accepted the plugin: owner, name, lifecycle, delivery stream                                                            | the intake decision                                                                       | intake                                  |
 
 Three properties make the criteria work rather than become a ritual. **They are
 dated, not permanent:** when the blocker clears — the input lands, the issue is
@@ -434,6 +434,8 @@ kind of step.
 | Change account or org settings | change my own settings                              | Settings                        | not used yet                    | yes                                              | stock sub-page                                  |
 | Guided multi-step input        | supply the inputs a job needs                       | scaffold template form          | the EE create form              | yes                                              | `FormFieldBlueprint`                            |
 
+APME (row above) is the only non-portal journey mapped here; mappings for Compliance, Workflows, and Migration (with RHEM as a candidate) per AAP-84132 are deferred to a follow-up and not in scope for this rubric.
+
 **A Catalog page is a catalog, not a status dashboard.** Mapping a fleet-health
 view onto `L1` rests on the stock page being the right journey for the job, and
 that needs a record like any other claim (`4.1`). `Stock sufficient?` says
@@ -510,9 +512,7 @@ step has one.
      section 2.4 and the subject of gate 3, or a product decision that goes to
      Plugin Factory intake. Appendix B is this case: the review workbench has no
      owner, and every step around it does.
-- **No step has a shape.** Nothing to configure, reuse or extend. This is a
-  product decision rather than a UI decision: it goes to Plugin Factory intake
-  and the tree stops here.
+- **No step has a shape.** Nothing to configure, reuse or extend. This is a product decision rather than a UI decision: ask the Portal product manager whether the journey is in scope or should be referred to [Plugin Factory intake](glossary.md#plugin-factory-intake). Record the decision, any referral, and the [Propose/Review outcome](../../adrs/common/016-plugin-factory-template-vs-plugin.md#verification); link the record. If accepted as in scope, continue; otherwise the tree stops here.
 - **The step is not a surface at all.** A scaffolder action, a backend plugin, a
   catalog processor, a permission. Section [1.F](glossary.md#vocabulary-f) exists to catch this: it is built
   as backend code and data, and the UI question becomes how to show its result,
@@ -535,11 +535,7 @@ context, and does the outcome match what the customer asked for? When the job is
 continuous, one stock surface plus configuration beats a second list or nav item
 (`2.4`).
 
-**(B) Reuse pass — engineering.** Walk L0 to L3 on the owning surface, in
-carrying-cost order (`2.2`). The extension must be declared through a blueprint,
-and its loader must draw on approved stock ([`1.D`](glossary.md#vocabulary-d)); a legacy mount point or a
-default legacy MUI tree is not an option. L4 and above are absent from this
-table on purpose: they are priced in `2.2` and entered only through gate 3.
+**(B) Reuse pass — engineering.** Walk L0 to L3 on the owning surface, in carrying-cost order (`2.2`). The extension must be declared through a blueprint, and its loader must draw on approved stock ([`1.D`](glossary.md#vocabulary-d)); a legacy mount point or a bespoke MUI tree for new Portal-owned UI is not an option — prefer BUI for new Portal-owned components. This does not disqualify reusing a supported stock page whose internals still use MUI: NFS governs registration and composition, BUI governs the visual kit, and the two migrations are separate. Reuse a supported stock page when it meets the workflow. L4 and above are absent from this table on purpose: they are priced in `2.2` and entered only through gate 3.
 
 | Level | What you try                                                                                           | Good enough when                                                       |
 | ----- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
@@ -1134,24 +1130,16 @@ today.
 **Cost is a property of how you change a component, not of which one you pick.**
 Every row above can be changed three ways, and they cost different amounts:
 
-| Way                | What it means                                                                | Carrying cost |
-| ------------------ | ---------------------------------------------------------------------------- | ------------- |
-| props              | you pass what the component already accepts                                  | none          |
-| theme values       | colour, spacing and type from the theme, applied to every instance           | none          |
-| `className` or CSS | you own the look from that point on: it is a custom component, and it drifts | medium        |
-| your own component | you replace it rather than change it                                         | high          |
+| Way                                                                          | What it means                                                                         | Carrying cost                |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------- |
+| props                                                                        | you pass what the component already accepts                                           | none                         |
+| theme values / supported CSS (variables, documented classes/data attributes) | colour, spacing, type, or host-maintained branding applied through the theme          | none (revalidate on upgrade) |
+| `className` or CSS that depends on internal DOM or replaces behavior         | you own the look/behavior from that point on: it is a custom component, and it drifts | medium                       |
+| your own component                                                           | you replace it rather than change it                                                  | high                         |
 
-The step from theme values to CSS is the one that matters. Above it, the
-component is still upstream's and the drift check leaves you alone. Below it,
-you are revalidating a look on every release, and no check will remind you.
+The step from supported theming to DOM-dependent overrides is the one that matters. Supported mechanisms — props, theme values, CSS variables, documented classes and data attributes — keep the component upstream’s (revalidate on upgrade for compatibility). Centrally maintained host branding in `portal-core` is not per-page custom. Overrides that depend on internal DOM structure or replace component behavior make it a custom component: you are revalidating a look on every release, and no check will remind you.
 
-**A token is the platform's name; a variable we invent is ours.** Setting a
-theme value the platform already names is free — it puts nothing of ours into
-the next release, and it survives an upgrade by construction. Inventing a value
-the theme does not name is not free: we own the name, we reconcile it when the
-theme gains one of its own, and it belongs in the portal layer (`portal-core`)
-rather than in a plugin, so that one change reaches every surface instead of
-one.
+**A token is the platform's name; a variable we invent is ours.** Setting a theme value the platform already names is low-cost — it puts nothing of ours into the next release, but still needs a compatibility check on upgrade. Inventing a value the theme does not name is not free: we own the name, we reconcile it when the theme gains one of its own, and it belongs in the portal layer (`portal-core`) rather than in a plugin, so that one change reaches every surface instead of one.
 
 ### C.2 RHDH constructs
 

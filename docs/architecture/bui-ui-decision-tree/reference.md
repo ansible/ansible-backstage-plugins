@@ -13,12 +13,7 @@ installed versions, page inputs, or available UI components. See the
 2. For a page or sub-page, read its extension definition. Check its settings
    schema, accepted inputs, and loader (the code that creates its content). Use
    the app or package manifest, or the lockfile, to find the installed versions.
-3. For a component, see the [Backstage UI docs](https://ui.backstage.io/) and
-   [Storybook](https://backstage.io/storybook). You can customize Backstage UI
-   components that use [Backstage UI tokens](https://ui.backstage.io/tokens).
-   See the [Portal theme guide](../../next/portal-sdk-design-tokens.md) for app
-   styling. Backstage and RHDH pages can also use Material UI (MUI), which has
-   its own theme.
+3. For a component, see the [Backstage UI docs](https://ui.backstage.io/) and [Storybook](https://backstage.io/storybook). You can customize Backstage UI components that use [Backstage UI tokens](https://ui.backstage.io/tokens). RHDH brands BUI through token CSS and component overrides; the `--portal-*` variables in the [Portal theme guide](../../next/portal-sdk-design-tokens.md) are derived from the MUI palette and do not configure BUI’s `--bui-*` tokens by themselves. App styling still uses a separate MUI theme for existing components. Check the target release for the theme module, that BUI styles are loaded, and that light/dark behavior is correct. This is distinct from RHDH’s internal use of PatternFly design tokens — importing PatternFly React components into Portal plugins is not supported (see Appendix B and [`1.D`](glossary.md#vocabulary-d)). Backstage and RHDH pages can also use Material UI (MUI), which has its own theme.
 
 ## Choose how to add the UI
 
