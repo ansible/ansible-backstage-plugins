@@ -4,7 +4,8 @@ export {
 } from './CollectionsCatalogPage';
 export { CollectionDetailsPage } from './CollectionDetailsPage';
 
-export { CollectionsListPage, CollectionsContent } from './CollectionsListPage';
+export { CollectionsListPage } from './CollectionsListPage';
+export { CollectionsContent } from './CollectionsContent';
 export { CollectionCard } from './CollectionCard';
 export { PageHeaderSection } from './PageHeaderSection';
 
