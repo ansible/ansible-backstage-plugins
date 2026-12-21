@@ -695,6 +695,14 @@ internal backend interfaces, not an alternative to operation authorization,
 organization checks or authenticated transport. An existing feature must be
 explicitly migrated and validated before it uses this contract.
 
+## Contributing dependency readiness
+
+Features that own external dependencies can register cancellation-aware checks
+with `portalReadinessServiceRef`. The host decides which IDs are required for
+traffic readiness. These pull-based probes are separate from pushed health
+status reports. Follow the [readiness SDK contract and contributor example](../plugins/portal-readiness.md),
+including deadlines, cache freshness, shutdown cleanup, and host integration.
+
 ## Configuration and packaging responsibilities
 
 Separate package installation, native extension configuration, capability

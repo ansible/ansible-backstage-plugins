@@ -71,3 +71,14 @@ export * from './catalogEntityProviders';
 // Shared catalog authorization and read-only contributor status.
 export * from './catalog/authorization';
 export * from './catalogStatus';
+
+export {
+  PortalReadiness,
+  portalReadinessServiceRef,
+  createPortalReadinessServiceFactory,
+} from './readiness';
+export type {
+  PortalReadinessCheck,
+  PortalReadinessOptions,
+  PortalReadinessSnapshot,
+} from './readiness';
