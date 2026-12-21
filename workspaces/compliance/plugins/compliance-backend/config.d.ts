@@ -25,7 +25,7 @@ export interface Config {
        * Static bearer token Controller jobs send as `Authorization: Bearer`
        * on findings ingest and scan-artifact registration. Set from the
        * environment. Do not commit a token value.
-       * @visibility backend
+       * @visibility secret
        */
       ingestServiceToken?: string;
 

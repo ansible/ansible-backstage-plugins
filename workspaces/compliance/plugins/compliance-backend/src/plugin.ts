@@ -149,6 +149,11 @@ export const complianceBackendPlugin = createBackendPlugin({
         const ingestServiceToken = config.getOptionalString(
           'ansible.compliance.ingestServiceToken',
         );
+        if (!ingestServiceToken) {
+          logger.warn(
+            'ansible.compliance.ingestServiceToken is not set. Ingest routes will reject requests with 401.',
+          );
+        }
 
         // ─── Data retention cleanup ────────────────────────────
         const retentionDays =
