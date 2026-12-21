@@ -121,6 +121,48 @@ it('does not let an unregistered check complete as ready after replacement', asy
   expect((await readiness.snapshot()).ready).toBe(true);
 });
 
+it('rejects a completed contributor replaced while another probe is pending', async () => {
+  jest.useFakeTimers();
+  const readiness = new PortalReadiness({
+    requiredChecks: ['dependency', 'slow-dependency'],
+    cacheTtlMs: 0,
+  });
+  const unregister = readiness.register({
+    id: 'dependency',
+    check: async () => {},
+  });
+  let finish!: () => void;
+  const slowCheck = jest
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValue(undefined);
+  readiness.register({ id: 'slow-dependency', check: slowCheck });
+  readiness.markStarted();
+  const pending = readiness.snapshot();
+  await jest.advanceTimersByTimeAsync(0);
+
+  unregister();
+  const replacement = jest.fn().mockRejectedValue(new Error('Unavailable'));
+  readiness.register({ id: 'dependency', check: replacement });
+  finish();
+
+  expect(await pending).toEqual({
+    ready: false,
+    checks: { dependency: 'unregistered', 'slow-dependency': 'ready' },
+  });
+  expect(replacement).not.toHaveBeenCalled();
+  expect(await readiness.snapshot()).toEqual({
+    ready: false,
+    checks: { dependency: 'unavailable', 'slow-dependency': 'ready' },
+  });
+  expect(replacement).toHaveBeenCalledTimes(1);
+});
+
 it('isolates backend roots and rejects duplicate registration', async () => {
   const first = new PortalReadiness({ requiredChecks: ['dependency'] });
   const second = new PortalReadiness({ requiredChecks: ['dependency'] });

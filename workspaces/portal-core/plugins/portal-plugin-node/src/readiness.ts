@@ -140,13 +140,13 @@ export class PortalReadiness {
     await Promise.all(
       entries.map(async ([id, state]) => {
         const available = await this.probe(state);
-        if (this.checks.get(id) !== state) {
-          checks[id] = 'unregistered';
-        } else {
-          checks[id] = available ? 'ready' : 'unavailable';
-        }
+        checks[id] = available ? 'ready' : 'unavailable';
       }),
     );
+    // A completed contributor can be replaced while another probe is pending.
+    for (const [id, state] of entries) {
+      if (this.checks.get(id) !== state) checks[id] = 'unregistered';
+    }
     for (const id of this.required) {
       if (!this.checks.has(id)) checks[id] = 'unregistered';
     }
