@@ -116,9 +116,9 @@ export const automationContentPlugin = createBackendPlugin({
           }),
         );
 
-        // Every route requires a signed-in user or service token except the
-        // liveness probe (#977). GET /health answers a bare status only (#958).
-        httpRouter.addAuthPolicy({ path: '/health', allow: 'unauthenticated' });
+        // All plugin APIs, including legacy /health, use Backstage's default
+        // user/service credential policy. Anonymous probes live at /health/live
+        // and /health/ready in portal-health-backend.
 
         async function auditScheduledOutcome(
           action: 'scheduled-refresh' | 'scheduled-poll',

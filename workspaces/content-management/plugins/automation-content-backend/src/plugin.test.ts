@@ -5,8 +5,8 @@
  *
  * router.test.ts exercises the handlers behind a permissive stub; these tests
  * prove the wiring that only exists at the plugin level: plugin.ts mounts the
- * router under the platform's default credentials policy, with GET /health as
- * the single unauthenticated exception (#958). An anonymous POST /sync must be
+ * router under the platform's default credentials policy, including GET /health.
+ * An anonymous POST /sync must be
  * turned away before any registry work starts — caught by a loopback registry
  * the sync would otherwise hit — while a signed-in caller reaches it.
  */
@@ -256,18 +256,29 @@ describe('the sign-in barrier at the plugin boundary', () => {
     expect(served.registry.requests).toHaveLength(0);
   });
 
-  it('keeps the liveness probe reachable without credentials', async () => {
+  it('requires a user or service principal for legacy health without registry access', async () => {
     const served = await serveRegistry();
     const backend = await startBackend(served.url);
-
-    const res = await request(backend.server).get(
-      '/api/automation-content/health',
-    );
-
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok' });
-    // The probe must not touch the registry either — it answers a bare
-    // status, nothing more.
-    expect(served.registry.requests.length).toBe(0);
+    const api = request(backend.server);
+    const path = '/api/automation-content/health';
+    await api.get(path).expect(401);
+    await api
+      .get(path)
+      .set('Authorization', mockCredentials.user.invalidHeader())
+      .expect(401);
+    await api
+      .get(path)
+      .set('Authorization', mockCredentials.service.invalidHeader())
+      .expect(401);
+    for (const header of [
+      mockCredentials.user.header(),
+      mockCredentials.service.header(),
+    ]) {
+      await api
+        .get(path)
+        .set('Authorization', header)
+        .expect(200, { status: 'ok' });
+    }
+    expect(served.registry.requests).toHaveLength(0);
   });
 });

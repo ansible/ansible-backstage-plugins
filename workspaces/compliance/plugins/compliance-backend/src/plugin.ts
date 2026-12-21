@@ -202,16 +202,9 @@ export const complianceBackendPlugin = createBackendPlugin({
           message: 'Compliance backend initialized. Routes registered.',
         });
 
-        // ─── Auth Policies ───────────────────────────────────────
-        //
-        // Only /health is unauthenticated. `/findings/ingest` and
-        // scan-artifact registration (POST under `/scans`) are called by
-        // the Controller job using `backend.auth.externalAccess` static
-        // token credentials — see the compliance workspace README.
-        httpRouter.addAuthPolicy({
-          path: '/health',
-          allow: 'unauthenticated',
-        });
+        // Backstage's default policy requires a user/service principal for
+        // every plugin API, including legacy /health. Permission and per-scan
+        // ingest-token checks remain additional authorization layers.
       },
     });
   },

@@ -184,8 +184,8 @@ function isRepositoryQuery(value: unknown): value is EERepositoryQuery {
  *
  * A reconcile error's detail can quote internal hostnames — a TLS rejection
  * names the certificate's subject alternative names, for instance. Every
- * route except GET /health requires sign-in (#977), and /health answers a
- * bare status only; the registry listing stays conservative with this fixed
+ * plugin API requires a user/service principal, including legacy /health,
+ * which answers a bare status only. The registry listing stays conservative with this fixed
  * summary, while the raw cause goes to the backend log and the sync
  * responses, where the caller explicitly asked for a refresh.
  */

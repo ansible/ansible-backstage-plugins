@@ -1,6 +1,7 @@
 import { Server } from 'http';
 import { setupServer } from 'msw/node';
 import {
+  mockCredentials,
   mockServices,
   registerMswTestHooks,
   startTestBackend,
@@ -21,6 +22,8 @@ import { createServiceFactory } from '@backstage/backend-plugin-api';
 import authBackend from '@backstage/plugin-auth-backend';
 
 const mockAnsibleService = {
+  setLogger: jest.fn(),
+  getResourceData: jest.fn().mockResolvedValue({ results: [] }),
   rhAAPAuthenticate: jest.fn().mockResolvedValue({
     session: {
       accessToken: 'accessToken',
@@ -94,6 +97,9 @@ describe('authModuleRHAAPProvider', () => {
       features: [
         authModuleRhaapProvider,
         authBackend,
+        mockServices.httpAuth.factory({
+          defaultCredentials: mockCredentials.none(),
+        }),
         mockServices.rootConfig.factory(MOCK_CONFIG),
         createServiceFactory({
           service: ansibleServiceRef,
@@ -112,6 +118,30 @@ describe('authModuleRHAAPProvider', () => {
     if (backstageServer) {
       backstageServer.close();
     }
+  });
+
+  it('protects the custom API within Backstage-managed anonymous auth routes', async () => {
+    const path = '/api/auth/rhaap/user-job-templates';
+    for (const header of [
+      undefined,
+      mockCredentials.user.invalidHeader(),
+      mockCredentials.service.invalidHeader(),
+      mockCredentials.service.header(),
+    ]) {
+      const req = request(backstageServer)
+        .get(path)
+        .set('X-RHAAP-Access-Token', 'test-aap-access-token');
+      if (header) req.set('Authorization', header);
+      await req.expect(401);
+    }
+    expect(mockAnsibleService.getResourceData).not.toHaveBeenCalled();
+    expect(mockAnsibleService.rhAAPAuthenticate).not.toHaveBeenCalled();
+    await request(backstageServer)
+      .get(path)
+      .set('Authorization', mockCredentials.user.header())
+      .set('X-RHAAP-Access-Token', 'test-aap-access-token')
+      .expect(200, { items: [] });
+    expect(mockAnsibleService.getResourceData).toHaveBeenCalledTimes(1);
   });
 
   it('should start', async () => {
