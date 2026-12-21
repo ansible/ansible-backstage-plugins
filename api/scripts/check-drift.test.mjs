@@ -123,3 +123,25 @@ test('preserves local route matching and path parameter normalization', () => {
     inSpecNotInCode: [],
   });
 });
+
+test('maps portal root probes without accepting unrelated routes as substitutes', () => {
+  const file =
+    'workspaces/portal-core/plugins/portal-health-backend/src/router.ts';
+  const sources = [
+    {
+      file,
+      source: "router.get('/live', handler); router.get('/ready', handler);",
+    },
+  ];
+  const spec = {
+    paths: { '/health/live': { get: {} }, '/health/ready': { get: {} } },
+  };
+  const result = checkRouteDrift(sources, spec);
+  assert.deepEqual(result.inCodeNotInSpec, []);
+  assert.deepEqual(result.inSpecNotInCode, []);
+  const unrelated = checkRouteDrift(
+    [{ file: 'other/router.ts', source: sources[0].source }],
+    spec,
+  );
+  assert.equal(unrelated.inSpecNotInCode.length, 2);
+});

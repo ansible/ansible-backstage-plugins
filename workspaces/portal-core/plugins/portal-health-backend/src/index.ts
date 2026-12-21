@@ -16,3 +16,5 @@
 export { portalHealthPlugin as default } from './plugin';
 export { portalHealthPlugin } from './plugin';
 export { createRouter } from './router';
+
+export { portalRootHealthServiceFactory } from './rootHealth';

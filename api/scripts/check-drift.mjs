@@ -107,6 +107,14 @@ export function checkRouteDrift(routerSources, spec) {
       if (path === '/health') {
         path = mountedHealthPaths.get(file) ?? path;
       }
+      // The portal-health probe router is mounted at the backend root /health.
+      if (
+        file ===
+          'workspaces/portal-core/plugins/portal-health-backend/src/router.ts' &&
+        (path === '/live' || path === '/ready')
+      ) {
+        path = `/health${path}`;
+      }
       const key = `${method} ${path}`;
       codeRoutes.set(key, { method, path, file });
     }

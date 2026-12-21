@@ -48,6 +48,11 @@ app:
     - sub-page:scaffolder/editor: false
     - sub-page:scaffolder/templating-extensions: false
 portal:
+  health:
+    readiness:
+      requiredChecks: [aap]
+      timeoutMs: 5000
+      cacheTtlMs: 5000
   navigation:
     topOffset: 64
     items:

@@ -8,7 +8,16 @@
 
 import { createBackend } from '@backstage/backend-defaults';
 
+import {
+  portalReadinessServiceFactory,
+  portalRootHealthServiceFactory,
+  portalRootHttpRouterServiceFactory,
+} from './portalHealth';
+
 const backend = createBackend();
+backend.add(portalReadinessServiceFactory);
+backend.add(portalRootHealthServiceFactory);
+backend.add(portalRootHttpRouterServiceFactory);
 backend.add(import('@ansible/aap-backend'));
 
 backend.add(import('@backstage/plugin-app-backend'));

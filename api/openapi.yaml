@@ -345,6 +345,13 @@ components:
           items: { type: string }
           description: Human-readable observations from probing, including why a capability was not determined.
 
+    PortalProbeResponse:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, unavailable] }
+      additionalProperties: false
+
     CatalogHealthResponse:
       type: object
       required: [status]
@@ -854,6 +861,46 @@ components:
 
 
 paths:
+  /health/live:
+    get:
+      operationId: getPortalLiveness
+      summary: Authenticated Portal backend liveness
+      description: Requires a Backstage user or service credential validated by the portal-health plugin. Does not contact AAP. Responses are not cacheable.
+      tags: [Portal Health]
+      security:
+        - JWT: []
+      responses:
+        '200':
+          description: Portal backend is responding.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalProbeResponse'
+        '401':
+          description: Missing or invalid Backstage credentials.
+  /health/ready:
+    get:
+      operationId: getPortalReadiness
+      summary: Authenticated Portal readiness including required dependencies
+      description: The native Portal host requires AAP by default. Returns 503 during startup or shutdown, or when a required contributor is missing or unavailable. AAP probes verify gateway service credentials with bounded HTTP cancellation; completed results may be cached for the configured TTL. Responses are not cacheable by callers.
+      tags: [Portal Health]
+      security:
+        - JWT: []
+      responses:
+        '200':
+          description: Backend started and all required checks passed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalProbeResponse'
+        '401':
+          description: Missing or invalid Backstage credentials; no dependency probe is run.
+        '503':
+          description: Backend or a required dependency is not ready. No upstream errors or credentials are included.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalProbeResponse'
   /context:
     servers:
       - url: /api/portal-operations
