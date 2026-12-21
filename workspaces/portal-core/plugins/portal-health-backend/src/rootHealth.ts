@@ -25,8 +25,8 @@ export const portalRootHealthServiceFactory = createServiceFactory({
   factory({ readiness }) {
     return {
       [portalRootHealthMarker]: true,
-      async getLiveness() {
-        return { status: 200, payload: { status: 'ok' } };
+      getLiveness() {
+        return Promise.resolve({ status: 200, payload: { status: 'ok' } });
       },
       async getReadiness() {
         const result = await readiness.snapshot();

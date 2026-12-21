@@ -86,7 +86,7 @@ export class PortalReadiness {
   }
 
   private probe(state: CheckState): Promise<boolean> {
-    if (state.inFlight) return state.inFlight;
+    if (state.inFlight !== undefined) return state.inFlight;
     if (
       state.cached &&
       performance.now() - state.cached.completedAt < this.cacheTtlMs
@@ -159,7 +159,7 @@ export class PortalReadiness {
 }
 
 function createReadinessFactory(
-  service: ServiceRef<PortalReadiness, 'root'>,
+  service: ServiceRef<PortalReadiness, 'root', 'singleton'>,
   options: { defaultRequiredChecks?: readonly string[] } = {},
 ) {
   return createServiceFactory({

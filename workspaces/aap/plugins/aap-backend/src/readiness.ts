@@ -66,11 +66,13 @@ export const aapReadinessPlugin = createBackendPlugin({
         readiness: portalReadinessServiceRef,
         lifecycle: coreServices.lifecycle,
       },
-      async init({ config, service, readiness, lifecycle }) {
-        const unregister = readiness.register(
-          createAapReadinessCheck(config, service),
-        );
-        lifecycle.addShutdownHook(unregister);
+      init({ config, service, readiness, lifecycle }) {
+        return Promise.resolve().then(() => {
+          const unregister = readiness.register(
+            createAapReadinessCheck(config, service),
+          );
+          lifecycle.addShutdownHook(unregister);
+        });
       },
     });
   },
