@@ -89,7 +89,7 @@ export const aapAuthAuthenticator = (aapService: IAAPService) =>
       );
       const callbackURL =
         config.getOptionalString('callbackUrl') ?? callbackUrl;
-      const checkSSL = config.getBoolean('checkSSL') ?? true;
+      const checkSSL = config.getOptionalBoolean('checkSSL') ?? true;
 
       const helper = PassportOAuthAuthenticatorHelper.from(
         new OAuth2Strategy(
