@@ -7,6 +7,7 @@ import { portalHealthServiceRef } from '@ansible/portal-plugin-node';
 
 /**
  * The portal-health backend plugin.
+ * Owns authenticated root /health/live and /health/ready probes.
  *
  * Exposes `GET /api/portal-health/status` — a JSON snapshot of every portal
  * plugin's current health state, read from the injected portalHealthServiceRef
