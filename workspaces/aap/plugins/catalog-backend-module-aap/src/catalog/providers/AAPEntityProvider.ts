@@ -243,7 +243,7 @@ export class AAPEntityProvider implements EntityProvider {
         );
       } catch (e: any) {
         this.logger.error(
-          `[${AAPEntityProvider.pluginLogName}]: Error while fetching users. ${
+          `[${AAPEntityProvider.pluginLogName}]: Error while fetching user role assignments. ${
             e?.message ?? ''
           }`,
         );
