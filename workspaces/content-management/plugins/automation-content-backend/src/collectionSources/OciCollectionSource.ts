@@ -372,7 +372,9 @@ export class OciCollectionSource implements CollectionSource {
       spec: {
         type: 'ansible-collection',
         lifecycle: 'production',
-        owner: 'unknown',
+        // Collections are owned by their namespace; authors from
+        // MANIFEST.json are listed separately in collection_authors.
+        owner: collNamespace,
         collection_namespace: collNamespace,
         collection_name: collName,
         collection_version: collVersion,
