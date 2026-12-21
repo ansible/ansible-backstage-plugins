@@ -1,4 +1,8 @@
 /** @jest-environment node */
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { AAPClient } from '@ansible/aap-node';
+import { mockServices } from '@backstage/backend-test-utils';
 import { ConfigReader } from '@backstage/config';
 import { createAapReadinessCheck } from './readiness';
 
@@ -23,7 +27,7 @@ it('uses the existing AAP transport with service credentials and cancellation', 
     'api/gateway/v1/me/',
     'test-service-token',
     undefined,
-    signal,
+    { signal, redirect: 'error' },
   );
 });
 
@@ -93,4 +97,41 @@ it('rejects cancellation before requesting and after response-body reading', asy
     ),
   ).rejects.toThrow();
   expect(service.executeGetRequest).not.toHaveBeenCalled();
+});
+
+it('does not treat a redirect to a login response as accepted gateway credentials', async () => {
+  const server = createServer((req, res) => {
+    if (req.url === '/api/gateway/v1/me/') {
+      res.writeHead(302, { Location: '/login' });
+      res.end();
+    } else {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(identity));
+    }
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const config = new ConfigReader({
+      ansible: {
+        rhaap: {
+          baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+          token: 'test-service-token',
+        },
+      },
+    });
+    const client = new AAPClient({
+      rootConfig: config,
+      logger: mockServices.logger.mock(),
+    });
+    await expect(
+      createAapReadinessCheck(config, client).check(
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow();
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) =>
+      server.close(error => (error ? reject(error) : resolve())),
+    );
+  }
 });

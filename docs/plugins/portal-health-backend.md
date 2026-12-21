@@ -51,7 +51,8 @@ The AAP contributor is installed by `aap-backend`, independently of catalog,
 OAuth provider registration, and Controller template-access enforcement.
 It uses `ansible.rhaap.baseUrl`, `ansible.rhaap.token`, and the existing
 `ansible.rhaap.checkSSL` transport policy to call `/api/gateway/v1/me/`.
-It requires a valid gateway identity response. Missing configuration, rejected
+It requires a valid gateway identity response from that endpoint and rejects
+redirects, including redirects to login pages. Missing configuration, rejected
 credentials, malformed responses, network errors, and timeouts fail the check.
 This validates gateway connectivity and credentials, not every downstream AAP
 service or job permission.

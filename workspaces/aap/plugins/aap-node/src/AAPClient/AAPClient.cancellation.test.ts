@@ -27,7 +27,7 @@ it('cancels actual HTTP response-body consumption through the shared GET transpo
       'api/gateway/v1/me/',
       'test-token',
       undefined,
-      controller.signal,
+      { signal: controller.signal },
     );
     const body = response.json();
     controller.abort();

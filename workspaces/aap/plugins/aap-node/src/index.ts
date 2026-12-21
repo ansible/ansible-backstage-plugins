@@ -1,4 +1,4 @@
-export type { IAAPService } from './IAAPService';
+export type { IAAPService, AAPGetRequestOptions } from './IAAPService';
 export { ansibleServiceRef } from './AAPService';
 export {
   UserProvisioner,

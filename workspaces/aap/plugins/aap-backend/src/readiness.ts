@@ -34,7 +34,7 @@ export function createAapReadinessCheck(
         'api/gateway/v1/me/',
         token,
         undefined,
-        signal,
+        { signal, redirect: 'error' },
       );
       const data: unknown = await response.json();
       signal.throwIfAborted();

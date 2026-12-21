@@ -158,7 +158,7 @@ it('requires AAP by default without catalog or OAuth plugins and accepts valid g
     'api/gateway/v1/me/',
     'test-service-token',
     undefined,
-    expect.any(AbortSignal),
+    { signal: expect.any(AbortSignal), redirect: 'error' },
   );
   await api
     .get('/health/ready')
@@ -218,7 +218,7 @@ it('bounds stalled response bodies and cancels their request signal', async () =
   jest
     .spyOn(AAPClient.prototype, 'executeGetRequest')
     .mockImplementation(async (_endpoint, _token, _url, value) => {
-      signal = value!;
+      signal = value!.signal!;
       return { json: () => new Promise(() => {}) };
     });
   const api = await setup();
