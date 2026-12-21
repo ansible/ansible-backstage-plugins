@@ -20,6 +20,8 @@ export {
 } from './oci/readme';
 export type { OciCollectionReadme } from './oci/readme';
 export { logSafeText } from './oci/logSafeText';
+export { readCollectionManifest } from './oci/collectionManifestReader';
+export type { CollectionInfo } from './oci/collectionManifestReader';
 export type {
   FetchLike,
   OCIClientOptions,

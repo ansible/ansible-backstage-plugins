@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import { createHash } from 'node:crypto';
 import type { EntityProviderConnection } from '@backstage/plugin-catalog-node';
 import {
   makeImage,
@@ -27,24 +28,52 @@ function collection(
     size: number;
     annotations?: Record<string, string>;
   }> = [],
+  info: Record<string, unknown> = {
+    namespace: 'demo',
+    name: 'example',
+    version: '1.0.0',
+  },
 ) {
   const image = makeImage({ tag: '1.0.0' });
+  const manifestBytes = Buffer.from(
+    JSON.stringify({ collection_info: info, format: 1 }),
+  );
+  const manifestDigest = `sha256:${createHash('sha256')
+    .update(manifestBytes)
+    .digest('hex')}`;
+  const manifestLayer = {
+    mediaType: 'application/json',
+    digest: manifestDigest,
+    size: manifestBytes.length,
+    annotations: { 'org.opencontainers.image.title': 'MANIFEST.json' },
+  };
+  const manifest = {
+    ...image.manifest,
+    artifactType: 'application/vnd.ansible.collection.v1',
+    annotations: {
+      ...(readmeLayers.length > 0 ||
+      annotations['org.opencontainers.image.readme'] === undefined
+        ? { 'org.opencontainers.image.readme': 'README.md' }
+        : {}),
+      ...annotations,
+    },
+    layers: [
+      ...(image.manifest as ImageManifest).layers,
+      manifestLayer,
+      ...readmeLayers,
+    ],
+  };
+  // Bounded manifest reads verify served bytes against the image
+  // digest, so the fixture must carry a digest matching the manifest JSON.
+  const imageDigest = `sha256:${createHash('sha256')
+    .update(Buffer.from(JSON.stringify(manifest)))
+    .digest('hex')}`;
+
   return {
     ...image,
-    manifest: {
-      ...image.manifest,
-      artifactType: 'application/vnd.ansible.collection.v1',
-      annotations: {
-        'org.opencontainers.image.namespace': 'demo',
-        'org.opencontainers.image.name': 'example',
-        ...(readmeLayers.length > 0 ||
-        annotations['org.opencontainers.image.readme'] === undefined
-          ? { 'org.opencontainers.image.readme': 'README.md' }
-          : {}),
-        ...annotations,
-      },
-      layers: [...(image.manifest as ImageManifest).layers, ...readmeLayers],
-    },
+    digest: imageDigest,
+    blobs: { [manifestDigest]: manifestBytes },
+    manifest,
   };
 }
 
@@ -102,24 +131,13 @@ describe('CollectionEntityProvider', () => {
   });
 
   it.each([
-    ['repository listing', '/v2/_catalog?n=100', 'GET', null],
-    ['tag listing', '/v2/demo/example/tags/list?n=100', 'GET', null],
-    ['manifest HEAD', '/v2/demo/example/manifests/1.0.0', 'HEAD', null],
-    [
-      'manifest fetch',
-      `/v2/demo/example/manifests/${collection().digest}`,
-      'GET',
-      null,
-    ],
-    [
-      'manifest validation',
-      `/v2/demo/example/manifests/${collection().digest}`,
-      'GET',
-      '{}',
-    ],
+    ['repository listing', () => '/v2/_catalog?n=100', 'GET', null],
+    ['tag listing', () => '/v2/demo/example/tags/list?n=100', 'GET', null],
+    ['manifest HEAD', () => '/v2/demo/example/manifests/1.0.0', 'HEAD', null],
+    ['manifest fetch', null, 'GET', null],
   ])(
-    'retains the previous snapshot when %s fails',
-    async (_, path, method, body) => {
+    'retains previous snapshot when $label fails',
+    async (_, pathFor, method, body) => {
       const options = {
         catalogEnabled: true,
         repositories: {
@@ -131,6 +149,12 @@ describe('CollectionEntityProvider', () => {
           ],
         },
       };
+      // The interrupt path must match the digest of the exact fixture this
+      // test registers, so derive it from the image the registry serves.
+      const path =
+        pathFor === null
+          ? `/v2/demo/example/manifests/${options.repositories['demo/example'][0].digest}`
+          : pathFor();
       const healthy = new MockRegistry(options);
       const interrupted = new MockRegistry(options);
       let failScan = false;
@@ -165,6 +189,42 @@ describe('CollectionEntityProvider', () => {
       expect(applyMutation).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('skips digest and keeps snapshot complete when manifest bytes fail verification', async () => {
+    const options = {
+      catalogEnabled: true,
+      repositories: {
+        'demo/example': [
+          collection({
+            'org.opencontainers.image.tags': 'demo,networking',
+            'org.opencontainers.image.authors': 'Example',
+          }),
+        ],
+      },
+    };
+    const healthy = new MockRegistry(options);
+    const corrupt: FetchLike = (url, init) => {
+      const requestUrl = new URL(url);
+      if (
+        requestUrl.pathname ===
+          `/v2/demo/example/manifests/${options.repositories['demo/example'][0].digest}` &&
+        (init?.method ?? 'GET') === 'GET'
+      ) {
+        // 200 OK but bytes do not match the verified digest.
+        return Promise.resolve(new Response('{}'));
+      }
+      return healthy.fetch(url, init);
+    };
+    const [provider, applyMutation] = await connectProvider({
+      healthy: corrupt,
+    });
+    await provider.run();
+    // Corrupt manifest bytes: artifact skipped, scan complete, empty snapshot.
+    expect(applyMutation).toHaveBeenCalledWith({
+      type: 'full',
+      entities: [],
+    });
+  });
 
   it('clears the previous snapshot after a successful empty inventory', async () => {
     const repositories = {

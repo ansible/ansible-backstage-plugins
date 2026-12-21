@@ -25,6 +25,7 @@ import {
   MediaTypes,
   RegistryConnection,
   RegistryError,
+  RegistryVerificationError,
   ResolvedArtifact,
   SigningEvidence,
   SigningObservation,
@@ -60,6 +61,10 @@ const TOKEN_CACHE_MAX_ENTRIES = 1_000;
 const DEFAULT_TOKEN_CACHE_TTL_MS = 300_000;
 const MAX_TOKEN_RESPONSE_BYTES = 64 * 1024;
 const MAX_BEARER_TOKEN_LENGTH = 16 * 1024;
+/** Byte cap for a single discovery page (catalog or tag listing). */
+const MAX_INVENTORY_PAGE_BYTES = 1024 * 1024;
+/** Page cap for one catalog or tag listing pagination walk. */
+const MAX_INVENTORY_PAGES = 1_000;
 
 /**
  * undici is loaded lazily, and only by the default transport. This package also
@@ -905,6 +910,73 @@ export class OCIClient {
     const { from, ...rest } = init;
     return this.requestUrl(this.resolveUrl(path, from), rest);
   }
+  /** Read a JSON page body, bounded by maxBytes. Throws RegistryError on
+   * body-read failure, page-size overflow, non-UTF-8 bytes, or JSON parse
+   * failure - a page the client cannot read must never look like an empty
+   * one to the caller, or an incomplete inventory would be treated as
+   * complete. Rejects responses without a body stream (no res.text()
+   * fallback - it cannot bound the read) and normalizes decode failures
+   * into RegistryError so registry-controlled error text never escapes.
+   * Callers that tolerate unavailable listings (404/401/403 fallback
+   * paths) check res.ok/res.status before reaching this method. */
+  private async readBoundedJson(
+    res: Response,
+    maxBytes: number,
+  ): Promise<unknown> {
+    // Standard fetch guarantees a body stream; a missing one means the
+    // response is not what the caller thinks it is. Reject rather than
+    // fall back to res.text(): that path cannot bound the read and only
+    // checks characters after the fact.
+    if (!res.body) {
+      throw new RegistryError(
+        'registry page body was not readable',
+        res.status,
+        this.connection.name,
+      );
+    }
+    let bytes: Buffer | undefined;
+    try {
+      bytes = await readBoundedBody(res, maxBytes);
+    } catch {
+      // Stream failures (network reset, decompression error, abort)
+      // must surface as RegistryError with a fixed message: the raw
+      // error text can be influenced by the transport and must not
+      // leak into discovery diagnostics.
+      throw new RegistryError(
+        'registry page body could not be read',
+        res.status,
+        this.connection.name,
+      );
+    }
+    if (bytes === undefined) {
+      throw new RegistryError(
+        'registry page body exceeded the read limit',
+        res.status,
+        this.connection.name,
+      );
+    }
+    let text: string;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      throw new RegistryError(
+        'registry page body was not valid UTF-8',
+        res.status,
+        this.connection.name,
+      );
+    }
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      throw new RegistryError(
+        `registry page body failed to parse: ${
+          error instanceof Error ? error.name : 'unknown'
+        }`,
+        res.status,
+        this.connection.name,
+      );
+    }
+  }
 
   private async requestBounded(
     path: string,
@@ -920,11 +992,20 @@ export class OCIClient {
         { headers },
         signal,
       );
-      if (!res.ok) {
+      // Non-200 responses are never streamed by bounded callers: a 206 or
+      // 204 body would burn the read budget or stall until timeout.
+      // Cancel and return; callers classify by status alone.
+      // Non-200 responses are never streamed by bounded callers: a 206 or
+      // 204 body would burn the read budget or stall until timeout.
+      // Cancel and return; callers classify by status alone.
+      if (res.status !== 200) {
         cancelBody(res.body);
-        return { res };
+        return { res, bytes: undefined };
       }
-      return { res, bytes: await readBoundedBody(res, maxBytes, signal) };
+      return {
+        res,
+        bytes: await readBoundedBody(res, maxBytes, signal),
+      };
     });
   }
 
@@ -1132,7 +1213,10 @@ export class OCIClient {
         );
       }
       if (strict) {
-        const body: unknown = await res.json().catch(() => undefined);
+        const body: unknown = await this.readBoundedJson(
+          res,
+          MAX_INVENTORY_PAGE_BYTES,
+        );
         const names = readInventoryNames(body, field, repository);
         if (!names) {
           throw new RegistryError(
@@ -1145,9 +1229,24 @@ export class OCIClient {
         }
         yield* names;
       } else {
-        const body = (await res.json()) as Partial<
-          Record<typeof field, string[] | null>
-        >;
+        // Non-strict stays lax about validation, but never about
+        // failures: a page that cannot be read or parsed throws so the
+        // caller sees an incomplete inventory, never an empty page
+        // silently swallowed mid-pagination.
+        const body = (await this.readBoundedJson(
+          res,
+          MAX_INVENTORY_PAGE_BYTES,
+        )) as Partial<Record<typeof field, string[] | null>>;
+        // null (or a non-object) page is not an empty page: a listing
+        // that parsed to null means the registry sent malformed JSON,
+        // and dropping it would truncate discovery silently.
+        if (body === null || typeof body !== 'object') {
+          throw new RegistryError(
+            'registry page body was not a JSON object',
+            res.status,
+            this.connection.name,
+          );
+        }
         yield* body[field] ?? [];
       }
     }
@@ -1161,7 +1260,16 @@ export class OCIClient {
     let pageUrl: string | undefined;
     let path: string | undefined = initialPath;
     const visited = new Set<string>();
+    let pages = 0;
     while (path) {
+      if (pages >= MAX_INVENTORY_PAGES) {
+        throw new RegistryError(
+          'registry pagination exceeded the page limit',
+          undefined,
+          this.connection.name,
+        );
+      }
+      pages += 1;
       // A continuation resolves against the page that supplied the link.
       const url = this.resolveUrl(path, pageUrl);
       if (strict && pageUrl) {
@@ -1292,14 +1400,64 @@ export class OCIClient {
 
     let raw: string;
     if (options) {
-      if (!bytes || !matchesDigest(bytes, reference)) {
-        throw new RegistryError('bounded manifest read failed');
+      if (res.status !== 200) {
+        // Bounded reads verify exact bytes: a non-200 body has no
+        // meaningful digest to verify. Treat as a fetch failure so
+        // callers mark the scan incomplete, never skip-and-complete.
+        throw new RegistryError(
+          this.redactor.redact(
+            `manifest fetch failed for ${logSafeText(repository)}:${logSafeText(
+              reference,
+            )}: ${res.status}`,
+          ),
+          res.status,
+          this.connection.name,
+        );
       }
-      raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      if (!bytes || !matchesDigest(bytes, reference)) {
+        throw new RegistryVerificationError(
+          'bounded manifest read failed',
+          this.connection.name,
+        );
+      }
+      try {
+        raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch {
+        // Verified bytes that are not UTF-8: corrupt registry data.
+        throw new RegistryVerificationError(
+          'bounded manifest bytes are not valid UTF-8',
+          this.connection.name,
+        );
+      }
     } else {
       raw = await res.text();
     }
-    const manifest = JSON.parse(raw) as Manifest;
+    let manifest: Manifest;
+    try {
+      manifest = JSON.parse(raw) as Manifest;
+    } catch (error) {
+      // Bytes verified against the digest but not usable JSON: the
+      // registry pinned garbage under a real digest. Corrupt data,
+      // not a transport failure.
+      throw new RegistryVerificationError(
+        `manifest bytes failed to parse: ${
+          error instanceof Error ? error.name : 'unknown'
+        }`,
+        this.connection.name,
+      );
+    }
+    if (
+      manifest === null ||
+      typeof manifest !== 'object' ||
+      Array.isArray(manifest)
+    ) {
+      // Verified bytes that are not a JSON object: corrupt
+      // registry data, not a transport failure.
+      throw new RegistryVerificationError(
+        'manifest bytes are not a JSON object',
+        this.connection.name,
+      );
+    }
     // Prefer the registry's digest header; fall back to the reference when it is
     // already a digest. Computing it locally would need a hash of the exact bytes.
     const digest =
@@ -1579,10 +1737,21 @@ export class OCIClient {
       : { res: await this.request(path, { headers }), bytes: undefined };
     if (!res.ok) return undefined;
     if (options) {
-      return bytes?.length === descriptor.size &&
-        matchesDigest(bytes, descriptor.digest)
-        ? bytes
-        : undefined;
+      if (res.status !== 200) return undefined;
+      // Verification failure is registry data corruption: distinguishable
+      // from transport failure (undefined) so callers can skip the artifact
+      // instead of marking the scan incomplete.
+      if (bytes === undefined || bytes.length !== descriptor.size)
+        throw new RegistryVerificationError(
+          'bounded blob read failed: size mismatch',
+          this.connection.name,
+        );
+      if (!matchesDigest(bytes, descriptor.digest))
+        throw new RegistryVerificationError(
+          'bounded blob read failed: digest mismatch',
+          this.connection.name,
+        );
+      return bytes;
     }
 
     const buffer = Buffer.from(await res.arrayBuffer());

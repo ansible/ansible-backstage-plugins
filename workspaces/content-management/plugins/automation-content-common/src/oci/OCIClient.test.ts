@@ -3,7 +3,7 @@
  */
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { OCIClient, nextLink } from './OCIClient';
+import { OCIClient, nextLink, type FetchLike } from './OCIClient';
 import { CredentialRedactor } from '../security/CredentialRedactor';
 import {
   ImageManifest,
@@ -170,6 +170,79 @@ describe('listTags', () => {
       found.push(tag);
     }
     expect(found).toEqual(['a', 'b', 'c']);
+  });
+
+  it('rejects a malformed second page instead of swallowing it', async () => {
+    // Non-strict discovery is lax about page contents but never about
+    // failures: a body that cannot be read or parsed must reject the
+    // listing, not look like an empty final page.
+    const fetchImpl: FetchLike = async input => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/tags/list') && url.searchParams.has('last')) {
+        return new Response('{"tags": ["a", "b"', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.pathname.endsWith('/tags/list')) {
+        return jsonResponse(
+          { name: 'ansible/ee', tags: ['a', 'b'] },
+          {
+            headers: {
+              link: '<https://mock.registry/v2/ansible/ee/tags/list?last=b>; rel="next"',
+            },
+          },
+        );
+      }
+      return new Response(null, { status: 404 });
+    };
+    const client = new OCIClient(connection(), { fetch: fetchImpl });
+
+    const tags: string[] = [];
+    await expect(
+      (async () => {
+        for await (const tag of client.listTags('ansible/ee')) {
+          tags.push(tag);
+        }
+      })(),
+    ).rejects.toThrow(/failed to parse/);
+    expect(tags).toEqual(['a', 'b']);
+  });
+
+  it('rejects a null second page instead of treating it as empty', async () => {
+    // JSON null is a valid parse result but not a valid page: dropping
+    // it would truncate discovery silently. It must reject the listing.
+    const fetchImpl: FetchLike = async input => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/tags/list') && url.searchParams.has('last')) {
+        return new Response('null', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.pathname.endsWith('/tags/list')) {
+        return jsonResponse(
+          { name: 'ansible/ee', tags: ['a', 'b'] },
+          {
+            headers: {
+              link: '<https://mock.registry/v2/ansible/ee/tags/list?last=b>; rel="next"',
+            },
+          },
+        );
+      }
+      return new Response(null, { status: 404 });
+    };
+    const client = new OCIClient(connection(), { fetch: fetchImpl });
+
+    const tags: string[] = [];
+    await expect(
+      (async () => {
+        for await (const tag of client.listTags('ansible/ee')) {
+          tags.push(tag);
+        }
+      })(),
+    ).rejects.toThrow(/was not a JSON object/);
+    expect(tags).toEqual(['a', 'b']);
   });
 
   it('returns an empty list for an unknown repository', async () => {
@@ -561,6 +634,25 @@ describe('manifests', () => {
     await expect(
       clientFor(registry).getManifest('ansible/ee', 'latest'),
     ).rejects.toMatchObject({ name: 'RegistryError', status: 404 });
+  });
+
+  it('rejects a manifest that parses to a JSON array', async () => {
+    // Arrays are valid JSON but not a valid manifest: the object guard
+    // must reject them instead of letting getManifest return one cast
+    // to Manifest. Unbounded read; the guard is shared with bounded.
+    const fetchImpl: FetchLike = async () =>
+      jsonResponse(['not', 'a', 'manifest'], {
+        headers: {
+          'content-type': 'application/vnd.oci.image.manifest.v1+json',
+        },
+      });
+    const client = new OCIClient(connection(), { fetch: fetchImpl });
+
+    await expect(
+      client.getManifest('ansible/ee', 'latest'),
+    ).rejects.toMatchObject({
+      name: 'RegistryVerificationError',
+    });
   });
 });
 

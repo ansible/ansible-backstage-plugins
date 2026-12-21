@@ -11,6 +11,8 @@ export interface MockImage {
   referrers?: Descriptor[];
   /** Payloads for referrer descriptors, keyed by descriptor digest. */
   referrerPayloads?: Record<string, unknown>;
+  /** Raw layer blobs keyed by layer digest — for MANIFEST.json/README layers. */
+  blobs?: Record<string, string | Buffer>;
 }
 
 export interface MockRegistryOptions {
@@ -194,6 +196,15 @@ export class MockRegistry {
         }
         const payload = image.referrerPayloads?.[digest];
         if (payload !== undefined) return this.json(payload);
+        const blob = image.blobs?.[digest];
+        if (blob !== undefined) {
+          const body =
+            typeof blob === 'string' ? Buffer.from(blob, 'utf8') : blob;
+          return new Response(
+            new Uint8Array(body.buffer, body.byteOffset, body.byteLength),
+            { status: 200 },
+          );
+        }
       }
       return this.notFound();
     }
@@ -325,7 +336,7 @@ export function makeImage(
       layers: [
         {
           mediaType: 'application/vnd.oci.image.layer.v1.tar+gzip',
-          digest: 'sha256:l1',
+          digest: `sha256:${'0'.repeat(64)}`,
           size: 1000,
         },
       ],

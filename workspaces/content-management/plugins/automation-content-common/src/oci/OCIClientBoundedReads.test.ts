@@ -3,6 +3,7 @@
  */
 import { createHash } from 'node:crypto';
 import { FetchLike, OCIClient } from './OCIClient';
+import { RegistryVerificationError } from './types';
 import { isVerifiedOciDigest } from './discovery';
 
 const host = 'https://mock.registry';
@@ -46,6 +47,41 @@ it('rejects bounded tag manifest reads before making a request', async () => {
   expect(requests).toEqual([]);
 });
 
+it('rejects verified manifest bytes that are not valid UTF-8', async () => {
+  const raw = Buffer.from(
+    '7b22736368656d6156657273696f6e223a322c226c6179657273223a5b5dff',
+    'hex',
+  );
+  const badDigest = `sha256:${createHash('sha256').update(raw).digest('hex')}`;
+  const oci = client(async url => {
+    const path = new URL(url).pathname;
+    if (path === '/v2/') return new Response(null);
+    if (path === `/v2/${repository}/manifests/${badDigest}`)
+      return new Response(raw);
+    return new Response(null, { status: 404 });
+  });
+
+  await expect(
+    oci.getManifest(repository, badDigest, { maxBytes: 1024 }),
+  ).rejects.toThrow(RegistryVerificationError);
+});
+
+it('rejects verified manifest bytes that are not valid JSON', async () => {
+  const raw = Buffer.from('not json at all');
+  const badDigest = `sha256:${createHash('sha256').update(raw).digest('hex')}`;
+  const oci = client(async url => {
+    const path = new URL(url).pathname;
+    if (path === '/v2/') return new Response(null);
+    if (path === `/v2/${repository}/manifests/${badDigest}`)
+      return new Response(raw);
+    return new Response(null, { status: 404 });
+  });
+
+  await expect(
+    oci.getManifest(repository, badDigest, { maxBytes: 1024 }),
+  ).rejects.toThrow(RegistryVerificationError);
+});
+
 it('rejects a bounded manifest whose bytes do not match the requested digest', async () => {
   const oci = client(async url => {
     const path = new URL(url).pathname;
@@ -54,9 +90,7 @@ it('rejects a bounded manifest whose bytes do not match the requested digest', a
     return new Response(null, { status: 404 });
   });
 
-  await expect(readManifest(oci)).rejects.toMatchObject({
-    name: 'RegistryError',
-  });
+  await expect(readManifest(oci)).rejects.toThrow(RegistryVerificationError);
 });
 
 it.each([-1, Number.MAX_SAFE_INTEGER + 1])(

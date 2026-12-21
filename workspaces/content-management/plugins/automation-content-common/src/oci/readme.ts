@@ -14,11 +14,13 @@
  */
 
 import { OCIClient } from './OCIClient';
+import { isOciRepositoryName, isVerifiedOciDigest } from './discovery';
 import {
-  isOciRepositoryName,
-  isVerifiedOciDigest,
-} from './discovery';
-import { isIndex, isOciManifest, MediaTypes } from './types';
+  isIndex,
+  isOciManifest,
+  MediaTypes,
+  RegistryVerificationError,
+} from './types';
 
 /** Ceiling on a served README blob. Anything larger is refused, not truncated. */
 export const MAX_COLLECTION_README_BYTES = 1024 * 1024;
@@ -102,9 +104,17 @@ export async function readOciCollectionReadme(
   )
     return undefined;
 
-  const bytes = await client.getBlob(repository, layer, {
-    maxBytes: layer.size,
-  });
+  let bytes: Buffer | undefined;
+  try {
+    bytes = await client.getBlob(repository, layer, {
+      maxBytes: layer.size,
+    });
+  } catch (error) {
+    // Verification failure is corrupt registry data: no README.
+    // Transport failures propagate so the scan is marked incomplete.
+    if (error instanceof RegistryVerificationError) return undefined;
+    throw error;
+  }
   if (!bytes) return undefined;
 
   let text: string;
