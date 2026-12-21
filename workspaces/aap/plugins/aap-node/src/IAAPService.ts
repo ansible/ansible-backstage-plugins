@@ -41,6 +41,7 @@ export interface IAAPService {
     endPoint: string,
     token: string | null,
     fullUrl?: string,
+    signal?: AbortSignal,
   ): Promise<any>;
 
   executeDeleteRequest(endPoint: string, token: string): Promise<any>;

@@ -168,6 +168,7 @@ export class AAPClient implements IAAPService {
     endPoint: string,
     token: string | null,
     fullUrl?: string,
+    signal?: AbortSignal,
   ): Promise<any> {
     const baseUrl = this.getBaseUrl();
     let url: string;
@@ -182,6 +183,7 @@ export class AAPClient implements IAAPService {
     this.logger.info(`[${this.pluginLogName}]: Executing GET request to AAP.`);
     const requestOptions = {
       method: 'GET',
+      ...(signal ? { signal } : {}),
       dispatcher: this.proxyAgent,
       headers: {
         'Content-Type': 'application/json',
