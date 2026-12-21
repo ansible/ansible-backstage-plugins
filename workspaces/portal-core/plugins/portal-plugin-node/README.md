@@ -467,4 +467,4 @@ The service handles startup/shutdown, missing contributors, concurrent probes,
 and expiring success/failure caches. It contains no AAP-specific policy.
 
 See the [readiness SDK contract and contributor example](https://github.com/ansible/ansible-backstage-plugins/blob/main/docs/plugins/portal-readiness.md)
-and [authenticated probes and host migration](https://github.com/ansible/ansible-backstage-plugins/blob/main/docs/plugins/portal-health-backend.md).
+and [infrastructure probes and host migration](https://github.com/ansible/ansible-backstage-plugins/blob/main/docs/plugins/portal-health-backend.md).

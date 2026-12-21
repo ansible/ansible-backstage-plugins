@@ -702,6 +702,9 @@ with `portalReadinessServiceRef`. The host decides which IDs are required for
 traffic readiness. These pull-based probes are separate from pushed health
 status reports. Follow the [readiness SDK contract and contributor example](../plugins/portal-readiness.md),
 including deadlines, cache freshness, shutdown cleanup, and host integration.
+The host exposes minimal anonymous liveness/readiness probes; plugin diagnostic
+and business APIs retain their user/service credential requirements, with RBAC
+as an additional layer where configured.
 
 ## Configuration and packaging responsibilities
 

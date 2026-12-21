@@ -12,12 +12,13 @@ for affected versions, usage restrictions and expiry before using it in a host.
 
 For host setup and contribution contracts, see the [Portal SDK author guide](https://github.com/ansible/ansible-backstage-plugins/blob/main/docs/next/portal-sdk-plugin-author-guide.md).
 
-## Authenticated root probes
+## Infrastructure root probes
 
-The plugin owns `/health/live` and `/health/ready`. Both explicitly validate
-Backstage user/service credentials. The native host installs the shared root
+The plugin owns anonymous `/health/live` and `/health/ready` probes with minimal
+status responses. Detailed `/api/portal-health/status` diagnostics require a
+Backstage user/service principal. The native host installs the shared root
 health implementation, requires the AAP contributor by default, and disables
-Backstage's anonymous built-in health paths. Custom/RHDH hosts must explicitly
-install the root-service policy too; a dynamic plugin alone cannot replace it.
+Backstage's built-in health paths. Custom/RHDH hosts must explicitly install
+the root-service policy too; a dynamic plugin alone cannot replace it.
 
-See the [configuration, credentials, compatibility, and migration guide](https://github.com/ansible/ansible-backstage-plugins/blob/main/docs/plugins/portal-health-backend.md).
+See the [Kubernetes probe configuration, API authentication, and host migration guide](https://github.com/ansible/ansible-backstage-plugins/blob/main/docs/plugins/portal-health-backend.md).

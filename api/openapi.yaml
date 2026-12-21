@@ -864,11 +864,10 @@ paths:
   /health/live:
     get:
       operationId: getPortalLiveness
-      summary: Authenticated Portal backend liveness
-      description: Requires a Backstage user or service credential validated by the portal-health plugin. Does not contact AAP. Responses are not cacheable.
+      summary: Portal backend liveness
+      description: Anonymous infrastructure probe with a minimal status response. Does not contact AAP. Responses are not cacheable.
       tags: [Portal Health]
-      security:
-        - JWT: []
+      security: []
       responses:
         '200':
           description: Portal backend is responding.
@@ -876,16 +875,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PortalProbeResponse'
-        '401':
-          description: Missing or invalid Backstage credentials.
+        '503':
+          description: Host liveness check unavailable. No host diagnostics are returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalProbeResponse'
   /health/ready:
     get:
       operationId: getPortalReadiness
-      summary: Authenticated Portal readiness including required dependencies
-      description: The native Portal host requires AAP by default. Returns 503 during startup or shutdown, or when a required contributor is missing or unavailable. AAP probes verify gateway service credentials with bounded HTTP cancellation; completed results may be cached for the configured TTL. Responses are not cacheable by callers.
+      summary: Portal readiness including required dependencies
+      description: Anonymous infrastructure probe. The native Portal host requires AAP by default. Returns 503 during startup or shutdown, or when a required contributor is missing or unavailable. AAP probes verify gateway service credentials with bounded HTTP cancellation; completed results may be cached for the configured TTL. Responses are not cacheable by callers.
       tags: [Portal Health]
-      security:
-        - JWT: []
+      security: []
       responses:
         '200':
           description: Backend started and all required checks passed.
@@ -893,8 +895,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PortalProbeResponse'
-        '401':
-          description: Missing or invalid Backstage credentials; no dependency probe is run.
         '503':
           description: Backend or a required dependency is not ready. No upstream errors or credentials are included.
           content:
@@ -1084,14 +1084,16 @@ paths:
   /api/automation-content/health:
     get:
       operationId: getAutomationContentHealth
-      summary: Automation content liveness probe
+      summary: Authenticated automation content health
       description: |
-        An unauthenticated liveness probe that returns a bare status. It does not
+        An authenticated legacy health API that returns a bare status. Requires a
+        Backstage user or service principal. Infrastructure probes use /health/live. It does not
         describe registries, cache state, or failure causes and does not contact
         upstream registries.
       tags:
         - Health
-      security: []
+      security:
+        - JWT: []
       responses:
         '200':
           description: Automation content backend is running.
@@ -1099,6 +1101,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CatalogHealthResponse'
+        '401':
+          description: Missing or invalid Backstage credentials.
 
   /ansible/sync/from-aap/orgs_users_teams:
     post:

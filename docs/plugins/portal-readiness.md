@@ -85,7 +85,7 @@ used while a fresh probe is pending. Failure and cancellation produce
 `unavailable`; a later successful check can recover. Unregistering/replacing
 a contributor cannot let its old in-flight success establish readiness.
 
-The native host uses authenticated `/health/live` and `/health/ready` routes
+The native host uses anonymous `/health/live` and `/health/ready` routes
 and disables the built-in anonymous health paths. See the [operator and host
 integration guide](portal-health-backend.md) for credentials, migration,
 RHDH integration, and endpoint response contracts.
