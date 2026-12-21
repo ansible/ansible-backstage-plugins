@@ -1,8 +1,5 @@
 import { isPortalRootHealth } from './rootHealth';
-import type {
-  HttpAuthService,
-  RootHealthService,
-} from '@backstage/backend-plugin-api';
+import type { RootHealthService } from '@backstage/backend-plugin-api';
 import express from 'express';
 import Router from 'express-promise-router';
 import {
@@ -26,8 +23,8 @@ import {
  * ```
  *
  * The frontend `PortalHealthStatus` component polls this endpoint and renders
- * per-plugin status chips. The endpoint inherits the host HTTP router authentication
- * policy and requires authentication on hosts using the default Backstage policy.
+ * per-plugin status chips. The router inherits the host HTTP authentication policy.
+ * Hosts using Backstage's default policy require a user or service principal.
  */
 export function createRouter(health?: PortalHealth): express.Router {
   const router = Router();
@@ -39,39 +36,38 @@ export function createRouter(health?: PortalHealth): express.Router {
   return router;
 }
 
-/** Authenticated root probes; never opt these routes out of authentication. */
+/** Minimal anonymous infrastructure probes; detailed status remains authenticated. */
 export function createProbeRouter({
-  httpAuth,
   rootHealth,
 }: {
-  httpAuth: HttpAuthService;
   rootHealth: RootHealthService;
 }): express.Router {
   const router = Router();
-  router.use(async (req, res, next) => {
+  router.get('/live', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
-      await httpAuth.credentials(
-        req as unknown as Parameters<HttpAuthService['credentials']>[0],
-        { allow: ['user', 'service'] },
-      );
+      const result = await rootHealth.getLiveness();
+      res.status(result.status).json({
+        status: result.status === 200 ? 'ok' : 'unavailable',
+      });
     } catch {
-      res.status(401).json({ error: 'Unauthorized' });
-      return;
+      res.status(503).json({ status: 'unavailable' });
     }
-    next();
-  });
-  router.get('/live', async (_req, res) => {
-    const result = await rootHealth.getLiveness();
-    res.status(result.status).json(result.payload);
   });
   router.get('/ready', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     if (!isPortalRootHealth(rootHealth)) {
       res.status(503).json({ status: 'unavailable' });
       return;
     }
-    const result = await rootHealth.getReadiness();
-    res.status(result.status).json(result.payload);
+    try {
+      const result = await rootHealth.getReadiness();
+      res.status(result.status).json({
+        status: result.status === 200 ? 'ok' : 'unavailable',
+      });
+    } catch {
+      res.status(503).json({ status: 'unavailable' });
+    }
   });
   return router;
 }

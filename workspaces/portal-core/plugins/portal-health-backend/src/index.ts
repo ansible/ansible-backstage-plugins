@@ -5,7 +5,7 @@
  *
  * Exposes `GET /api/portal-health/status` → JSON map of pluginId → HealthStatus.
  * Health is populated by backend plugins via `portal-plugin-node`'s
- * `pushHealthStatus()`. Authenticated root `/health/live` and `/health/ready`
+ * `pushHealthStatus()`. Anonymous root `/health/live` and `/health/ready`
  * probes additionally use the host's Portal root-health adapter.
  *
  * @example

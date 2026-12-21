@@ -57,15 +57,19 @@ async function setup({
   includeAap = true,
   requiredChecks,
   configured = true,
+  permissionsEnabled = false,
+  rootHealthFeature = portalRootHealthServiceFactory,
 }: {
   includeAap?: boolean;
   requiredChecks?: string[];
   configured?: boolean;
+  permissionsEnabled?: boolean;
+  rootHealthFeature?: Feature;
 } = {}) {
   const backend = await startHost({
     features: [
       portalReadinessServiceFactory,
-      portalRootHealthServiceFactory,
+      rootHealthFeature,
       portalRootHttpRouterServiceFactory,
       portalHealth,
       ...(includeAap ? [aapBackend] : []),
@@ -88,6 +92,7 @@ async function setup({
                 },
               }
             : {}),
+          permission: { enabled: permissionsEnabled },
           portal: {
             health: {
               readiness: {
@@ -105,12 +110,55 @@ async function setup({
   return request(backend.server);
 }
 
-it('authenticates both root probes before contacting AAP', async () => {
+it('serves anonymous liveness without AAP and anonymous readiness according to AAP state', async () => {
   const probe = jest
     .spyOn(AAPClient.prototype, 'executeGetRequest')
     .mockRejectedValue(new Error('AAP offline'));
   const api = await setup();
-  for (const path of ['/health/live', '/health/ready']) {
+  await api
+    .get('/health/live')
+    .expect('Cache-Control', 'no-store')
+    .expect(200, { status: 'ok' });
+  expect(probe).not.toHaveBeenCalled();
+  await api
+    .get('/health/ready')
+    .expect('Cache-Control', 'no-store')
+    .expect(503, { status: 'unavailable' });
+  expect(probe).toHaveBeenCalledTimes(1);
+});
+
+it.each([false, true])(
+  'keeps custom root-health diagnostics and failures out of anonymous liveness (throws=%s)',
+  async throws => {
+    const api = await setup({
+      includeAap: false,
+      rootHealthFeature: createServiceFactory({
+        service: coreServices.rootHealth,
+        deps: {},
+        factory: () => ({
+          async getLiveness() {
+            if (throws) throw new Error('private-host-failure');
+            return {
+              status: 200,
+              payload: { status: 'ok', diagnostics: 'private-host-detail' },
+            };
+          },
+          async getReadiness() {
+            return { status: 200, payload: { status: 'ok' } };
+          },
+        }),
+      }),
+    });
+    const result = await api.get('/health/live').expect(throws ? 503 : 200);
+    expect(result.body).toEqual({ status: throws ? 'unavailable' : 'ok' });
+  },
+);
+
+it.each([false, true])(
+  'protects detailed status independently of RBAC (enabled=%s)',
+  async permissionsEnabled => {
+    const api = await setup({ permissionsEnabled });
+    const path = '/api/portal-health/status';
     await api.get(path).expect(401);
     await api
       .get(path)
@@ -124,23 +172,18 @@ it('authenticates both root probes before contacting AAP', async () => {
       .get(path)
       .set('Cookie', mockCredentials.limitedUser.cookie())
       .expect(401);
-  }
-  expect(probe).not.toHaveBeenCalled();
-  await api
-    .get('/health/live')
-    .set('Authorization', serviceHeader)
-    .expect(200, { status: 'ok' });
-  await api
-    .get('/health/live')
-    .set('Authorization', mockCredentials.user.header())
-    .expect(200);
-  expect(probe).not.toHaveBeenCalled();
-  await api
-    .get('/health/ready')
-    .set('Authorization', serviceHeader)
-    .expect(503, { status: 'unavailable' });
-  expect(probe).toHaveBeenCalledTimes(1);
-});
+    for (const header of [serviceHeader, mockCredentials.user.header()]) {
+      const result = await api
+        .get(path)
+        .set('Authorization', header)
+        .expect(200);
+      expect(result.headers['content-type']).toContain('application/json');
+    }
+    // Only the two declared root probes are anonymous, not diagnostic or future paths.
+    await api.get('/health/status').expect(404);
+    await api.get('/health/ready/details').expect(404);
+  },
+);
 
 it('requires AAP by default without catalog or OAuth plugins and accepts valid gateway credentials', async () => {
   const probe = jest
@@ -151,7 +194,6 @@ it('requires AAP by default without catalog or OAuth plugins and accepts valid g
   const api = await setup();
   await api
     .get('/health/ready')
-    .set('Authorization', serviceHeader)
     .expect('Cache-Control', 'no-store')
     .expect(200, { status: 'ok' });
   expect(probe).toHaveBeenCalledWith(
@@ -160,19 +202,13 @@ it('requires AAP by default without catalog or OAuth plugins and accepts valid g
     undefined,
     { signal: expect.any(AbortSignal), redirect: 'error' },
   );
-  await api
-    .get('/health/ready')
-    .set('Authorization', mockCredentials.user.header())
-    .expect(200);
+  await api.get('/health/ready').expect(200);
 });
 
 it('fails closed if the required AAP contributor is absent', async () => {
   const api = await setup({ includeAap: false });
-  const result = await api
-    .get('/health/ready')
-    .set('Authorization', serviceHeader)
-    .expect(503);
-  await api.get('/health/live').set('Authorization', serviceHeader).expect(200);
+  const result = await api.get('/health/ready').expect(503);
+  await api.get('/health/live').expect(200);
   expect(result.body).toEqual({ status: 'unavailable' });
 });
 
@@ -181,20 +217,14 @@ it('allows an explicit future host policy without required AAP and makes no AAP 
     .spyOn(AAPClient.prototype, 'executeGetRequest')
     .mockRejectedValue(new Error('Offline'));
   const api = await setup({ requiredChecks: [], configured: false });
-  await api
-    .get('/health/ready')
-    .set('Authorization', serviceHeader)
-    .expect(200);
+  await api.get('/health/ready').expect(200);
   expect(probe).not.toHaveBeenCalled();
 });
 
 it('rejects missing service configuration without contacting AAP', async () => {
   const probe = jest.spyOn(AAPClient.prototype, 'executeGetRequest');
   const api = await setup({ configured: false });
-  await api
-    .get('/health/ready')
-    .set('Authorization', serviceHeader)
-    .expect(503);
+  await api.get('/health/ready').expect(503);
   expect(probe).not.toHaveBeenCalled();
 });
 
@@ -207,7 +237,6 @@ it.each(['401', '403', '500', 'DNS', 'TLS'])(
     const api = await setup();
     const result = await api
       .get('/health/ready')
-      .set('Authorization', serviceHeader)
       .expect(503, { status: 'unavailable' });
     expect(result.text).not.toContain('private upstream detail');
   },
@@ -222,10 +251,7 @@ it('bounds stalled response bodies and cancels their request signal', async () =
       return { json: () => new Promise(() => {}) };
     });
   const api = await setup();
-  await api
-    .get('/health/ready')
-    .set('Authorization', serviceHeader)
-    .expect(503);
+  await api.get('/health/ready').expect(503);
   expect(signal.aborted).toBe(true);
 });
 
@@ -292,7 +318,7 @@ it('shares the root readiness decision and preserves unrelated plugin routing', 
   expect(result.body).toEqual({ status: 'ok' });
 });
 
-it('rejects expired credentials reported by the auth service before probing dependencies', async () => {
+it('keeps root probes independent of an unavailable authentication service', async () => {
   const credentials = jest
     .fn()
     .mockRejectedValue(new AuthenticationError('Token expired'));
@@ -322,9 +348,9 @@ it('rejects expired credentials reported by the auth service before probing depe
     await request(backend.server)
       .get(path)
       .set('Authorization', 'Bearer expired')
-      .expect(401, { error: 'Unauthorized' });
+      .expect(path.endsWith('/live') ? 200 : 503);
   }
-  expect(credentials).toHaveBeenCalledTimes(2);
+  expect(credentials).not.toHaveBeenCalled();
 });
 
 it('fails readiness closed if a custom host omits the root-health adapter', async () => {
@@ -346,13 +372,7 @@ it('fails readiness closed if a custom host omits the root-health adapter', asyn
     ],
   });
   started.push(backend);
-  const result = await request(backend.server)
-    .get('/health/ready')
-    .set('Authorization', serviceHeader)
-    .expect(503);
-  await request(backend.server)
-    .get('/health/live')
-    .set('Authorization', serviceHeader)
-    .expect(200);
+  const result = await request(backend.server).get('/health/ready').expect(503);
+  await request(backend.server).get('/health/live').expect(200);
   expect(result.body).toEqual({ status: 'unavailable' });
 });
