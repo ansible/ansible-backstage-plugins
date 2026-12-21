@@ -188,3 +188,14 @@ it.each([
     () => new PortalReadiness({ requiredChecks: [], ...options }),
   ).toThrow();
 });
+
+it.each(['Dependency', '1dependency', 'dependency/path'])(
+  'rejects invalid required and registered check IDs: %s',
+  id => {
+    expect(() => new PortalReadiness({ requiredChecks: [id] })).toThrow(/IDs/);
+    const readiness = new PortalReadiness({ requiredChecks: [] });
+    expect(() => readiness.register({ id, check: jest.fn() })).toThrow(
+      /Invalid/,
+    );
+  },
+);

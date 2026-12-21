@@ -2,7 +2,13 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { AAPClient } from '@ansible/aap-node';
-import { mockServices } from '@backstage/backend-test-utils';
+import { mockServices, startTestBackend } from '@backstage/backend-test-utils';
+import { createServiceFactory } from '@backstage/backend-plugin-api';
+import {
+  PortalReadiness,
+  portalReadinessServiceRef,
+} from '@ansible/portal-plugin-node';
+import aapBackend from './index';
 import { ConfigReader } from '@backstage/config';
 import { createAapReadinessCheck } from './readiness';
 
@@ -11,6 +17,8 @@ const configured = {
     rhaap: { baseUrl: 'https://aap.example.test', token: 'test-service-token' },
   },
 };
+afterEach(() => jest.restoreAllMocks());
+
 const identity = { results: [{ id: 1, username: 'service' }] };
 
 it('uses the existing AAP transport with service credentials and cancellation', async () => {
@@ -134,4 +142,77 @@ it('does not treat a redirect to a login response as accepted gateway credential
       server.close(error => (error ? reject(error) : resolve())),
     );
   }
+});
+
+it.each([
+  'not-a-url',
+  'ftp://aap.example.test',
+  'https://user@aap.example.test',
+  'https://:password@aap.example.test',
+])(
+  'rejects an invalid or credential-bearing gateway URL: %s',
+  async baseUrl => {
+    const service = { executeGetRequest: jest.fn() };
+    await expect(
+      createAapReadinessCheck(
+        new ConfigReader({
+          ansible: { rhaap: { baseUrl, token: 'test-token' } },
+        }),
+        service,
+      ).check(new AbortController().signal),
+    ).rejects.toThrow();
+    expect(service.executeGetRequest).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  'unexpected',
+  { results: {} },
+  { results: [{ id: 1.5, username: 'service' }] },
+  { results: [{ id: 1, username: '' }] },
+  { results: [identity.results[0], identity.results[0]] },
+])('rejects structurally invalid identity data %j', async data => {
+  const service = {
+    executeGetRequest: jest.fn().mockResolvedValue({ json: async () => data }),
+  };
+  await expect(
+    createAapReadinessCheck(new ConfigReader(configured), service).check(
+      new AbortController().signal,
+    ),
+  ).rejects.toThrow(/Invalid AAP/);
+});
+
+it('registers gateway readiness without template access and unregisters it on plugin shutdown', async () => {
+  const readiness = new PortalReadiness({
+    requiredChecks: ['aap'],
+    cacheTtlMs: 0,
+  });
+  const probe = jest
+    .spyOn(AAPClient.prototype, 'executeGetRequest')
+    .mockResolvedValue({ json: async () => identity });
+  const backend = await startTestBackend({
+    features: [
+      aapBackend,
+      mockServices.rootConfig.factory({ data: configured }),
+      createServiceFactory({
+        service: portalReadinessServiceRef,
+        deps: {},
+        factory: () => readiness,
+      }),
+    ],
+  });
+  try {
+    readiness.markStarted();
+    expect(await readiness.snapshot()).toEqual({
+      ready: true,
+      checks: { aap: 'ready' },
+    });
+    expect(probe).toHaveBeenCalledTimes(1);
+  } finally {
+    await backend.stop();
+  }
+  expect(await readiness.snapshot()).toEqual({
+    ready: false,
+    checks: { aap: 'unregistered' },
+  });
 });
