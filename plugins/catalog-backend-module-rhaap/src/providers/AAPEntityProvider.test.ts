@@ -726,6 +726,63 @@ describe('AAPEntityProvider', () => {
       });
     });
 
+    it('creates the verified superuser without a partial group when admin-group refresh fails', async () => {
+      const logger = mockServices.logger.mock();
+      logger.child.mockReturnValue(logger);
+      const groupError = new Error('listSystemUsers failed');
+      const service = {
+        ...mockAnsibleService,
+        getOrgsByUserId: jest
+          .fn()
+          .mockResolvedValue([{ name: 'Other Org', groupName: 'other-org' }]),
+        getUserInfoById: jest.fn().mockResolvedValue({
+          id: 456,
+          username: 'admin',
+          email: 'admin@example.com',
+          first_name: 'Admin',
+          last_name: 'User',
+          is_superuser: true,
+          is_orguser: false,
+          url: 'https://test.example.com/users/456',
+        }),
+        getTeamsByUserId: jest.fn().mockResolvedValue([]),
+        listSystemUsers: jest.fn().mockRejectedValue(groupError),
+      };
+      const failingProvider = AAPEntityProvider.fromConfig(
+        new ConfigReader(MOCK_CONFIG.data),
+        service,
+        { schedule: new PersistingTaskRunner(), logger },
+      )[0];
+      await failingProvider.connect(mockConnection);
+
+      await expect(
+        failingProvider.createSingleUser('admin', 456),
+      ).resolves.toBe(true);
+      expect(service.listSystemUsers).toHaveBeenCalledTimes(1);
+      expect(mockConnection.applyMutation).toHaveBeenCalledTimes(1);
+      expect(mockConnection.applyMutation).toHaveBeenCalledWith({
+        type: 'delta',
+        added: [
+          {
+            entity: expect.objectContaining({
+              kind: 'User',
+              metadata: expect.objectContaining({ name: 'admin' }),
+              spec: expect.objectContaining({ memberOf: ['aap-admins'] }),
+            }),
+            locationKey: 'AapEntityProvider:development',
+          },
+        ],
+        removed: [],
+      });
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Failed to update aap-admins group to include new superuser for admin',
+        ),
+      );
+      expect(logger.warn.mock.calls[0][0]).toContain(groupError.message);
+    });
+
     it('should fail when connection is not initialized', async () => {
       const uninitializedProvider = AAPEntityProvider.fromConfig(
         new ConfigReader(MOCK_CONFIG.data),
