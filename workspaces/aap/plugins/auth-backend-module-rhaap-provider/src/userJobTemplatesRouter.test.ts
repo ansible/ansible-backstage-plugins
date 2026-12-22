@@ -90,6 +90,7 @@ describe('readRhaapProviderConfig', () => {
     const config = new ConfigReader(MOCK_CONFIG.data);
     const result = readRhaapProviderConfig(config, 'http://localhost:7007');
     expect(result.host).toBe('https://rhaap.test');
+    expect(result.tokenHost).toBe(result.host);
     expect(result.clientId).toBe('clientId');
     expect(result.callbackURL).toBe(
       'http://localhost:7007/api/auth/rhaap/handler/frame',
@@ -147,7 +148,18 @@ describe('readRhaapProviderConfig', () => {
 });
 
 describe('createUserJobTemplatesRouter', () => {
-  const mockConfig = new ConfigReader(MOCK_CONFIG.data);
+  const mockConfig = new ConfigReader({
+    auth: {
+      providers: {
+        rhaap: {
+          development: {
+            ...MOCK_CONFIG.data.auth.providers.rhaap.development,
+            tokenHost: 'https://internal.example.com/api/',
+          },
+        },
+      },
+    },
+  });
 
   const mockAnsibleService = {
     setLogger: jest.fn(),
@@ -204,7 +216,11 @@ describe('createUserJobTemplatesRouter', () => {
           .set('Cookie', 'rhaap-refresh-token=test-refresh-token'),
       assertAuth: () => {
         expect(mockAnsibleService.rhAAPAuthenticate).toHaveBeenCalledWith(
-          expect.objectContaining({ refreshToken: 'test-refresh-token' }),
+          expect.objectContaining({
+            host: 'https://internal.example.com/api',
+            checkSSL: false,
+            refreshToken: 'test-refresh-token',
+          }),
         );
       },
     },
