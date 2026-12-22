@@ -173,8 +173,9 @@ export class AAPEntityProvider implements EntityProvider {
 
       let error = false;
       try {
-        const allOrgsDetails =
-          await this.ansibleServiceRef.getOrganizations(true);
+        const allOrgsDetails = await this.ansibleServiceRef.getOrganizations(
+          true,
+        );
         this.logger.info(
           `[${AAPEntityProvider.pluginLogName}]: Fetched ${allOrgsDetails.length} organizations from AAP.`,
         );
@@ -212,9 +213,9 @@ export class AAPEntityProvider implements EntityProvider {
         );
       } catch (e: any) {
         this.logger.error(
-          `[${AAPEntityProvider.pluginLogName}]: Error while fetching users. ${
-            e?.message ?? ''
-          }`,
+          `[${
+            AAPEntityProvider.pluginLogName
+          }]: Error while fetching user role assignments. ${e?.message ?? ''}`,
         );
         error = true;
       }
