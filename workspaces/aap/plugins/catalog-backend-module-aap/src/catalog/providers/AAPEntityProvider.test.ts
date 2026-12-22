@@ -824,31 +824,87 @@ describe('AAPEntityProvider', () => {
       expect(syncProvider.getLastFailedSyncTime()).toBeNull();
     });
 
-    it('should track sync state on failed run', async () => {
-      mockAnsibleService.getOrganizations.mockRejectedValue(
-        new Error('API error'),
-      );
+    it.each([
+      'getOrganizations',
+      'getUserRoleAssignments',
+      'listSystemUsers',
+    ] as const)(
+      'propagates %s failures to the scheduler without mutating the catalog',
+      async failedFetch => {
+        const service = {
+          ...mockAnsibleService,
+          getOrganizations: jest.fn().mockResolvedValue([]),
+          getUserRoleAssignments: jest.fn().mockResolvedValue({}),
+          listSystemUsers: jest.fn().mockResolvedValue([]),
+        };
+        const schedule = new PersistingTaskRunner();
+        const provider = AAPEntityProvider.fromConfig(
+          new ConfigReader(MOCK_CONFIG.data),
+          service,
+          { logger: mockServices.logger.mock(), schedule },
+        )[0];
+        const connection = { applyMutation: jest.fn(), refresh: jest.fn() };
+        const signals = { publish: jest.fn().mockResolvedValue(undefined) };
+        provider.setSignals(signals);
+        await provider.connect(connection);
+        const runTask = schedule.getTasks()[0].fn as () => Promise<void>;
 
-      const config = new ConfigReader(MOCK_CONFIG.data);
-      const logger = mockServices.logger.mock();
+        await runTask();
+        const lastSuccessfulSync = provider.getLastSyncTime();
+        connection.applyMutation.mockClear();
+        signals.publish.mockClear();
+        const operations = provider.getSyncOperations();
+        operations.reserve('failed-sync');
+        const error = new Error(`${failedFetch} unavailable`);
+        service[failedFetch].mockRejectedValueOnce(error);
+
+        await expect(runTask()).rejects.toMatchObject({
+          message: 'Failed to fetch AAP identity resources',
+          errors: [error],
+        });
+
+        expect(connection.applyMutation).not.toHaveBeenCalled();
+        expect(provider.getIsSyncing()).toBe(false);
+        expect(provider.getLastSyncStatus()).toBe('failure');
+        expect(provider.getLastFailedSyncTime()).not.toBeNull();
+        expect(provider.getLastSyncTime()).toBe(lastSuccessfulSync);
+        expect(operations.snapshot()['failed-sync'].state).toBe('failure');
+        expect(
+          signals.publish.mock.calls.map(
+            ([signal]) => signal.message.syncInProgress,
+          ),
+        ).toEqual([true, false]);
+
+        await runTask();
+        expect(provider.getLastSyncStatus()).toBe('success');
+        expect(connection.applyMutation).toHaveBeenCalledTimes(1);
+        expect(operations.snapshot()['failed-sync'].state).toBe('failure');
+      },
+    );
+
+    it('preserves all fetch errors when multiple identity resources fail', async () => {
+      const errors = [
+        new Error('organizations unavailable'),
+        new Error('roles unavailable'),
+      ];
+      const service = {
+        ...mockAnsibleService,
+        getOrganizations: jest.fn().mockRejectedValue(errors[0]),
+        getUserRoleAssignments: jest.fn().mockRejectedValue(errors[1]),
+        listSystemUsers: jest.fn().mockResolvedValue([]),
+      };
       const schedule = new PersistingTaskRunner();
-      const failProvider = AAPEntityProvider.fromConfig(
-        config,
-        mockAnsibleService,
-        { logger, schedule },
+      const provider = AAPEntityProvider.fromConfig(
+        new ConfigReader(MOCK_CONFIG.data),
+        service,
+        { logger: mockServices.logger.mock(), schedule },
       )[0];
+      const connection = { applyMutation: jest.fn(), refresh: jest.fn() };
+      await provider.connect(connection);
 
-      await failProvider.connect({
-        applyMutation: jest.fn(),
-        refresh: jest.fn(),
-      });
-
-      const result = await failProvider.run();
-
-      expect(result).toBe(false);
-      expect(failProvider.getIsSyncing()).toBe(false);
-      expect(failProvider.getLastSyncStatus()).toBe('failure');
-      expect(failProvider.getLastFailedSyncTime()).not.toBeNull();
+      await expect(provider.run()).rejects.toMatchObject({ errors });
+      expect(connection.applyMutation).not.toHaveBeenCalled();
+      expect(service.listSystemUsers).toHaveBeenCalledTimes(1);
     });
 
     it('should expose taskId after connect', async () => {

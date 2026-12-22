@@ -9,8 +9,9 @@ import { portalHealthServiceRef } from '@ansible/portal-plugin-node';
  * The portal-health backend plugin.
  *
  * Exposes `GET /api/portal-health/status` — a JSON snapshot of every portal
- * plugin's current health state, aggregated from the process-level
- * `HealthRegistry` populated by `portal-plugin-node`'s `pushHealthStatus()`.
+ * plugin's current health state, read from the injected portalHealthServiceRef
+ * via health.snapshot(). Contributors must pass the same root service to
+ * createPortalPlugin() when calling pushHealthStatus().
  *
  * Register this plugin in your backend:
  * ```ts

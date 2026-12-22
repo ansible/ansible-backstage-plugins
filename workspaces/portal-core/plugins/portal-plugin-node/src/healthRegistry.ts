@@ -60,13 +60,11 @@ export class HealthRegistry {
 }
 
 /**
- * Process-level map of pluginId → HealthRegistry.
- *
- * One registry per plugin ID. Multiple calls to `getOrCreateHealthRegistry`
- * with the same ID return the same instance, so the host's subscriber sees
- * all pushes regardless of when `createPortalPlugin()` is called.
+ * Storage for portalHealthServiceRef, shared across contributors and the
+ * aggregator within one backend root, including separately bundled plugins.
+ * Each service instance owns one HealthRegistry per plugin ID. Separate
+ * backend roots have independent storage.
  */
-/** Root-scoped storage survives separately bundled dynamic plugin copies. */
 export class PortalHealth {
   private readonly registries = new Map<string, HealthRegistry>();
   forPlugin(pluginId: string): HealthRegistry {
@@ -97,7 +95,9 @@ export const portalHealthServiceRef = createServiceRef<PortalHealth>({
 const globalHealthRegistries = new Map<string, HealthRegistry>();
 
 /**
- * Returns the `HealthRegistry` for the given plugin, creating it on first call.
+ * Returns the module-local fallback registry for a plugin, creating it on first
+ * call. This storage is separate from portalHealthServiceRef and may be
+ * duplicated across separately bundled copies of this module.
  */
 export function getOrCreateHealthRegistry(pluginId: string): HealthRegistry {
   if (!globalHealthRegistries.has(pluginId)) {
@@ -107,8 +107,9 @@ export function getOrCreateHealthRegistry(pluginId: string): HealthRegistry {
 }
 
 /**
- * Returns all registered plugin IDs and their current health statuses.
- * Used by the host's health aggregation endpoint.
+ * Returns statuses from the module-local fallback map only.
+ * The shipped aggregator uses the injected PortalHealth.snapshot() instead;
+ * this function is a fallback for routers constructed without that service.
  */
 export function getAllHealthStatuses(): Record<string, HealthStatus> {
   const result: Record<string, HealthStatus> = {};
@@ -119,7 +120,7 @@ export function getAllHealthStatuses(): Record<string, HealthStatus> {
 }
 
 /**
- * Clears the global registry. Call in test `afterEach` to prevent leakage.
+ * Clears the module-local fallback map. Call in test `afterEach` to prevent leakage.
  * @internal
  */
 export function _resetHealthRegistriesForTests(): void {

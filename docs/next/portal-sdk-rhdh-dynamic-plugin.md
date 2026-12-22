@@ -249,9 +249,14 @@ test('my manifest is valid', () => {
 
 The backend plugin has not called `pushHealthStatus`. Check that:
 
-1. `createPortalPlugin({ pluginId: '...' })` is called with the correct `pluginId`
-2. `pushHealthStatus({ state: 'READY', ... })` is called in the `registerInit` callback after initialization
-3. `@ansible/portal-health-backend` is registered in `packages/backend/src/index.ts`
+1. `portalHealthServiceRef` is declared in the backend's `registerInit` dependencies.
+2. `createPortalPlugin({ pluginId: '...', health })` is created inside that callback with the injected `health` service and the correct plugin ID.
+3. `pushHealthStatus({ state: 'READY', ... })` is called on that same instance after initialization.
+4. `@ansible/portal-health-backend` is registered in the same backend root.
+
+A module-global instance created without `health` uses a separate fallback
+registry. Its reports do not appear in the shipped aggregator's injected
+`health.snapshot()`. Follow the [backend quickstart](portal-sdk-quickstart.md#3b-create-a-factory-for-the-injected-plugin-instance) for the complete wiring.
 
 ## Version compatibility
 

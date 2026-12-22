@@ -171,42 +171,57 @@ registerGitRepoDetailTab({
   "backstage": { "role": "backend-plugin" },
   "dependencies": {
     "@ansible/portal-plugin-node": "workspace:^",
-    "express": "^4",
-    "express-promise-router": "^4"
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3"
   }
 }
 ```
 
-### 3b. Create the plugin instance
+### 3b. Create a factory for the injected plugin instance
 
 ```ts
 // src/portalPlugin.ts
-import { createPortalPlugin } from '@ansible/portal-plugin-node';
+import {
+  createPortalPlugin,
+  type PortalHealth,
+} from '@ansible/portal-plugin-node';
 
-// Create once — exported so your router can call emitAuditEvent
-export const portalPlugin = createPortalPlugin({ pluginId: 'my-plugin' });
+// Call once per backend initialization with the injected root-scoped service.
+export function createMyPortalPlugin(health: PortalHealth) {
+  return createPortalPlugin({ pluginId: 'my-plugin', health });
+}
 ```
+
+Create the instance inside `registerInit`, after `portalHealthServiceRef` has
+been injected. Pass that same instance to the router; a module-global instance
+without `health` reports to a separate fallback that the aggregator does not read.
 
 ### 3c. Create the router
 
 ```ts
 // src/router.ts
-import Router from 'express-promise-router';
+import { Router } from 'express';
 import type {
   HttpAuthService,
   UserInfoService,
   LoggerService,
 } from '@backstage/backend-plugin-api';
-import { portalPlugin } from './portalPlugin';
-import type { ActiveOrganizationResolver } from '@ansible/portal-plugin-node';
+import type {
+  ActiveOrganizationResolver,
+  PortalPlugin,
+} from '@ansible/portal-plugin-node';
 
 export function createRouter(options: {
+  portalPlugin: PortalPlugin;
   httpAuth: HttpAuthService;
   userInfo: UserInfoService;
   logger: LoggerService;
   organizations: ActiveOrganizationResolver;
 }): import('express').Router {
   const router = Router();
+  const { portalPlugin } = options;
 
   // Attach req.portalContext to every authenticated request
   router.use(portalPlugin.createMiddleware(options));
@@ -255,8 +270,11 @@ import {
   coreServices,
 } from '@backstage/backend-plugin-api';
 import { createRouter } from './router';
-import { portalPlugin } from './portalPlugin';
-import { portalActiveOrganizationServiceRef } from '@ansible/portal-plugin-node';
+import { createMyPortalPlugin } from './portalPlugin';
+import {
+  portalActiveOrganizationServiceRef,
+  portalHealthServiceRef,
+} from '@ansible/portal-plugin-node';
 
 export const myBackendPlugin = createBackendPlugin({
   pluginId: 'my-plugin',
@@ -268,8 +286,17 @@ export const myBackendPlugin = createBackendPlugin({
         userInfo: coreServices.userInfo,
         httpRouter: coreServices.httpRouter,
         organizations: portalActiveOrganizationServiceRef,
+        health: portalHealthServiceRef,
       },
-      async init({ logger, httpAuth, userInfo, httpRouter, organizations }) {
+      async init({
+        logger,
+        httpAuth,
+        userInfo,
+        httpRouter,
+        organizations,
+        health,
+      }) {
+        const portalPlugin = createMyPortalPlugin(health);
         // Report unknown while initializing
         portalPlugin.pushHealthStatus({
           state: 'UNKNOWN',
@@ -277,12 +304,16 @@ export const myBackendPlugin = createBackendPlugin({
         });
 
         const router = createRouter({
+          portalPlugin,
           httpAuth,
           userInfo,
           logger,
           organizations,
         });
-        httpRouter.use(router);
+        // Express 4/5 declaration variance at the Backstage router seam.
+        httpRouter.use(
+          router as unknown as Parameters<typeof httpRouter.use>[0],
+        );
 
         // Signal ready after initialization is complete
         portalPlugin.pushHealthStatus({
