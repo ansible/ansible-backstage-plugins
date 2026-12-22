@@ -40,14 +40,20 @@ auth:
   environment: development
   providers:
     rhaap:
-      host: { $AAP_URL }
-      checkSSL: false
-      clientId: { $AAP_OAUTH_CLIENT_ID }
-      clientSecret: { $AAP_OAUTH_CLIENT_SECRET }
-      signIn:
-        resolvers:
-          - resolver: usernameMatchingUser
+      development:
+        host: ${AAP_HOST}
+        # tokenHost: https://aap.internal.example.com/api
+        checkSSL: true
+        clientId: ${AAP_AUTH_CLIENT_ID}
+        clientSecret: ${AAP_AUTH_CLIENT_SECRET}
+        signIn:
+          resolvers:
+            - resolver: usernameMatchingUser
 ```
+
+The browser uses `host` for authorization. If the backend reaches AAP through a different URL, set `tokenHost` to that base URL, including any path prefix. The backend appends `/o/token/` for code exchange and refresh. When `tokenHost` is omitted, the backend uses `host`.
+
+The provider's `checkSSL` setting defaults to `true` and controls certificate verification for token requests. Review any existing `false` override before upgrading. Other AAP API requests continue to use `ansible.rhaap.baseUrl` and `ansible.rhaap.checkSSL`.
 
 ## Deployment Notes
 
