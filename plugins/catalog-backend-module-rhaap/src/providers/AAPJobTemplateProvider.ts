@@ -89,7 +89,9 @@ export class AAPJobTemplateProvider implements EntityProvider {
   createScheduleFn(
     taskRunner: SchedulerServiceTaskRunner,
   ): () => Promise<void> {
-    this.logger.info('[${this.pluginLogName}]:Creating Schedule function.');
+    this.logger.info(
+      `[${AAPJobTemplateProvider.pluginLogName}]:Creating Schedule function.`,
+    );
     return this.syncState.createScheduleFn(
       taskRunner,
       this.getProviderName(),
