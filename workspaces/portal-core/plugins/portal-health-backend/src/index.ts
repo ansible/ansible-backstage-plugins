@@ -5,8 +5,8 @@
  *
  * Exposes `GET /api/portal-health/status` → JSON map of pluginId → HealthStatus.
  * Health is populated by backend plugins via `portal-plugin-node`'s
- * `pushHealthStatus()`. Anonymous root `/health/live` and `/health/ready`
- * probes additionally use the host's Portal root-health adapter.
+ * `pushHealthStatus()`. Backstage's standard root health probes
+ * use the exported Portal root-health adapter when installed by the host.
  *
  * @example
  * ```ts

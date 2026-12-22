@@ -2,8 +2,6 @@
 import {
   coreServices,
   createBackendPlugin,
-  createServiceFactory,
-  type RootHealthService,
 } from '@backstage/backend-plugin-api';
 import {
   mockCredentials,
@@ -25,9 +23,7 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-async function setup(
-  options: { adapter?: boolean; rootHealth?: RootHealthService } = {},
-) {
+async function setup(options: { adapter?: boolean } = {}) {
   let readiness!: PortalReadiness;
   const check = jest.fn().mockResolvedValue(undefined);
   const features: NonNullable<
@@ -39,6 +35,7 @@ async function setup(
     }),
     mockServices.rootConfig.factory({
       data: {
+        backend: { health: { headers: { 'Cache-Control': 'no-store' } } },
         portal: { health: { readiness: { cacheTtlMs: 0, timeoutMs: 50 } } },
       },
     }),
@@ -67,17 +64,7 @@ async function setup(
       },
     }),
   ];
-  if (options.rootHealth) {
-    features.push(
-      createServiceFactory({
-        service: coreServices.rootHealth,
-        deps: {},
-        factory: () => options.rootHealth!,
-      }),
-    );
-  } else if (options.adapter !== false) {
-    features.push(portalRootHealthServiceFactory);
-  }
+  if (options.adapter !== false) features.push(portalRootHealthServiceFactory);
   const backend = await startTestBackend({ features });
   started.push(backend);
   async function request(path: string, headers?: Record<string, string>) {
@@ -97,20 +84,20 @@ async function setup(
 
 it('serves minimal anonymous probes and recovers when a required dependency recovers', async () => {
   const { request, check } = await setup();
-  const live = await request('/health/live');
+  const live = await request('/.backstage/health/v1/liveness');
   expect(live).toMatchObject({ status: 200, body: { status: 'ok' } });
   expect(live.headers.get('cache-control')).toBe('no-store');
   expect(check).not.toHaveBeenCalled();
-  expect(await request('/health/ready')).toMatchObject({
+  expect(await request('/.backstage/health/v1/readiness')).toMatchObject({
     status: 200,
     body: { status: 'ok' },
   });
   check.mockRejectedValueOnce(new Error('private dependency error'));
-  const unavailable = await request('/health/ready');
+  const unavailable = await request('/.backstage/health/v1/readiness');
   expect(unavailable.status).toBe(503);
   expect(unavailable.body).toEqual({ status: 'unavailable' });
   expect(unavailable.headers.get('cache-control')).toBe('no-store');
-  expect(await request('/health/ready')).toMatchObject({
+  expect(await request('/.backstage/health/v1/readiness')).toMatchObject({
     status: 200,
     body: { status: 'ok' },
   });
@@ -141,47 +128,30 @@ it('requires full user/service credentials for diagnostic status without a wildc
       },
     });
   }
+  expect((await request('/health/live')).status).toBe(404);
+  expect((await request('/health/ready')).status).toBe(404);
   expect((await request('/health/status')).status).toBe(404);
-  expect((await request('/health/ready/details')).status).toBe(404);
+  expect(
+    (await request('/.backstage/health/v1/readiness/details')).status,
+  ).toBe(404);
   expect(check).not.toHaveBeenCalled();
 });
 
-it('fails readiness closed when the host omits the Portal adapter', async () => {
+it('requires explicit host integration to replace Backstage default readiness', async () => {
   const { request, check } = await setup({ adapter: false });
-  expect(await request('/health/ready')).toMatchObject({
-    status: 503,
-    body: { status: 'unavailable' },
+  expect(await request('/.backstage/health/v1/readiness')).toMatchObject({
+    status: 200,
+    body: { status: 'ok' },
   });
   expect(check).not.toHaveBeenCalled();
 });
-
-it.each([200, 503, 'throw'] as const)(
-  'sanitizes custom host liveness results (%s)',
-  async outcome => {
-    const liveness =
-      outcome === 'throw'
-        ? jest.fn().mockRejectedValue(new Error('private host error'))
-        : jest.fn().mockResolvedValue({
-            status: outcome,
-            payload: { diagnostics: 'private host detail' },
-          });
-    const { request } = await setup({
-      rootHealth: mockServices.rootHealth.mock({ getLiveness: liveness }),
-    });
-    const result = await request('/health/live');
-    expect(result.status).toBe(outcome === 200 ? 200 : 503);
-    expect(result.body).toEqual({
-      status: outcome === 200 ? 'ok' : 'unavailable',
-    });
-  },
-);
 
 it('sanitizes an unexpected readiness service failure', async () => {
   const { request, readiness } = await setup();
   jest
     .spyOn(readiness, 'snapshot')
     .mockRejectedValueOnce(new Error('private aggregation error'));
-  const result = await request('/health/ready');
+  const result = await request('/.backstage/health/v1/readiness');
   expect(result.status).toBe(503);
   expect(result.body).toEqual({ status: 'unavailable' });
 });

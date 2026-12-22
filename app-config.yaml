@@ -89,6 +89,9 @@ portal:
 organization:
   name: Automation Portal
 backend:
+  health:
+    headers:
+      Cache-Control: no-store
   auth:
     sessions:
       # Persistent signing key prevents JWT token invalidation on backend restarts

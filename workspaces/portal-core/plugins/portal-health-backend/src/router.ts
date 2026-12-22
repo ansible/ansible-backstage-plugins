@@ -1,5 +1,3 @@
-import { isPortalRootHealth } from './rootHealth';
-import type { RootHealthService } from '@backstage/backend-plugin-api';
 import express from 'express';
 import Router from 'express-promise-router';
 import {
@@ -33,41 +31,5 @@ export function createRouter(health?: PortalHealth): express.Router {
     res.json(health ? health.snapshot() : getAllHealthStatuses());
   });
 
-  return router;
-}
-
-/** Minimal anonymous infrastructure probes; detailed status remains authenticated. */
-export function createProbeRouter({
-  rootHealth,
-}: {
-  rootHealth: RootHealthService;
-}): express.Router {
-  const router = Router();
-  router.get('/live', async (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    try {
-      const result = await rootHealth.getLiveness();
-      res.status(result.status).json({
-        status: result.status === 200 ? 'ok' : 'unavailable',
-      });
-    } catch {
-      res.status(503).json({ status: 'unavailable' });
-    }
-  });
-  router.get('/ready', async (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    if (!isPortalRootHealth(rootHealth)) {
-      res.status(503).json({ status: 'unavailable' });
-      return;
-    }
-    try {
-      const result = await rootHealth.getReadiness();
-      res.status(result.status).json({
-        status: result.status === 200 ? 'ok' : 'unavailable',
-      });
-    } catch {
-      res.status(503).json({ status: 'unavailable' });
-    }
-  });
   return router;
 }

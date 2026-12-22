@@ -2,12 +2,12 @@ import {
   createBackendPlugin,
   coreServices,
 } from '@backstage/backend-plugin-api';
-import { createRouter, createProbeRouter } from './router';
+import { createRouter } from './router';
 import { portalHealthServiceRef } from '@ansible/portal-plugin-node';
 
 /**
  * The portal-health backend plugin.
- * Owns anonymous root /health/live and /health/ready probes.
+ * The exported root-health adapter backs Backstage infrastructure probes.
  *
  * Exposes `GET /api/portal-health/status` — a JSON snapshot of every portal
  * plugin's current health state, read from the injected portalHealthServiceRef
@@ -29,23 +29,17 @@ export const portalHealthPlugin = createBackendPlugin({
     env.registerInit({
       deps: {
         httpRouter: coreServices.httpRouter,
-        rootHttpRouter: coreServices.rootHttpRouter,
-        rootHealth: coreServices.rootHealth,
         logger: coreServices.logger,
         health: portalHealthServiceRef,
       },
       /** Mount the health aggregation router using the shared backend health registry. */
-      init({ httpRouter, rootHttpRouter, rootHealth, logger, health }) {
+      init({ httpRouter, logger, health }) {
         return Promise.resolve().then(() => {
           logger.info('portal-health: starting health aggregation endpoint');
           // express-promise-router vs passport/node_modules/@types/express-serve-static-core
           // variance causes a spurious type mismatch; the runtime value is valid.
           // @ts-expect-error See above
           httpRouter.use(createRouter(health));
-          rootHttpRouter.use(
-            '/health',
-            createProbeRouter({ rootHealth }) as any,
-          );
         });
       },
     });

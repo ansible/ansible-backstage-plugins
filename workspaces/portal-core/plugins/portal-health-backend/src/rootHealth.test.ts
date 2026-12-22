@@ -4,10 +4,7 @@ import {
   PortalReadiness,
   portalReadinessServiceRef,
 } from '@ansible/portal-plugin-node';
-import {
-  isPortalRootHealth,
-  portalRootHealthServiceFactory,
-} from './rootHealth';
+import { portalRootHealthServiceFactory } from './rootHealth';
 
 it('keeps liveness independent while readiness follows lifecycle and required dependencies', async () => {
   const readiness = new PortalReadiness({
@@ -24,7 +21,6 @@ it('keeps liveness independent while readiness follows lifecycle and required de
     ],
   });
   const health = await tester.getSubject();
-  expect(isPortalRootHealth(health)).toBe(true);
   const live = health.getLiveness();
   expect(live).toBeInstanceOf(Promise);
   expect(await live).toEqual({ status: 200, payload: { status: 'ok' } });
@@ -45,4 +41,25 @@ it('keeps liveness independent while readiness follows lifecycle and required de
   readiness.markStopping();
   expect((await health.getReadiness()).status).toBe(503);
   expect((await health.getLiveness()).status).toBe(200);
+});
+
+it('returns a minimal unavailable result when aggregation fails unexpectedly', async () => {
+  const readiness = new PortalReadiness({ requiredChecks: [] });
+  jest
+    .spyOn(readiness, 'snapshot')
+    .mockRejectedValueOnce(new Error('private internal detail'));
+  const tester = ServiceFactoryTester.from(portalRootHealthServiceFactory, {
+    dependencies: [
+      createServiceFactory({
+        service: portalReadinessServiceRef,
+        deps: {},
+        factory: () => readiness,
+      }),
+    ],
+  });
+  const health = await tester.getSubject();
+  expect(await health.getReadiness()).toEqual({
+    status: 503,
+    payload: { status: 'unavailable' },
+  });
 });
