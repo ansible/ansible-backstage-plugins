@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 import { CapabilityProbe } from './CapabilityProbe';
 import { OCIClient } from './OCIClient';
 import { RegistryConnection } from './types';
