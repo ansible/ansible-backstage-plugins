@@ -320,6 +320,65 @@ describe('SyncStateTracker', () => {
       );
     });
 
+    it('logs selected aggregate cause details and preserves the scheduler rejection', async () => {
+      const requestDetail = {
+        headers: { authorization: 'do-not-log-request-data' },
+      };
+      const fetchError = Object.assign(new Error('organizations unavailable'), {
+        response: { status: 503, data: requestDetail },
+        request: requestDetail,
+      });
+      const opaqueCause = { request: requestDetail, toString: jest.fn() };
+      const error = new AggregateError(
+        [
+          fetchError,
+          Object.assign(new Error('teams unavailable'), {
+            response: { status: '502' },
+          }),
+          Object.assign(new TypeError('invalid role assignments'), {
+            response: { status: requestDetail },
+          }),
+          new Error('users unavailable'),
+          opaqueCause,
+        ],
+        'Failed to fetch AAP identity resources',
+      );
+      mockTaskRunner.run.mockImplementation(async ({ fn }) => fn());
+      const scheduleFn = tracker.createScheduleFn(
+        mockTaskRunner,
+        'identity-provider',
+        jest.fn().mockRejectedValue(error),
+        logger,
+        'AAP instance',
+      );
+
+      await expect(scheduleFn()).rejects.toBe(error);
+      expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(logger.error).toHaveBeenCalledWith(
+        'Error while syncing resources from AAP instance',
+        expect.objectContaining({
+          name: 'AggregateError',
+          message: 'Failed to fetch AAP identity resources',
+          errors: [
+            {
+              name: 'Error',
+              message: 'organizations unavailable',
+              status: 503,
+            },
+            { name: 'Error', message: 'teams unavailable', status: '502' },
+            { name: 'TypeError', message: 'invalid role assignments' },
+            { name: 'Error', message: 'users unavailable' },
+            { name: 'NonError', message: 'Non-Error rejection' },
+          ],
+        }),
+      );
+      expect(JSON.stringify(logger.error.mock.calls[0][1])).not.toContain(
+        'do-not-log-request-data',
+      );
+      expect(opaqueCause.toString).not.toHaveBeenCalled();
+      expect(tracker.getTaskId()).toBeUndefined();
+    });
+
     it('should clear taskId when taskRunner.run itself throws', async () => {
       mockTaskRunner.run.mockRejectedValue(new Error('runner error'));
 

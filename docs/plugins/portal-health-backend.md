@@ -12,8 +12,13 @@ backend.add(import('@ansible/portal-health-backend'));
 ```
 
 The endpoint `GET /api/portal-health/status` returns a snapshot keyed by plugin
-ID. Backend plugins report through the health service supplied by
-`@ansible/portal-plugin-node`. States include `READY`, `DEGRADED`,
+ID. Contributor backends inject `portalHealthServiceRef` from
+`@ansible/portal-plugin-node` and pass it to `createPortalPlugin({ pluginId,
+health })`. The aggregator injects the same root-scoped service and returns
+`health.snapshot()`. Each backend root has independent storage; separately
+bundled dynamic plugins within that root share the injected service.
+Reports sent to the SDK's module-local fallback (by omitting `health`) do not
+appear in this snapshot. States include `READY`, `DEGRADED`,
 `UNAVAILABLE`, and `UNKNOWN`.
 
 ## Verification

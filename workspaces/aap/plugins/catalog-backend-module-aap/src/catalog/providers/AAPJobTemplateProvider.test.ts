@@ -784,7 +784,7 @@ describe('AAPJobTemplateProvider', () => {
       ).toHaveLength(2);
     });
 
-    it('should handle errors gracefully', async () => {
+    it('rejects the scheduled task and preserves the catalog on fetch errors', async () => {
       const config = new ConfigReader(MOCK_JOB_TEMPLATE_CONFIG);
       const logger = mockServices.logger.mock();
       const schedule = new PersistingTaskRunner();
@@ -811,15 +811,12 @@ describe('AAPJobTemplateProvider', () => {
       await provider.connect(entityProviderConnection);
 
       const taskDef = schedule.getTasks()[0];
-      await (taskDef.fn as () => Promise<void>)();
+      await expect((taskDef.fn as () => Promise<void>)()).rejects.toThrow(
+        'API Error: Failed to fetch job templates',
+      );
 
       // Should not call applyMutation when there's an error
       expect(entityProviderConnection.applyMutation).not.toHaveBeenCalled();
-
-      //   // Should log the error
-      //   expect(logger.error).toHaveBeenCalledWith(
-      //     expect.stringContaining('Error while fetching job templates'),
-      //   );
     });
 
     it('should throw error when not initialized', async () => {
@@ -872,32 +869,50 @@ describe('AAPJobTemplateProvider', () => {
       expect(provider.getLastFailedSyncTime()).toBeNull();
     });
 
-    it('should track sync state on failed run', async () => {
-      const config = new ConfigReader(MOCK_JOB_TEMPLATE_CONFIG);
-      const logger = mockServices.logger.mock();
+    it('propagates fetch failures to the scheduler without mutating the catalog', async () => {
+      const service = {
+        ...mockAnsibleService,
+        syncJobTemplates: jest.fn().mockResolvedValue([]),
+      };
       const schedule = new PersistingTaskRunner();
-
-      mockAnsibleService.syncJobTemplates.mockRejectedValue(
-        new Error('API error'),
-      );
-
       const provider = AAPJobTemplateProvider.fromConfig(
-        config,
-        mockAnsibleService,
-        { logger, schedule },
+        new ConfigReader(MOCK_JOB_TEMPLATE_CONFIG),
+        service,
+        { logger: mockServices.logger.mock(), schedule },
       )[0];
+      const connection = { applyMutation: jest.fn(), refresh: jest.fn() };
+      const signals = { publish: jest.fn().mockResolvedValue(undefined) };
+      provider.setSignals(signals);
+      await provider.connect(connection);
+      const runTask = schedule.getTasks()[0].fn as () => Promise<void>;
 
-      await provider.connect({
-        applyMutation: jest.fn(),
-        refresh: jest.fn(),
-      });
+      await runTask();
+      const lastSuccessfulSync = provider.getLastSyncTime();
+      connection.applyMutation.mockClear();
+      signals.publish.mockClear();
+      const operations = provider.getSyncOperations();
+      operations.reserve('failed-sync');
+      const error = new Error('Job templates unavailable');
+      service.syncJobTemplates.mockRejectedValueOnce(error);
 
-      const result = await provider.run();
+      await expect(runTask()).rejects.toBe(error);
 
-      expect(result).toBe(false);
+      expect(connection.applyMutation).not.toHaveBeenCalled();
       expect(provider.getIsSyncing()).toBe(false);
       expect(provider.getLastSyncStatus()).toBe('failure');
       expect(provider.getLastFailedSyncTime()).not.toBeNull();
+      expect(provider.getLastSyncTime()).toBe(lastSuccessfulSync);
+      expect(operations.snapshot()['failed-sync'].state).toBe('failure');
+      expect(
+        signals.publish.mock.calls.map(
+          ([signal]) => signal.message.syncInProgress,
+        ),
+      ).toEqual([true, false]);
+
+      await runTask();
+      expect(provider.getLastSyncStatus()).toBe('success');
+      expect(connection.applyMutation).toHaveBeenCalledTimes(1);
+      expect(operations.snapshot()['failed-sync'].state).toBe('failure');
     });
 
     it('should expose taskId after connect', async () => {

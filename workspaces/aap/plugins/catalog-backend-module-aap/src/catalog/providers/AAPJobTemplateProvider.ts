@@ -95,7 +95,9 @@ export class AAPJobTemplateProvider implements EntityProvider {
   createScheduleFn(
     taskRunner: SchedulerServiceTaskRunner,
   ): () => Promise<void> {
-    this.logger.info('[${this.pluginLogName}]:Creating Schedule function.');
+    this.logger.info(
+      `[${AAPJobTemplateProvider.pluginLogName}]:Creating Schedule function.`,
+    );
     return this.syncState.createScheduleFn(
       taskRunner,
       this.getProviderName(),
@@ -168,7 +170,6 @@ export class AAPJobTemplateProvider implements EntityProvider {
         instanceGroup: InstanceGroup[];
       }> = [];
 
-      let error = false;
       try {
         aapJobTemplates = await this.ansibleServiceRef.syncJobTemplates(
           this.surveyEnabled,
@@ -185,12 +186,7 @@ export class AAPJobTemplateProvider implements EntityProvider {
             AAPJobTemplateProvider.pluginLogName
           }]: Error while fetching job templates. ${e?.message ?? ''}`,
         );
-        error = true;
-      }
-
-      if (error) {
-        this.syncState.markSyncFailed();
-        return false;
+        throw e;
       }
 
       for (const { job, survey, instanceGroup } of aapJobTemplates) {

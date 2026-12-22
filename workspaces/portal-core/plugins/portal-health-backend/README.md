@@ -1,6 +1,6 @@
 # @ansible/portal-health-backend
 
-Backstage backend plugin that aggregates portal plugin health statuses and exposes them at GET /api/portal-health/status. Reads from the push-based HealthRegistry populated by portal-plugin-node's pushHealthStatus().
+Backstage backend plugin that aggregates portal plugin health statuses and exposes them at GET /api/portal-health/status. Reads `health.snapshot()` from the injected root-scoped `portalHealthServiceRef`. Contributors inject that service and pass it to `createPortalPlugin({ pluginId, health })` before calling `pushHealthStatus()`. The SDK's module-local fallback registry is separate and is not included in this snapshot.
 
 ## Developer preview
 

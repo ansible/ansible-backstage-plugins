@@ -7,7 +7,7 @@
  * - `createPortalPlugin()` — factory for the plugin SDK object
  * - `createIdentityMiddleware()` — Express middleware that attaches req.portalContext
  * - `withOrganization()` — org-keyed DB helper (enforces every query carries the key)
- * - `HealthRegistry`, `getAllHealthStatuses()` — push-based health reporting
+ * - `portalHealthServiceRef`, `PortalHealth` — shared push-based health reporting
  * - Types: `PortalContext`, `HealthStatus`, `AuditEvent`, `HealthState`
  *
  * All exports and API surface are stable.
