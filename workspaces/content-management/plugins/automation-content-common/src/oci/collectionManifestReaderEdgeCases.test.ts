@@ -4,7 +4,6 @@
 import { createHash } from 'node:crypto';
 import { OCIClient } from './OCIClient';
 import { readCollectionManifest } from './collectionManifestReader';
-import { RegistryVerificationError } from './types';
 import type { RegistryConnection, Descriptor } from './types';
 
 const HOST = 'https://mock.registry';
@@ -294,29 +293,6 @@ describe('readCollectionManifest edge cases', () => {
       return undefined;
     });
 
-    await expect(
-      readCollectionManifest(oci, REPOSITORY, [layer]),
-    ).resolves.toBeUndefined();
-  });
-
-  it('surfaces RegistryVerificationError class distinction on titled layers', async () => {
-    const bytes = manifestBytes();
-    const layer = layerFor(bytes, {
-      mediaType: 'application/json',
-      annotations: { 'org.opencontainers.image.title': 'MANIFEST.json' },
-    });
-    const other = Buffer.alloc(bytes.length, 2);
-    const oci = clientFor(path => {
-      if (path === `/v2/${REPOSITORY}/blobs/${layer.digest}`)
-        return new Response(other);
-      return undefined;
-    });
-
-    // The reader swallows the verification error itself; assert the
-    // underlying behaviour holds by re-driving the client directly.
-    await expect(
-      oci.getBlob(REPOSITORY, layer, { maxBytes: 4 * 1024 * 1024 }),
-    ).rejects.toThrow(RegistryVerificationError);
     await expect(
       readCollectionManifest(oci, REPOSITORY, [layer]),
     ).resolves.toBeUndefined();

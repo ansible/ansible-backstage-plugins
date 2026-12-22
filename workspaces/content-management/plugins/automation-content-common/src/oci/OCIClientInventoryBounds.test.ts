@@ -189,6 +189,8 @@ describe('inventory pagination bounds', () => {
     let requests = 0;
     const oci = client(async url => {
       const { pathname } = new URL(url);
+      // /v2/ is handled above (token priming): keep this branch so the
+      // priming request stays out of the requests count below.
       if (pathname === '/v2/') return new Response(null);
       if (pathname === `/v2/${REPOSITORY}/tags/list`) {
         requests += 1;

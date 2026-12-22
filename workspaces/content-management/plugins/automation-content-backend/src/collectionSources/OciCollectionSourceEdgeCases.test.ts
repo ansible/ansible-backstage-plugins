@@ -444,6 +444,8 @@ describe('OciCollectionSource edge cases', () => {
     expect(
       warnCalls.some(message => String(message).includes('duplicate')),
     ).toBe(true);
+      expect(requested.some(p => p.startsWith('/v2/ansible/mysql/'))).toBe(true);
+      expect(requested.some(p => p.startsWith('/v2/mirror/mysql/'))).toBe(true);
   });
 
   it('never resolves attachment tags to manifests', async () => {

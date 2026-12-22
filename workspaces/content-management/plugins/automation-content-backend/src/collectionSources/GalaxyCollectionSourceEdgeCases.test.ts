@@ -175,8 +175,7 @@ describe('GalaxyCollectionSource edge cases', () => {
 
     expect(result.complete).toBe(true);
     expect(result.entities).toHaveLength(1);
-    const links = result.entities[0].metadata.links!;
-    expect(links).toEqual([
+    expect(result.entities[0]?.metadata?.links).toEqual([
       {
         url: `${BASE_URL}/ui/repo/published/ansible/netcommon`,
         title: 'Galaxy',
