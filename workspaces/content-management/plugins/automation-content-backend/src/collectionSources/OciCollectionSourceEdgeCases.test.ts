@@ -259,11 +259,27 @@ describe('OciCollectionSource edge cases', () => {
   it('skips a corrupt-digest manifest and keeps the scan complete', async () => {
     const good = collectionArtifact();
     // A second manifest whose served bytes do not hash to its descriptor.
-    const badBytes = Buffer.from(
-      JSON.stringify({ ...good.ociManifest, artifactType: 'other' }),
+    // Structurally valid collection artifact (different version)
+    // whose bytes hash to badDigest, not the requested D_bad.
+    // Only the bounded-read digest check can skip it: parsing,
+    // artifactType, or digest-header checks alone would emit a
+    // second entity and fail this test.
+    const altInfo = { ...COLLECTION_INFO, version: '9.9.9' };
+    const altManifestBytes = Buffer.from(
+      JSON.stringify({ collection_info: altInfo, format: 1 }),
     );
-    const badDigest = digestOf(badBytes);
-    const D_bad = digestOf(Buffer.from('corrupt-payload'));
+    const altLayer = {
+      digest: digestOf(altManifestBytes),
+      size: altManifestBytes.length,
+      mediaType: 'application/json',
+      annotations: {
+        'org.opencontainers.image.title': 'MANIFEST.json',
+      },
+    };
+    const badBytes = Buffer.from(
+      JSON.stringify({ ...good.ociManifest, layers: [altLayer] }),
+    );
+      const D_bad = digestOf(Buffer.from('corrupt-payload'));
 
     const source = new OciCollectionSource(
       [connection({ repositories: ['ansible/mysql'] })],
@@ -279,13 +295,17 @@ describe('OciCollectionSource edge cases', () => {
           [D_bad]: {
             raw: badBytes.toString(),
             digest: D_bad,
-            realDigest: badDigest,
+            realDigest: D_bad,
           },
           [good.digest]: {
             raw: good.raw,
             digest: good.digest,
             realDigest: good.digest,
           },
+        },
+        blobByDigest: {
+          [good.layer.digest]: good.manifestBytes,
+          [altLayer.digest]: altManifestBytes,
         },
       }),
     );

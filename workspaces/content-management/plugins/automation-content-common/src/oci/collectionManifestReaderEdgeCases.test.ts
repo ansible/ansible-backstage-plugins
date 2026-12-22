@@ -128,7 +128,10 @@ describe('readCollectionManifest edge cases', () => {
       annotations: { 'org.opencontainers.image.title': 'MANIFEST.json' },
     });
     // Same length as declared, different content: digest mismatch, not size.
-    const other = Buffer.alloc(bytes.length, 1);
+    const other = Buffer.from(bytes);
+    // Flip one byte inside the description string: JSON stays
+    // valid, so only digest verification can reject this blob.
+    other[bytes.indexOf('MySQL collection')] += 1;
     const oci = clientFor(path => {
       if (path === `/v2/${REPOSITORY}/blobs/${layer.digest}`)
         return new Response(other);
@@ -179,7 +182,11 @@ describe('readCollectionManifest edge cases', () => {
     const tar = tarWith('ansible-mysql-5.2.1/MANIFEST.json', manifestBytes());
     const layer = layerFor(tar);
     // Same length as declared, different content: digest mismatch.
-    const other = Buffer.alloc(tar.length, 1);
+    const other = Buffer.from(tar);
+    // Flip one byte inside the embedded MANIFEST.json payload:
+    // tar and JSON stay valid, so only digest verification can
+    // reject this blob.
+    other[tar.indexOf('MySQL collection')] += 1;
     const oci = clientFor(path => {
       if (path === `/v2/${REPOSITORY}/blobs/${layer.digest}`)
         return new Response(other);

@@ -97,6 +97,22 @@ function mockFetch(routes: MockRoute[]): { fetch: typeof fetch } {
   };
 }
 
+/**
+ * Wrap a fetch mock so a test can assert request counts.
+ */
+function countingMockFetch(inner: { fetch: typeof fetch }) {
+  let calls = 0;
+  return {
+    get calls() {
+      return calls;
+    },
+    fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+      calls += 1;
+      return inner.fetch(input, init);
+    }) as typeof fetch,
+  };
+}
+
 /** A fetch mock that counts calls and always returns the same page. */
 function loopingFetch(): { fetch: typeof fetch; calls: number } {
   let calls = 0;
@@ -124,7 +140,8 @@ describe('GalaxyCollectionSource edge cases', () => {
     // The off-origin next link throws inside listCollections, which
     // the namespace loop catches: the scan completes with no entities
     // and complete: false, matching the repo's error convention.
-    const fetchApi = mockFetch([
+    const fetchApi = countingMockFetch(
+    mockFetch([
       {
         path: `${COLLECTIONS_PATH}?namespace=ansible`,
         body: collectionIndexPage(
@@ -132,14 +149,24 @@ describe('GalaxyCollectionSource edge cases', () => {
           'https://evil.example.com/api/v3/collections/',
         ),
       },
-    ]);
+      // If the origin check regresses, this route serves the off-origin
+      // page and the fetch-count assertion below fails.
+      {
+        path: '/api/v3/collections/',
+        body: collectionIndexPage([], null),
+      },
+    ]),
+  );
 
     const source = new GalaxyCollectionSource(galaxyConfig(), fetchApi);
     const result = await source.scan();
 
     expect(result.complete).toBe(false);
     expect(result.entities).toHaveLength(0);
-  });
+  
+  // Only the initial page is fetched: the off-origin link must be
+  // rejected before any request leaves the configured origin.
+  expect(fetchApi.calls).toBe(1);});
 
   it('stops after MAX_PAGE_HOPS continuation pages and marks incomplete', async () => {
     const fetchApi = loopingFetch();
