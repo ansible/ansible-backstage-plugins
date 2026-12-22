@@ -125,7 +125,9 @@ export class AAPEntityProvider implements EntityProvider {
   createScheduleFn(
     taskRunner: SchedulerServiceTaskRunner,
   ): () => Promise<void> {
-    this.logger.info('[${this.pluginLogName}]:Creating Schedule function.');
+    this.logger.info(
+      `[${AAPEntityProvider.pluginLogName}]:Creating Schedule function.`,
+    );
     return this.syncState.createScheduleFn(
       taskRunner,
       this.getProviderName(),
@@ -243,7 +245,7 @@ export class AAPEntityProvider implements EntityProvider {
         );
       } catch (e: any) {
         this.logger.error(
-          `[${AAPEntityProvider.pluginLogName}]: Error while fetching users. ${
+          `[${AAPEntityProvider.pluginLogName}]: Error while fetching user role assignments. ${
             e?.message ?? ''
           }`,
         );
