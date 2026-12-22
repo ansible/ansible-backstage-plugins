@@ -31,6 +31,11 @@ const COLLECTION_ARTIFACT_TYPES = new Set([
 /** Upper bound for an inventory manifest fetched during a scan. */
 const MAX_INVENTORY_MANIFEST_BYTES = 4 * 1024 * 1024;
 
+/** Aggregate discovery caps: a registry demanding more than this is
+ * either hostile or misconfigured; fail the scan rather than absorb it. */
+const MAX_DISCOVERY_REPOSITORIES = 10_000;
+const MAX_DISCOVERY_TAGS_PER_REPO = 20_000;
+
 /**
  * OCI annotations are transport metadata. The manifest's MANIFEST.json
  * layer is the metadata authority for a collection: namespace, name,
@@ -389,7 +394,3 @@ export class OciCollectionSource implements CollectionSource {
     };
   }
 }
-/** Aggregate discovery caps: a registry demanding more than this is
- * either hostile or misconfigured; fail the scan rather than absorb it. */
-const MAX_DISCOVERY_REPOSITORIES = 10_000;
-const MAX_DISCOVERY_TAGS_PER_REPO = 20_000;
