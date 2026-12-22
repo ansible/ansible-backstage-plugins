@@ -124,24 +124,19 @@ test('preserves local route matching and path parameter normalization', () => {
   });
 });
 
-test('maps portal root probes without accepting unrelated routes as substitutes', () => {
-  const file =
-    'workspaces/portal-core/plugins/portal-health-backend/src/router.ts';
-  const sources = [
-    {
-      file,
-      source: "router.get('/live', handler); router.get('/ready', handler);",
-    },
-  ];
+test('recognizes only the standard framework-owned GET health endpoints', () => {
   const spec = {
-    paths: { '/health/live': { get: {} }, '/health/ready': { get: {} } },
+    paths: {
+      '/.backstage/health/v1/liveness': { get: {} },
+      '/.backstage/health/v1/readiness': { get: {}, post: {} },
+      '/health/live': { get: {} },
+    },
   };
-  const result = checkRouteDrift(sources, spec);
+  const result = checkRouteDrift([], spec);
+  assert.equal(result.routeCount, 2);
   assert.deepEqual(result.inCodeNotInSpec, []);
-  assert.deepEqual(result.inSpecNotInCode, []);
-  const unrelated = checkRouteDrift(
-    [{ file: 'other/router.ts', source: sources[0].source }],
-    spec,
-  );
-  assert.equal(unrelated.inSpecNotInCode.length, 2);
+  assert.deepEqual(result.inSpecNotInCode.sort(), [
+    'GET /health/live',
+    'POST /.backstage/health/v1/readiness',
+  ]);
 });

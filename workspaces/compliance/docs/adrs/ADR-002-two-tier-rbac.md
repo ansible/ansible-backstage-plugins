@@ -41,7 +41,7 @@ The downstream `ansible-rhdh-plugins` (self-service, EE build) all use a two-tie
 **Backstage session (all environments):**
 
 - User-facing API routes require a signed-in Backstage user (guest auth in local dev still creates a session).
-- Health-policy update (AAP-106601): legacy `GET /api/compliance/health` requires a user/service principal. Anonymous infrastructure probes are centralized at `/health/live` and `/health/ready`.
+- Health-policy update (AAP-106601): legacy `GET /api/compliance/health` requires a user/service principal. Anonymous infrastructure probes are centralized at `/.backstage/health/v1/liveness` and `/.backstage/health/v1/readiness`.
 - Mutating endpoints require the appropriate compliance permission (see `@ansible/compliance-common`).
 
 ## Consequences

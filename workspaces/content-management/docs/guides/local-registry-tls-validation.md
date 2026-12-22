@@ -328,7 +328,7 @@ The first start compiles the frontend; allow several minutes before expecting
 
 ## 7. Start the sign-in mock
 
-Sync and the legacy `/api/automation-content/health` API require Backstage credentials. Anonymous infrastructure probes use `/health/live` and `/health/ready`; they do not grant access to registry or sync APIs.
+Sync and the legacy `/api/automation-content/health` API require Backstage credentials. Anonymous infrastructure probes use `/.backstage/health/v1/liveness` and `/.backstage/health/v1/readiness`; they do not grant access to registry or sync APIs.
 
 Leave `yarn start` running in its terminal and use a **second terminal** here.
 Exports from step 1 do not carry over to a new terminal, so restore the paths

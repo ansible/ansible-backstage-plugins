@@ -117,8 +117,8 @@ export const automationContentPlugin = createBackendPlugin({
         );
 
         // All plugin APIs, including legacy /health, use Backstage's default
-        // user/service credential policy. Anonymous probes live at /health/live
-        // and /health/ready in portal-health-backend.
+        // user/service credential policy. Anonymous infrastructure probes use
+        // Backstage's standard root health endpoints.
 
         async function auditScheduledOutcome(
           action: 'scheduled-refresh' | 'scheduled-poll',

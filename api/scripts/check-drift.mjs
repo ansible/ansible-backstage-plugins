@@ -107,14 +107,6 @@ export function checkRouteDrift(routerSources, spec) {
       if (path === '/health') {
         path = mountedHealthPaths.get(file) ?? path;
       }
-      // The portal-health probe router is mounted at the backend root /health.
-      if (
-        file ===
-          'workspaces/portal-core/plugins/portal-health-backend/src/router.ts' &&
-        (path === '/live' || path === '/ready')
-      ) {
-        path = `/health${path}`;
-      }
       const key = `${method} ${path}`;
       codeRoutes.set(key, { method, path, file });
     }
@@ -126,6 +118,22 @@ export function checkRouteDrift(routerSources, spec) {
       if (['get', 'post', 'put', 'delete', 'patch'].includes(method)) {
         specRoutes.set(`${method.toUpperCase()} ${path}`, { method, path });
       }
+    }
+  }
+
+  // These routes are registered by Backstage's default root HTTP router,
+  // not by application source. Native-host integration tests verify the contract.
+  for (const route of [
+    'GET /.backstage/health/v1/liveness',
+    'GET /.backstage/health/v1/readiness',
+  ]) {
+    if (specRoutes.has(route) && !codeRoutes.has(route)) {
+      const [method, path] = route.split(' ');
+      codeRoutes.set(route, {
+        method,
+        path,
+        file: '@backstage/backend-defaults/rootHttpRouter',
+      });
     }
   }
 

@@ -861,7 +861,7 @@ components:
 
 
 paths:
-  /health/live:
+  /.backstage/health/v1/liveness:
     get:
       operationId: getPortalLiveness
       summary: Portal backend liveness
@@ -881,7 +881,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PortalProbeResponse'
-  /health/ready:
+  /.backstage/health/v1/readiness:
     get:
       operationId: getPortalReadiness
       summary: Portal readiness including required dependencies
@@ -1087,7 +1087,7 @@ paths:
       summary: Authenticated automation content health
       description: |
         An authenticated legacy health API that returns a bare status. Requires a
-        Backstage user or service principal. Infrastructure probes use /health/live. It does not
+        Backstage user or service principal. Infrastructure probes use /.backstage/health/v1/liveness. It does not
         describe registries, cache state, or failure causes and does not contact
         upstream registries.
       tags:

@@ -30,34 +30,31 @@ A missing report is not proof that a backend is healthy.
 The aggregator does not create a UI page or header indicator. See
 [portal-plugin-node](portal-plugin-node.md) for backend SDK responsibilities.
 
-## Infrastructure liveness and readiness
+## Standard Backstage infrastructure probes
 
-`portal-health-backend` owns `GET /health/live` and `GET /health/ready` at the
-backend root. These two infrastructure probes allow anonymous requests and
-return `Cache-Control: no-store` with minimal status responses. They do not
-return contributor IDs, configuration, credentials, or upstream error details.
+The package exports `portalRootHealthServiceFactory`, an adapter for
+`coreServices.rootHealth`. Backstage's default root HTTP router owns the existing
+anonymous probe URLs; the Portal does not replace their paths or add aliases.
 
-| Endpoint        | Result                                                                                                                                          |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/health/live`  | 200 with `{ "status": "ok" }`; does not contact AAP                                                                                             |
-| `/health/ready` | 200 with `{ "status": "ok" }` only after startup and while every required dependency is ready; otherwise 503 with `{ "status": "unavailable" }` |
+| Endpoint                          | Result with the Portal adapter                                                                                                      |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `/.backstage/health/v1/liveness`  | 200 with `{ "status": "ok" }`; does not contact AAP                                                                                 |
+| `/.backstage/health/v1/readiness` | 200 with `{ "status": "ok" }` after startup while required dependencies are ready; otherwise 503 with `{ "status": "unavailable" }` |
 
-Liveness does not establish readiness: AAP failure must not cause a portal
-process restart loop. Probe availability does not depend on Backstage login or
-probe credentials. Root-health errors return a minimal 503 response, including
-on custom hosts. Readiness becomes 503 before shutdown. Successful checks do not override startup/shutdown state.
+The native host installs the adapter and requires `aap` by default, even if the
+required-check configuration is omitted. Missing required contributors fail
+readiness. Startup/shutdown state overrides dependency success. Unexpected
+aggregation errors produce a minimal 503 response, without internal details.
+Liveness remains independent of AAP and interactive authentication. No probe
+credential, authorization header, or custom probe script is required.
 
-The native Portal host requires the `aap` contributor by default, even if the
-configuration key is omitted. An absent required contributor also produces 503.
 The AAP contributor is installed by `aap-backend`, independently of catalog,
-OAuth provider registration, and Controller template-access enforcement.
-It uses `ansible.rhaap.baseUrl`, `ansible.rhaap.token`, and the existing
-`ansible.rhaap.checkSSL` transport policy to call `/api/gateway/v1/me/`.
-It requires a valid gateway identity response from that endpoint and rejects
-redirects, including redirects to login pages. Missing configuration, rejected
-credentials, malformed responses, network errors, and timeouts fail the check.
-This validates gateway connectivity and credentials, not every downstream AAP
-service or job permission.
+OAuth registration and template-access flags. It uses `ansible.rhaap.baseUrl`,
+`ansible.rhaap.token`, and the existing `ansible.rhaap.checkSSL` transport policy
+to call `/api/gateway/v1/me/`. It rejects missing configuration, rejected service
+credentials, malformed identity responses, redirects, network errors and
+timeouts. This validates gateway connectivity and credentials, not every
+downstream AAP service or job permission.
 
 ```yaml
 portal:
@@ -66,125 +63,112 @@ portal:
       requiredChecks: [aap]
       timeoutMs: 5000
       cacheTtlMs: 5000
+backend:
+  health:
+    headers:
+      Cache-Control: no-store
 ```
 
-The deadline covers both fetching headers and reading the body. Concurrent
-requests share the same probe. Completed successes and failures are cached
-for at most `cacheTtlMs`; expired results trigger a fresh bounded probe rather
-than establish readiness. Thus outage detection can lag by the cache TTL plus
-the probe timeout. Zero cache TTL disables completed-result caching.
+The native host sets the response header using Backstage's supported
+`backend.health.headers` configuration. Custom hosts should configure it too.
+The probe deadline covers fetching headers and consuming the body. Concurrent
+requests share a probe. Completed successes and failures are cached for the TTL;
+expired results trigger a fresh bounded check. Endpoint outage detection can lag
+by cache TTL plus timeout. Zero TTL disables completed-result caching.
 
-A future host that can operate without AAP can explicitly set `requiredChecks:
-[]`. Optional contributors are not probed by normal readiness requests; their
-failures do not gate traffic. Feature operations still handle their own AAP
-failures. See the [SDK readiness contract](portal-readiness.md) for diagnostics.
+A future host that can operate without AAP can set `requiredChecks: []`.
+Optional contributors do not delay or gate normal readiness requests. Feature
+operations still handle their own dependency failures. See the
+[SDK readiness contract](portal-readiness.md) for contributor and diagnostic APIs.
 
-## Kubernetes probes and migration
+## Kubernetes configuration and compatibility
 
-Use standard Kubernetes HTTP probes without an authorization header or a probe
-secret. This container-spec fragment assumes the backend listens on port 7007:
+Deployments already using the standard Backstage probe URLs do not need path
+changes in Helm values, Operator configuration or Deployment manifests. They
+must review the new AAP-required readiness behavior and their probe timeout.
+This container-spec example assumes the backend listens on port 7007:
 
 ```yaml
 startupProbe:
   httpGet:
-    path: /health/live
+    path: /.backstage/health/v1/liveness
     port: 7007
   periodSeconds: 5
   timeoutSeconds: 2
   failureThreshold: 60
 livenessProbe:
   httpGet:
-    path: /health/live
+    path: /.backstage/health/v1/liveness
     port: 7007
   periodSeconds: 10
   timeoutSeconds: 2
   failureThreshold: 3
 readinessProbe:
   httpGet:
-    path: /health/ready
+    path: /.backstage/health/v1/readiness
     port: 7007
   periodSeconds: 10
   timeoutSeconds: 7
   failureThreshold: 1
 ```
 
-The startup probe gives this example up to five minutes to begin responding.
-It uses liveness so an AAP outage does not block startup and cause restart loops.
+The startup example allows up to five minutes to begin responding. Startup and
+liveness use the process-only probe so an AAP outage cannot cause restart loops.
 The readiness timeout exceeds the default five-second dependency deadline;
-increase it if `portal.health.readiness.timeoutMs` is increased. Adjust the
-port, startup budget, intervals, and failure thresholds for the deployment.
-Kubernetes detection time also includes its probe interval and failure threshold,
-in addition to the endpoint's cache TTL and dependency timeout. See the
-[Kubernetes probe configuration guide](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/).
+increase it when `portal.health.readiness.timeoutMs` increases. Tune the port,
+startup budget, intervals and thresholds for the deployment. Kubernetes detection
+time also includes probe scheduling and failure thresholds. See the
+[Kubernetes probe guide](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/).
 
-Expose these paths to infrastructure probes through the pod network; exclude
-them from public ingress where possible. No detailed diagnostic API becomes
-anonymous. No custom probe script, container shell, or token rotation is needed.
-
-The owned native host disables `/.backstage/health/v1/readiness` and
-`/.backstage/health/v1/liveness` (404). Migrate infrastructure probes to the new
-root URLs before rollout. This change does not update running cluster resources,
-credentials, or deployment manifests.
+Readiness now returns 503 when required AAP connectivity or credentials fail,
+potentially removing every instance from traffic during an AAP outage. The
+standard paths remain compatible, but this is an operational behavior change.
+The short `/health/live` and `/health/ready` aliases are not registered.
+Keep infrastructure probe paths off public ingress where possible. No running
+cluster resources, credentials or deployment manifests are changed here.
 
 ## Authentication of plugin APIs
 
-All other owned plugin APIs require at least a valid Backstage user or service
-principal through the default HTTP-router credential policy. Keep
-`backend.auth.dangerouslyDisableDefaultAuthPolicy` unset or false; enabling it
-bypasses that framework policy. RBAC is an additional authorization layer where
-configured; disabling RBAC does not make APIs anonymous. Existing user-only,
-organization, ownership, superuser, and per-scan ingest restrictions remain.
+Other owned plugin APIs require a valid Backstage user or service principal.
+Keep `backend.auth.dangerouslyDisableDefaultAuthPolicy` unset or false. RBAC is
+an additional authorization layer where configured; disabling RBAC does not
+make APIs anonymous. Existing user-only, organization, ownership, superuser and
+per-scan ingest restrictions remain.
 
-`GET /api/portal-health/status` remains the authenticated push-based diagnostic
-API. Legacy `/api/catalog/health`, `/api/automation-content/health`, and
-`/api/compliance/health` remain available with user/service credentials. Callers
-that used anonymous Automation Content or Compliance health requests must
-migrate to `/health/live` or provide credentials. Only `/health/live` and
-`/health/ready` are anonymous infrastructure probes; `/health/*` is not a
-wildcard authentication exemption.
+`GET /api/portal-health/status` remains the authenticated diagnostic API.
+Legacy `/api/catalog/health`, `/api/automation-content/health` and
+`/api/compliance/health` remain available with user/service credentials. Anonymous
+Automation Content or Compliance health callers must authenticate or switch to
+the standard liveness endpoint. This is a backward-incompatible API change.
 
-Backstage-managed login, OAuth callbacks, key-discovery, and other authentication
-protocol exceptions remain under Backstage's ownership. Custom APIs under that
-router still enforce their own credentials: the AAP user-job-template API
-requires a user principal before accessing AAP, even though it shares the auth
-plugin's router.
+Backstage-managed login, OAuth callback and authentication protocol exceptions
+remain intact. Custom APIs under its auth router enforce their own credentials:
+the AAP user-job-template API requires a user before accessing AAP.
 
 ## Custom hosts and RHDH
 
-Dynamic installation of the plugin does not replace a host's root services.
-Without the root-health adapter, the new readiness route returns 503 rather
-than using Backstage's default success response. Custom hosts must explicitly
-install all three integrations, as the native
-host does in `workspaces/portal-core/packages/backend/src/portalHealth.ts`:
+The native host installs these root services explicitly. Custom/RHDH hosts need
+equivalent supported integration; installing the diagnostic dynamic plugin alone
+does not replace the host's root-health service or make readiness AAP-aware.
+Without the adapter, Backstage retains its own default readiness policy. Adding
+the AAP contributor alone does not change what the standard HTTP probe reports.
 
 ```ts
 import { createPortalReadinessServiceFactory } from '@ansible/portal-plugin-node';
 import { portalRootHealthServiceFactory } from '@ansible/portal-health-backend';
-import { rootHttpRouterServiceFactory } from '@backstage/backend-defaults/rootHttpRouter';
 
 backend.add(
   createPortalReadinessServiceFactory({ defaultRequiredChecks: ['aap'] }),
 );
 backend.add(portalRootHealthServiceFactory);
-backend.add(
-  rootHttpRouterServiceFactory({
-    configure({ app, applyDefaults }) {
-      app.use('/.backstage/health/v1', (_req, res) => {
-        res.status(404).end();
-      });
-      applyDefaults();
-    },
-  }),
-);
-backend.add(import('@ansible/portal-health-backend'));
 backend.add(import('@ansible/aap-backend'));
+backend.add(import('@ansible/portal-health-backend'));
 ```
 
-The generic SDK default has no feature-specific required checks. The host
-factory above supplies the AAP default, overridable by configuration. Install
-one factory per service and compose with any existing host root-router
-customization; do not install conflicting overrides. Preserve `applyDefaults()`
-so logging, CORS, rate limiting, error handling, and lifecycle behavior remain.
-The same `coreServices.rootHealth` readiness decision backs the anonymous
-root probes. RHDH hosts need equivalent supported host-level integration and
-probe configuration; merely exporting a dynamic plugin cannot enforce it.
+The SDK default has no feature-specific requirements. The host factory supplies
+the configurable AAP policy. Install one factory per service and compose with
+existing host customization. Keep Backstage's default root router; if the host
+already customizes it, preserve `applyDefaults()` so the standard routes and
+middleware remain. No Portal-specific root-router override is required.
+The same `coreServices.rootHealth` decision serves the standard probes.
+Restart the host to apply readiness policy or timing changes.
