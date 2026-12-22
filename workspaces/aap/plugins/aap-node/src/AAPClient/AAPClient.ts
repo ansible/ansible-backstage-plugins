@@ -35,6 +35,7 @@ import {
 
 import {
   getAnsibleConfig,
+  trimTrailingSlashes,
   getCatalogConfig,
   findMissingConfiguredOrganizations,
 } from './utils/config';
@@ -83,8 +84,7 @@ export class AAPClient implements IAAPService {
   }
 
   private getBaseUrl() {
-    // Normalize URL construction to avoid double slashes
-    return this.ansibleConfig.rhaap?.baseUrl?.replace(/\/+$/, '') || ''; // NOSONAR — URL normalization, bounded input
+    return trimTrailingSlashes(this.ansibleConfig.rhaap?.baseUrl ?? '');
   }
 
   public async executePostRequest(
@@ -938,7 +938,7 @@ export class AAPClient implements IAAPService {
     refreshToken?: string;
     codeVerifier?: string;
   }): Promise<OAuthAuthenticatorResult<PassportProfile>> {
-    const url = `${options.host.replace(/\/+$/, '')}/o/token/`;
+    const url = `${trimTrailingSlashes(options.host)}/o/token/`;
     const data = new URLSearchParams();
     if (options.code) {
       data.append('grant_type', 'authorization_code');

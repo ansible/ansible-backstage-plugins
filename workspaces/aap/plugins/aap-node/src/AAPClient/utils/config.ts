@@ -16,6 +16,14 @@ function resolveAapCatalogProvidersConfig(
   return rootConfig.getOptionalConfig(CATALOG_PROVIDERS_RHAAP);
 }
 
+export function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 export function getAnsibleConfig(config: Config): AnsibleConfig {
   const integrations = ScmIntegrations.fromConfig(config);
   const ansibleConfig = config.getOptionalConfig('ansible');

@@ -1,4 +1,5 @@
 import { Config } from '@backstage/config';
+import { trimTrailingSlashes } from '@ansible/aap-node';
 
 export type RhaapProviderConfig = {
   host: string;
@@ -26,11 +27,11 @@ export function resolveRhaapProviderConfig(
   providerConfig: Config,
   defaultCallbackURL: string,
 ): RhaapProviderConfig {
-  const host = providerConfig.getString('host').replace(/\/+$/, '');
+  const host = trimTrailingSlashes(providerConfig.getString('host'));
   const tokenHost = providerConfig.getOptionalString('tokenHost') ?? host;
   return {
     host,
-    tokenHost: tokenHost.replace(/\/+$/, ''),
+    tokenHost: trimTrailingSlashes(tokenHost),
     clientId: providerConfig.getString('clientId'),
     clientSecret: providerConfig.getString('clientSecret'),
     callbackURL:
