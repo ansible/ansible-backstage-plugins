@@ -26,6 +26,8 @@ where versioned packages apply.
 
 ### Fixed
 
+- **AAP catalog sync** propagates identity and job-template fetch failures to the scheduler instead of returning a successful task result. Failed runs retain existing catalog entities and the last successful sync time. Aggregate failure logs include selected cause details without serializing request/response objects.
+
 - **AAP OAuth configuration** defaults an omitted `checkSSL` to certificate verification while preserving explicit boolean settings and rejecting invalid values.
 
 - **Job template catalog sync** requests `/api/controller/v2/job_templates/` directly, avoiding a redirect that can fail with large organization filters.
