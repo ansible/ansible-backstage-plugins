@@ -105,7 +105,6 @@ describe('authenticator', () => {
           clientSecret: CLIENT_SECRET,
           host: 'http://localhost:8099/',
           tokenHost: 'http://host.containers.internal:8099/',
-          checkSSL: true,
         },
       }),
     });
@@ -118,6 +117,7 @@ describe('authenticator', () => {
     expect(mockAAPService.rhAAPAuthenticate).toHaveBeenLastCalledWith(
       expect.objectContaining({
         host: 'http://host.containers.internal:8099',
+        checkSSL: true,
         refreshToken: 'test-refresh',
       }),
     );

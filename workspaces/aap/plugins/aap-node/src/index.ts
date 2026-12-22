@@ -13,6 +13,7 @@ export {
 } from './AAPClient/mockData';
 export {
   getAnsibleConfig,
+  trimTrailingSlashes,
   getCatalogConfig,
   resolveActiveOrganizations,
   findMissingConfiguredOrganizations,
