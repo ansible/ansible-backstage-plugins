@@ -26,6 +26,8 @@ where versioned packages apply.
 
 ### Fixed
 
+- **AAP OAuth configuration** defaults an omitted `checkSSL` to certificate verification while preserving explicit boolean settings and rejecting invalid values.
+
 - **Job template catalog sync** requests `/api/controller/v2/job_templates/` directly, avoiding a redirect that can fail with large organization filters.
 
 - **AAP resource picker** (self-service): selection handling and typing for single vs multi-select resource lists.
