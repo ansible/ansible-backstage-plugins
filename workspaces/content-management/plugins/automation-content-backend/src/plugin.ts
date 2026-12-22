@@ -245,13 +245,17 @@ export const catalogModuleCollectionEntityProvider = createBackendModule({
         catalogProcessing: catalogProcessingExtensionPoint,
         config: coreServices.rootConfig,
         scheduler: coreServices.scheduler,
+        logger: coreServices.logger,
       },
-      async init({ catalogProcessing, config, scheduler }) {
+      async init({ catalogProcessing, config, scheduler, logger }) {
         const registryEntries = readRegistryConfigs(config);
         const sources: CollectionSource[] = [];
         if (registryEntries.length > 0) {
           sources.push(
-            new OciCollectionSource(registryEntries.map(e => e.connection)),
+            new OciCollectionSource(
+              registryEntries.map(e => e.connection),
+              logger,
+            ),
           );
         }
 

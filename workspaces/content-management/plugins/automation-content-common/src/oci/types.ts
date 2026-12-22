@@ -275,3 +275,20 @@ export class RegistryError extends Error {
     this.name = 'RegistryError';
   }
 }
+
+/**
+ * Corrupt-registry-data failure: bytes are unusable as the artifact they
+ * claim to be. Thrown when bounded-read bytes fail digest or size
+ * verification, when bounded-read bytes are not valid UTF-8, and when
+ * manifest bytes (bounded or not) do not parse to a JSON object.
+ * Unbounded reads do not enforce UTF-8 (res.text() replaces invalid
+ * sequences); unparseable decoded text still throws this class. Callers
+ * skip the artifact and keep the scan complete. Transport failures throw
+ * plain RegistryError and mark the scan incomplete.
+ */
+export class RegistryVerificationError extends RegistryError {
+  constructor(message: string, registry?: string) {
+    super(message, undefined, registry);
+    this.name = 'RegistryVerificationError';
+  }
+}

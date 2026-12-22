@@ -40,6 +40,8 @@ interface GalaxyVersionDetail {
 }
 
 const PAGE_SIZE = 100;
+/** Ceiling on followed pagination links: hostile or broken Galaxies must not loop. */
+const MAX_PAGE_HOPS = 1000;
 const COLLECTIONS_PATH =
   '/api/v3/plugin/ansible/content/published/collections/index/';
 
@@ -55,6 +57,7 @@ export class GalaxyCollectionSource implements CollectionSource {
 
   async scan(): Promise<CollectionScanResult> {
     const entities: Entity[] = [];
+    const seen = new Set<string>();
     let complete = true;
 
     for (const namespace of this.config.namespaces ?? []) {
@@ -68,7 +71,13 @@ export class GalaxyCollectionSource implements CollectionSource {
               collection.name,
               collection.highest_version.version,
             );
-            entities.push(this.toEntity(detail));
+            const entity = this.toEntity(detail);
+            // A collection can be reachable via both a namespace walk
+            // and the explicit fqcn list; one entity per ref.
+            if (!seen.has(entity.metadata.name)) {
+              seen.add(entity.metadata.name);
+              entities.push(entity);
+            }
           } catch {
             complete = false;
           }
@@ -87,7 +96,13 @@ export class GalaxyCollectionSource implements CollectionSource {
           entry.name,
           entry.highest_version.version,
         );
-        entities.push(this.toEntity(detail));
+        const entity = this.toEntity(detail);
+        // A collection can be reachable via both a namespace walk
+        // and the explicit fqcn list; one entity per ref.
+        if (!seen.has(entity.metadata.name)) {
+          seen.add(entity.metadata.name);
+          entities.push(entity);
+        }
       } catch {
         complete = false;
       }
@@ -100,17 +115,34 @@ export class GalaxyCollectionSource implements CollectionSource {
     namespace: string,
   ): Promise<GalaxyCollectionEntry[]> {
     const all: GalaxyCollectionEntry[] = [];
-    let path = `${COLLECTIONS_PATH}?namespace=${encodeURIComponent(namespace)}&limit=${PAGE_SIZE}&offset=0`;
+    let path = `${COLLECTIONS_PATH}?namespace=${encodeURIComponent(
+      namespace,
+    )}&limit=${PAGE_SIZE}&offset=0`;
+    let hops = 0;
 
     while (path) {
-      const url = `${this.config.baseUrl}${path}`;
-      const res = await this.fetchApi.fetch(url);
+      // links.next is registry-controlled. Resolve it against the configured
+      // base URL and refuse anything that leaves that origin, and cap the
+      // hop count: a hostile or broken Galaxy must not loop the scan forever.
+      const url = new URL(path, this.config.baseUrl);
+      if (url.origin !== new URL(this.config.baseUrl).origin) {
+        throw new Error(
+          'Galaxy API returned a next link off the configured origin',
+        );
+      }
+      const res = await this.fetchApi.fetch(url.toString());
       if (!res.ok) {
         throw new Error(`Galaxy API error: ${res.status} ${res.statusText}`);
       }
       const page: GalaxyCollectionIndex = await res.json();
       all.push(...page.data);
       path = page.links.next ?? '';
+      hops += 1;
+      if (hops > MAX_PAGE_HOPS) {
+        throw new Error(
+          `Galaxy API pagination exceeded ${MAX_PAGE_HOPS} pages`,
+        );
+      }
     }
 
     return all;
@@ -118,7 +150,9 @@ export class GalaxyCollectionSource implements CollectionSource {
 
   private async getCollection(fqcn: string): Promise<GalaxyCollectionEntry> {
     const [namespace, name] = fqcn.split('.');
-    const path = `${COLLECTIONS_PATH}${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/`;
+    const path = `${COLLECTIONS_PATH}${encodeURIComponent(
+      namespace,
+    )}/${encodeURIComponent(name)}/`;
     const url = `${this.config.baseUrl}${path}`;
     const res = await this.fetchApi.fetch(url);
     if (!res.ok) {
@@ -132,7 +166,9 @@ export class GalaxyCollectionSource implements CollectionSource {
     name: string,
     version: string,
   ): Promise<GalaxyVersionDetail> {
-    const path = `${COLLECTIONS_PATH}${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/versions/${encodeURIComponent(version)}/`;
+    const path = `${COLLECTIONS_PATH}${encodeURIComponent(
+      namespace,
+    )}/${encodeURIComponent(name)}/versions/${encodeURIComponent(version)}/`;
     const url = `${this.config.baseUrl}${path}`;
     const res = await this.fetchApi.fetch(url);
     if (!res.ok) {
@@ -181,7 +217,6 @@ export class GalaxyCollectionSource implements CollectionSource {
           'ansible.com/collection': `${collNamespace}.${collName}`,
           'ansible.com/version': collVersion,
           'ansible.io/collection-source': 'galaxy',
-          'ansible.io/is-latest-version': 'true',
         },
       },
       spec: {
