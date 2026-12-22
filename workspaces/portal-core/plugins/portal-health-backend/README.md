@@ -21,6 +21,12 @@ probe responses are minimal and anonymous. Diagnostic `/api/portal-health/status
 requires a user/service principal. The short `/health/live` and `/health/ready`
 aliases are not registered.
 
+If a user cannot log in, they can probe
+`GET /.backstage/health/v1/liveness` and
+`GET /.backstage/health/v1/readiness` without signing in. These routes return
+only a minimal status; they do not expose per-plugin diagnostic messages.
+`GET /api/portal-health/status` provides those details to authenticated callers.
+
 Custom/RHDH hosts must install the root services explicitly; a diagnostic dynamic
 plugin alone cannot make standard readiness AAP-aware. See the
 [Kubernetes configuration, API authentication and host integration guide](https://github.com/ansible/ansible-backstage-plugins/blob/main/docs/plugins/portal-health-backend.md).

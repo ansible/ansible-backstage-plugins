@@ -48,6 +48,12 @@ aggregation errors produce a minimal 503 response, without internal details.
 Liveness remains independent of AAP and interactive authentication. No probe
 credential, authorization header, or custom probe script is required.
 
+Users who cannot sign in can also call these two standard probe URLs without
+a session or service credential. Liveness establishes that the backend responds;
+readiness reports whether startup and required dependency checks pass. Neither
+probe verifies the complete browser login flow. Detailed per-plugin messages
+remain available through the authenticated `/api/portal-health/status` API.
+
 The AAP contributor is installed by `aap-backend`, independently of catalog,
 OAuth registration and template-access flags. It uses `ansible.rhaap.baseUrl`,
 `ansible.rhaap.token`, and the existing `ansible.rhaap.checkSSL` transport policy
