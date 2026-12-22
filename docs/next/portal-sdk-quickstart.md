@@ -310,7 +310,10 @@ export const myBackendPlugin = createBackendPlugin({
           logger,
           organizations,
         });
-        httpRouter.use(router);
+        // Express 4/5 declaration variance at the Backstage router seam.
+        httpRouter.use(
+          router as unknown as Parameters<typeof httpRouter.use>[0],
+        );
 
         // Signal ready after initialization is complete
         portalPlugin.pushHealthStatus({
