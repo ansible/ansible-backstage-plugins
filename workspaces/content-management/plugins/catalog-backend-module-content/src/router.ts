@@ -633,7 +633,9 @@ export function createRouter(
           response.send(readme.text);
         } catch (error) {
           const status =
-            error instanceof RegistryError && error.status ? error.status : undefined;
+            error instanceof RegistryError && error.status
+              ? error.status
+              : undefined;
           if (status === 404) {
             response.status(404).json({
               error: 'README not found for this collection',

@@ -1754,8 +1754,9 @@ describe('createRouter', () => {
 
     it('should return 404 for an unconfigured registry name', async () => {
       const response = await request(app).get(
-        `/ansible/git/file-content?source=oci&registry=unknown&repository=community/general&digest=sha256:${ 
-          'a'.repeat(64)}`,
+        `/ansible/git/file-content?source=oci&registry=unknown&repository=community/general&digest=sha256:${'a'.repeat(
+          64,
+        )}`,
       );
 
       expect(response.status).toBe(404);
@@ -1767,8 +1768,9 @@ describe('createRouter', () => {
       // backing the OCIClient is absent, so the client throws a 404
       // RegistryError, which the route maps to the shared not-found state.
       const response = await request(app).get(
-        `/ansible/git/file-content?source=oci&registry=zot&repository=community/general&digest=sha256:${ 
-          'b'.repeat(64)}`,
+        `/ansible/git/file-content?source=oci&registry=zot&repository=community/general&digest=sha256:${'b'.repeat(
+          64,
+        )}`,
       );
 
       expect([404, 502]).toContain(response.status);
@@ -1776,8 +1778,8 @@ describe('createRouter', () => {
 
     it('should return 200 text/markdown serving OCI README layer', async () => {
       const readmeText = '# Collection README';
-      const digest = `sha256:${  'a'.repeat(64)}`;
-      const layerDigest = `sha256:${  'c'.repeat(64)}`;
+      const digest = `sha256:${'a'.repeat(64)}`;
+      const layerDigest = `sha256:${'c'.repeat(64)}`;
       const {
         OCIClient: MockedOCIClient,
       } = require('@ansible/automation-content-common');
@@ -1795,7 +1797,7 @@ describe('createRouter', () => {
             annotations: { 'org.opencontainers.image.readme': 'README.md' },
             config: {
               mediaType: 'application/vnd.oci.image.config.v1+json',
-              digest: `sha256:${  'd'.repeat(64)}`,
+              digest: `sha256:${'d'.repeat(64)}`,
               size: 2,
             },
             layers: [
@@ -1812,8 +1814,9 @@ describe('createRouter', () => {
       }));
 
       const response = await request(app).get(
-        `/ansible/git/file-content?source=oci&registry=zot&repository=community/general&digest=${ 
-          digest}`,
+        `/ansible/git/file-content?source=oci&registry=zot&repository=community/general&digest=${
+          digest
+        }`,
       );
 
       expect(response.status).toBe(200);

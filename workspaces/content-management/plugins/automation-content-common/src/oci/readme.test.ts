@@ -33,7 +33,10 @@ function readmeLayer(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function collectionManifest(layers: unknown[], annotations: Record<string, string> = {}) {
+function collectionManifest(
+  layers: unknown[],
+  annotations: Record<string, string> = {},
+) {
   const manifest = {
     schemaVersion: 2,
     mediaType: 'application/vnd.oci.image.manifest.v1+json',
@@ -57,9 +60,7 @@ function collectionManifest(layers: unknown[], annotations: Record<string, strin
   };
 }
 
-function clientFor(
-  serve: (path: string) => Response | undefined,
-): OCIClient {
+function clientFor(serve: (path: string) => Response | undefined): OCIClient {
   const fetch = async (url: string | URL | Request) => {
     const path = new URL(String(url)).pathname;
     const res = serve(path);
@@ -202,7 +203,10 @@ describe('readOciCollectionReadme', () => {
   it('returns undefined for a tag reference instead of a verified digest', async () => {
     const oci = clientFor(() => new Response('{}'));
     await expect(
-      readOciCollectionReadme(oci, { repository: REPOSITORY, digest: 'latest' }),
+      readOciCollectionReadme(oci, {
+        repository: REPOSITORY,
+        digest: 'latest',
+      }),
     ).resolves.toBeUndefined();
   });
 });

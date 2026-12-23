@@ -14,10 +14,7 @@
  */
 
 import { OCIClient } from './OCIClient';
-import {
-  isOciRepositoryName,
-  isVerifiedOciDigest,
-} from './discovery';
+import { isOciRepositoryName, isVerifiedOciDigest } from './discovery';
 import { isIndex, isOciManifest, MediaTypes } from './types';
 
 /** Ceiling on a served README blob. Anything larger is refused, not truncated. */
