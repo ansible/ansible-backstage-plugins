@@ -41,10 +41,11 @@ function ansibleRhaapTokenVisibility(
       ?.ansible;
     const ansibleRhaap =
       ansible && typeof ansible === 'object'
-        ? ((ansible as Record<string, unknown>).properties as
-            | Record<string, unknown>
-            | undefined)?.rhaap ??
-          (ansible as Record<string, unknown>).rhaap
+        ? ((
+            (ansible as Record<string, unknown>).properties as
+              | Record<string, unknown>
+              | undefined
+          )?.rhaap ?? (ansible as Record<string, unknown>).rhaap)
         : undefined;
     const rhaap =
       (record.rhaap as Record<string, unknown> | undefined) ?? ansibleRhaap;
