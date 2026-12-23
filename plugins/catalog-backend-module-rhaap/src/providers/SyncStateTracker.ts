@@ -6,6 +6,21 @@ import { isError } from '@backstage/errors';
 
 export type SyncStatus = 'success' | 'failure' | null;
 
+// Project scalar cause fields rather than serializing request/response objects.
+function aggregateCauseDetails(cause: unknown) {
+  if (!isError(cause)) {
+    return { name: 'NonError', message: 'Non-Error rejection' };
+  }
+  const status = (cause.response as { status?: unknown } | undefined)?.status;
+  return {
+    name: cause.name,
+    message: cause.message,
+    ...(typeof status === 'number' || typeof status === 'string'
+      ? { status }
+      : {}),
+  };
+}
+
 export class SyncStateTracker {
   private lastSyncTime: string | null = null;
   private lastFailedSyncTime: string | null = null;
@@ -73,6 +88,9 @@ export class SyncStateTracker {
                     message: error.message,
                     stack: error.stack,
                     status: (error.response as { status?: string })?.status,
+                    ...(error instanceof AggregateError
+                      ? { errors: error.errors.map(aggregateCauseDetails) }
+                      : {}),
                   },
                 );
               }
