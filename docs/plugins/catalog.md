@@ -73,12 +73,17 @@ For detailed configuration and usage of job template synchronization, see the [J
 
 ## Superuser REST routes (manual sync)
 
-The catalog backend module exposes HTTP routes on the **catalog** service (paths are relative to the catalog plugin base URL, for example `/api/catalog` in development). These **superuser-only** endpoints trigger on-demand sync from AAP:
+Manual sync requires a catalog superuser or a service principal whose subject
+matches a configured `backend.auth.externalAccess[].options.subject` exactly.
+If no subjects are configured, the catalog returns HTTP 403 for all service
+principals. This applies to AAP and SCM sync triggers. Scheduled sync is unchanged.
+
+Paths are relative to the catalog plugin base URL (for example, `/api/catalog`).
 
 | Method | Path                                      | Purpose                                                                                  |
 | ------ | ----------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `GET`  | `/ansible/sync/from-aap/orgs_users_teams` | Sync organizations, users, and teams                                                     |
-| `GET`  | `/ansible/sync/from-aap/job_templates`    | Sync job templates into catalog templates                                                |
+| `POST` | `/ansible/sync/from-aap/orgs_users_teams` | Sync organizations, users, and teams                                                     |
+| `POST` | `/ansible/sync/from-aap/job_templates`    | Sync job templates into catalog templates                                                |
 | `GET`  | `/ansible/sync/status`                    | Query sync status (supports query parameters such as `aap_entities`, `ansible_contents`) |
 
 **Migration:** Older releases used paths under `/aap/sync_*`. Those were replaced by the `/ansible/sync/from-aap/...` routes above. Update any custom automation or bookmarks accordingly. See the [project CHANGELOG](https://github.com/ansible/ansible-backstage-plugins/blob/main/CHANGELOG.md) for details.
