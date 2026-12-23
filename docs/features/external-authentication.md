@@ -327,7 +327,7 @@ backend:
 Look for these log patterns:
 
 - `"plugin":"auth"` — Backstage logger scope for the AAP OAuth module (`moduleId: rhaap-provider` on the `auth` plugin; not the npm package or folder name)
-- `user-job-templates token refresh failed` — stale OAuth refresh token while listing job templates
+- `user-job-templates token refresh failed` — OAuth token refresh failed while listing job templates; inspect the error message appended to the log line (for example `invalid_grant` vs network/upstream failure) to determine cause
 - `user-job-templates failed` — AAP API error after token resolution
 - `rhaap` — OAuth provider id (`/api/auth/rhaap/...` sign-in and handler flow)
 - `OAuth2Strategy` — passport-oauth2 errors in message or stack trace during sign-in
