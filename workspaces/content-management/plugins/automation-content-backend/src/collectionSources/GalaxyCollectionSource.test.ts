@@ -85,9 +85,22 @@ type MockRoute = {
   status?: number;
 };
 
-function mockFetch(routes: MockRoute[]): { fetch: typeof fetch } {
+function mockFetch(routes: MockRoute[]): {
+  fetch: typeof fetch;
+  capturedHeaders: Array<Record<string, string>>;
+} {
+  const capturedHeaders: Array<Record<string, string>> = [];
   return {
-    fetch: async (input: string | URL | Request) => {
+    capturedHeaders,
+    fetch: async (input: string | URL | Request, init?: RequestInit) => {
+      const headers: Record<string, string> = {};
+      if (init?.headers && typeof init.headers === 'object') {
+        for (const [k, v] of Object.entries(init.headers)) {
+          headers[k] = v;
+        }
+      }
+      capturedHeaders.push(headers);
+
       let href: string;
       if (typeof input === 'string') {
         href = input;
@@ -403,5 +416,75 @@ describe('GalaxyCollectionSource', () => {
       'galaxy-ansible-netcommon-8.0.0',
       'galaxy-community-general-14.1.0',
     ]);
+  });
+
+  it('sends Authorization header when token is configured', async () => {
+    const fetchApi = mockFetch([
+      {
+        path: '/api/automation-hub/v3/plugin/ansible/content/published/collections/index/redhat/insights/',
+        body: collectionEntry('redhat', 'insights', '2.0.0'),
+      },
+      {
+        path: '/api/automation-hub/v3/plugin/ansible/content/published/collections/index/redhat/insights/versions/2.0.0/',
+        body: versionDetail('redhat', 'insights', '2.0.0'),
+      },
+    ]);
+
+    const source = new GalaxyCollectionSource(
+      galaxyConfig({
+        name: 'cloud-hub',
+        namespaces: undefined,
+        apiPath:
+          '/api/automation-hub/v3/plugin/ansible/content/published/collections/index/',
+        token: 'my-secret-token',
+        collections: ['redhat.insights'],
+      }),
+      fetchApi,
+    );
+    const result = await source.scan();
+
+    expect(result.complete).toBe(true);
+    expect(result.entities).toHaveLength(1);
+    expect(result.entities[0].metadata.name).toBe(
+      'cloud-hub-redhat-insights-2.0.0',
+    );
+    expect(
+      result.entities[0].metadata.annotations!['ansible.io/collection-source'],
+    ).toBe('cloud-hub');
+    expect(fetchApi.capturedHeaders).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ Authorization: 'Bearer my-secret-token' }),
+      ]),
+    );
+  });
+
+  it('uses custom apiPath for requests', async () => {
+    const customPath =
+      '/api/automation-hub/v3/plugin/ansible/content/published/collections/index/';
+    const fetchApi = mockFetch([
+      {
+        path: `${customPath}?namespace=redhat`,
+        body: collectionIndexPage([
+          { namespace: 'redhat', name: 'rhel_system_roles', version: '1.0.0' },
+        ]),
+      },
+      {
+        path: `${customPath}redhat/rhel_system_roles/versions/1.0.0/`,
+        body: versionDetail('redhat', 'rhel_system_roles', '1.0.0'),
+      },
+    ]);
+
+    const source = new GalaxyCollectionSource(
+      galaxyConfig({
+        namespaces: ['redhat'],
+        collections: undefined,
+        apiPath: customPath,
+      }),
+      fetchApi,
+    );
+    const result = await source.scan();
+
+    expect(result.complete).toBe(true);
+    expect(result.entities).toHaveLength(1);
   });
 });

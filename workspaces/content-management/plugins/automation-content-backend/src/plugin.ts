@@ -255,17 +255,33 @@ export const catalogModuleCollectionEntityProvider = createBackendModule({
           );
         }
 
-        const galaxyConfig = config.getOptionalConfig(
-          'catalog.providers.galaxyCommunity',
-        );
-        if (galaxyConfig) {
-          sources.push(
-            new GalaxyCollectionSource({
-              baseUrl: galaxyConfig.getString('baseUrl'),
-              namespaces: galaxyConfig.getOptionalStringArray('namespaces'),
-              collections: galaxyConfig.getOptionalStringArray('collections'),
-            }),
+        for (const [key, defaults] of [
+          ['galaxyCommunity', { name: 'galaxy' }],
+          ['cloudAutomationHub', { name: 'cloud-hub' }],
+        ] as const) {
+          const galaxyConfig = config.getOptionalConfig(
+            `catalog.providers.${key}`,
           );
+          if (galaxyConfig) {
+            const ssoConfig = galaxyConfig.getOptionalConfig('sso');
+            sources.push(
+              new GalaxyCollectionSource({
+                name: galaxyConfig.getOptionalString('name') ?? defaults.name,
+                baseUrl: galaxyConfig.getString('baseUrl'),
+                apiPath: galaxyConfig.getOptionalString('apiPath'),
+                token: galaxyConfig.getOptionalString('token'),
+                sso: ssoConfig
+                  ? {
+                      url: ssoConfig.getString('url'),
+                      clientId: ssoConfig.getString('clientId'),
+                      offlineToken: ssoConfig.getString('offlineToken'),
+                    }
+                  : undefined,
+                namespaces: galaxyConfig.getOptionalStringArray('namespaces'),
+                collections: galaxyConfig.getOptionalStringArray('collections'),
+              }),
+            );
+          }
         }
 
         const provider = new CollectionEntityProvider(sources);

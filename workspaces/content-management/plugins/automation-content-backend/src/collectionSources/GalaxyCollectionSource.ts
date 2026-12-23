@@ -6,7 +6,19 @@ import type {
 } from './CollectionSource';
 
 export interface GalaxyConfig {
+  /** Display name used in entity names and the `collection-source` annotation. */
+  name?: string;
   baseUrl: string;
+  /** Override the default Galaxy v3 collections index path. */
+  apiPath?: string;
+  /** Bearer token for authenticated endpoints. */
+  token?: string;
+  /** SSO token exchange config for offline tokens (e.g. console.redhat.com). */
+  sso?: {
+    url: string;
+    clientId: string;
+    offlineToken: string;
+  };
   namespaces?: string[];
   collections?: string[];
 }
@@ -40,20 +52,67 @@ interface GalaxyVersionDetail {
 }
 
 const PAGE_SIZE = 100;
-const COLLECTIONS_PATH =
+const DEFAULT_API_PATH =
   '/api/v3/plugin/ansible/content/published/collections/index/';
 
 export class GalaxyCollectionSource implements CollectionSource {
-  readonly name = 'galaxy';
+  readonly name: string;
+  private readonly collectionsPath: string;
+  private headers: Record<string, string> = {};
 
   constructor(
     private readonly config: GalaxyConfig,
     private readonly fetchApi: { fetch: typeof fetch } = {
       fetch: globalThis.fetch,
     },
-  ) {}
+  ) {
+    this.name = config.name ?? 'galaxy';
+    this.collectionsPath = config.apiPath ?? DEFAULT_API_PATH;
+  }
+
+  private async resolveHeaders(): Promise<Record<string, string>> {
+    if (this.config.sso) {
+      const accessToken = await this.exchangeToken(this.config.sso);
+      return { Authorization: `Bearer ${accessToken}` };
+    }
+    if (this.config.token) {
+      return { Authorization: `Bearer ${this.config.token}` };
+    }
+    return {};
+  }
+
+  private async exchangeToken(
+    sso: NonNullable<GalaxyConfig['sso']>,
+  ): Promise<string> {
+    const body = new URLSearchParams({
+      grant_type: 'refresh_token',
+      client_id: sso.clientId,
+      refresh_token: sso.offlineToken,
+    });
+    const res = await this.fetchApi.fetch(sso.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    if (!res.ok) {
+      throw new Error(
+        `SSO token exchange failed: ${res.status} ${res.statusText}`,
+      );
+    }
+    const data: { access_token: string } = await res.json();
+    return data.access_token;
+  }
+
+  private async fetchJson<T>(url: string): Promise<T> {
+    const res = await this.fetchApi.fetch(url, { headers: this.headers });
+    if (!res.ok) {
+      throw new Error(`Galaxy API error: ${res.status} ${res.statusText}`);
+    }
+    return res.json() as Promise<T>;
+  }
 
   async scan(): Promise<CollectionScanResult> {
+    this.headers = await this.resolveHeaders();
     const entities: Entity[] = [];
     let complete = true;
 
@@ -100,15 +159,12 @@ export class GalaxyCollectionSource implements CollectionSource {
     namespace: string,
   ): Promise<GalaxyCollectionEntry[]> {
     const all: GalaxyCollectionEntry[] = [];
-    let path = `${COLLECTIONS_PATH}?namespace=${encodeURIComponent(namespace)}&limit=${PAGE_SIZE}&offset=0`;
+    let path = `${this.collectionsPath}?namespace=${encodeURIComponent(namespace)}&limit=${PAGE_SIZE}&offset=0`;
 
     while (path) {
-      const url = `${this.config.baseUrl}${path}`;
-      const res = await this.fetchApi.fetch(url);
-      if (!res.ok) {
-        throw new Error(`Galaxy API error: ${res.status} ${res.statusText}`);
-      }
-      const page: GalaxyCollectionIndex = await res.json();
+      const page = await this.fetchJson<GalaxyCollectionIndex>(
+        `${this.config.baseUrl}${path}`,
+      );
       all.push(...page.data);
       path = page.links.next ?? '';
     }
@@ -118,13 +174,10 @@ export class GalaxyCollectionSource implements CollectionSource {
 
   private async getCollection(fqcn: string): Promise<GalaxyCollectionEntry> {
     const [namespace, name] = fqcn.split('.');
-    const path = `${COLLECTIONS_PATH}${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/`;
-    const url = `${this.config.baseUrl}${path}`;
-    const res = await this.fetchApi.fetch(url);
-    if (!res.ok) {
-      throw new Error(`Galaxy API error: ${res.status} ${res.statusText}`);
-    }
-    return res.json();
+    const path = `${this.collectionsPath}${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/`;
+    return this.fetchJson<GalaxyCollectionEntry>(
+      `${this.config.baseUrl}${path}`,
+    );
   }
 
   private async getVersionDetail(
@@ -132,13 +185,8 @@ export class GalaxyCollectionSource implements CollectionSource {
     name: string,
     version: string,
   ): Promise<GalaxyVersionDetail> {
-    const path = `${COLLECTIONS_PATH}${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/versions/${encodeURIComponent(version)}/`;
-    const url = `${this.config.baseUrl}${path}`;
-    const res = await this.fetchApi.fetch(url);
-    if (!res.ok) {
-      throw new Error(`Galaxy API error: ${res.status} ${res.statusText}`);
-    }
-    return res.json();
+    const path = `${this.collectionsPath}${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/versions/${encodeURIComponent(version)}/`;
+    return this.fetchJson<GalaxyVersionDetail>(`${this.config.baseUrl}${path}`);
   }
 
   private toEntity(detail: GalaxyVersionDetail): Entity {
@@ -147,9 +195,9 @@ export class GalaxyCollectionSource implements CollectionSource {
     const collVersion = detail.version;
     const meta = detail.metadata;
 
-    const name = entityName(['galaxy', collNamespace, collName, collVersion]);
+    const name = entityName([this.name, collNamespace, collName, collVersion]);
     const galaxyUrl = `${this.config.baseUrl}/ui/repo/published/${collNamespace}/${collName}`;
-    const location = `galaxy:${collNamespace}/${collName}@${collVersion}`;
+    const location = `${this.name}:${collNamespace}/${collName}@${collVersion}`;
 
     const links: Array<{ url: string; title: string }> = [
       { url: galaxyUrl, title: 'Galaxy' },
@@ -180,7 +228,7 @@ export class GalaxyCollectionSource implements CollectionSource {
           'backstage.io/managed-by-origin-location': location,
           'ansible.com/collection': `${collNamespace}.${collName}`,
           'ansible.com/version': collVersion,
-          'ansible.io/collection-source': 'galaxy',
+          'ansible.io/collection-source': this.name,
           'ansible.io/is-latest-version': 'true',
         },
       },
