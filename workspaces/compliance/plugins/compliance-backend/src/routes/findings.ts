@@ -209,7 +209,7 @@ export function registerFindingsRoutes(
       if (!requireIngestServiceToken(req, res, deps.ingestServiceToken)) {
         return;
       }
-      return ingestLimiter(req, res, next);
+      ingestLimiter(req, res, next);
     },
     (req, res) => {
       const ingestDeps: IngestDeps = { logger, service, database, state };
