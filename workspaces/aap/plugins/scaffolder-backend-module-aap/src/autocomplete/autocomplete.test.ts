@@ -534,6 +534,24 @@ describe('ansible-aap:autocomplete', () => {
       ).rejects.toThrow(ServiceUnavailableError);
     });
 
+    it('should throw ServiceUnavailableError when getResourceData cannot send a GET request', async () => {
+      mockAnsibleService.getResourceData.mockRejectedValue(
+        new Error('Failed to send GET request.'),
+      );
+
+      await expect(
+        handleAutocompleteRequest({
+          resource: 'job_templates',
+          token: 'token',
+          config,
+          logger,
+          ansibleService: mockAnsibleService,
+          auth: mockAuthService,
+          discovery: mockDiscoveryService,
+        }),
+      ).rejects.toThrow(ServiceUnavailableError);
+    });
+
     it('should throw InputError for generic errors from getResourceData', async () => {
       mockAnsibleService.getResourceData.mockRejectedValue(
         new Error('Something unexpected happened'),
