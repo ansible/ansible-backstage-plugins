@@ -100,7 +100,9 @@ export class AAPEntityProvider implements EntityProvider {
   createScheduleFn(
     taskRunner: SchedulerServiceTaskRunner,
   ): () => Promise<void> {
-    this.logger.info('[${this.pluginLogName}]:Creating Schedule function.');
+    this.logger.info(
+      `[${AAPEntityProvider.pluginLogName}]:Creating Schedule function.`,
+    );
     return this.syncState.createScheduleFn(
       taskRunner,
       this.getProviderName(),
@@ -171,7 +173,7 @@ export class AAPEntityProvider implements EntityProvider {
       }> = [];
       let missingOrganizations: string[] = [];
 
-      let error = false;
+      const fetchErrors: unknown[] = [];
       try {
         const allOrgsDetails =
           await this.ansibleServiceRef.getOrganizations(true);
@@ -199,7 +201,7 @@ export class AAPEntityProvider implements EntityProvider {
             AAPEntityProvider.pluginLogName
           }]: Error while fetching organizations. ${e?.message ?? ''}`,
         );
-        error = true;
+        fetchErrors.push(e);
       }
 
       try {
@@ -212,11 +214,11 @@ export class AAPEntityProvider implements EntityProvider {
         );
       } catch (e: any) {
         this.logger.error(
-          `[${AAPEntityProvider.pluginLogName}]: Error while fetching users. ${
-            e?.message ?? ''
-          }`,
+          `[${
+            AAPEntityProvider.pluginLogName
+          }]: Error while fetching user role assignments. ${e?.message ?? ''}`,
         );
-        error = true;
+        fetchErrors.push(e);
       }
 
       try {
@@ -230,12 +232,14 @@ export class AAPEntityProvider implements EntityProvider {
             AAPEntityProvider.pluginLogName
           }]: Error while fetching system users. ${e?.message ?? ''}`,
         );
-        error = true;
+        fetchErrors.push(e);
       }
 
-      if (error) {
-        this.syncState.markSyncFailed();
-        return false;
+      if (fetchErrors.length > 0) {
+        throw new AggregateError(
+          fetchErrors,
+          'Failed to fetch AAP identity resources',
+        );
       }
 
       const isMultiOrg = this.multiOrgEnabled;
