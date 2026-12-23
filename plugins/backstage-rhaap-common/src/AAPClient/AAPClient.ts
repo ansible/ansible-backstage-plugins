@@ -2,7 +2,7 @@ import { LoggerService } from '@backstage/backend-plugin-api';
 import { Config } from '@backstage/config';
 
 import * as YAML from 'yaml';
-import { Agent, fetch } from 'undici';
+import { Agent, fetch, type RequestInit } from 'undici';
 import {
   OAuthAuthenticatorResult,
   PassportProfile,
@@ -35,7 +35,11 @@ import {
 } from '../interfaces';
 
 import { TERMINAL_JOB_STATUSES } from '../constants';
-import { getAnsibleConfig, getCatalogConfig } from './utils/config';
+import {
+  getAnsibleConfig,
+  trimTrailingSlashes,
+  getCatalogConfig,
+} from './utils/config';
 import { buildLaunchPayload } from './utils/jobTemplateHelpers';
 import {
   PAHHelperContext,
@@ -92,6 +96,7 @@ export class AAPClient implements IAAPService {
   private readonly ansibleConfig: AnsibleConfig;
   private readonly catalogConfig: CatalogConfig;
   private readonly proxyAgent: Agent;
+  private alternateTlsAgent?: Agent;
   private readonly pluginLogName: string;
   private logger: LoggerService;
 
@@ -122,8 +127,7 @@ export class AAPClient implements IAAPService {
   }
 
   private getBaseUrl() {
-    // Normalize URL construction to avoid double slashes
-    return this.ansibleConfig.rhaap?.baseUrl?.replace(/\/+$/, '') || ''; // NOSONAR — URL normalization, bounded input
+    return trimTrailingSlashes(this.ansibleConfig.rhaap?.baseUrl ?? '');
   }
 
   public async executePostRequest(
@@ -134,36 +138,33 @@ export class AAPClient implements IAAPService {
   ): Promise<any> {
     const normalizedEndPoint = endPoint.replace(/^\/+/, '');
     const url = `${this.getBaseUrl()}/${normalizedEndPoint}`;
-    this.logger.info(
-      `[${this.pluginLogName}]: Executing post request to ${url}.`,
-    );
-
-    let requestOptions;
-
     if (auth && !token) {
-      requestOptions = {
-        method: 'POST',
-        dispatcher: this.proxyAgent,
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: data,
-      };
-    } else {
-      requestOptions = {
-        method: 'POST',
-        dispatcher: this.proxyAgent,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(data),
-      };
+      return this.postForm(url, data, this.proxyAgent);
     }
 
+    return this.sendPost(url, {
+      dispatcher: this.proxyAgent,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+  }
+
+  private postForm(url: string, data: URLSearchParams, dispatcher: Agent) {
+    return this.sendPost(url, {
+      dispatcher,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: data,
+    });
+  }
+
+  private async sendPost(url: string, requestOptions: RequestInit) {
+    this.logger.info(`[${this.pluginLogName}]: Executing POST request to AAP.`);
     let response;
     try {
-      response = await fetch(url, requestOptions);
+      response = await fetch(url, { ...requestOptions, method: 'POST' });
     } catch (error) {
       this.logger.error(
         `[${this.pluginLogName}]: Failed to send POST request: ${error}`,
@@ -921,6 +922,17 @@ export class AAPClient implements IAAPService {
     );
   }
 
+  private tokenAgent(checkSSL: boolean): Agent {
+    if (checkSSL === (this.ansibleConfig.rhaap?.checkSSL ?? true)) {
+      return this.proxyAgent;
+    }
+    // Reuse a separate connection pool when OAuth and API TLS policies differ.
+    this.alternateTlsAgent ??= new Agent({
+      connect: { rejectUnauthorized: checkSSL },
+    });
+    return this.alternateTlsAgent;
+  }
+
   /**
    * Authenticates with Red Hat Ansible Automation Platform (RH AAP) using either an authorization code
    * or a refresh token, and retrieves OAuth tokens.
@@ -946,7 +958,7 @@ export class AAPClient implements IAAPService {
     refreshToken?: string;
     codeVerifier?: string;
   }): Promise<OAuthAuthenticatorResult<PassportProfile>> {
-    const endPoint = 'o/token/';
+    const url = `${trimTrailingSlashes(options.host)}/o/token/`;
     const data = new URLSearchParams();
     if (options.code) {
       data.append('grant_type', 'authorization_code');
@@ -965,13 +977,15 @@ export class AAPClient implements IAAPService {
     data.append('client_id', options.clientId);
     data.append('client_secret', options.clientSecret);
     data.append('redirect_uri', options.callbackURL);
-    this.logger.info(
-      `[${this.pluginLogName}]: Authenticating with RH AAP at ${this.ansibleConfig.rhaap?.baseUrl}/${endPoint}.`,
-    );
+    this.logger.info(`[${this.pluginLogName}]: Authenticating with RH AAP.`);
 
     let response;
     try {
-      response = await this.executePostRequest(endPoint, undefined, data, true);
+      response = await this.postForm(
+        url,
+        data,
+        this.tokenAgent(options.checkSSL),
+      );
     } catch (error) {
       throw new AuthenticationError(
         `AAP token exchange failed: ${
