@@ -1,7 +1,9 @@
 import { Config } from '@backstage/config';
+import { trimTrailingSlashes } from '@ansible/backstage-rhaap-common';
 
 export type RhaapProviderConfig = {
   host: string;
+  tokenHost: string;
   clientId: string;
   clientSecret: string;
   callbackURL: string;
@@ -15,18 +17,25 @@ export function readRhaapProviderConfig(
   const env = config.getOptionalString('auth.environment') ?? 'development';
   const providerConfig = config.getConfig(`auth.providers.rhaap.${env}`);
 
-  let host = providerConfig.getString('host');
-  host = host.endsWith('/') ? host.slice(0, -1) : host;
+  return resolveRhaapProviderConfig(
+    providerConfig,
+    `${baseUrl}/api/auth/rhaap/handler/frame`,
+  );
+}
 
-  const callbackURL =
-    providerConfig.getOptionalString('callbackUrl') ??
-    `${baseUrl}/api/auth/rhaap/handler/frame`;
-
+export function resolveRhaapProviderConfig(
+  providerConfig: Config,
+  defaultCallbackURL: string,
+): RhaapProviderConfig {
+  const host = trimTrailingSlashes(providerConfig.getString('host'));
+  const tokenHost = providerConfig.getOptionalString('tokenHost') ?? host;
   return {
     host,
+    tokenHost: trimTrailingSlashes(tokenHost),
     clientId: providerConfig.getString('clientId'),
     clientSecret: providerConfig.getString('clientSecret'),
-    callbackURL,
+    callbackURL:
+      providerConfig.getOptionalString('callbackUrl') ?? defaultCallbackURL,
     checkSSL: providerConfig.getOptionalBoolean('checkSSL') ?? true,
   };
 }

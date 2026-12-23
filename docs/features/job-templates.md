@@ -413,8 +413,8 @@ interface JobTemplateConfig {
 
 If you call the catalog backend **manually** to trigger AAP sync (for example from a script or external dashboard), use:
 
-- `GET <catalog-base>/ansible/sync/from-aap/orgs_users_teams`
-- `GET <catalog-base>/ansible/sync/from-aap/job_templates`
+- `POST <catalog-base>/ansible/sync/from-aap/orgs_users_teams`
+- `POST <catalog-base>/ansible/sync/from-aap/job_templates`
 
 These replace the previous `/aap/sync_orgs_users_teams` and `/aap/sync_job_templates` paths. The bundled Ansible Self-Service UI uses the new routes automatically.
 
