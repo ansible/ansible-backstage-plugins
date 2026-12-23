@@ -3,6 +3,14 @@ import { ScmIntegrations } from '@backstage/integration';
 
 import { AnsibleConfig, CatalogConfig } from '../../types';
 
+export function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 export function getAnsibleConfig(config: Config): AnsibleConfig {
   const ansibleConfig = config.getConfig('ansible');
   const integrations = ScmIntegrations.fromConfig(config);
