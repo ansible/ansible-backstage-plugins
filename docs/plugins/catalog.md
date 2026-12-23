@@ -175,7 +175,12 @@ For detailed configuration and usage of job template synchronization, see the [J
 
 ## Superuser REST routes (manual sync)
 
-The catalog backend module exposes HTTP routes on the **catalog** service (paths are relative to the catalog plugin base URL, for example `/api/catalog` in development). These **superuser-only** endpoints trigger on-demand sync from AAP:
+Manual sync requires a catalog superuser or a service principal whose subject
+matches a configured `backend.auth.externalAccess[].options.subject` exactly.
+If no subjects are configured, the catalog returns HTTP 403 for all service
+principals. This applies to AAP and SCM sync triggers. Scheduled sync is unchanged.
+
+Paths are relative to the catalog plugin base URL (for example, `/api/catalog`).
 
 | Method | Path                                      | Purpose                                   |
 | ------ | ----------------------------------------- | ----------------------------------------- |

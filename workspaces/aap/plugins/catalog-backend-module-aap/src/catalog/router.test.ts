@@ -20,6 +20,7 @@
 import express from 'express';
 import { SyncOperations } from './providers/SyncOperations';
 import request from 'supertest';
+import { mockCredentials } from '@backstage/backend-test-utils';
 import { createRouter, type AapRouterOptions } from './router';
 import { PortalCatalogStatusSources } from '@ansible/portal-plugin-node';
 import type { AAPEntityProvider } from './providers/AAPEntityProvider';
@@ -185,6 +186,26 @@ describe('createRouter', () => {
   afterEach(() => {
     jest.clearAllMocks();
   });
+
+  it.each([
+    '/ansible/sync/from-aap/orgs_users_teams',
+    '/ansible/sync/from-aap/job_templates',
+  ])(
+    'denies service requests to %s without an allowlist before scheduling sync',
+    async path => {
+      mockHttpAuth.credentials.mockResolvedValue(
+        mockCredentials.service('plugin:example'),
+      );
+      mockAuth.isPrincipal.mockReturnValue(true);
+
+      await request(app).post(path).send({}).expect(403, {
+        error:
+          'Forbidden: external access subject not allowed for this endpoint',
+      });
+      expect(mockScheduler.triggerTask).not.toHaveBeenCalled();
+      expect(mockUserInfo.getUserInfo).not.toHaveBeenCalled();
+    },
+  );
 
   describe('POST /ansible/sync/from-aap/orgs_users_teams', () => {
     it('should trigger sync via scheduler and return 202', async () => {
