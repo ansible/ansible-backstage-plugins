@@ -1008,17 +1008,11 @@ export class AAPClient implements IAAPService {
 
     this.logger.info(`[${this.pluginLogName}]: Revoking token from RH AAP.`);
 
-    const response = await this.executePostRequest(
-      endPoint,
-      undefined,
-      data,
-      true,
-    );
-
-    if (!response.ok) {
-      this.logger.warn(
-        `[${this.pluginLogName}]: Failed to revoke AAP token: ${response.status}`,
-      );
+    try {
+      await this.executePostRequest(endPoint, undefined, data, true);
+    } catch (error) {
+      this.logger.warn(`[${this.pluginLogName}]: Failed to revoke AAP token.`);
+      throw error;
     }
   }
 
