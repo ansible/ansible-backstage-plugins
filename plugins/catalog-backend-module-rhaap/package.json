@@ -53,6 +53,7 @@
   "devDependencies": {
     "@backstage/backend-test-utils": "^1.11.1",
     "@backstage/cli": "^0.36.0",
+    "@backstage/config-loader": "^1.11.3",
     "@backstage/plugin-permission-common": "^0.9.7",
     "@types/express": "^5.0.3",
     "@types/jest": "^29.5.14",
