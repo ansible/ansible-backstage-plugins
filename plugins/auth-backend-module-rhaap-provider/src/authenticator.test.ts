@@ -70,6 +70,57 @@ describe('authenticator', () => {
       }),
     );
   });
+  describe('checkSSL configuration', () => {
+    it.each([
+      ['omitted', {}, true],
+      ['enabled', { checkSSL: true }, true],
+      ['disabled', { checkSSL: false }, false],
+    ])(
+      'uses the expected TLS setting when checkSSL is %s',
+      async (_label, settings, expected) => {
+        const authenticator = createAuthenticator(mockAAPService as any);
+        const context = await authenticator.initialize({
+          callbackUrl: 'http://localhost/api/auth/rhaap/handler/frame',
+          config: mockServices.rootConfig({
+            data: {
+              clientId: CLIENT_ID,
+              clientSecret: CLIENT_SECRET,
+              host: DEFAULT_HOST,
+              ...settings,
+            },
+          }),
+        });
+
+        expect(context.checkSSL).toBe(expected);
+        await authenticator.refresh(
+          { refreshToken: 'test-refresh' } as any,
+          context,
+        );
+        expect(mockAAPService.rhAAPAuthenticate).toHaveBeenLastCalledWith(
+          expect.objectContaining({ checkSSL: expected }),
+        );
+      },
+    );
+
+    it('rejects a non-boolean checkSSL value', () => {
+      const authenticator = createAuthenticator(mockAAPService as any);
+
+      expect(() =>
+        authenticator.initialize({
+          callbackUrl: 'http://localhost/api/auth/rhaap/handler/frame',
+          config: mockServices.rootConfig({
+            data: {
+              clientId: CLIENT_ID,
+              clientSecret: CLIENT_SECRET,
+              host: DEFAULT_HOST,
+              checkSSL: 'not-a-boolean',
+            },
+          }),
+        }),
+      ).toThrow(/checkSSL/);
+    });
+  });
+
   it('authenticator works', async () => {
     const aapAuthAuthenticator = createAuthenticator(mockAAPService as any);
     aapAuthAuthenticator.initialize({

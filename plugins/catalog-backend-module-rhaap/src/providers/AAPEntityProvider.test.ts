@@ -448,31 +448,115 @@ describe('AAPEntityProvider', () => {
       expect(syncProvider.getLastFailedSyncTime()).toBeNull();
     });
 
-    it('should track sync state on failed run', async () => {
-      mockAnsibleService.getOrganizations.mockRejectedValue(
-        new Error('API error'),
-      );
+    it.each([
+      'getOrganizations',
+      'getUserRoleAssignments',
+      'listSystemUsers',
+    ] as const)(
+      'propagates %s failures to the scheduler without mutating the catalog',
+      async failedFetch => {
+        const service = {
+          ...mockAnsibleService,
+          getOrganizations: jest.fn().mockResolvedValue([]),
+          getUserRoleAssignments: jest.fn().mockResolvedValue({}),
+          listSystemUsers: jest.fn().mockResolvedValue([]),
+        };
+        const schedule = new PersistingTaskRunner();
+        const provider = AAPEntityProvider.fromConfig(
+          new ConfigReader(MOCK_CONFIG.data),
+          service,
+          { logger: mockServices.logger.mock(), schedule },
+        )[0];
+        const connection = { applyMutation: jest.fn(), refresh: jest.fn() };
+        await provider.connect(connection);
+        const runTask = schedule.getTasks()[0].fn as () => Promise<void>;
 
-      const config = new ConfigReader(MOCK_CONFIG.data);
-      const logger = mockServices.logger.mock();
+        await runTask();
+        const lastSuccessfulSync = provider.getLastSyncTime();
+        connection.applyMutation.mockClear();
+        const error = new Error(`${failedFetch} unavailable`);
+        service[failedFetch].mockRejectedValueOnce(error);
+
+        await expect(runTask()).rejects.toMatchObject({
+          message: 'Failed to fetch AAP identity resources',
+          errors: [error],
+        });
+
+        expect(connection.applyMutation).not.toHaveBeenCalled();
+        expect(provider.getIsSyncing()).toBe(false);
+        expect(provider.getLastSyncStatus()).toBe('failure');
+        expect(provider.getLastFailedSyncTime()).not.toBeNull();
+        expect(provider.getLastSyncTime()).toBe(lastSuccessfulSync);
+
+        await runTask();
+        expect(provider.getLastSyncStatus()).toBe('success');
+        expect(connection.applyMutation).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('preserves all fetch errors when multiple identity resources fail', async () => {
+      const errors = [
+        new Error('organizations unavailable'),
+        new Error('roles unavailable'),
+      ];
+      const service = {
+        ...mockAnsibleService,
+        getOrganizations: jest.fn().mockRejectedValue(errors[0]),
+        getUserRoleAssignments: jest.fn().mockRejectedValue(errors[1]),
+        listSystemUsers: jest.fn().mockResolvedValue([]),
+      };
       const schedule = new PersistingTaskRunner();
-      const failProvider = AAPEntityProvider.fromConfig(
-        config,
-        mockAnsibleService,
+      const provider = AAPEntityProvider.fromConfig(
+        new ConfigReader(MOCK_CONFIG.data),
+        service,
+        { logger: mockServices.logger.mock(), schedule },
+      )[0];
+      const connection = { applyMutation: jest.fn(), refresh: jest.fn() };
+      await provider.connect(connection);
+
+      await expect(provider.run()).rejects.toMatchObject({ errors });
+      expect(connection.applyMutation).not.toHaveBeenCalled();
+      expect(service.listSystemUsers).toHaveBeenCalledTimes(1);
+    });
+
+    it('preserves an opaque role-assignment rejection without logging request data', async () => {
+      const cause = {
+        request: { authorization: 'opaque-request-test-marker' },
+      };
+      const service = {
+        ...mockAnsibleService,
+        getOrganizations: jest.fn().mockResolvedValue([]),
+        getUserRoleAssignments: jest.fn().mockRejectedValue(cause),
+        listSystemUsers: jest.fn().mockResolvedValue([]),
+      };
+      const logger = mockServices.logger.mock();
+      logger.child.mockReturnValue(logger);
+      const schedule = new PersistingTaskRunner();
+      const provider = AAPEntityProvider.fromConfig(
+        new ConfigReader(MOCK_CONFIG.data),
+        service,
         { logger, schedule },
       )[0];
+      const connection = { applyMutation: jest.fn(), refresh: jest.fn() };
+      await provider.connect(connection);
 
-      await failProvider.connect({
-        applyMutation: jest.fn(),
-        refresh: jest.fn(),
-      });
-
-      const result = await failProvider.run();
-
-      expect(result).toBe(false);
-      expect(failProvider.getIsSyncing()).toBe(false);
-      expect(failProvider.getLastSyncStatus()).toBe('failure');
-      expect(failProvider.getLastFailedSyncTime()).not.toBeNull();
+      await expect(
+        (schedule.getTasks()[0].fn as () => Promise<void>)(),
+      ).rejects.toMatchObject({ errors: [cause] });
+      expect(connection.applyMutation).not.toHaveBeenCalled();
+      expect(provider.getLastSyncStatus()).toBe('failure');
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('Error while fetching user role assignments.'),
+      );
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          errors: [{ name: 'NonError', message: 'Non-Error rejection' }],
+        }),
+      );
+      expect(JSON.stringify(logger.error.mock.calls)).not.toContain(
+        'opaque-request-test-marker',
+      );
     });
 
     it('should expose taskId after connect', async () => {
@@ -640,6 +724,63 @@ describe('AAPEntityProvider', () => {
         ]),
         removed: [],
       });
+    });
+
+    it('creates the verified superuser without a partial group when admin-group refresh fails', async () => {
+      const logger = mockServices.logger.mock();
+      logger.child.mockReturnValue(logger);
+      const groupError = new Error('listSystemUsers failed');
+      const service = {
+        ...mockAnsibleService,
+        getOrgsByUserId: jest
+          .fn()
+          .mockResolvedValue([{ name: 'Other Org', groupName: 'other-org' }]),
+        getUserInfoById: jest.fn().mockResolvedValue({
+          id: 456,
+          username: 'admin',
+          email: 'admin@example.com',
+          first_name: 'Admin',
+          last_name: 'User',
+          is_superuser: true,
+          is_orguser: false,
+          url: 'https://test.example.com/users/456',
+        }),
+        getTeamsByUserId: jest.fn().mockResolvedValue([]),
+        listSystemUsers: jest.fn().mockRejectedValue(groupError),
+      };
+      const failingProvider = AAPEntityProvider.fromConfig(
+        new ConfigReader(MOCK_CONFIG.data),
+        service,
+        { schedule: new PersistingTaskRunner(), logger },
+      )[0];
+      await failingProvider.connect(mockConnection);
+
+      await expect(
+        failingProvider.createSingleUser('admin', 456),
+      ).resolves.toBe(true);
+      expect(service.listSystemUsers).toHaveBeenCalledTimes(1);
+      expect(mockConnection.applyMutation).toHaveBeenCalledTimes(1);
+      expect(mockConnection.applyMutation).toHaveBeenCalledWith({
+        type: 'delta',
+        added: [
+          {
+            entity: expect.objectContaining({
+              kind: 'User',
+              metadata: expect.objectContaining({ name: 'admin' }),
+              spec: expect.objectContaining({ memberOf: ['aap-admins'] }),
+            }),
+            locationKey: 'AapEntityProvider:development',
+          },
+        ],
+        removed: [],
+      });
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Failed to update aap-admins group to include new superuser for admin',
+        ),
+      );
+      expect(logger.warn.mock.calls[0][0]).toContain(groupError.message);
     });
 
     it('should fail when connection is not initialized', async () => {
