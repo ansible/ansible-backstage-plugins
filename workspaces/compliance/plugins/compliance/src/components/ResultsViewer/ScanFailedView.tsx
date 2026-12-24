@@ -1,7 +1,11 @@
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { InfoCard, Breadcrumbs } from '@backstage/core-components';
 import { usePermission } from '@backstage/plugin-permission-react';
-import { scanLaunchPermission } from '@ansible/compliance-common';
+import {
+  explainComplianceFailure,
+  scanLaunchPermission,
+} from '@ansible/compliance-common';
 import { Typography, Button, Box, Paper } from '@material-ui/core';
 import ErrorIcon from '@material-ui/icons/Error';
 import { ScanProgress } from '../ScanProgress';
@@ -29,6 +33,12 @@ export const ScanFailedView = ({
   const { allowed: canLaunchScan } = usePermission({
     permission: scanLaunchPermission,
   });
+
+  const explained = useMemo(
+    () => explainComplianceFailure(scanFailed),
+    [scanFailed],
+  );
+  const hasDetail = explained.detail.length > 0;
 
   return (
     <>
@@ -68,12 +78,12 @@ export const ScanFailedView = ({
             }}
           />
           <Typography variant="h6" color="textSecondary" gutterBottom>
-            The compliance scan did not complete successfully
+            {explained.summary}
           </Typography>
-          {scanFailed.length > 20 || scanFailed.includes('\n') ? (
+          {hasDetail ? (
             <>
               <Typography variant="body2" color="textSecondary" paragraph>
-                The Controller reported the following error:
+                Additional details from the Controller job:
               </Typography>
               <Paper
                 variant="outlined"
@@ -94,16 +104,21 @@ export const ScanFailedView = ({
                     fontSize: '0.85rem',
                   }}
                 >
-                  {scanFailed}
+                  {explained.detail}
                 </pre>
               </Paper>
             </>
           ) : (
             <Typography variant="body2" color="textSecondary" paragraph>
               The workflow ended with status: <strong>{scanFailed}</strong>.
-              This is typically caused by unreachable hosts, missing
-              credentials, or misconfigured inventory. Check the AAP Controller
-              job log for details.
+              This is often caused by unreachable hosts, missing credentials, or
+              misconfigured inventory.
+              {jobId ? (
+                <>
+                  {' '}
+                  Controller workflow job ID: <strong>{jobId}</strong>.
+                </>
+              ) : null}
             </Typography>
           )}
           <Box display="flex" justifyContent="center" style={{ gap: 8 }}>

@@ -93,7 +93,7 @@ describe('ResultsViewer', () => {
     });
   });
 
-  it('shows empty state when scan completed with no findings', async () => {
+  it('shows zero-findings warning when scan completed with no findings', async () => {
     mockApi.getFindingsPaginated.mockResolvedValue({
       findings: [],
       total: 0,
@@ -110,12 +110,17 @@ describe('ResultsViewer', () => {
       status: 'completed',
       startedAt: '2026-01-01',
       completedAt: '2026-01-01',
-      errorDetails: null,
+      errorDetails: 'All 3 POST requests failed: connection refused',
     });
     await renderResults();
     await waitFor(() => {
-      expect(screen.getByText('No scan results yet')).toBeInTheDocument();
+      expect(
+        screen.getByText(/Scan finished with no findings/i),
+      ).toBeInTheDocument();
     });
+    expect(
+      screen.getByText(/could not reach the compliance portal/i),
+    ).toBeInTheDocument();
   });
 
   it('shows scan not found when scan ID is invalid', async () => {

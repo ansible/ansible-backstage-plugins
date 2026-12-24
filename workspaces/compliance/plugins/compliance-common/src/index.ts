@@ -82,3 +82,8 @@ export {
   complianceProfileDeleteOperation,
   complianceOperations,
 } from './operations';
+
+export {
+  explainComplianceFailure,
+  type ComplianceFailureExplanation,
+} from './explainComplianceFailure';

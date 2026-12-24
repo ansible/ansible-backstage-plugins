@@ -37,6 +37,7 @@ import {
   NotFoundError,
 } from '@backstage/errors';
 import type { PortalOperations } from '@ansible/portal-plugin-node';
+import { ControllerHttpError } from './service/ControllerClient';
 import type {
   ComplianceProfile,
   LaunchRemediationRequest,
@@ -126,6 +127,18 @@ export function sendOperationError(
   res.status(fallback.status).json(fallback.body);
 }
 
+/**
+ * Map a Controller failure onto the portal HTTP status.
+ * Client statuses pass through. Controller 5xx and no response (status 502
+ * on the typed error) become 502.
+ */
+function portalStatusForController(error: ControllerHttpError): number {
+  if (error.status >= 500) {
+    return 502;
+  }
+  return error.status;
+}
+
 // ── Scan launch ────────────────────────────────────────────────────────────
 
 export async function handleScanLaunch(
@@ -180,8 +193,13 @@ export async function handleScanLaunch(
         .catch(() => {});
       await database.updateScanErrorDetails(scanRecordId, msg).catch(() => {});
     }
+    if (error instanceof ControllerHttpError) {
+      throw new ComplianceOperationError(portalStatusForController(error), {
+        error: msg,
+      });
+    }
     throw new ComplianceOperationError(500, {
-      error: 'Failed to launch compliance scan',
+      error: `Failed to launch compliance scan: ${msg}`,
     });
   }
 }
@@ -296,16 +314,28 @@ export async function handleRemediationLaunch(
       const missing = [...planHosts].filter(h => !inventoryHostSet.has(h));
       if (missing.length > 0) {
         logger.warn(
-          `Host validation: ${missing.length} hosts from plan not found in inventory ${remediateRequest.inventoryId}: ${missing.join(', ')}`,
+          `Host validation: ${
+            missing.length
+          } hosts from plan not found in inventory ${
+            remediateRequest.inventoryId
+          }: ${missing.join(', ')}`,
         );
         throw new ComplianceOperationError(422, {
-          error: `${missing.length} host(s) from scan findings not found in target inventory: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` (+${missing.length - 5} more)` : ''}. The inventory may have changed since the last scan.`,
+          error: `${
+            missing.length
+          } host(s) from scan findings not found in target inventory: ${missing
+            .slice(0, 5)
+            .join(', ')}${
+            missing.length > 5 ? ` (+${missing.length - 5} more)` : ''
+          }. The inventory may have changed since the last scan.`,
         });
       }
     } catch (hostErr) {
       if (hostErr instanceof ComplianceOperationError) throw hostErr;
       logger.debug(
-        `Host validation skipped: ${hostErr instanceof Error ? hostErr.message : hostErr}`,
+        `Host validation skipped: ${
+          hostErr instanceof Error ? hostErr.message : hostErr
+        }`,
       );
     }
   }
@@ -343,6 +373,11 @@ export async function handleRemediationLaunch(
       throw new ComplianceOperationError(422, { error: msg });
     }
     logger.error(`Failed to launch remediation: ${msg}`);
+    if (launchErr instanceof ControllerHttpError) {
+      throw new ComplianceOperationError(portalStatusForController(launchErr), {
+        error: msg,
+      });
+    }
     throw new ComplianceOperationError(500, { error: msg });
   }
 
@@ -388,7 +423,7 @@ export async function handleProfileSave(
     const msg = error instanceof Error ? error.message : String(error);
     logger.error(`Failed to save compliance profile: ${msg}`);
     throw new ComplianceOperationError(500, {
-      error: 'Failed to save compliance profile',
+      error: `Failed to save compliance profile: ${msg}`,
     });
   }
 }
@@ -410,7 +445,7 @@ export async function handleProfileDelete(
     const msg = error instanceof Error ? error.message : String(error);
     logger.error(`Failed to delete compliance profile: ${msg}`);
     throw new ComplianceOperationError(500, {
-      error: 'Failed to delete compliance profile',
+      error: `Failed to delete compliance profile: ${msg}`,
     });
   }
 }

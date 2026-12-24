@@ -67,7 +67,9 @@ export function registerScanRoutes(
             );
           } catch (err) {
             logger.debug(
-              `WJT status failed for scan ${scan.id}, falling back to JT: ${err instanceof Error ? err.message : String(err)}`,
+              `WJT status failed for scan ${scan.id}, falling back to JT: ${
+                err instanceof Error ? err.message : String(err)
+              }`,
             );
             status = await service.getJobStatus(scan.workflowJobId!, userToken);
           }
@@ -90,7 +92,9 @@ export function registerScanRoutes(
           }
         } catch (err) {
           logger.debug(
-            `Stale scan check failed for ${scan.id}: ${err instanceof Error ? err.message : String(err)}`,
+            `Stale scan check failed for ${scan.id}: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
           );
         }
       }),
@@ -146,7 +150,9 @@ export function registerScanRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to resolve authoritative scan: ${msg}`);
-      res.status(500).json({ error: 'Failed to resolve authoritative scan' });
+      res
+        .status(500)
+        .json({ error: `Failed to resolve authoritative scan: ${msg}` });
     }
   });
 
@@ -181,7 +187,9 @@ export function registerScanRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get batch scan stats: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve scan statistics' });
+      res
+        .status(500)
+        .json({ error: `Failed to retrieve scan statistics: ${msg}` });
     }
   });
 
@@ -310,7 +318,9 @@ export function registerScanRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get profile tab data for ${profileId}: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve profile tab data' });
+      res
+        .status(500)
+        .json({ error: `Failed to retrieve profile tab data: ${msg}` });
     }
   });
 
@@ -337,7 +347,7 @@ export function registerScanRoutes(
       logger.error(`Failed to get N/A rules for scan ${rawScanId}: ${msg}`);
       res
         .status(500)
-        .json({ error: 'Failed to retrieve not-applicable rules' });
+        .json({ error: `Failed to retrieve not-applicable rules: ${msg}` });
     }
   });
 
@@ -358,24 +368,33 @@ export function registerScanRoutes(
         return;
       }
 
-      if (
-        scan.status === 'failed' &&
-        scan.errorDetails === null &&
-        scan.workflowJobId
-      ) {
-        try {
-          const details = await service.fetchScanErrorDetails(
-            scan.workflowJobId,
-            userToken,
-          );
-          if (details) {
-            await database.updateScanErrorDetails(scan.id, details);
-            scan.errorDetails = details;
+      if (scan.errorDetails === null && scan.workflowJobId) {
+        const shouldFetchDetails =
+          scan.status === 'failed' ||
+          (scan.status === 'completed' &&
+            (
+              await database.getFindingsByScanIdPaginated(scan.id, {
+                limit: 1,
+                offset: 0,
+              })
+            ).total === 0);
+        if (shouldFetchDetails) {
+          try {
+            const details = await service.fetchScanErrorDetails(
+              scan.workflowJobId,
+              userToken,
+            );
+            if (details) {
+              await database.updateScanErrorDetails(scan.id, details);
+              scan.errorDetails = details;
+            }
+          } catch (err) {
+            logger.debug(
+              `Error details fetch failed for scan ${scanId}: ${
+                err instanceof Error ? err.message : String(err)
+              }`,
+            );
           }
-        } catch (err) {
-          logger.debug(
-            `Error details fetch failed for scan ${scanId}: ${err instanceof Error ? err.message : String(err)}`,
-          );
         }
       }
 
@@ -383,7 +402,9 @@ export function registerScanRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get scan ${scanId}: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve scan details' });
+      res
+        .status(500)
+        .json({ error: `Failed to retrieve scan details: ${msg}` });
     }
   });
 
@@ -450,7 +471,9 @@ export function registerScanRoutes(
         await database.upsertRuleMetadata(metadataRecords);
       } catch (metaErr) {
         logger.warn(
-          `Backfill metadata upsert failed: ${metaErr instanceof Error ? metaErr.message : String(metaErr)}`,
+          `Backfill metadata upsert failed: ${
+            metaErr instanceof Error ? metaErr.message : String(metaErr)
+          }`,
         );
       }
 
@@ -465,7 +488,9 @@ export function registerScanRoutes(
         );
       } catch (err) {
         logger.debug(
-          `Backfill posture snapshot failed: ${err instanceof Error ? err.message : String(err)}`,
+          `Backfill posture snapshot failed: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
         );
       }
 
@@ -477,7 +502,9 @@ export function registerScanRoutes(
         );
       } catch (err) {
         logger.warn(
-          `Backfill finding states failed: ${err instanceof Error ? err.message : String(err)}`,
+          `Backfill finding states failed: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
         );
       }
 
@@ -486,7 +513,9 @@ export function registerScanRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to backfill scan ${scanId}: ${msg}`);
-      res.status(500).json({ error: 'Failed to backfill scan findings' });
+      res
+        .status(500)
+        .json({ error: `Failed to backfill scan findings: ${msg}` });
     }
   });
 
