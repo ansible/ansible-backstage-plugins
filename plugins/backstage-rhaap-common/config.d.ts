@@ -50,7 +50,7 @@ export interface Config {
       baseUrl?: string;
       /**
        * Authentication token for RHAAP
-       * @visibility backend
+       * @visibility secret
        */
       token?: string;
       /**
