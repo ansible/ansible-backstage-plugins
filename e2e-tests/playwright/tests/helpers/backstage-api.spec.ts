@@ -19,15 +19,20 @@ function response(
   } as unknown as Response;
 }
 
-function mockPage(navigate: (events: EventEmitter) => void) {
+function mockPage(navigate: (events: EventEmitter) => void | Promise<void>) {
   const events = new EventEmitter();
+  const navigations: { url: string; options: Parameters<Page['goto']>[1] }[] =
+    [];
   const page = Object.assign(events, {
-    goto: async () => navigate(events),
+    goto: async (url: string, options: Parameters<Page['goto']>[1]) => {
+      navigations.push({ url, options });
+      await navigate(events);
+    },
     evaluate: () => {
       throw new Error('The helper must not issue a browser-side refresh');
     },
   });
-  return { page: page as unknown as Page, events };
+  return { page: page as unknown as Page, events, navigations };
 }
 
 let previousBaseUrl: string | undefined;
@@ -55,11 +60,17 @@ test.afterEach(() => {
 });
 
 test('captures an immediate frontend response without a competing refresh', async () => {
-  const { page, events } = mockPage(emitter => {
+  const { page, events, navigations } = mockPage(emitter => {
     emitter.emit('response', response());
     emitter.emit('response', response({}, 401));
   });
   await expect(getBackstageToken(page)).resolves.toBe('identity-token');
+  expect(navigations).toEqual([
+    {
+      url: '/self-service/catalog',
+      options: { waitUntil: 'domcontentloaded', timeout: 30000 },
+    },
+  ]);
   expect(events.listenerCount('response')).toBe(0);
 });
 
@@ -87,7 +98,56 @@ for (const status of [401, 500]) {
     await expect(getBackstageToken(page)).rejects.toThrow(`HTTP ${status}`);
     expect(events.listenerCount('response')).toBe(0);
   });
+
+  test(`does not hide frontend HTTP ${status} behind a later successful refresh`, async () => {
+    const { page, events } = mockPage(emitter => {
+      emitter.emit('response', response({}, status));
+      emitter.emit('response', response());
+    });
+    await expect(getBackstageToken(page)).rejects.toThrow(`HTTP ${status}`);
+    expect(events.listenerCount('response')).toBe(0);
+  });
 }
+
+test('gives refresh its full budget after a slow navigation', async () => {
+  const { page, events, navigations } = mockPage(async emitter => {
+    // Simulate DOMContentLoaded taking longer than the refresh budget. These
+    // timers model network events; no assertion depends on elapsed wall time.
+    await new Promise(resolve => setTimeout(resolve, 40));
+    setTimeout(() => emitter.emit('response', response()), 5);
+  });
+  await expect(getBackstageToken(page, 20, 1000)).resolves.toBe(
+    'identity-token',
+  );
+  expect(navigations[0].options.timeout).toBe(1000);
+  expect(events.listenerCount('response')).toBe(0);
+});
+
+test('retains a response captured before a slow navigation completes', async () => {
+  const { page, events } = mockPage(async emitter => {
+    emitter.emit('response', response());
+    await new Promise(resolve => setTimeout(resolve, 40));
+  });
+  await expect(getBackstageToken(page, 10)).resolves.toBe('identity-token');
+  expect(events.listenerCount('response')).toBe(0);
+});
+
+test('bounds a response body read with the post-navigation refresh timeout', async () => {
+  let finishBody: (body: unknown) => void;
+  const { page, events } = mockPage(emitter => {
+    const pending = response();
+    pending.json = () =>
+      new Promise(resolve => {
+        finishBody = resolve;
+      });
+    emitter.emit('response', pending);
+  });
+  await expect(getBackstageToken(page, 10)).rejects.toThrow(
+    'Timed out waiting',
+  );
+  expect(events.listenerCount('response')).toBe(0);
+  finishBody!({ backstageIdentity: { token: 'late-token' } });
+});
 
 for (const body of [
   null,

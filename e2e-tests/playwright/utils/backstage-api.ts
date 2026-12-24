@@ -6,29 +6,24 @@ import { Page, Response } from '@playwright/test';
  * Authentication failures remain failures; this helper does not reauthenticate.
  *
  * @param page - Page in an authenticated browser context.
- * @param timeoutMs - Maximum wait for the frontend refresh response.
+ * @param refreshTimeoutMs - Maximum wait for the refresh response and body after navigation.
+ * @param navigationTimeoutMs - Separate budget for navigation to reach DOMContentLoaded.
  * @returns The Backstage identity token returned by the frontend refresh.
  */
 export async function getBackstageToken(
   page: Page,
-  timeoutMs = 20000,
+  refreshTimeoutMs = 20000,
+  navigationTimeoutMs = 30000,
 ): Promise<string> {
   const origin = new URL(process.env.BASE_URL || 'http://localhost:7071')
     .origin;
   const provider = process.env.BACKSTAGE_AUTH_PROVIDER ?? 'rhaap';
   const authEnv = process.env.BACKSTAGE_AUTH_ENV ?? 'production';
   let onResponse: (response: Response) => void;
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let matched = false;
 
   const captured = new Promise<string>((resolve, reject) => {
-    timer = setTimeout(
-      () =>
-        reject(
-          new Error('Timed out waiting for frontend authentication refresh'),
-        ),
-      timeoutMs,
-    );
     onResponse = response => {
       const url = new URL(response.url());
       if (
@@ -40,6 +35,8 @@ export async function getBackstageToken(
       ) {
         return;
       }
+      // Preserve the first frontend auth outcome, including errors. A later
+      // sign-in or refresh must not hide an invalid authenticated session.
       matched = true;
       if (response.status() !== 200) {
         reject(
@@ -80,13 +77,28 @@ export async function getBackstageToken(
     // Subscribe before navigation so an immediate frontend refresh is captured.
     await page.goto('/self-service/catalog', {
       waitUntil: 'domcontentloaded',
-      timeout: timeoutMs,
+      timeout: navigationTimeoutMs,
     });
-    const result = await captured;
+    // Navigation must not consume the refresh budget. The listener above still
+    // captures responses that arrive before DOMContentLoaded.
+    const result = await Promise.race([
+      captured,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new Error(
+                'Timed out waiting for frontend authentication refresh',
+              ),
+            ),
+          refreshTimeoutMs,
+        );
+      }),
+    ]);
     if (result.error) throw result.error;
     return result.token!;
   } finally {
-    clearTimeout(timer!);
+    clearTimeout(timer);
     page.off('response', onResponse!);
   }
 }
