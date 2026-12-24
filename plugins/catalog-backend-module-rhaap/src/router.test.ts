@@ -59,6 +59,7 @@ jest.mock('@ansible/backstage-rhaap-common', () => {
 
 import express from 'express';
 import request from 'supertest';
+import { mockCredentials } from '@backstage/backend-test-utils';
 import { createRouter } from './router';
 import { clearCIActivityCache } from './helpers';
 import { AAPEntityProvider } from './providers/AAPEntityProvider';
@@ -271,6 +272,28 @@ describe('createRouter', () => {
   afterEach(() => {
     jest.clearAllMocks();
   });
+
+  it.each([
+    '/ansible/sync/from-aap/orgs_users_teams',
+    '/ansible/sync/from-aap/job_templates',
+    '/ansible/sync/from-aap/content',
+    '/ansible/sync/from-scm/content',
+  ])(
+    'denies service requests to %s without an allowlist before scheduling sync',
+    async path => {
+      mockHttpAuth.credentials.mockResolvedValue(
+        mockCredentials.service('plugin:example'),
+      );
+      mockAuth.isPrincipal.mockReturnValue(true);
+
+      await request(app).post(path).send({}).expect(403, {
+        error:
+          'Forbidden: external access subject not allowed for this endpoint',
+      });
+      expect(mockScheduler.triggerTask).not.toHaveBeenCalled();
+      expect(mockUserInfo.getUserInfo).not.toHaveBeenCalled();
+    },
+  );
 
   describe('GET /health', () => {
     it('should return ok status', async () => {
