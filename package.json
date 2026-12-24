@@ -142,7 +142,7 @@
     "isomorphic-git": "^1.42.0",
     "js-yaml": "^4.3.0",
     "@yarnpkg/parsers": "3.1.0",
-    "websocket-driver": "^0.7.5",
+    "websocket-driver": "^0.8.0",
     "glob@npm:^10.0.0": "10.5.0",
     "glob@npm:^10.2.2": "10.5.0",
     "glob@npm:^10.3.10": "10.5.0",
