@@ -123,3 +123,20 @@ test('preserves local route matching and path parameter normalization', () => {
     inSpecNotInCode: [],
   });
 });
+
+test('recognizes only the standard framework-owned GET health endpoints', () => {
+  const spec = {
+    paths: {
+      '/.backstage/health/v1/liveness': { get: {} },
+      '/.backstage/health/v1/readiness': { get: {}, post: {} },
+      '/health/live': { get: {} },
+    },
+  };
+  const result = checkRouteDrift([], spec);
+  assert.equal(result.routeCount, 2);
+  assert.deepEqual(result.inCodeNotInSpec, []);
+  assert.deepEqual(result.inSpecNotInCode.sort(), [
+    'GET /health/live',
+    'POST /.backstage/health/v1/readiness',
+  ]);
+});
