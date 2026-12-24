@@ -1,117 +1,106 @@
-import { Page } from '@playwright/test';
-import { loginAAP } from './auth';
+import { Page, Response } from '@playwright/test';
 
 /**
- * Captures the Backstage identity token from the auth refresh response.
- * Must be called with a page from an authenticated browser context.
- * The token is needed for direct catalog API calls since the backend
- * requires Bearer auth, not just session cookies.
+ * Captures the identity token from a refresh initiated by the frontend.
+ * Observing the existing auth client avoids competing refresh-token rotations.
+ * Authentication failures remain failures; this helper does not reauthenticate.
+ *
+ * @param page - Page in an authenticated browser context.
+ * @param refreshTimeoutMs - Maximum wait for the refresh response and body after navigation.
+ * @param navigationTimeoutMs - Separate budget for navigation to reach DOMContentLoaded.
+ * @returns The Backstage identity token returned by the frontend refresh.
  */
-export async function getBackstageToken(page: Page): Promise<string> {
-  // Ensure we're on an authenticated page first
-  // (session might be stale if previous tests navigated away)
-  const currentUrl = page.url();
-  if (
-    !currentUrl.includes('/self-service') &&
-    !currentUrl.includes('/catalog')
-  ) {
-    await page.goto('/self-service/catalog', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(1000); // Wait for session to establish
-  }
-
-  // Approach 1: Use page.evaluate to call the auth refresh endpoint
-  // from within the browser context (which has the session cookies).
-  const authProvider = process.env.BACKSTAGE_AUTH_PROVIDER ?? 'rhaap';
+export async function getBackstageToken(
+  page: Page,
+  refreshTimeoutMs = 20000,
+  navigationTimeoutMs = 30000,
+): Promise<string> {
+  const origin = new URL(process.env.BASE_URL || 'http://localhost:7071')
+    .origin;
+  const provider = process.env.BACKSTAGE_AUTH_PROVIDER ?? 'rhaap';
   const authEnv = process.env.BACKSTAGE_AUTH_ENV ?? 'production';
+  let onResponse: (response: Response) => void;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let matched = false;
 
-  const token = await page.evaluate(
-    async ({ provider, env }) => {
-      try {
-        const res = await fetch(
-          `/api/auth/${provider}/refresh?scope=read%20write&env=${env}`,
-          {
-            credentials: 'include',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-          },
+  const captured = new Promise<string>((resolve, reject) => {
+    onResponse = response => {
+      const url = new URL(response.url());
+      if (
+        matched ||
+        response.request().method() !== 'GET' ||
+        url.origin !== origin ||
+        url.pathname !== `/api/auth/${provider}/refresh` ||
+        url.searchParams.get('env') !== authEnv
+      ) {
+        return;
+      }
+      // Preserve the first frontend auth outcome, including errors. A later
+      // sign-in or refresh must not hide an invalid authenticated session.
+      matched = true;
+      if (response.status() !== 200) {
+        reject(
+          new Error(
+            `Frontend authentication refresh failed (HTTP ${response.status()})`,
+          ),
         );
-        if (!res.ok) return null;
-        const data = await res.json();
-        return data?.backstageIdentity?.token ?? null;
-      } catch {
-        return null;
+        return;
       }
-    },
-    { provider: authProvider, env: authEnv },
+      void response.json().then(
+        data => {
+          const token = data?.backstageIdentity?.token;
+          if (typeof token !== 'string' || !token.trim()) {
+            reject(
+              new Error(
+                'Frontend authentication refresh returned no identity token',
+              ),
+            );
+            return;
+          }
+          resolve(token);
+        },
+        () =>
+          reject(
+            new Error(
+              'Could not read frontend authentication refresh response',
+            ),
+          ),
+      );
+    };
+    page.on('response', onResponse);
+  }).then(
+    token => ({ token, error: undefined }),
+    error => ({ token: undefined, error }),
   );
-
-  if (token) return token;
-
-  // Approach 2: Force a page navigation to trigger auth refresh
-  // This catches the refresh response during the page load
-  let interceptedToken: string | null = null;
-
-  const responseListener = async (res: any) => {
-    if (
-      res.url().includes(`/api/auth/${authProvider}/refresh`) &&
-      res.status() === 200
-    ) {
-      try {
-        const data = await res.json();
-        interceptedToken = data?.backstageIdentity?.token ?? null;
-      } catch {
-        // ignore parse errors
-      }
-    }
-  };
-
-  page.on('response', responseListener);
 
   try {
-    // Navigate to force a fresh page load that triggers auth refresh
+    // Subscribe before navigation so an immediate frontend refresh is captured.
     await page.goto('/self-service/catalog', {
       waitUntil: 'domcontentloaded',
-      timeout: 20000,
+      timeout: navigationTimeoutMs,
     });
-    await page.waitForTimeout(2000); // Wait for any background auth refresh
-
-    if (interceptedToken) return interceptedToken;
-
-    // Last resort: re-authenticate if session is completely stale
-    console.log(
-      '[getBackstageToken] No token after navigation, attempting re-auth...',
-    );
-    await loginAAP(page);
-    await page.waitForTimeout(2000);
-
-    // Try one more time after re-auth
-    const finalToken = await page.evaluate(
-      async ({ provider, env }) => {
-        try {
-          const res = await fetch(
-            `/api/auth/${provider}/refresh?scope=read%20write&env=${env}`,
-            {
-              credentials: 'include',
-              headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            },
-          );
-          if (!res.ok) return null;
-          const data = await res.json();
-          return data?.backstageIdentity?.token ?? null;
-        } catch {
-          return null;
-        }
-      },
-      { provider: authProvider, env: authEnv },
-    );
-
-    if (finalToken) return finalToken;
+    // Navigation must not consume the refresh budget. The listener above still
+    // captures responses that arrive before DOMContentLoaded.
+    const result = await Promise.race([
+      captured,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new Error(
+                'Timed out waiting for frontend authentication refresh',
+              ),
+            ),
+          refreshTimeoutMs,
+        );
+      }),
+    ]);
+    if (result.error) throw result.error;
+    return result.token!;
   } finally {
-    page.off('response', responseListener);
+    clearTimeout(timer);
+    page.off('response', onResponse!);
   }
-
-  throw new Error(
-    'Could not obtain Backstage identity token even after re-authentication',
-  );
 }
 
 /**
