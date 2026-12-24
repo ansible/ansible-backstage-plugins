@@ -22,7 +22,7 @@ export interface Config {
        */
       baseUrl?: string;
       /**
-       * @visibility backend
+       * @visibility secret
        */
       token?: string;
       /**
