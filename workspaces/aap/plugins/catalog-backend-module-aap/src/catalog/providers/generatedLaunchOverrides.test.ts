@@ -33,6 +33,8 @@ const job: IJobTemplate = {
   },
   ask_labels_on_launch: true,
   ask_instance_groups_on_launch: true,
+  ask_verbosity_on_launch: true,
+  verbosity: 3,
 };
 const groups = [{ id: 999, name: 'saved-group' }] as InstanceGroup[];
 function template(survey: ISurvey | null = null) {
@@ -161,6 +163,10 @@ describe('native Scaffolder rendered launch inputs', () => {
       expect(input).not.toHaveProperty('instance_groups');
     },
   );
+  it.each([0, 4])('renders stock verbosity %i as a number', async verbosity => {
+    const input = await renderLaunch(template(), { verbosity });
+    expect(input.verbosity).toBe(verbosity);
+  });
   it('renders explicit resource overrides in their chosen order', async () => {
     const values = {
       labels: [{ id: 3 }],
@@ -172,10 +178,14 @@ describe('native Scaffolder rendered launch inputs', () => {
   it('keeps colliding survey names in extraVariables without overwriting launch prompts', async () => {
     const entity = template(survey);
     const form = (entity.spec!.parameters as any[])[0];
-    expect(form.properties.labels['ui:field']).toBe('AAPResourcePicker');
-    expect(form.properties.instance_groups['ui:field']).toBe(
-      'AAPResourcePicker',
-    );
+    expect(form.properties.labels).toMatchObject({
+      'ui:field': 'PortalResourcePicker',
+      'ui:options': { variant: 'aap-labels' },
+    });
+    expect(form.properties.instance_groups).toMatchObject({
+      'ui:field': 'PortalResourcePicker',
+      'ui:options': { variant: 'aap-instance-groups' },
+    });
     expect(form.required).toEqual(
       expect.arrayContaining([
         'aap_survey_labels_2',

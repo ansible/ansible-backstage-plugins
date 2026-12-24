@@ -87,10 +87,15 @@ describe('dynamicJobTemplate', () => {
   });
 
   describe('getInventoryProps', () => {
-    it('matches the schema exercised by the native inventory wizard', () => {
-      expect(getInventoryProps({})).toEqual(
-        inventoryPrompt.steps[0].schema.properties.inventory,
-      );
+    it('preserves the inventory value schema used by the legacy wizard', () => {
+      const { type, required, properties, additionalProperties } =
+        inventoryPrompt.steps[0].schema.properties.inventory;
+      expect(getInventoryProps({})).toMatchObject({
+        type,
+        required,
+        properties,
+        additionalProperties,
+      });
     });
     it('requires a positive integer inventory ID', () => {
       expect(getInventoryProps({})).toMatchObject({
@@ -111,8 +116,8 @@ describe('dynamicJobTemplate', () => {
         required: ['id'],
         additionalProperties: true,
         properties: { id: { type: 'integer', minimum: 1 } },
-        resource: 'inventories',
-        'ui:field': 'AAPResourcePicker',
+        'ui:field': 'PortalResourcePicker',
+        'ui:options': { variant: 'aap-inventory' },
         default: inventory,
       });
     });
@@ -121,7 +126,6 @@ describe('dynamicJobTemplate', () => {
       const result = getInventoryProps({});
 
       expect(result.default).toEqual({});
-      expect(result.resource).toBe('inventories');
     });
   });
 
@@ -133,8 +137,13 @@ describe('dynamicJobTemplate', () => {
 
       expect(result).toEqual({
         title: 'Execution environment',
-        'ui:field': 'AAPResourcePicker',
-        resource: 'execution_environments:123',
+        type: 'object',
+        additionalProperties: true,
+        'ui:field': 'PortalResourcePicker',
+        'ui:options': {
+          variant: 'aap-execution-environment',
+          organizationId: 123,
+        },
         default: selectedEE,
       });
     });
@@ -144,8 +153,13 @@ describe('dynamicJobTemplate', () => {
 
       expect(result).toEqual({
         title: 'Execution environment',
-        'ui:field': 'AAPResourcePicker',
-        resource: 'execution_environments:123',
+        type: 'object',
+        additionalProperties: true,
+        'ui:field': 'PortalResourcePicker',
+        'ui:options': {
+          variant: 'aap-execution-environment',
+          organizationId: 123,
+        },
       });
       expect(result.default).toBeUndefined();
     });
@@ -154,7 +168,8 @@ describe('dynamicJobTemplate', () => {
       const selectedEE = { id: 1, name: 'test-ee' };
       const result = getEEProps(selectedEE, undefined);
 
-      expect(result.resource).toBe('execution_environments:undefined');
+      expect(result['ui:options'].organizationId).toBeUndefined();
+      expect(result.default).toEqual(selectedEE);
     });
   });
 
@@ -193,8 +208,8 @@ describe('dynamicJobTemplate', () => {
         description:
           'Select credentials for accessing the nodes this job will be run against. You can only select one credential of each type.',
         type: 'array',
-        'ui:field': 'AAPResourcePicker',
-        resource: 'credentials',
+        'ui:field': 'PortalResourcePicker',
+        'ui:options': { variant: 'aap-credentials' },
         default: credentials,
       });
     });
@@ -242,8 +257,8 @@ describe('dynamicJobTemplate', () => {
         title: 'Labels',
         description: expect.stringContaining('dev, test'),
         type: 'array',
-        'ui:field': 'AAPResourcePicker',
-        resource: 'labels',
+        'ui:field': 'PortalResourcePicker',
+        'ui:options': { variant: 'aap-labels' },
       });
     });
   });
@@ -282,19 +297,26 @@ describe('dynamicJobTemplate', () => {
   });
 
   describe('getVerbosityProps', () => {
-    it('should return verbosity properties with default value', () => {
-      const verbosity = { id: 1, name: 'Normal' };
-      const result = getVerbosityProps(verbosity);
-
-      expect(result).toEqual({
-        title: 'Verbosity',
-        description:
-          'Control the level of output Ansible will produce as the playbook executes.',
-        'ui:field': 'AAPResourcePicker',
-        resource: 'verbosity',
-        default: verbosity,
-      });
-    });
+    it.each([0, 3] as const)(
+      'keeps Controller default %i as a stock integer choice',
+      verbosity => {
+        expect(getVerbosityProps(verbosity)).toEqual({
+          title: 'Verbosity',
+          description:
+            'Control the level of output Ansible will produce as the playbook executes.',
+          type: 'integer',
+          oneOf: [
+            { const: 0, title: '0 (Normal)' },
+            { const: 1, title: '1 (Verbose)' },
+            { const: 2, title: '2 (More Verbose)' },
+            { const: 3, title: '3 (Debug)' },
+            { const: 4, title: '4 (Connection Debug)' },
+            { const: 5, title: '5 (WinRM Debug)' },
+          ],
+          default: verbosity,
+        });
+      },
+    );
   });
 
   describe('getJobSliceCountProps', () => {
@@ -400,8 +422,8 @@ describe('dynamicJobTemplate', () => {
         title: 'Instance groups',
         description: expect.stringContaining('Controller'),
         type: 'array',
-        'ui:field': 'AAPResourcePicker',
-        resource: 'instance_groups',
+        'ui:field': 'PortalResourcePicker',
+        'ui:options': { variant: 'aap-instance-groups' },
       });
     });
   });
@@ -716,7 +738,8 @@ describe('dynamicJobTemplate', () => {
         required: ['id'],
         additionalProperties: true,
         properties: { id: { type: 'integer', minimum: 1 } },
-        resource: 'inventories',
+        'ui:field': 'PortalResourcePicker',
+        'ui:options': { variant: 'aap-inventory' },
         default: job.summary_fields.inventory,
       });
       expect(properties.tags).toEqual({
@@ -1816,7 +1839,10 @@ describe('dynamicJobTemplate', () => {
 
       expect(
         (result.spec as any).parameters[0].properties.inventory,
-      ).toBeDefined();
+      ).toMatchObject({
+        'ui:field': 'PortalResourcePicker',
+        'ui:options': { variant: 'aap-inventory' },
+      });
       expect((result.spec as any).parameters[0].properties.forks).toBeDefined();
       expect((result.spec as any).steps[0].input.values.inventory).toBe(
         '${{ parameters["inventory"] }}',

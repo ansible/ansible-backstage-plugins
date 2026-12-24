@@ -6,6 +6,10 @@ import {
   PluginWrapperBlueprint,
   useApi,
 } from '@backstage/frontend-plugin-api';
+import {
+  createFormField,
+  FormFieldBlueprint,
+} from '@backstage/plugin-scaffolder-react/alpha';
 import { useMatch, useResolvedPath } from 'react-router-dom';
 import { ScaffolderSyncNow } from './components/ScaffolderSyncNow/ScaffolderSyncNow';
 import {
@@ -38,6 +42,20 @@ const aapModuleAutomation = createFrontendModule({
   extensions: [
     legacyControllerHandoff,
     ...aapResourcePickerFields,
+    FormFieldBlueprint.make({
+      name: 'portal-resource-picker',
+      params: {
+        field: async () => {
+          const { PortalResourcePicker } = await import(
+            './scaffolder/PortalResourcePicker/fields'
+          );
+          return createFormField({
+            name: 'PortalResourcePicker',
+            component: PortalResourcePicker,
+          });
+        },
+      },
+    }),
     aapUserTokenFormDecorator,
     PluginHeaderActionBlueprint.make({
       name: 'aap-sync-now',
