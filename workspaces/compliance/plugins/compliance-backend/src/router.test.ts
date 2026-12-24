@@ -2,6 +2,8 @@ import http from 'http';
 import express from 'express';
 import { createRouter } from './router';
 
+const TEST_INGEST_SERVICE_TOKEN = 'test-ingest-service-token';
+
 // ─── Helpers ─────────────────────────────────────────────────────────
 
 /**
@@ -16,6 +18,8 @@ async function testRequest(
     body?: unknown;
     rawBody?: string;
     headers?: Record<string, string>;
+    /** Set false to omit the ingest service bearer on ingest writes. */
+    ingestServiceAuth?: boolean;
   },
 ): Promise<{ status: number; body: unknown }> {
   const server = http.createServer(app);
@@ -23,10 +27,22 @@ async function testRequest(
   const addr = server.address() as { port: number };
 
   const url = `http://127.0.0.1:${addr.port}${options.path}`;
-  const method = options.method ?? 'GET';
   const headers: Record<string, string> = {
     ...(options.headers ?? {}),
   };
+  const method = options.method ?? 'GET';
+  const isIngestWrite =
+    method === 'POST' &&
+    (options.path === '/findings/ingest' ||
+      /^\/scans\/[^/]+\/artifacts$/.test(options.path));
+  if (
+    isIngestWrite &&
+    options.ingestServiceAuth !== false &&
+    headers.authorization === undefined &&
+    headers.Authorization === undefined
+  ) {
+    headers.authorization = `Bearer ${TEST_INGEST_SERVICE_TOKEN}`;
+  }
 
   let bodyStr: string | undefined;
   if (options.rawBody !== undefined) {
@@ -282,6 +298,7 @@ const mockLogger = {
 async function createApp(
   serviceOverrides?: Partial<ReturnType<typeof createMockService>>,
   databaseOverrides?: Partial<ReturnType<typeof createMockDatabase>>,
+  routerOptions?: { ingestServiceToken?: string },
 ) {
   const service = { ...createMockService(), ...serviceOverrides };
   const database = { ...createMockDatabase(), ...databaseOverrides };
@@ -289,6 +306,10 @@ async function createApp(
     logger: mockLogger,
     service,
     database,
+    ingestServiceToken:
+      routerOptions?.ingestServiceToken === undefined
+        ? TEST_INGEST_SERVICE_TOKEN
+        : routerOptions.ingestServiceToken,
   });
   const app = express();
   app.use(router);
@@ -1639,6 +1660,80 @@ describe('compliance backend router', () => {
   });
 
   describe('POST /findings/ingest', () => {
+    const pendingScan = {
+      id: 'scan-1',
+      profileId: 'rhel9-stig',
+      inventoryId: 1,
+      scanner: 'oscap',
+      scanType: 'assessment',
+      workflowJobId: 42,
+      status: 'pending',
+      startedAt: '2026-05-27T00:00:00.000Z',
+      completedAt: null,
+    };
+
+    it('rejects a missing bearer token before the per-scan token check', async () => {
+      const { app, database: db } = await createApp();
+      (db.getScanById as jest.Mock).mockResolvedValueOnce(pendingScan);
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/findings/ingest',
+        ingestServiceAuth: false,
+        body: { scanId: 'scan-1', ingestToken: 'valid-token', findings: [] },
+      });
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({
+        error: 'Invalid or missing ingest service token',
+      });
+      expect(db.isIngestTokenValid).not.toHaveBeenCalled();
+    });
+
+    it('rejects a wrong bearer token before the per-scan token check', async () => {
+      const { app, database: db } = await createApp();
+      (db.getScanById as jest.Mock).mockResolvedValueOnce(pendingScan);
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/findings/ingest',
+        headers: { authorization: 'Bearer wrong-token' },
+        body: { scanId: 'scan-1', ingestToken: 'valid-token', findings: [] },
+      });
+      expect(res.status).toBe(401);
+      expect(db.isIngestTokenValid).not.toHaveBeenCalled();
+    });
+
+    it('rejects when ingestServiceToken is empty', async () => {
+      const { app, database: db } = await createApp(undefined, undefined, {
+        ingestServiceToken: '',
+      });
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/findings/ingest',
+        body: { scanId: 'scan-1', ingestToken: 'valid-token', findings: [] },
+      });
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({
+        error: 'Ingest service token is not configured',
+      });
+      expect(db.isIngestTokenValid).not.toHaveBeenCalled();
+    });
+
+    it('reaches the per-scan ingest token check when the bearer matches', async () => {
+      const { app, database: db } = await createApp();
+      (db.getScanById as jest.Mock).mockResolvedValueOnce(pendingScan);
+      (db.isIngestTokenValid as jest.Mock).mockResolvedValueOnce(false);
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/findings/ingest',
+        body: { scanId: 'scan-1', ingestToken: 'scan-token', findings: [] },
+      });
+      expect(res.status).toBe(403);
+      expect(db.isIngestTokenValid).toHaveBeenCalledWith(
+        'scan-1',
+        'scan-token',
+        expect.any(Number),
+      );
+    });
+
     it('returns 400 when scanId is missing', async () => {
       const { app } = await createApp();
       const res = await testRequest(app, {
@@ -2203,6 +2298,94 @@ describe('compliance backend router', () => {
         'scan-1',
         'Controller unreachable',
       );
+    });
+  });
+
+  describe('POST /scans/:scanId/artifacts ingest service token', () => {
+    const pendingScan = {
+      id: 'scan-1',
+      profileId: 'rhel9-stig',
+      inventoryId: 1,
+      status: 'pending',
+    };
+    const artifactBody = {
+      artifactKey: 'results',
+      ociReference: 'registry.example/compliance:scan-1',
+      artifactName: 'results.json',
+      ingestToken: 'scan-token',
+    };
+
+    it('reaches the per-scan token check when the bearer matches', async () => {
+      const storeArtifact = jest.fn().mockResolvedValue(undefined);
+      const { app, database: db } = await createApp(undefined, {
+        storeArtifact,
+      } as never);
+      (db.getScanById as jest.Mock).mockResolvedValue(pendingScan);
+      (db.isIngestTokenValid as jest.Mock).mockResolvedValue(true);
+
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/scans/scan-1/artifacts',
+        body: artifactBody,
+      });
+
+      expect(res.status).toBe(201);
+      expect(db.isIngestTokenValid).toHaveBeenCalledWith(
+        'scan-1',
+        'scan-token',
+        expect.any(Number),
+      );
+    });
+
+    it('rejects a missing bearer token before the per-scan token check', async () => {
+      const { app, database: db } = await createApp();
+      (db.getScanById as jest.Mock).mockResolvedValue(pendingScan);
+
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/scans/scan-1/artifacts',
+        ingestServiceAuth: false,
+        body: artifactBody,
+      });
+
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({
+        error: 'Invalid or missing ingest service token',
+      });
+      expect(db.isIngestTokenValid).not.toHaveBeenCalled();
+    });
+
+    it('rejects a wrong bearer token before the per-scan token check', async () => {
+      const { app, database: db } = await createApp();
+      (db.getScanById as jest.Mock).mockResolvedValue(pendingScan);
+
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/scans/scan-1/artifacts',
+        headers: { authorization: 'Bearer wrong-token' },
+        body: artifactBody,
+      });
+
+      expect(res.status).toBe(401);
+      expect(db.isIngestTokenValid).not.toHaveBeenCalled();
+    });
+
+    it('rejects when ingestServiceToken is empty', async () => {
+      const { app, database: db } = await createApp(undefined, undefined, {
+        ingestServiceToken: '',
+      });
+
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/scans/scan-1/artifacts',
+        body: artifactBody,
+      });
+
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({
+        error: 'Ingest service token is not configured',
+      });
+      expect(db.isIngestTokenValid).not.toHaveBeenCalled();
     });
   });
 });

@@ -13,6 +13,7 @@ import {
   fetchLiveFindings,
 } from './helpers';
 import type { ComplianceDatabase } from '../database/ComplianceDatabase';
+import { requireIngestServiceToken } from './ingestServiceAuth';
 
 const ingestLimiter = rateLimit({
   windowMs: 60_000,
@@ -201,15 +202,25 @@ export function registerFindingsRoutes(
   // Content-type negotiation: NDJSON streams bypass express.json()
   const jsonParser = express.json({ limit: '200mb' });
 
-  router.post('/findings/ingest', ingestLimiter, (req, res) => {
-    const ingestDeps: IngestDeps = { logger, service, database, state };
-    const ct = req.headers['content-type'] || '';
-    if (ct.includes('ndjson')) {
-      handleNdjsonIngest(req, res, ingestDeps);
-    } else {
-      jsonParser(req, res, () => handleJsonIngest(req, res, ingestDeps));
-    }
-  });
+  router.post(
+    '/findings/ingest',
+    (req, res, next) => {
+      // Reject a bad bearer before it consumes the Controller ingest quota.
+      if (!requireIngestServiceToken(req, res, deps.ingestServiceToken)) {
+        return;
+      }
+      ingestLimiter(req, res, next);
+    },
+    (req, res) => {
+      const ingestDeps: IngestDeps = { logger, service, database, state };
+      const ct = req.headers['content-type'] || '';
+      if (ct.includes('ndjson')) {
+        handleNdjsonIngest(req, res, ingestDeps);
+      } else {
+        jsonParser(req, res, () => handleJsonIngest(req, res, ingestDeps));
+      }
+    },
+  );
 }
 
 // ── Shared finalization logic (ADR-033) ─────────────────────────────

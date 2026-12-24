@@ -9,7 +9,7 @@ import type { BasicPermission } from '@backstage/plugin-permission-common';
  * Remediation writes require `compliance.remediate.launch`.
  *
  * Findings ingest and scan-artifact registration are called by an AAP
- * Controller job with a Backstage `externalAccess` static token and a
+ * Controller job with `ansible.compliance.ingestServiceToken` and a
  * per-scan ingest token.
  */
 

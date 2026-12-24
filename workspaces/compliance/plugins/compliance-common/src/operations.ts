@@ -36,7 +36,7 @@
  *
  * **Carve-out:** `POST /findings/ingest` is deliberately NOT modeled as an
  * `OperationDescriptor` here. It is called by an AAP Controller job using a
- * `backend.auth.externalAccess` static token plus a per-scan ingest token
+ * `ansible.compliance.ingestServiceToken` bearer plus a per-scan ingest token
  * (ADR-010) — a machine-to-machine auth model the operation descriptor
  * (designed around interactive, permission-checked, audited *user* actions)
  * does not cover. See `workspaces/compliance/README.md` for the ingest
