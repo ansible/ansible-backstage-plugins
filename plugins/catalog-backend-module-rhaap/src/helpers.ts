@@ -1161,14 +1161,14 @@ export interface RequireSuperuserDeps {
   catalogClient: CatalogClient;
   logger: LoggerService;
   /**
-   * When set, only service principals with this subject are allowed as external access.
-   * Typically populated from backend.auth.externalAccess[].options.subject in app-config.
-   * If empty/undefined, any service principal is allowed.
+   * Service subjects allowed to trigger manual catalog sync, populated from
+   * backend.auth.externalAccess[].options.subject. An empty or missing list
+   * denies all service principals.
    */
   allowedExternalAccessSubjects?: string[];
 }
 
-/** Same allowlist semantics as sync superuser routes: optional subject filter for service principals. */
+/** Optional subject filter for service principals on the EE build route. */
 export interface RequireUserOrExternalAccessDeps {
   httpAuth: HttpAuthService;
   auth: AuthService;
@@ -1243,8 +1243,7 @@ export function createRequireUserOrExternalAccessMiddleware(
 }
 
 /**
- * Returns a function that checks the request has a catalog user with
- * `aap.platform/is_superuser` annotation. If not, sends 403 and returns false.
+ * Allows catalog superusers and explicitly listed service principals to trigger sync.
  */
 export function checkRequireSuperuser(
   deps: RequireSuperuserDeps,
@@ -1262,13 +1261,9 @@ export function checkRequireSuperuser(
       const credentials = await httpAuth.credentials(req as any, {
         allow: ['service', 'user'],
       });
-      // Service principal = external access token (from backend.auth.externalAccess in app-config).
       if (auth.isPrincipal(credentials, 'service')) {
         const subject = credentials.principal.subject;
-        const allowed =
-          !allowedExternalAccessSubjects?.length ||
-          allowedExternalAccessSubjects.includes(subject);
-        if (allowed) {
+        if (allowedExternalAccessSubjects?.includes(subject)) {
           logger.info(
             `Allowing sync request: external access (service principal, subject=${subject})`,
           );
