@@ -40,7 +40,6 @@ function validateDevelopmentDiscovery(config, root = repo) {
   const bundled = new Set([
     '@ansible/portal-core',
     '@ansible/plugin-content-development',
-    '@ansible/plugin-backstage-apme',
     '@ansible/plugin-backstage-rhaap',
     '@ansible/aap-app-auth',
   ]);

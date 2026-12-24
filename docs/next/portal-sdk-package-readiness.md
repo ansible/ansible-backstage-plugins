@@ -140,8 +140,9 @@ revision and selected release branch.
 ## Publication scope
 
 Publish the SDK libraries and supporting packages needed to author and host
-external contributors. Feature plugins from the AAP, APME, content management,
-and content development workspaces are outside this publication proposal.
+external contributors. Feature plugins from the AAP, content management, and content development
+workspaces, as well as externally maintained APME plugins, are outside this
+publication proposal.
 
 Authors install only the libraries their contributor imports. Host packages are
 installed by the application maintainer. The SDK does not require every author

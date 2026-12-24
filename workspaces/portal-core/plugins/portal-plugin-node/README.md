@@ -30,12 +30,10 @@ yarn workspace my-backend-plugin add @ansible/portal-plugin-node
 import {
   createPortalPlugin,
   portalActiveOrganizationServiceRef,
+  portalHealthServiceRef,
 } from '@ansible/portal-plugin-node';
 
-// Create once per backend module
-const portalPlugin = createPortalPlugin({ pluginId: 'my-plugin' });
-
-// In your Backstage backend module init:
+// Create the SDK instance during backend module initialization:
 export const myBackendModule = createBackendModule({
   pluginId: 'catalog',
   moduleId: 'my-module',
@@ -47,8 +45,13 @@ export const myBackendModule = createBackendModule({
         userInfo,
         scheduler,
         organizations: portalActiveOrganizationServiceRef,
+        health: portalHealthServiceRef,
       },
-      async init({ logger, httpAuth, userInfo, organizations }) {
+      async init({ logger, httpAuth, userInfo, organizations, health }) {
+        const portalPlugin = createPortalPlugin({
+          pluginId: 'my-plugin',
+          health,
+        });
         // Configure logger and attach identity middleware to your router
         const middleware = portalPlugin.createMiddleware({
           httpAuth,
@@ -73,17 +76,19 @@ export const myBackendModule = createBackendModule({
 
 ### `createPortalPlugin(options)`
 
-Factory that returns a `PortalPlugin` instance. Create one instance per backend plugin module — the instance wraps a shared `HealthRegistry` keyed by `pluginId`.
+Factory that returns a `PortalPlugin` instance. Create one instance during backend module initialization and pass the injected `portalHealthServiceRef` value as `health`. Instances using the same root service and `pluginId` share a `HealthRegistry`; different backend roots have separate storage.
 
 ```ts
-const portalPlugin = createPortalPlugin({ pluginId: 'my-plugin' });
+// `health` is supplied by portalHealthServiceRef in registerInit dependencies.
+const portalPlugin = createPortalPlugin({ pluginId: 'my-plugin', health });
 ```
 
 **Options:**
 
-| Field      | Type     | Description                                                                                                                                                 |
-| ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pluginId` | `string` | Unique stable ID. Convention: `'<team>-<domain>'` (e.g. `'apme'`, `'content-quality'`). Used as the health registry key and `plugin` field in audit events. |
+| Field      | Type                      | Description                                                                                                                                                                                      |
+| ---------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pluginId` | `string`                  | Unique stable ID. Convention: `'<team>-<domain>'` (e.g. `'apme'`, `'content-quality'`). Used as the health registry key and `plugin` field in audit events.                                      |
+| `health`   | `PortalHealth` (optional) | Injected root-scoped health service. Pass this for reporting to the shipped aggregator, including from separately bundled dynamic plugins. Omitting it selects a separate module-local fallback. |
 
 ### `PortalPlugin`
 
@@ -147,7 +152,7 @@ declare global {
 
 #### `.pushHealthStatus(status)`
 
-Pushes a health status update to the process-level `HealthRegistry`.
+Pushes a health status update to this plugin's registry in the supplied `health` service. The shipped `portal-health-backend` injects the same root service and serves `health.snapshot()` at `GET /api/portal-health/status`.
 
 ```ts
 // Signal healthy:
@@ -178,7 +183,7 @@ Health states:
 | `UNAVAILABLE` | Plugin failed to initialize or a critical dependency is down |
 | `UNKNOWN`     | Initial state before the plugin has reported                 |
 
-The status is readable via `GET /api/portal-health/status` (provided by `@ansible/portal-health-backend`).
+With the shared service injected, the status is readable via `GET /api/portal-health/status` (provided by `@ansible/portal-health-backend`). Reports made through the fallback registry do not appear in that service snapshot.
 
 **Deduplication pattern:** Track failure state to avoid pushing `DEGRADED` on every recurring failure:
 
@@ -237,9 +242,10 @@ portalPlugin.emitAuditEvent({
 Configures the audit emitter with a logger. Call this if you need to emit audit events before calling `createMiddleware`.
 
 ```ts
-const portalPlugin = createPortalPlugin({ pluginId: 'my-plugin' }).withLogger(
-  logger,
-);
+const portalPlugin = createPortalPlugin({
+  pluginId: 'my-plugin',
+  health,
+}).withLogger(logger);
 ```
 
 Returns the same `PortalPlugin` instance for chaining.
@@ -267,16 +273,24 @@ const middleware = createIdentityMiddleware({
 });
 ```
 
-### `HealthRegistry` / `getAllHealthStatuses()`
+### `portalHealthServiceRef` / `PortalHealth`
 
-The `HealthRegistry` is a process-level singleton keyed by `pluginId`. The host's `portal-health-backend` plugin reads from it to serve the aggregated health endpoint.
+The injected root-scoped service owns one `HealthRegistry` per plugin ID. Contributors and the aggregator use the same service instance within a backend root, even when they are bundled separately as dynamic plugins. Each backend root has independent storage.
 
 ```ts
-import { getAllHealthStatuses } from '@ansible/portal-plugin-node';
+// In init({ health }), with deps: { health: portalHealthServiceRef }
+const portalPlugin = createPortalPlugin({ pluginId: 'my-plugin', health });
+portalPlugin.pushHealthStatus({ state: 'READY', message: 'Workers healthy.' });
 
-// Returns Record<string, HealthStatus> for all registered plugins
-const snapshot = getAllHealthStatuses();
+// Returns Record<string, HealthStatus> from this backend root's service.
+const snapshot = health.snapshot();
 ```
+
+### Fallback: `getOrCreateHealthRegistry()` / `getAllHealthStatuses()`
+
+When `createPortalPlugin` is called without `health`, it uses a module-local map of `HealthRegistry` instances keyed by plugin ID. `getAllHealthStatuses()` reads only that fallback map. The fallback is separate from the injected service and can be duplicated across separately bundled copies of the SDK.
+
+The shipped `portal-health-backend` always supplies the injected service. Its router uses `getAllHealthStatuses()` only when constructed directly without a health service, for example in standalone usage. Use service injection for host integrations; the fallback does not bridge reports into `health.snapshot()`.
 
 ### `withOrganization(orgId, fn)`
 

@@ -163,8 +163,8 @@ and contributors against the updated SDK together.
 ## Repository structure
 
 Inside this repository, packages belong to the root Yarn workspace configuration
-and lockfile. The four ownership groups are `portal-core`, `self-service`, `aap`,
-and `apme`. They are not independent Yarn projects with separate lockfiles.
+and lockfile. The ownership groups are `portal-core`, `content-development`,
+`content-management`, `aap`, and `compliance`. They are not independent Yarn projects with separate lockfiles.
 
 An illustrative contributor layout is:
 
@@ -560,7 +560,7 @@ session handling does not belong in the generic adapter.
 
 3. Export `./alpha` from the frontend package, declare its
    `backstage.role: frontend-plugin`, and use compatible peer/build dependencies.
-   Follow APME's checked-in `package.json` for this branch's packaging pattern.
+   Follow the Content Management frontend's `package.json` for this branch's packaging pattern.
    Do not register native contributions through legacy `index.ts` side effects.
 
 4. Install the frontend feature through the app composition root or dynamic
@@ -801,7 +801,8 @@ that team must complete the following from a fresh clone:
 4. Record the results and resolve or explicitly exclude required unsupported
    behavior before the consuming team depends on it.
 
-APME provides an in-tree integration reference. Each consuming team's plugin
+APME provides an external integration reference in
+[ansible/apme](https://github.com/ansible/apme). Each consuming team's plugin
 still needs fresh-clone acceptance. Success in an existing developer checkout
 does not prove reproducibility, and package publication alone does not complete
 the consuming team's acceptance checks.

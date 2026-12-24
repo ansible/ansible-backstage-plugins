@@ -76,13 +76,15 @@ where versioned packages apply.
 
 - **Catalog backend HTTP routes** (superuser manual sync triggers on the catalog plugin router):
   - **Removed:** `GET .../aap/sync_orgs_users_teams`, `GET .../aap/sync_job_templates`
-  - **Use instead:** `GET .../ansible/sync/from-aap/orgs_users_teams`, `GET .../ansible/sync/from-aap/job_templates`
-    The bundled self-service client was updated; custom scripts or integrations must call the new paths.
+  - **Use instead:** `POST .../ansible/sync/from-aap/orgs_users_teams`, `POST .../ansible/sync/from-aap/job_templates`
+    The bundled self-service client was updated; custom scripts or integrations must use POST with the new paths.
 - **Create Task** final submit passes the AAP OAuth token **only** in scaffolder **`secrets`** as **`aapToken`**. It is no longer duplicated into template **`values.token`**. Templates should pass the token into actions explicitly, e.g. `token: ${{ secrets.aapToken }}` on `rhaap:*` steps (aligned with the `AAPTokenField` pattern).
 - **Loose scaffolder `values` schema:** a single exported **`launchJobTemplateValuesLooseSchema`** is shared across all `rhaap:*` actions (the former duplicate export name was removed).
 - **Launch credential normalization:** `credential_type` is only set when the type can be resolved from the credential or its `summary_fields`; it is no longer defaulted to `0`, avoiding spurious duplicate-type detection when metadata is missing.
 
 ### Fixed
+
+- **AAP catalog sync** propagates identity and job-template fetch failures to the scheduler instead of returning a successful task result. Failed runs retain existing catalog entities and the last successful sync time, and record one failure notification.
 
 - **Job template catalog sync** requests `/api/controller/v2/job_templates/` with a trailing slash. AAP redirects the slash-less list URL with 301, and that redirect returns 503 once the organization filter query is large (reproduced at 137 organizations, about 6 KB). The slash-terminated URL returns 200 for the same filter. There is no configuration workaround; other job-template list calls already used the slash.
 

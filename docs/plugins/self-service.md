@@ -9,7 +9,7 @@ Management serves EE Images, EE Definitions, Collections, and Git Repositories.
 
 1. On the RHDH native frontend system, install stock Scaffolder, Catalog, and
    Catalog Import alongside Portal Core. Install the Content Management,
-   Content Development, AAP, and APME features your deployment uses.
+   Content Development and AAP features your deployment uses.
 2. Configure [AAP template access and registration](../next/portal-sdk-nfs-composition.md#aap-template-access-in-native-catalog-and-scaffolder)
    before switching traffic to the native pages. This includes
    `ansible.rhaap.enforceTemplateAccess`, the AAP template-access frontend

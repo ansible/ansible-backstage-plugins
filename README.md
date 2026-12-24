@@ -6,7 +6,7 @@
 
 This repository contains Automation Portal plugins and shared SDK packages for
 Backstage and Red Hat Developer Hub (RHDH): Portal host contracts, self-service
-workflows, AAP integrations, and APME quality contributions.
+workflows, AAP integrations, and content management.
 
 ## Table of Contents
 
@@ -40,9 +40,9 @@ The Ansible Backstage Plugins project brings Ansible Automation Platform capabil
 - Integrate AAP with software catalogs
 - Generate scaffolder actions for AAP resources
 
-Packages are organized into Portal core, self-service, AAP, and APME workspaces.
-The source app defaults to native NFS composition. APME demonstrates a third-party
-contributor without direct dependencies on self-service page components.
+Packages are organized into Portal core, AAP, Content Development, Content
+Management, and Compliance workspaces. The source app defaults to native NFS
+composition.
 
 This branch is an experimental SDK implementation. Native composition does not
 complete content extraction or establish production compatibility for
@@ -58,7 +58,6 @@ every RHDH version. See the [implementation guide](./docs/next/portal-plugin-fac
 - **RBAC Support**: Leverage AAP's role-based access control
 - **Dynamic Plugin Support**: Deploy as dynamic plugins in Red Hat Developer Hub
 - **Portal SDK**: Shared frontend/backend contracts with native Blueprint contributions
-- **APME Integration**: Quality views, scan actions, and repository registration workflows
 - **Configurable Navigation**: Select discovered page links or expandable groups without changing permissions
 
 ## Prerequisites
@@ -254,7 +253,7 @@ ansible-backstage-plugins/
 │   ├── content-development/  # EE authoring fields and scaffolder actions
 │   ├── content-management/   # EE, collection, and repository catalog
 │   ├── aap/plugins/           # AAP clients, authentication, catalog, actions
-│   └── apme/plugins/          # Third-party contribution example and backend modules
+│   └── compliance/plugins/    # Compliance contributions
 │
 ├── docs/                      # Documentation
 │   ├── features/             # Feature documentation
@@ -303,12 +302,10 @@ A library does not create a page or sidebar item merely by being installed.
 - [Native self-service](./docs/plugins/self-service.md): Backstage Templates and
   Tasks, Content Management pages, and migration from the retired frontend plugin.
 
-### APME integration
+### APME ownership
 
-- [`@ansible/plugin-backstage-apme`](./docs/plugins/backstage-apme.md): native Quality contributions and repository workflows.
-- [`@ansible/backstage-apme-common`](./docs/plugins/backstage-apme-common.md): shared APME types, services, operations, and permissions.
-- [`@ansible/backstage-plugin-catalog-backend-module-apme`](./docs/plugins/catalog-apme.md): catalog providers, operation handlers, settings, and synchronization.
-- [`@ansible/scaffolder-backend-module-apme`](./docs/plugins/scaffolder-apme.md): repository-registration scaffolder action.
+APME plugins are maintained in [ansible/apme](https://github.com/ansible/apme).
+This repository does not bundle or automatically install APME plugins.
 
 See the [workspace overview](./workspaces/README.md) for source ownership and
 the [implementation guide](./docs/next/portal-plugin-factory-implementation-guide.md)
@@ -327,7 +324,7 @@ portal:
     profile: core
 ```
 
-`full` loads Content Development, AAP automation, APME, Ansible, and Compliance.
+`full` loads Content Development, AAP automation, Ansible, and Compliance.
 `scaffolder` loads Content Development and AAP automation. `core` loads the base
 features, including native Scaffolder, authentication, Administration, and
 Settings. Content Management is selected through `app.packages.include` in
@@ -545,8 +542,7 @@ If you encounter issues:
 ### Plugin Documentation
 
 Package references are linked in [Available Plugins](#available-plugins).
-The documentation site's Plugins tab groups them by Portal core/SDK, AAP,
-APME, and Self-service ownership.
+The documentation site's Plugins tab groups them by Portal core/SDK, AAP, and Self-service ownership.
 
 ### Portal SDK Guides
 

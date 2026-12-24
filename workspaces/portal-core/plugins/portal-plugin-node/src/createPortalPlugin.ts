@@ -22,7 +22,11 @@ export interface CreatePortalPluginOptions {
    * all audit log entries emitted by this instance.
    */
   pluginId: string;
-  /** Inject the root service when running as a separately bundled dynamic plugin. */
+  /**
+   * Root-scoped service supplied by portalHealthServiceRef. Pass it to share
+   * reports with the shipped aggregator, including across dynamic plugin bundles.
+   * If omitted, health uses a separate module-local fallback registry.
+   */
   health?: PortalHealth;
 }
 
@@ -55,8 +59,9 @@ export interface PortalPlugin {
    * Call this after your plugin's workers and dependencies are confirmed
    * healthy (e.g. at the end of backend module `init`).
    *
-   * The status is stored in the process-level `HealthRegistry` and is
-   * accessible via `getAllHealthStatuses()` for the host's aggregation endpoint.
+   * With `health` injected, the status is stored in that root service's registry
+   * and included in `health.snapshot()` for the host's aggregation endpoint.
+   * Without it, only the module-local `getAllHealthStatuses()` fallback sees it.
    *
    * @example
    * ```ts
@@ -125,17 +130,17 @@ export interface PortalPlugin {
  * - `pushHealthStatus()` — push-not-poll health reporting
  * - `emitAuditEvent()` — structured audit logging
  *
- * The `PortalPlugin` instance is **not** a singleton — each call returns a
- * fresh object sharing the same underlying `HealthRegistry` (keyed by
- * `pluginId`). Create one instance per backend plugin module.
+ * Each call returns a fresh object. Instances with the same injected `health`
+ * service and `pluginId` share its registry; instances without `health` share
+ * only the module-local fallback. Create one instance during backend module init.
  *
  * @example
  * ```ts
- * import { createPortalPlugin } from '@ansible/portal-plugin-node';
+ * import { createPortalPlugin, portalHealthServiceRef } from '@ansible/portal-plugin-node';
  *
- * const portalPlugin = createPortalPlugin({ pluginId: 'content-quality' });
+ * // In init({ health }), with deps: { health: portalHealthServiceRef }:
+ * const portalPlugin = createPortalPlugin({ pluginId: 'content-quality', health });
  *
- * // In your Backstage backend module init:
  * const middleware = portalPlugin.createMiddleware({ httpAuth, userInfo, organizations, logger });
  * router.use(middleware);
  *

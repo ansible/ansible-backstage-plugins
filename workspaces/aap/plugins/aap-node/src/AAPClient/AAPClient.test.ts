@@ -1,8 +1,8 @@
-import { Config } from '@backstage/config';
+import { Config, ConfigReader } from '@backstage/config';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { AuthenticationError } from '@backstage/errors';
 import { AAPClient } from './AAPClient';
-import { fetch } from 'undici';
+import { Agent, fetch } from 'undici';
 import { AnsibleConfig, TERMINAL_JOB_STATUSES } from '@ansible/aap-common';
 
 import { mockJobTemplateResponse, mockSurveyResponse } from './mockData';
@@ -519,6 +519,41 @@ describe('AAPClient', () => {
     });
 
     describe('executeGetRequest', () => {
+      it('reports Controller 401 as an authentication failure', async () => {
+        mockFetch.mockResolvedValue({ ok: false, status: 401 });
+
+        await expect(
+          client.executeGetRequest(
+            'api/controller/v2/job_templates/',
+            'expired-token',
+          ),
+        ).rejects.toBeInstanceOf(AuthenticationError);
+      });
+
+      it('reports Controller 403 as insufficient privileges', async () => {
+        mockFetch.mockResolvedValue({ ok: false, status: 403 });
+
+        const request = client.executeGetRequest(
+          'api/controller/v2/job_templates/',
+          'token',
+        );
+        await expect(request).rejects.toThrow(
+          'Insufficient privileges. Please contact your administrator.',
+        );
+        await expect(request).rejects.not.toBeInstanceOf(AuthenticationError);
+      });
+
+      it('reports other Controller failures as fetch errors', async () => {
+        mockFetch.mockResolvedValue({ ok: false, status: 500 });
+
+        const request = client.executeGetRequest(
+          'api/controller/v2/job_templates/',
+          'token',
+        );
+        await expect(request).rejects.toThrow('Failed to fetch data.');
+        await expect(request).rejects.not.toBeInstanceOf(AuthenticationError);
+      });
+
       it('should successfully execute a GET request', async () => {
         const mockResponse = {
           ok: true,
@@ -3662,6 +3697,52 @@ describe('AAPClient', () => {
 
   describe('Authentication Methods', () => {
     describe('rhAAPAuthenticate', () => {
+      it.each([
+        { checkSSL: true, grant: { code: 'test-code' } },
+        { checkSSL: false, grant: { refreshToken: 'test-refresh' } },
+      ])(
+        'uses provider TLS verification ($checkSSL) and token host independently of API settings',
+        async ({ checkSSL, grant }) => {
+          const rootConfig = new ConfigReader({
+            ansible: {
+              rhaap: {
+                baseUrl: 'https://api.example.com',
+                checkSSL: !checkSSL,
+              },
+            },
+          });
+          const service = new AAPClient({ rootConfig, logger: mockLogger });
+          mockFetch.mockResolvedValue({
+            ok: true,
+            json: async () => ({ access_token: 'token' }),
+          });
+
+          await service.rhAAPAuthenticate({
+            host: 'https://oauth.example.com/api/',
+            checkSSL,
+            clientId: 'test-client-id',
+            clientSecret: 'test-client-secret',
+            callbackURL: 'https://callback.example.com',
+            ...grant,
+          });
+          await service.executePostRequest('projects/', 'token');
+
+          const agents = jest.mocked(Agent).mock;
+          const [oauth, api] = mockFetch.mock.calls;
+          expect(oauth[0]).toBe('https://oauth.example.com/api/o/token/');
+          expect(api[0]).toBe('https://api.example.com/projects/');
+          for (const [request, verify] of [
+            [oauth, checkSSL],
+            [api, !checkSSL],
+          ] as const) {
+            const index = agents.instances.indexOf(request[1].dispatcher);
+            expect(agents.calls[index]?.[0]).toMatchObject({
+              connect: { rejectUnauthorized: verify },
+            });
+          }
+        },
+      );
+
       it('should authenticate with authorization code', async () => {
         const mockResponse = {
           ok: true,

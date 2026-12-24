@@ -19,10 +19,8 @@ import { rootRouteRef } from './routes';
  * once in `portal-extension-host`) subscribes to this registry and
  * validates every registered manifest against the host API version and
  * logs the result. This is a module-level side effect, so it
- * fires as soon as this NFS entry point loads — same mechanism APME's
- * `plugin.ts` uses (`registerManifest(apmeManifest)`), just invoked from
- * the NFS entry rather than the legacy one, since compliance has no legacy
- * `GitRepositoriesExtensionsApi`-style contract to migrate off of.
+ * fires as soon as this NFS entry point loads. Compliance publishes its
+ * manifest here alongside its native frontend feature.
  *
  * This does not yet change how `ComplianceRouter` renders its own tabs —
  * see ADR-040 for the follow-up that re-platforms
@@ -38,19 +36,14 @@ registerManifest(complianceManifest);
  * `useComplianceEnabled()`, so a single page extension is enough here — the
  * host's `PageBlueprint` runtime mounts it at `/compliance/*` automatically.
  *
- * This mirrors APME's own standalone `/self-service/content-quality` fleet
- * page (`backstage-apme/src/alpha.tsx`): a top-level `PageBlueprint` is the
- * correct shape for a capability that is not attached to a catalog entity.
- * Compliance's subjects are AAP inventories/hosts, not catalog content
- * types, so none of its surfaces use the entity-attached NFS blueprints
- * (`EntityDetailTabBlueprint`, `CatalogTabBlueprint`, etc.) APME uses for
- * its per-repository quality tabs — there is no entity to attach to.
+ * A top-level `PageBlueprint` represents a capability that is not attached
+ * to a catalog entity. Compliance's subjects are AAP inventories/hosts,
+ * so its surfaces do not use entity-attached contribution blueprints.
  *
  * `compliance` is NOT statically imported by `AppNfs.tsx`; it is loaded
  * through `portal-core/packages/app/src/composition.ts`'s
- * `optionalContributorLoader`, the same dynamic `import()` mechanism APME
- * and RHAAP use. See ADR-040 for why a static import in the core app is the
- * anti-pattern this avoids.
+ * `optionalContributorLoader`, alongside the other full-profile contributors.
+ * See ADR-040 for why the core app avoids static contributor imports.
  */
 const compliancePlugin: FrontendPlugin = createFrontendPlugin({
   pluginId: 'compliance',

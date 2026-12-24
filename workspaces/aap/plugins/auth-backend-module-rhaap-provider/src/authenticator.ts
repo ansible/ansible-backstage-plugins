@@ -8,6 +8,7 @@ import {
 } from '@backstage/plugin-auth-node';
 import { IAAPService } from '@ansible/aap-node';
 import { AuthenticationError } from '@backstage/errors';
+import { resolveRhaapProviderConfig } from './rhaapProviderConfig';
 
 const PKCE_COOKIE_NAME = 'rhaap-pkce';
 const PKCE_COOKIE_MAX_AGE_MS = 10 * 60 * 1000;
@@ -79,17 +80,8 @@ export const aapAuthAuthenticator = (aapService: IAAPService) =>
     defaultProfileTransform:
       PassportOAuthAuthenticatorHelper.defaultProfileTransform,
     initialize({ callbackUrl, config }) {
-      const clientId = config.getString('clientId');
-      const clientSecret = config.getString('clientSecret');
-      let host = config.getString('host');
-      host = host.endsWith('/') ? host.slice(0, -1) : host;
-      const tokenHost = (config.getOptionalString('tokenHost') ?? host).replace(
-        /\/$/,
-        '',
-      );
-      const callbackURL =
-        config.getOptionalString('callbackUrl') ?? callbackUrl;
-      const checkSSL = config.getBoolean('checkSSL') ?? true;
+      const provider = resolveRhaapProviderConfig(config, callbackUrl);
+      const { clientId, clientSecret, callbackURL, host, tokenHost } = provider;
 
       const helper = PassportOAuthAuthenticatorHelper.from(
         new OAuth2Strategy(
@@ -117,15 +109,7 @@ export const aapAuthAuthenticator = (aapService: IAAPService) =>
           },
         ),
       );
-      return {
-        helper,
-        host,
-        tokenHost,
-        clientId,
-        clientSecret,
-        callbackURL,
-        checkSSL,
-      };
+      return { helper, ...provider };
     },
     async start(input, { helper, callbackURL }) {
       const { verifier, challenge } = generatePKCE();

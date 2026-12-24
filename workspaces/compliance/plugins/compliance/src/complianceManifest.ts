@@ -10,8 +10,7 @@ import {
 /**
  * The host contract version compliance was built against.
  * Must match the `hostApiVersion` passed into `DynamicExtensionDiscovery`
- * (see `portal-extension-host`). Matches the convention used by
- * `apmeManifest.ts`'s `APME_API_VERSION`.
+ * (see `portal-extension-host`).
  */
 export const COMPLIANCE_API_VERSION = '0.1.0';
 
@@ -100,8 +99,7 @@ export const complianceManifest: PluginManifest = {
         // declares it as a legitimate, host-validated trigger, distinct
         // from the `scan-tab` slot above (which only mounts the form UI
         // that calls it). `followOn` opens the Results tab once the scan
-        // is dispatched, mirroring `apmeManifest.ts`'s
-        // `apme.quality-assessment.scan-action`.
+        // is dispatched.
         {
           id: 'compliance.scan-and-assess.launch-scan-action',
           kind: 'overlay',

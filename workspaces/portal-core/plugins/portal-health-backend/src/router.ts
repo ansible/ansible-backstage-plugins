@@ -21,8 +21,8 @@ import {
  * ```
  *
  * The frontend `PortalHealthStatus` component polls this endpoint and renders
- * per-plugin status chips. The endpoint is unauthenticated by default — add
- * auth middleware in the plugin factory if needed.
+ * per-plugin status chips. The endpoint inherits the host HTTP router authentication
+ * policy and requires authentication on hosts using the default Backstage policy.
  */
 export function createRouter(health?: PortalHealth): express.Router {
   const router = Router();
