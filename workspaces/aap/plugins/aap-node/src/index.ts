@@ -35,6 +35,7 @@ export {
   legacyRootPublishesAapIdentity,
   assertNoConflictingAapIdentityMode,
   getResolvedAapProvidersConfig,
+  getAapIdentityOrganizations,
   isAapMultiOrgEnabled,
   resolveAapCatalogUserName,
 } from './aapIdentityConfig';

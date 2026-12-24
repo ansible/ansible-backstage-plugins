@@ -194,6 +194,16 @@ export function getResolvedAapProvidersConfig(
   return identityPublishingRoot(config);
 }
 
+/** Organization reservation scope shared by scheduled sync and first sign-in. */
+export function getAapIdentityOrganizations(config: Config): string[] {
+  const root = getResolvedAapProvidersConfig(config);
+  if (!root) return [];
+  const environments = root.keys().map(key => root.getConfig(key));
+  const publishers = environments.filter(envPublishesAapIdentity);
+  const scopedEnvironments = publishers.length > 0 ? publishers : environments;
+  return [...new Set(scopedEnvironments.flatMap(configuredOrgNames))];
+}
+
 export function isAapMultiOrgEnabled(config?: Config): boolean {
   if (!config) {
     return false;

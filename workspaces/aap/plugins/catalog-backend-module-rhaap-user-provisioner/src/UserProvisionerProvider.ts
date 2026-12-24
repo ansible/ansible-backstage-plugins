@@ -5,6 +5,7 @@ import {
   ANNOTATION_LOCATION,
   ANNOTATION_ORIGIN_LOCATION,
   Entity,
+  stringifyEntityRef,
 } from '@backstage/catalog-model';
 import type {
   EntityProvider,
@@ -16,13 +17,11 @@ import {
   toUserEntityRef,
   toSourceNamespace,
   toOrgGroupRef,
-  toTeamGroupRef,
+  resolveTeamEntityNames,
 } from '@ansible/aap-common';
 import {
-  envPublishesAapIdentity,
-  getResolvedAapProvidersConfig,
+  getAapIdentityOrganizations,
   isAapMultiOrgEnabled,
-  resolveActiveOrganizations,
   type IAAPService,
 } from '@ansible/aap-node';
 
@@ -152,27 +151,8 @@ export class UserProvisionerProvider implements EntityProvider {
 
     this.baseUrl = options.config.getString('ansible.rhaap.baseUrl');
 
-    // Collect all organizations across all configured catalog provider environments.
-    const providerConfigs = getResolvedAapProvidersConfig(options.config);
-    const allOrgs = new Set<string>();
     this.multiOrgEnabled = isAapMultiOrgEnabled(options.config);
-    if (providerConfigs) {
-      const envKeys = providerConfigs.keys();
-      const hasIdentityPublisher = envKeys.some(key =>
-        envPublishesAapIdentity(providerConfigs.getConfig(key)),
-      );
-      for (const envKey of envKeys) {
-        const envConfig = providerConfigs.getConfig(envKey);
-        if (hasIdentityPublisher && !envPublishesAapIdentity(envConfig)) {
-          continue;
-        }
-        const orgs = resolveActiveOrganizations(envConfig);
-        for (const org of orgs) {
-          allOrgs.add(org.toLowerCase());
-        }
-      }
-    }
-    this.orgs = Array.from(allOrgs);
+    this.orgs = getAapIdentityOrganizations(options.config);
   }
 
   getProviderName(): string {
@@ -184,6 +164,32 @@ export class UserProvisionerProvider implements EntityProvider {
     return Promise.resolve().then(() => {
       this.connection = connection;
     });
+  }
+
+  private resolveTeamMemberships(
+    userTeams: Awaited<ReturnType<IAAPService['getTeamsByUserId']>>,
+  ): string[] {
+    const configuredTeams = userTeams.filter(team =>
+      this.orgs.includes(team.orgName.toLowerCase()),
+    );
+    const teamNames = resolveTeamEntityNames(
+      configuredTeams.map(team => ({
+        organization: { id: team.orgId, name: team.orgName },
+        teams: [team],
+      })),
+      this.multiOrgEnabled,
+      this.orgs,
+    );
+    return configuredTeams.map(team =>
+      stringifyEntityRef({
+        kind: 'Group',
+        namespace: toSourceNamespace(team.orgName, 'aap', {
+          multiOrgEnabled: this.multiOrgEnabled,
+          orgId: team.orgId,
+        }),
+        name: teamNames.get(team.id)!,
+      }),
+    );
   }
 
   async createUser(username: string, userID: number): Promise<boolean> {
@@ -240,13 +246,7 @@ export class UserProvisionerProvider implements EntityProvider {
         return toOrgGroupRef(ns, org.name, org.id, undefined, identity);
       });
 
-    const teamsInConfiguredOrgs = userTeams
-      .filter(team => this.orgs.includes(team.orgName.toLowerCase()))
-      .map(team => {
-        const identity = { multiOrgEnabled: isMultiOrg, orgId: team.orgId };
-        const ns = toSourceNamespace(team.orgName, 'aap', identity);
-        return toTeamGroupRef(ns, team.name, team.id, undefined, identity);
-      });
+    const teamsInConfiguredOrgs = this.resolveTeamMemberships(userTeams);
 
     const hasDirectOrgAccess = matchingOrgs.length > 0;
     const hasTeamAccess = teamsInConfiguredOrgs.length > 0;
