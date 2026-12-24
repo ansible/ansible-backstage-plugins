@@ -1,4 +1,9 @@
-import type { SourceVersionDetail } from './catalog';
+type SourceVersionDetail = {
+  source?: string;
+  ref: string;
+  version: string | null;
+  label: string;
+};
 
 export type VersionOption = {
   name: string;

@@ -1,4 +1,4 @@
 export {
   getCachedVersionOptions,
   type VersionOption,
-} from '@ansible/automation-content-common/collectionVersionOptions';
+} from '@ansible/portal-plugin-sdk';

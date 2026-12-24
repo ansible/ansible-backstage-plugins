@@ -82,9 +82,9 @@ function ChoiceField({
   const selected = selection[field.id];
   // Preserve saved options across retry, even when they are absent from the latest list.
   const resolved = selected
-    ? options.find(option => option.id === selected.id) ??
+    ? (options.find(option => option.id === selected.id) ??
       options.find(option => option.aliases?.includes(selected.id)) ??
-      selected
+      selected)
     : null;
   const savedChoices = multiple?.saved ?? (resolved ? [resolved] : []);
   const visible = [
@@ -112,7 +112,10 @@ function ChoiceField({
         onChange(
           key === null
             ? null
-            : visible.find(item => item.id === key) ?? { id: key, label: key },
+            : (visible.find(item => item.id === key) ?? {
+                id: key,
+                label: key,
+              }),
         )
       }
       disabled={disabled || !ready}

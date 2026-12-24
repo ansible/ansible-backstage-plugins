@@ -746,6 +746,7 @@ export function CollectionsPickerExtension(
   props: FieldExtensionComponentProps<CollectionItem[]>,
 ) {
   useEffect(() => {
+    // eslint-disable-next-line no-console -- Debug-only notice for template authors.
     console.debug(
       'CollectionsPicker is deprecated. Use PortalResourcePicker with the collections variant in templates you maintain.',
     );

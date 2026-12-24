@@ -60,7 +60,7 @@ export function SharedPicker({
               ? multiple.ids.flatMap(
                   id => options.find(option => option.id === id) ?? [],
                 )
-              : selected ?? (customValue ? value : null)
+              : (selected ?? (customValue ? value : null))
           }
           inputValue={input}
           onInputChange={(_event, text) => setInput(text)}
@@ -74,8 +74,10 @@ export function SharedPicker({
               return;
             }
             const key =
-              typeof option === 'string' ? option : option?.id ?? null;
-            setInput(typeof option === 'string' ? option : option?.label ?? '');
+              typeof option === 'string' ? option : (option?.id ?? null);
+            setInput(
+              typeof option === 'string' ? option : (option?.label ?? ''),
+            );
             onCommit(key);
           }}
           getOptionLabel={option =>

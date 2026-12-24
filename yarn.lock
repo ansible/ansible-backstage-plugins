@@ -455,7 +455,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ansible/plugin-aap-module-automation@workspace:workspaces/aap/plugins/aap-module-automation"
   dependencies:
-    "@ansible/automation-content-common": "workspace:^"
     "@ansible/portal-core": "workspace:^"
     "@ansible/portal-extension-host": "workspace:^"
     "@ansible/portal-plugin-sdk": "workspace:^"

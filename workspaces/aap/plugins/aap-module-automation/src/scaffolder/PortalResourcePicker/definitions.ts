@@ -3,7 +3,7 @@ import type {
   PickerDefinition,
 } from '@ansible/portal-core/configurable-picker';
 import type { CollectionItem } from './types';
-import { getCachedVersionOptions } from '@ansible/automation-content-common/collectionVersionOptions';
+import { getCachedVersionOptions } from '@ansible/portal-plugin-sdk';
 
 export type Lookup = (
   resource: string,
