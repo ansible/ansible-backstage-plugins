@@ -109,18 +109,22 @@ export interface Config {
   ansible: {
     /**
      * Ansible Automation Platform (AAP) configuration.
+     * @visibility backend
      */
     rhaap: {
       /**
        * Base URL of Ansible Controller.
+       * @visibility backend
        */
       baseUrl: string;
       /**
        * Token for authentication.
+       * @visibility secret
        */
       token: string;
       /**
        * Check SSL certificate.
+       * @visibility backend
        */
       checkSSL?: boolean;
       showCaseLocation?: {
