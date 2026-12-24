@@ -4,6 +4,13 @@
 import { Knex } from 'knex';
 import { randomUUID } from 'crypto';
 
+import {
+  COMPLIANCE_ORG_TABLES,
+  LEGACY_ORGANIZATION_ID,
+  complianceOrganization,
+  scopeComplianceKnex,
+} from './organizationScope';
+
 import type {
   ComplianceScan,
   StoredFinding,
@@ -41,7 +48,78 @@ function safeJsonParse<T>(value: unknown): T | null {
 }
 
 export class ComplianceDatabase {
-  constructor(private readonly db: Knex) {}
+  /**
+   * Scoped facade. Reads and updates filter on the active organization.
+   * Inserts stamp that same id. The unscoped `root` client is reserved for
+   * ingest-token lookup and retention, which have no caller organization.
+   */
+  private readonly db: Knex;
+
+  constructor(
+    private readonly root: Knex,
+    private readonly boundOrganizationId?: string,
+  ) {
+    this.db = scopeComplianceKnex(this.root, () => this.organizationId());
+  }
+
+  /** Database bound to one organization, ignoring the request's ambient org. */
+  forOrganization(organizationId: string): ComplianceDatabase {
+    return new ComplianceDatabase(this.root, organizationId);
+  }
+
+  private organizationId(): string {
+    return (
+      this.boundOrganizationId ??
+      complianceOrganization.getStore() ??
+      LEGACY_ORGANIZATION_ID
+    );
+  }
+
+  /**
+   * Load a scan by id and ingest token without an organization filter.
+   * The token is the capability. Callers then bind the organization stored
+   * on the scan before any other read or write.
+   */
+  async claimIngestScan(
+    scanId: string,
+    candidateToken: string | undefined,
+    ttlMinutes: number,
+  ): Promise<{ organizationId: string } | 'missing' | 'invalid'> {
+    const row = await this.root('compliance_scans')
+      .where('id', scanId)
+      .select('organization_id', 'ingest_token', 'ingest_token_created_at')
+      .first();
+    if (!row) return 'missing';
+    if (!candidateToken || row.ingest_token !== candidateToken)
+      return 'invalid';
+
+    const createdAt = row.ingest_token_created_at as string | null;
+    if (createdAt) {
+      const ageMs = Date.now() - new Date(createdAt).getTime();
+      if (ageMs > ttlMinutes * 60_000) return 'invalid';
+    }
+
+    return {
+      organizationId: (row.organization_id as string) || LEGACY_ORGANIZATION_ID,
+    };
+  }
+
+  /**
+   * Move rows stamped with the migration default onto a deployment's real
+   * organization id. Runs once at startup when
+   * `ansible.compliance.legacyOrganizationId` is set.
+   */
+  async reassignLegacyOrganization(from: string, to: string): Promise<void> {
+    if (!from || !to || from === to) return;
+    for (const table of COMPLIANCE_ORG_TABLES) {
+      if (!(await this.root.schema.hasTable(table))) continue;
+      if (!(await this.root.schema.hasColumn(table, 'organization_id')))
+        continue;
+      await this.root(table).where('organization_id', from).update({
+        organization_id: to,
+      });
+    }
+  }
 
   // ─── Scans ──────────────────────────────────────────────────────────
 
@@ -504,8 +582,9 @@ export class ComplianceDatabase {
     cutoff.setDate(cutoff.getDate() - retentionDays);
     const cutoffISO = cutoff.toISOString();
 
-    // Find scans older than the retention cutoff
-    const oldScanIds = await this.db('compliance_scans')
+    // Retention is an operator task, not a caller's organization. It uses
+    // the unscoped client so every organization's old findings are removed.
+    const oldScanIds = await this.root('compliance_scans')
       .where('started_at', '<', cutoffISO)
       .select('id');
 
@@ -513,8 +592,7 @@ export class ComplianceDatabase {
 
     const ids = oldScanIds.map(row => row.id as string);
 
-    // Delete findings belonging to those scans
-    const deleted = await this.db('compliance_findings')
+    const deleted = await this.root('compliance_findings')
       .whereIn('scan_id', ids)
       .delete();
 
@@ -762,9 +840,15 @@ export class ComplianceDatabase {
       INNER JOIN compliance_findings v
         ON a.rule_id = v.rule_id AND a.host = v.host
       WHERE a.scan_id = ? AND v.scan_id = ?
+        AND a.organization_id = ? AND v.organization_id = ?
         AND a.status IN ('pass','fail') AND v.status IN ('pass','fail')
     `,
-      [assessScanId, verifyScanId],
+      [
+        assessScanId,
+        verifyScanId,
+        this.organizationId(),
+        this.organizationId(),
+      ],
     );
     const row = Array.isArray(rows) ? rows[0] : (rows?.rows?.[0] ?? {});
     return {
@@ -1893,7 +1977,7 @@ export class ComplianceDatabase {
       }));
       await this.db('compliance_rule_metadata')
         .insert(rows)
-        .onConflict('rule_id')
+        .onConflict(['organization_id', 'rule_id'])
         .merge([
           'stig_id',
           'title',
@@ -2029,6 +2113,11 @@ export class ComplianceDatabase {
       framework: profile.framework,
       version: profile.version || '',
       platform: profile.platform || '',
+      scanner: profile.scanner || 'openscap',
+      scanner_api_endpoint:
+        (profile.scanner || 'openscap') === 'openscap'
+          ? ''
+          : profile.scannerApiEndpoint || '',
       platform_spec: profile.platformSpec
         ? JSON.stringify(profile.platformSpec)
         : null,
@@ -2122,6 +2211,8 @@ export class ComplianceDatabase {
       framework: row.framework as string,
       version: (row.version as string) || '',
       platform: (row.platform as string) || '',
+      scanner: (row.scanner as string) || 'openscap',
+      scannerApiEndpoint: (row.scanner_api_endpoint as string) || '',
       platformSpec: safeJsonParse(row.platform_spec),
       workflowTemplateId: (row.workflow_template_id as number) ?? null,
       remediateJtId: (row.remediate_jt_id as number) ?? null,

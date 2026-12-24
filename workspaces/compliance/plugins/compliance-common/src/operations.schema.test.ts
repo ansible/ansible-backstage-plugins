@@ -42,4 +42,26 @@ describe('compliance.profile.save input schema', () => {
       }),
     ).toBe(true);
   });
+
+  it('accepts scanner fields and rejects a string execution environment id', () => {
+    expect(
+      validate({
+        displayName: 'Supply chain',
+        framework: 'SUPPLY_CHAIN',
+        scanner: 'syft-grype',
+        scannerApiEndpoint: 'https://scanner.example.com/api',
+        workflowTemplateId: null,
+        remediateJtId: null,
+        eeId: null,
+      }),
+    ).toBe(true);
+
+    expect(
+      validate({
+        displayName: 'Supply chain',
+        framework: 'SUPPLY_CHAIN',
+        eeId: 'ee-image',
+      }),
+    ).toBe(false);
+  });
 });

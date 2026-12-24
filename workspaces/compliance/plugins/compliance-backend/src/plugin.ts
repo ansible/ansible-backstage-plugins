@@ -31,6 +31,7 @@ import {
   createBackendPlugin,
   resolvePackagePath,
 } from '@backstage/backend-plugin-api';
+import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { compliancePermissions } from '@ansible/compliance-common';
 import {
   createPortalPlugin,
@@ -39,6 +40,10 @@ import {
   portalOperationsServiceRef,
 } from '@ansible/portal-plugin-node';
 
+import {
+  COMPLIANCE_JOB_TEMPLATE_TAG,
+  jobTemplatesFromCatalogEntities,
+} from './catalogJobTemplates';
 import { ComplianceService } from './service/ComplianceService';
 import { ComplianceDatabase } from './database/ComplianceDatabase';
 import { createRouter } from './router';
@@ -53,6 +58,7 @@ export const complianceBackendPlugin = createBackendPlugin({
         config: coreServices.rootConfig,
         httpRouter: coreServices.httpRouter,
         database: coreServices.database,
+        catalog: catalogServiceRef,
         httpAuth: coreServices.httpAuth,
         userInfo: coreServices.userInfo,
         permissions: coreServices.permissions,
@@ -66,6 +72,7 @@ export const complianceBackendPlugin = createBackendPlugin({
         config,
         httpRouter,
         database,
+        catalog,
         httpAuth,
         userInfo,
         permissions,
@@ -105,6 +112,12 @@ export const complianceBackendPlugin = createBackendPlugin({
 
         // ─── Database ───────────────────────────────────────────
         const dbClient = await database.getClient();
+        const clientName =
+          (dbClient as { client?: { config?: { client?: string } } }).client
+            ?.config?.client ?? 'unknown';
+        logger.info(
+          `Compliance database client: ${clientName} (plugin-scoped; not the Portal core database)`,
+        );
 
         // Run migrations — check source TS migrations first (local dev:
         // src/database/migrations/), then fall back to the package-root JS
@@ -138,6 +151,18 @@ export const complianceBackendPlugin = createBackendPlugin({
         logger.info('Compliance database migrations applied');
 
         const complianceDb = new ComplianceDatabase(dbClient);
+        const legacyOrganizationId =
+          config.getOptionalString('ansible.compliance.legacyOrganizationId') ??
+          'default';
+        if (legacyOrganizationId !== 'default') {
+          await complianceDb.reassignLegacyOrganization(
+            'default',
+            legacyOrganizationId,
+          );
+          logger.info(
+            `Compliance legacy rows assigned to organization ${legacyOrganizationId}`,
+          );
+        }
 
         // ─── Ingest token TTL (ADR-010 hardening) ──────────────
         const ingestTokenTtlMinutes =
@@ -186,11 +211,42 @@ export const complianceBackendPlugin = createBackendPlugin({
           database: complianceDb,
           configRetentionDays: retentionDays,
           configIngestTokenTtlMinutes: ingestTokenTtlMinutes,
+          legacyOrganizationId,
           httpAuth,
           permissions,
           operations,
           userInfo,
           organizations,
+          listCatalogJobTemplates: async req => {
+            const credentials = await httpAuth.credentials(
+              req as unknown as Parameters<typeof httpAuth.credentials>[0],
+              { allow: ['user'] },
+            );
+            const { items } = await catalog.getEntities(
+              {
+                filter: {
+                  kind: 'template',
+                  'metadata.tags': COMPLIANCE_JOB_TEMPLATE_TAG,
+                },
+              },
+              { credentials },
+            );
+            return jobTemplatesFromCatalogEntities(
+              items.map(item => ({
+                kind: item.kind,
+                metadata: {
+                  name: item.metadata.name,
+                  title: item.metadata.title,
+                  description: item.metadata.description,
+                  aapJobTemplateId: (
+                    item.metadata as { aapJobTemplateId?: unknown }
+                  ).aapJobTemplateId,
+                  annotations: item.metadata.annotations,
+                  tags: item.metadata.tags,
+                },
+              })),
+            );
+          },
         });
 
         // Express Router (express-promise-router) vs Backstage's `use` param use incompatible Express generics; runtime value is valid.

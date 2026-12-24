@@ -22,6 +22,14 @@ export interface Config {
       ingestTokenTtlMinutes?: number;
 
       /**
+       * Organization id that owns rows created before ADR-041 (stored as
+       * `default`). Set this to the deployment's single organization id
+       * so those rows become visible to that organization at startup.
+       * @visibility backend
+       */
+      legacyOrganizationId?: string;
+
+      /**
        * Private Automation Hub registry hostname for EE image pulls.
        * Falls back to AAP_HOST_URL env var if not set.
        * @visibility backend
