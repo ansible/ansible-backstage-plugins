@@ -11,6 +11,14 @@
 
 export * from './oci/types';
 export { OCIClient, nextLink } from './oci/OCIClient';
+export { isOciRepositoryName, isVerifiedOciDigest } from './oci/discovery';
+export {
+  COLLECTION_README_MEDIA_TYPES,
+  MAX_COLLECTION_README_BYTES,
+  isCollectionReadmeMediaType,
+  readOciCollectionReadme,
+} from './oci/readme';
+export type { OciCollectionReadme } from './oci/readme';
 export { logSafeText } from './oci/logSafeText';
 export type {
   FetchLike,

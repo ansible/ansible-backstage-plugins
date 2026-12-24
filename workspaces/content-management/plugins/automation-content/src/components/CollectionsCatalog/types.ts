@@ -36,6 +36,8 @@ export interface CollectionReadmeCardProps {
   readmeContent: string;
   isLoading?: boolean;
   isHtml?: boolean;
+  /** OCI-sourced README: rendered as plain markdown, no HTML, no images. */
+  isOci?: boolean;
 }
 
 export interface CollectionBreadcrumbsProps {

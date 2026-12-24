@@ -1,5 +1,6 @@
 import {
   coreServices,
+  createBackendModule,
   createBackendPlugin,
   resolvePackagePath,
 } from '@backstage/backend-plugin-api';
@@ -8,6 +9,7 @@ import {
   defaultContentTypes,
   readRegistryConfigs,
 } from '@ansible/plugin-catalog-backend-module-automation-content';
+import { catalogProcessingExtensionPoint } from '@backstage/plugin-catalog-node';
 import { automationContentPermissions } from '@ansible/automation-content-common/permissions';
 import { ContentStore, type TagChange } from './ContentStore';
 import { auditResource, auditTagChanges, startRefreshAudit } from './audit';
@@ -18,6 +20,12 @@ import {
   DRIFT_POLL_TASK_ID,
   STORE_REFRESH_TASK_ID,
 } from './scheduler';
+import { CollectionEntityProvider } from './CollectionEntityProvider';
+import {
+  GalaxyCollectionSource,
+  OciCollectionSource,
+  type CollectionSource,
+} from './collectionSources';
 
 const migrationsDir = resolvePackagePath(
   '@ansible/plugin-automation-content-backend',
@@ -223,6 +231,68 @@ export const automationContentPlugin = createBackendPlugin({
             });
           }),
         );
+      },
+    });
+  },
+});
+
+export const catalogModuleCollectionEntityProvider = createBackendModule({
+  pluginId: 'catalog',
+  moduleId: 'collection-entity-provider',
+  register(reg) {
+    reg.registerInit({
+      deps: {
+        catalogProcessing: catalogProcessingExtensionPoint,
+        config: coreServices.rootConfig,
+        scheduler: coreServices.scheduler,
+      },
+      async init({ catalogProcessing, config, scheduler }) {
+        const registryEntries = readRegistryConfigs(config);
+        const sources: CollectionSource[] = [];
+        if (registryEntries.length > 0) {
+          sources.push(
+            new OciCollectionSource(registryEntries.map(e => e.connection)),
+          );
+        }
+
+        for (const [key, defaults] of [
+          ['galaxyCommunity', { name: 'galaxy' }],
+          ['cloudAutomationHub', { name: 'cloud-hub' }],
+        ] as const) {
+          const galaxyConfig = config.getOptionalConfig(
+            `catalog.providers.${key}`,
+          );
+          if (galaxyConfig) {
+            const ssoConfig = galaxyConfig.getOptionalConfig('sso');
+            sources.push(
+              new GalaxyCollectionSource({
+                name: galaxyConfig.getOptionalString('name') ?? defaults.name,
+                baseUrl: galaxyConfig.getString('baseUrl'),
+                apiPath: galaxyConfig.getOptionalString('apiPath'),
+                token: galaxyConfig.getOptionalString('token'),
+                sso: ssoConfig
+                  ? {
+                      url: ssoConfig.getString('url'),
+                      clientId: ssoConfig.getString('clientId'),
+                      offlineToken: ssoConfig.getString('offlineToken'),
+                    }
+                  : undefined,
+                namespaces: galaxyConfig.getOptionalStringArray('namespaces'),
+                collections: galaxyConfig.getOptionalStringArray('collections'),
+              }),
+            );
+          }
+        }
+
+        const provider = new CollectionEntityProvider(sources);
+        catalogProcessing.addEntityProvider(provider);
+
+        await scheduler.scheduleTask({
+          id: 'collection-entity-provider-refresh',
+          frequency: { minutes: 1 },
+          timeout: { minutes: 1 },
+          fn: () => provider.run(),
+        });
       },
     });
   },
