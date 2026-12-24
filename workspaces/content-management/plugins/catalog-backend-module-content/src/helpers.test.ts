@@ -15,6 +15,7 @@ jest.mock('@ansible/portal-plugin-node', () => {
   };
 });
 
+import { mockCredentials as mockCredentialsForService } from '@backstage/backend-test-utils';
 import { ConfigReader } from '@backstage/config';
 import {
   buildFileUrl,
@@ -695,41 +696,32 @@ describe('helpers', () => {
       );
     });
 
-    it('returns true for service principal (external access token) when no subject allowlist', async () => {
-      const serviceCredentials = {
-        principal: { type: 'service' as const, subject: 'external-auth-token' },
-      };
-      const deps = createMockDeps({
-        httpAuth: {
-          credentials: jest.fn().mockResolvedValue(serviceCredentials),
-        } as any,
-        auth: {
-          isPrincipal: jest
-            .fn()
-            .mockImplementation((_: any, type: string) => type === 'service'),
-          getPluginRequestToken: jest
-            .fn()
-            .mockResolvedValue({ token: mockToken }),
-        } as any,
-      });
+    it.each([
+      { allowedExternalAccessSubjects: undefined },
+      { allowedExternalAccessSubjects: [] },
+    ])(
+      'denies a service principal with allowlist $allowedExternalAccessSubjects',
+      async ({ allowedExternalAccessSubjects }) => {
+        const deps = createMockDeps({ allowedExternalAccessSubjects });
+        jest
+          .mocked(deps.httpAuth.credentials)
+          .mockResolvedValue(
+            mockCredentialsForService.service('external-auth-token'),
+          );
+        jest.mocked(deps.auth.isPrincipal).mockReturnValue(true);
+        const res = createMockRes();
 
-      const check = checkRequireSuperuser(deps);
-      const res = createMockRes();
-
-      const result = await check(createMockReq(), res);
-
-      expect(result).toBe(true);
-      expect(res.status).not.toHaveBeenCalled();
-      expect(res.json).not.toHaveBeenCalled();
-      expect(deps.auth.isPrincipal).toHaveBeenCalledWith(
-        serviceCredentials,
-        'service',
-      );
-      expect(deps.logger.info).toHaveBeenCalledWith(
-        'Allowing sync request: external access (service principal, subject=external-auth-token)',
-      );
-      expect(deps.userInfo.getUserInfo).not.toHaveBeenCalled();
-    });
+        expect(await checkRequireSuperuser(deps)(createMockReq(), res)).toBe(
+          false,
+        );
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(res.json).toHaveBeenCalledWith({
+          error:
+            'Forbidden: external access subject not allowed for this endpoint',
+        });
+        expect(deps.userInfo.getUserInfo).not.toHaveBeenCalled();
+      },
+    );
 
     it('returns true for service principal when subject is in allowedExternalAccessSubjects', async () => {
       const serviceCredentials = {
