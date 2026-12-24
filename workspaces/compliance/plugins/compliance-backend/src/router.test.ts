@@ -1899,6 +1899,34 @@ describe('compliance backend router', () => {
       expect((res.body as any).scanId).toBe('scan-ndj');
     });
 
+    it('returns 500 when the final batch save fails', async () => {
+      const { app, database: db } = await createApp();
+      (db.getScanById as jest.Mock).mockResolvedValueOnce(SCAN_RECORD);
+      (db.isIngestTokenValid as jest.Mock).mockResolvedValueOnce(true);
+      (db.saveFindingsForScan as jest.Mock).mockRejectedValueOnce(
+        new Error('final flush failed'),
+      );
+
+      const body = ndjson(
+        {
+          _meta: true,
+          scanId: 'scan-ndj',
+          ingestToken: 'tok-valid',
+          finalize: false,
+        },
+        { rule_id: 'CVE-1', status: 'fail', host: 'web01' },
+      );
+
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/findings/ingest',
+        rawBody: body,
+        headers: { 'content-type': 'application/x-ndjson' },
+      });
+      expect(res.status).toBe(500);
+      expect((res.body as any).error).toBe('Failed to ingest findings');
+    });
+
     it('returns 400 when preamble lacks _meta', async () => {
       const { app } = await createApp();
       const body = ndjson(

@@ -1,4 +1,4 @@
-import React from 'react';
+import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import { TestApiProvider } from '@backstage/test-utils';
 import { alertApiRef } from '@backstage/core-plugin-api';
@@ -12,7 +12,7 @@ const mockApi = {
   getArtifacts: jest.fn().mockResolvedValue([]),
 };
 
-const wrapper = ({ children }: { children: React.ReactNode }) => (
+const wrapper = ({ children }: { children: ReactNode }) => (
   <TestApiProvider
     apis={[
       [alertApiRef, mockAlertApi],

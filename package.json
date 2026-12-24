@@ -20,12 +20,12 @@
     "test:watch": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --experimental-vm-modules\" backstage-cli repo test",
     "test:all": "bash scripts/test-with-console-log.sh --coverage",
     "test:composition": "node --test scripts/portal-development.test.cjs",
-    "test:credential-guards": "node --test scripts/eslint-credential-guards.test.cjs",
+    "test:lint-guards": "yarn workspace @repo/eslint-config test",
     "validate:sdk-packages": "node scripts/sdk-package-validation/run.mjs",
     "test:e2e": "playwright test",
     "fix": "backstage-cli repo fix",
     "lint": "backstage-cli repo lint --since origin/main",
-    "lint:all": "backstage-cli repo lint",
+    "lint:all": "yarn workspaces foreach --all --exclude root run lint",
     "prettier:check": "prettier --check .",
     "new": "backstage-cli new",
     "openapi:lint": "spectral lint api/openapi.yaml --ruleset api/.spectral.yaml",
@@ -41,6 +41,7 @@
       "workspaces/content-management/plugins/*",
       "workspaces/content/plugins/*",
       "workspaces/compliance/plugins/*",
+      "workspaces/eslint-config",
       "e2e-tests/*"
     ]
   },

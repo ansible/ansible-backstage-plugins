@@ -51,13 +51,17 @@ export function registerFindingsRoutes(
     const VALID_STATUSES = new Set(['pass', 'fail', 'not_applicable', 'error']);
     if (severityParam && !VALID_SEVERITIES.has(severityParam)) {
       res.status(400).json({
-        error: `Invalid severity filter. Must be one of: ${[...VALID_SEVERITIES].join(', ')}`,
+        error: `Invalid severity filter. Must be one of: ${[
+          ...VALID_SEVERITIES,
+        ].join(', ')}`,
       });
       return;
     }
     if (statusParam && !VALID_STATUSES.has(statusParam)) {
       res.status(400).json({
-        error: `Invalid status filter. Must be one of: ${[...VALID_STATUSES].join(', ')}`,
+        error: `Invalid status filter. Must be one of: ${[
+          ...VALID_STATUSES,
+        ].join(', ')}`,
       });
       return;
     }
@@ -205,7 +209,13 @@ export function registerFindingsRoutes(
     const ingestDeps: IngestDeps = { logger, service, database, state };
     const ct = req.headers['content-type'] || '';
     if (ct.includes('ndjson')) {
-      handleNdjsonIngest(req, res, ingestDeps);
+      void handleNdjsonIngest(req, res, ingestDeps).catch(error => {
+        const msg = error instanceof Error ? error.message : String(error);
+        logger.error(`Failed to ingest NDJSON findings: ${msg}`);
+        if (!res.headersSent) {
+          res.status(500).json({ error: 'Failed to ingest findings' });
+        }
+      });
     } else {
       jsonParser(req, res, () => handleJsonIngest(req, res, ingestDeps));
     }
@@ -232,7 +242,9 @@ async function finalizeIngest(
     await database.invalidateIngestToken(scanId);
   } catch (err) {
     logger.debug(
-      `Failed to invalidate ingest token for scan ${scanId}: ${err instanceof Error ? err.message : String(err)}`,
+      `Failed to invalidate ingest token for scan ${scanId}: ${
+        err instanceof Error ? err.message : String(err)
+      }`,
     );
   }
 
@@ -262,7 +274,9 @@ async function finalizeIngest(
     );
   } catch (err) {
     logger.debug(
-      `Posture snapshot failed for scan ${scanId}: ${err instanceof Error ? err.message : String(err)}`,
+      `Posture snapshot failed for scan ${scanId}: ${
+        err instanceof Error ? err.message : String(err)
+      }`,
     );
   }
 
@@ -274,7 +288,9 @@ async function finalizeIngest(
     );
   } catch (err) {
     logger.warn(
-      `Finding state computation failed for scan ${scanId}: ${err instanceof Error ? err.message : String(err)}`,
+      `Finding state computation failed for scan ${scanId}: ${
+        err instanceof Error ? err.message : String(err)
+      }`,
     );
   }
 }
@@ -379,7 +395,9 @@ async function handleJsonIngest(
       logger.info(`Upserted ${metaCount} rule metadata records`);
     } catch (metaErr) {
       logger.warn(
-        `Rule metadata upsert failed (non-fatal): ${metaErr instanceof Error ? metaErr.message : String(metaErr)}`,
+        `Rule metadata upsert failed (non-fatal): ${
+          metaErr instanceof Error ? metaErr.message : String(metaErr)
+        }`,
       );
     }
 
@@ -578,7 +596,9 @@ async function handleNdjsonIngest(
           await database.upsertRuleMetadata(records);
         } catch (metaErr) {
           logger.warn(
-            `Rule metadata upsert failed for batch: ${metaErr instanceof Error ? metaErr.message : String(metaErr)}`,
+            `Rule metadata upsert failed for batch: ${
+              metaErr instanceof Error ? metaErr.message : String(metaErr)
+            }`,
           );
         }
         batch = [];
@@ -619,7 +639,9 @@ async function handleNdjsonIngest(
       await database.upsertRuleMetadata(records);
     } catch (metaErr) {
       logger.warn(
-        `Rule metadata upsert failed for final batch: ${metaErr instanceof Error ? metaErr.message : String(metaErr)}`,
+        `Rule metadata upsert failed for final batch: ${
+          metaErr instanceof Error ? metaErr.message : String(metaErr)
+        }`,
       );
     }
   }
