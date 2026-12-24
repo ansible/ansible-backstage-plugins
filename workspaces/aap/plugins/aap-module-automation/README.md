@@ -61,3 +61,11 @@ Legacy hosts that register `AAPResourcePickerExtension` should import it from
 register that export under the installed AAP module's frontend package and
 remove the old registration under `ansible.portal-scaffolder`.
 Template field names stay the same.
+
+### Migrating legacy picker fields
+
+`AAPResourcePicker` and `CollectionsPicker` are deprecated. Existing templates
+can keep their field names during deprecation. When updating templates you own,
+use `ui:field: PortalResourcePicker` with `ui:options.variant` matching the
+resource (for example, `aap-inventory` or `collections`). The legacy fields
+write a debug message when mounted to point template authors at the replacement.

@@ -1,4 +1,7 @@
-import type { Choice, PickerDefinition } from './ConfigurablePicker';
+import type {
+  Choice,
+  PickerDefinition,
+} from '@ansible/portal-core/configurable-picker';
 import type { CollectionItem } from './types';
 import { getCachedVersionOptions } from '@ansible/automation-content-common/collectionVersionOptions';
 

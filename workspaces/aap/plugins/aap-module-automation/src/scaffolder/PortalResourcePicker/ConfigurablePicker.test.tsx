@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import {
   ConfigurablePicker,
   type PickerDefinition,
-} from './ConfigurablePicker';
+} from '@ansible/portal-core/configurable-picker';
 import {
   collectionsDefinition,
   inventoryDefinition,

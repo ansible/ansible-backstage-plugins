@@ -745,6 +745,12 @@ const fieldSheetsManager = new Map();
 export function CollectionsPickerExtension(
   props: FieldExtensionComponentProps<CollectionItem[]>,
 ) {
+  useEffect(() => {
+    console.debug(
+      'CollectionsPicker is deprecated. Use PortalResourcePicker with the collections variant in templates you maintain.',
+    );
+  }, []);
+
   return (
     <StylesProvider
       generateClassName={generateFieldClassName}

@@ -217,6 +217,12 @@ function formatResourceKeyForEmptyMessage(resourceKey: string): string {
 
 /** Load AAP choices while preserving controlled selection and rejecting obsolete request updates. */
 export const AAPResourcePicker = (props: ScaffolderRJSFFieldProps) => {
+  useEffect(() => {
+    console.debug(
+      'AAPResourcePicker is deprecated. Use PortalResourcePicker with the appropriate AAP variant in templates you maintain.',
+    );
+  }, []);
+
   const {
     name,
     rawErrors = [],

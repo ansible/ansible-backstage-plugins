@@ -9,7 +9,7 @@ import { rhAapAuthApiRef } from '@ansible/portal-extension-api';
 import {
   ConfigurablePicker,
   type PickerDefinition,
-} from './ConfigurablePicker';
+} from '@ansible/portal-core/configurable-picker';
 import {
   aapUrlDefinition,
   collectionsDefinition,
