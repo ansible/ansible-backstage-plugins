@@ -1044,17 +1044,11 @@ export class AAPClient implements IAAPService {
       `[${this.pluginLogName}]: Revoking token from RH AAP at ${this.ansibleConfig.rhaap?.baseUrl}/${endPoint}.`,
     );
 
-    const response = await this.executePostRequest(
-      endPoint,
-      undefined,
-      data,
-      true,
-    );
-
-    if (!response.ok) {
-      this.logger.warn(
-        `[${this.pluginLogName}]: Failed to revoke AAP token: ${response.status}`,
-      );
+    try {
+      await this.executePostRequest(endPoint, undefined, data, true);
+    } catch (error) {
+      this.logger.warn(`[${this.pluginLogName}]: Failed to revoke AAP token.`);
+      throw error;
     }
   }
 
