@@ -205,14 +205,17 @@ describe('catalog permission middleware', () => {
     });
   });
 
-  describe('configured superuser annotation', () => {
-    function setup(annotations: Record<string, string>) {
+  describe('checkRequireSuperuser', () => {
+    function setup(
+      annotations: Record<string, string>,
+      principal: { type: 'user' } | { type: 'service'; subject: string } = {
+        type: 'user',
+      },
+    ) {
       const deps = {
         superuserAnnotation: 'portal.example/is_superuser',
         httpAuth: {
-          credentials: jest
-            .fn()
-            .mockResolvedValue({ principal: { type: 'user' } }),
+          credentials: jest.fn().mockResolvedValue({ principal }),
         },
         userInfo: {
           getUserInfo: jest
@@ -220,7 +223,9 @@ describe('catalog permission middleware', () => {
             .mockResolvedValue({ userEntityRef: 'user:default/alice' }),
         },
         auth: {
-          isPrincipal: jest.fn().mockReturnValue(false),
+          isPrincipal: jest.fn(
+            (credentials, type) => credentials.principal.type === type,
+          ),
           getPluginRequestToken: jest
             .fn()
             .mockResolvedValue({ token: 'test-token' }),
@@ -239,6 +244,45 @@ describe('catalog permission middleware', () => {
       } as unknown as Response;
       return { deps, req, res };
     }
+
+    describe('service principals', () => {
+      const service = { type: 'service', subject: 'external:ci:sync' } as const;
+
+      it.each([
+        { reason: 'missing', subjects: undefined },
+        { reason: 'empty', subjects: [] },
+        {
+          reason: 'missing the exact subject',
+          subjects: ['external:ci:sync-other'],
+        },
+      ])('denies sync when the allowlist is $reason', async ({ subjects }) => {
+        const { deps, req, res } = setup({}, service);
+        deps.allowedExternalAccessSubjects = subjects;
+
+        expect(await checkRequireSuperuser(deps)(req, res)).toBe(false);
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(res.json).toHaveBeenCalledWith({
+          error:
+            'Forbidden: external access subject not allowed for this endpoint',
+        });
+        expect(deps.userInfo.getUserInfo).not.toHaveBeenCalled();
+        expect(deps.catalogClient.getEntityByRef).not.toHaveBeenCalled();
+      });
+
+      it('allows sync when the exact service subject is listed', async () => {
+        const { deps, req, res } = setup({}, service);
+        deps.allowedExternalAccessSubjects = [
+          'external:other',
+          service.subject,
+        ];
+
+        expect(await checkRequireSuperuser(deps)(req, res)).toBe(true);
+        expect(res.status).not.toHaveBeenCalled();
+        expect(res.json).not.toHaveBeenCalled();
+        expect(deps.userInfo.getUserInfo).not.toHaveBeenCalled();
+        expect(deps.catalogClient.getEntityByRef).not.toHaveBeenCalled();
+      });
+    });
 
     it('accepts the configured superuser annotation when the AAP annotation is false', async () => {
       const { deps, req, res } = setup({
