@@ -31,7 +31,7 @@ jobs:
         id: node
         with:
           node-version: ${{ inputs.node-version }}
-      - uses: backstage/actions/yarn-install@b3c1841fd69e1658ac631afafd0fb140a2309024 # v0.6.17
+      - uses: backstage/actions/yarn-install@3346ed9ed3ea88b500a7b59066a245b8dcc74cdc # v0.8.1
         with:
           cache-prefix: sdk-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}
       - name: Verify native SQLite runtime
