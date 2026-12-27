@@ -71,7 +71,7 @@
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "@types/react-window": "^1.8.8",
-    "typescript": "~5.8.0"
+    "typescript": "~5.9.0"
   },
   "files": [
     "dist",
