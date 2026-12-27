@@ -59,10 +59,10 @@ jobs:
       - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4
         id: node
         with:
-          node-version: '22.22.3'
+          node-version: '22.24.0'
       - name: Require reviewed release metadata
         run: node scripts/sdk-package-validation/release.mjs
-      - uses: backstage/actions/yarn-install@b3c1841fd69e1658ac631afafd0fb140a2309024 # v0.6.17
+      - uses: backstage/actions/yarn-install@3346ed9ed3ea88b500a7b59066a245b8dcc74cdc # v0.8.1
         with:
           cache-prefix: sdk-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}
       - name: Verify native SQLite runtime
@@ -149,7 +149,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4
         with:
-          node-version: '22.22.3'
+          node-version: '22.24.0'
       - name: Install OIDC-capable npm without lifecycle scripts
         working-directory: ${{ runner.temp }}
         run: |
