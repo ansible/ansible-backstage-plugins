@@ -43,7 +43,7 @@
     "@types/express": "^5.0.3",
     "@types/jest": "29.5.14",
     "@types/js-yaml": "^4",
-    "@types/node-fetch": "2.6.11",
+    "@types/node-fetch": "2.6.13",
     "@types/semver": "^7",
     "@types/supertest": "^6.0.3",
     "dedent": "^1.7.0",
