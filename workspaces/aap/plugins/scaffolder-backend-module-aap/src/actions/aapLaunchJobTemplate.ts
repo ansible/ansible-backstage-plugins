@@ -43,7 +43,8 @@ function sleepMs(ms: number, signal?: AbortSignal): Promise<void> {
 async function pollJobCompletion(
   service: IAAPService,
   initialResult: Record<string, any>,
-  token: string,
+  pollingToken: string,
+  cancellationToken: string,
   signal: AbortSignal | undefined,
   logger: LoggerService,
 ): Promise<Record<string, any>> {
@@ -69,7 +70,7 @@ async function pollJobCompletion(
       await sleepMs(POLL_INTERVAL_MS, signal); // NOSONAR
       pollCount++;
 
-      const statusUpdate = await service.getJobStatus(result.id, token); // NOSONAR
+      const statusUpdate = await service.getJobStatus(result.id, pollingToken); // NOSONAR
       currentStatus = statusUpdate.status?.toLowerCase();
       logger.debug(`Job ${result.id} status: ${currentStatus}`);
       result = { ...result, ...statusUpdate };
@@ -80,7 +81,7 @@ async function pollJobCompletion(
         `Task cancelled - sending cancel request to AAP for job ${result.id}`,
       );
       try {
-        await service.cancelJob(result.id, token);
+        await service.cancelJob(result.id, cancellationToken);
       } catch (cancelError) {
         logger.warn(`Failed to cancel AAP job ${result.id}: ${cancelError}`);
       }
@@ -96,7 +97,7 @@ async function pollJobCompletion(
   );
 
   try {
-    await service.logJobStdoutMessages(result.id, token);
+    await service.logJobStdoutMessages(result.id, pollingToken);
   } catch (stdoutError) {
     logger.warn(
       `Failed to fetch job stdout for job ${result.id}: ${stdoutError}`,
@@ -186,6 +187,7 @@ export const launchJobTemplate = (
             ansibleServiceRef,
             jobResult,
             pollingToken,
+            token,
             signal,
             logger,
           );
