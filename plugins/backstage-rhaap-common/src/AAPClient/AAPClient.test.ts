@@ -3404,12 +3404,34 @@ describe('AAPClient', () => {
         // Clear any previous mocks
         jest.clearAllMocks();
 
+        const apiError = new Error('API Error');
+
         jest
           .spyOn(client as any, 'executeCatalogRequest')
-          .mockRejectedValueOnce(new Error('API Error'));
+          .mockRejectedValueOnce(apiError);
 
         await expect(client.syncJobTemplates(false, [])).rejects.toThrow(
           'Error retrieving job templates from /api/controller/v2/job_templates/.',
+        );
+        expect(mockLogger.error).toHaveBeenCalledWith(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+          apiError,
+        );
+      });
+
+      it('should normalize non-Error failures while fetching job templates', async () => {
+        jest.clearAllMocks();
+
+        jest
+          .spyOn(client as any, 'executeCatalogRequest')
+          .mockRejectedValueOnce('API Error');
+
+        await expect(client.syncJobTemplates(false, [])).rejects.toThrow(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+        );
+        expect(mockLogger.error).toHaveBeenCalledWith(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+          expect.objectContaining({ message: 'API Error' }),
         );
       });
 
