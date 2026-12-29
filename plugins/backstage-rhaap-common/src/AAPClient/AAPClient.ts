@@ -1458,9 +1458,16 @@ export class AAPClient implements IAAPService {
 
       return jobTemplatesData;
     } catch (err) {
+      let logError: Error;
+      if (err instanceof SyntaxError) {
+        logError = new Error('Malformed JSON response from AAP.');
+      } else {
+        logError = err instanceof Error ? err : new Error(String(err));
+      }
+
       this.logger.error(
         `Error retrieving job templates from ${endPoint}.`,
-        err instanceof Error ? err : new Error(String(err)),
+        logError,
       );
       throw new Error(`Error retrieving job templates from ${endPoint}.`);
     }
