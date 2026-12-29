@@ -1485,9 +1485,8 @@ export class AAPClient implements IAAPService {
       return jobTemplatesData;
     } catch (err) {
       this.logger.error(
-        `Error retrieving job templates from ${endPoint}. ${JSON.stringify(
-          err,
-        )}`,
+        `Error retrieving job templates from ${endPoint}.`,
+        err instanceof Error ? err : new Error(String(err)),
       );
       throw new Error(`Error retrieving job templates from ${endPoint}.`);
     }
