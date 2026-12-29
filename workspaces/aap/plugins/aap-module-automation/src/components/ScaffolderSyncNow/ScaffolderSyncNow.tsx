@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { toastApiRef } from '@backstage/frontend-plugin-api';
+import type { PortalSyncContributorProps } from '@ansible/portal-extension-api/unified-sync';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   discoveryApiRef,
   errorApiRef,
@@ -6,15 +8,12 @@ import {
   type FetchApi,
   useApi,
 } from '@backstage/core-plugin-api';
-import {
-  NotificationProvider,
-  NotificationStack,
-  useIsSuperuser,
-  useNotifications,
-} from '@ansible/portal-plugin-sdk';
+import { useIsSuperuser } from '@ansible/portal-plugin-sdk';
 import { useRefreshControllerTemplateAccess } from '../../scaffolder/ControllerTemplateAccess';
-import { SyncNowButton, type SyncNowLastSyncTime } from './SyncNowButton';
-import { SyncNowDialog, type SyncNowDialogOption } from './SyncNowDialog';
+import {
+  createSyncToastNotifier,
+  type SyncNowDialogOption,
+} from '@ansible/portal-plugin-sdk/sync-resources';
 
 type AapSyncType = 'orgsUsersTeams' | 'jobTemplates';
 
@@ -228,18 +227,12 @@ function configuredTypes(status: AapSyncStatus): AapSyncType[] {
   );
 }
 
-function getLastSyncTimes(status: AapSyncStatus): SyncNowLastSyncTime[] {
-  return configuredTypes(status).map(type => ({
-    label: SYNC_LABELS[type],
-    time: status[type].lastSync,
-  }));
-}
-
 function getDialogOptions(status: AapSyncStatus): SyncNowDialogOption[] {
   return configuredTypes(status).map(type => ({
     value: type,
     label: SYNC_LABELS[type],
     lastSyncTime: status[type].lastSync,
+    inProgress: status[type].syncInProgress,
   }));
 }
 
@@ -440,31 +433,27 @@ function recoverSyncs(
   return poll(0);
 }
 
-/** AAP sync action with source selection for the native Scaffolder templates page. */
-export function ScaffolderSyncNow() {
-  return (
-    <NotificationProvider>
-      <ScaffolderSyncNowAction />
-    </NotificationProvider>
-  );
-}
-
-function ScaffolderSyncNowAction() {
+export function TemplatesSyncSection({
+  children: renderSection,
+}: Readonly<PortalSyncContributorProps>) {
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   const errorApi = useApi(errorApiRef);
-  const { notifications, showNotification, removeNotification } =
-    useNotifications();
+  const toastApi = useApi(toastApiRef);
+  const showNotification = useMemo(
+    () => createSyncToastNotifier(toastApi),
+    [toastApi],
+  );
   const { isSuperuser, loading: checkingPermission } = useIsSuperuser();
   const refreshControllerAccess = useRefreshControllerTemplateAccess();
   const operation = getSyncOperation(fetchApi);
   const [phase, setPhase] = useState(operation.phase);
   const [statusLoading, setStatusLoading] = useState(true);
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState<AapSyncStatus>({
     orgsUsersTeams: EMPTY_PROVIDER_STATUS,
     jobTemplates: EMPTY_PROVIDER_STATUS,
   });
+
   const syncInProgress = hasRunningSync(syncStatus);
   const syncBusy = syncInProgress || phase !== 'idle';
 
@@ -569,26 +558,11 @@ function ScaffolderSyncNowAction() {
     syncInProgress,
   ]);
 
-  const handleOpenDialog = useCallback(() => {
-    setDialogOpen(true);
-    const revision = operation.revision;
-    void fetchCurrentStatus()
-      .then(({ status }) => {
-        if (operation.phase === 'idle' && operation.revision === revision)
-          setSyncStatus(status);
-      })
-      .catch(error => {
-        errorApi.post(
-          error instanceof Error
-            ? error
-            : new Error('Failed to load AAP sync status'),
-        );
-      });
-  }, [errorApi, fetchCurrentStatus, operation]);
-
   const handleSync = useCallback(
-    async (selectedValues: string[]) => {
-      setDialogOpen(false);
+    async (
+      selectedValues: string[],
+      onSuccess?: (type: AapSyncType) => void,
+    ) => {
       if (selectedValues.length === 0 || operation.phase !== 'idle') return;
 
       const selected = selectedValues.filter(
@@ -607,6 +581,7 @@ function ScaffolderSyncNowAction() {
       };
       const refresh = async () => (await readAndPublishStatus()).status;
       const notifySuccess = (type: AapSyncType) => {
+        onSuccess?.(type);
         showNotification({
           title: 'Sync completed',
           description: `${SYNC_LABELS[type]} synced successfully.`,
@@ -671,32 +646,40 @@ function ScaffolderSyncNowAction() {
     ],
   );
 
-  if (!checkingPermission && !isSuperuser) return null;
-
-  const lastSyncTimes = getLastSyncTimes(syncStatus);
   const options = getDialogOptions(syncStatus);
+  if (checkingPermission || !isSuperuser || !options.length) {
+    return <>{renderSection()}</>;
+  }
 
   return (
     <>
-      <SyncNowButton
-        onClick={handleOpenDialog}
-        disabled={checkingPermission || statusLoading || syncBusy}
-        loading={phase === 'syncing'}
-        checkingPermission={checkingPermission || statusLoading}
-        disabledReason={syncBusy ? 'Sync in progress...' : undefined}
-        lastSyncTimes={lastSyncTimes}
-      />
-      <SyncNowDialog
-        open={dialogOpen}
-        title="AAP synchronization options"
-        options={options}
-        onCancel={() => setDialogOpen(false)}
-        onConfirm={selected => void handleSync(selected)}
-      />
-      <NotificationStack
-        notifications={notifications}
-        onClose={removeNotification}
-      />
+      {renderSection({
+        groups: [
+          {
+            value: 'templates',
+            label: 'Software Templates',
+            description: 'Sync job templates from Automation Controller.',
+            children: options,
+          },
+        ],
+        busy: statusLoading || syncBusy,
+        refresh: async () => {
+          const revision = operation.revision;
+          try {
+            const { status } = await fetchCurrentStatus();
+            if (operation.phase === 'idle' && operation.revision === revision)
+              setSyncStatus(status);
+          } catch (error) {
+            errorApi.post(
+              error instanceof Error
+                ? error
+                : new Error('Failed to load AAP sync status'),
+            );
+          }
+        },
+        start: (targets, report) =>
+          handleSync(targets, target => report(target, 'success')),
+      })}
     </>
   );
 }

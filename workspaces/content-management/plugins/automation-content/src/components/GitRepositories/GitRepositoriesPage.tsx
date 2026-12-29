@@ -45,14 +45,9 @@ import {
   EXTENSION_POINTS,
   CONTENT_TYPES,
 } from '@ansible/portal-extension-api';
+import { catalogSyncEvents } from '../common/UnifiedCatalogSync';
 import { useSyncStatusPolling } from '../../hooks';
-import { SyncDialog } from '../common';
-import type { SyncStatusMap, StartedSyncInfo } from '../common';
-import {
-  NotificationProvider,
-  NotificationStack,
-  useNotifications,
-} from '../notifications';
+import type { SyncStatusMap } from '../common';
 import { ExtensionTabContent } from '../../extensions/ExtensionRenderer';
 
 import { gitRepositoriesRouteRef } from '../../routes';
@@ -119,14 +114,8 @@ export const GitRepositoriesPage = ({
   const repositoriesPath = useRouteRef(gitRepositoriesRouteRef)();
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
-  const { isSyncInProgress, syncProgress, startTracking } =
-    useSyncStatusPolling();
+  const { isSyncInProgress } = useSyncStatusPolling();
 
-  const [syncDialogOpen, setSyncDialogOpen] = useState(false);
-  const { showNotification } = useNotifications();
-  const [hasConfiguredSources, setHasConfiguredSources] = useState<
-    boolean | null
-  >(null);
   const [syncStatusMap, setSyncStatusMap] = useState<SyncStatusMap>({});
   const prevSyncInProgressRef = useRef(false);
 
@@ -189,10 +178,7 @@ export const GitRepositoriesPage = ({
     try {
       const baseUrl = await discoveryApi.getBaseUrl('catalog');
       const data = await fetchCatalogContentSyncStatus(baseUrl, fetchApi);
-      if (!data?.content) {
-        setHasConfiguredSources(false);
-        return;
-      }
+      if (!data?.content) return;
       const statusMap: SyncStatusMap = {};
       const providers = data.content.providers || [];
       providers.forEach(provider => {
@@ -202,14 +188,16 @@ export const GitRepositoriesPage = ({
         };
       });
       setSyncStatusMap(statusMap);
-      setHasConfiguredSources(providers.length > 0);
     } catch {
-      setHasConfiguredSources(false);
+      // Keep the last known sync status when the backend is unavailable.
     }
   }, [discoveryApi, fetchApi]);
 
   useEffect(() => {
     void fetchSyncStatus();
+    const refresh = () => void fetchSyncStatus();
+    catalogSyncEvents.addEventListener('settled', refresh);
+    return () => catalogSyncEvents.removeEventListener('settled', refresh);
   }, [fetchSyncStatus]);
 
   useEffect(() => {
@@ -218,25 +206,6 @@ export const GitRepositoriesPage = ({
     }
     prevSyncInProgressRef.current = isSyncInProgress;
   }, [isSyncInProgress, fetchSyncStatus]);
-
-  const handleSyncClick = () => setSyncDialogOpen(true);
-  const handleSourcesStatusChange = useCallback((status: boolean | null) => {
-    setHasConfiguredSources(prev => status ?? prev);
-  }, []);
-  const handleSyncsStarted = useCallback(
-    (syncs: StartedSyncInfo[]) => {
-      startTracking(syncs);
-    },
-    [startTracking],
-  );
-
-  const syncDisabled = hasConfiguredSources === false || isSyncInProgress;
-  let syncDisabledReason: string | undefined;
-  if (hasConfiguredSources === false) {
-    syncDisabledReason = 'No content sources configured';
-  } else if (isSyncInProgress && !syncProgress?.length) {
-    syncDisabledReason = 'Sync in progress';
-  }
 
   const onTabSelect = useCallback(
     (index: number) => {
@@ -279,13 +248,7 @@ export const GitRepositoriesPage = ({
       />
     );
   } else {
-    content = (
-      <RepositoriesTable
-        key="catalog"
-        syncStatusMap={syncStatusMap}
-        onSourcesStatusChange={handleSourcesStatusChange}
-      />
-    );
+    content = <RepositoriesTable key="catalog" syncStatusMap={syncStatusMap} />;
   }
 
   // Overall tab index for HeaderTabs: extension tabs sit after built-ins.
@@ -298,11 +261,6 @@ export const GitRepositoriesPage = ({
     <Page themeId="app">
       <Content>
         <RepositoriesPageHeaderSection
-          onSyncClick={handleSyncClick}
-          syncDisabled={syncDisabled}
-          syncDisabledReason={syncDisabledReason}
-          syncInProgress={isSyncInProgress}
-          syncProgress={syncProgress}
           actions={
             <>
               {templatePath && (
@@ -374,42 +332,27 @@ export const GitRepositoriesPage = ({
         </Box>
         <Box className={classes.tabContent}>{content}</Box>
       </Content>
-      <SyncDialog
-        open={syncDialogOpen}
-        onClose={() => setSyncDialogOpen(false)}
-        onSyncsStarted={handleSyncsStarted}
-        showNotification={showNotification}
-      />
     </Page>
   );
 };
 
-// Inner content component that uses the notification context
 const GitRepositoriesRoutesContent = ({
   templatePath,
 }: GitRepositoriesPageProps) => {
-  const { notifications, removeNotification } = useNotifications();
-
   return (
-    <>
-      <Routes>
-        <Route index element={<Navigate to="catalog" replace />} />
-        <Route
-          path="catalog"
-          element={<GitRepositoriesPage templatePath={templatePath} />}
-        />
-        <Route
-          path="ci-activity"
-          element={<GitRepositoriesPage templatePath={templatePath} />}
-        />
-        <Route path=":repositoryName" element={<RepositoryDetailsPage />} />
-        <Route path="*" element={<Navigate to="catalog" replace />} />
-      </Routes>
-      <NotificationStack
-        notifications={notifications}
-        onClose={removeNotification}
+    <Routes>
+      <Route index element={<Navigate to="catalog" replace />} />
+      <Route
+        path="catalog"
+        element={<GitRepositoriesPage templatePath={templatePath} />}
       />
-    </>
+      <Route
+        path="ci-activity"
+        element={<GitRepositoriesPage templatePath={templatePath} />}
+      />
+      <Route path=":repositoryName" element={<RepositoryDetailsPage />} />
+      <Route path="*" element={<Navigate to="catalog" replace />} />
+    </Routes>
   );
 };
 
@@ -420,9 +363,7 @@ export const GitRepositoriesRoutesPage = ({
 }: GitRepositoriesPageProps) => {
   return (
     <RequirePermission permission={gitRepositoriesViewPermission}>
-      <NotificationProvider>
-        <GitRepositoriesRoutesContent templatePath={templatePath} />
-      </NotificationProvider>
+      <GitRepositoriesRoutesContent templatePath={templatePath} />
     </RequirePermission>
   );
 };

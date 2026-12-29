@@ -35,7 +35,7 @@ import { Entity } from '@backstage/catalog-model';
 import { useNavigate } from 'react-router-dom';
 
 import { CollectionsEmptyState } from '../common';
-import type { SyncProgressEntry, SyncStatusMap } from '../common';
+import type { SyncStatusMap } from '../common';
 import { useCollectionsStyles } from './styles';
 import { PAGE_SIZE } from './constants';
 import { sortEntities } from './utils';
@@ -58,32 +58,17 @@ export const CollectionsTypeFilter = () => {
 
 interface EmptyStateWrapperProps {
   filterByRepositoryEntity: boolean;
-  onSyncClick?: () => void;
   hasConfiguredSources?: boolean | null;
-  syncDisabled?: boolean;
-  syncDisabledReason?: string;
-  syncInProgress?: boolean;
-  syncProgress?: SyncProgressEntry[];
 }
 
 const EmptyStateWrapper = ({
   filterByRepositoryEntity,
-  onSyncClick,
   hasConfiguredSources,
-  syncDisabled,
-  syncDisabledReason,
-  syncInProgress,
-  syncProgress,
 }: EmptyStateWrapperProps) => {
   const classes = useCollectionsStyles();
   const emptyState = (
     <CollectionsEmptyState
-      onSyncClick={onSyncClick}
       hasConfiguredSources={hasConfiguredSources}
-      syncDisabled={syncDisabled}
-      syncDisabledReason={syncDisabledReason}
-      syncInProgress={syncInProgress}
-      syncProgress={syncProgress}
       {...(filterByRepositoryEntity && { repositoryFilter: true })}
     />
   );
@@ -94,13 +79,7 @@ const EmptyStateWrapper = ({
 };
 
 interface CollectionsListPageProps {
-  onSyncClick?: () => void;
-  onSourcesStatusChange?: (hasConfiguredSources: boolean | null) => void;
   filterByRepositoryEntity?: Entity | null;
-  syncDisabled?: boolean;
-  syncDisabledReason?: string;
-  syncInProgress?: boolean;
-  syncProgress?: SyncProgressEntry[];
 }
 
 interface CollectionsFiltersProps {
@@ -423,13 +402,7 @@ function collectionsTitleCountSuffix(
 }
 
 export const CollectionsListPage = ({
-  onSyncClick,
-  onSourcesStatusChange,
   filterByRepositoryEntity,
-  syncDisabled,
-  syncDisabledReason,
-  syncInProgress,
-  syncProgress,
 }: CollectionsListPageProps) => {
   const classes = useCollectionsStyles();
   const catalogApi = useApi(catalogApiRef);
@@ -470,12 +443,6 @@ export const CollectionsListPage = ({
     fetchApi,
     filterByRepositoryEntity,
   });
-
-  useEffect(() => {
-    if (onSourcesStatusChange) {
-      onSourcesStatusChange(hasConfiguredSources);
-    }
-  }, [hasConfiguredSources, onSourcesStatusChange]);
 
   const isStarredFilter =
     !filterByRepositoryEntity && filters.user?.value === 'starred';
@@ -531,12 +498,7 @@ export const CollectionsListPage = ({
       {showCatalogEmptyState ? (
         <EmptyStateWrapper
           filterByRepositoryEntity={!!filterByRepositoryEntity}
-          onSyncClick={onSyncClick}
           hasConfiguredSources={hasConfiguredSources}
-          syncDisabled={syncDisabled}
-          syncDisabledReason={syncDisabledReason}
-          syncInProgress={syncInProgress}
-          syncProgress={syncProgress}
         />
       ) : (
         <Box
@@ -614,37 +576,14 @@ export const CollectionsListPage = ({
   );
 };
 
-interface CollectionsContentProps {
-  onSyncClick?: () => void;
-  onSourcesStatusChange?: (hasConfiguredSources: boolean | null) => void;
-  syncDisabled?: boolean;
-  syncDisabledReason?: string;
-  syncInProgress?: boolean;
-  syncProgress?: SyncProgressEntry[];
-}
-
-export const CollectionsContent = ({
-  onSyncClick,
-  onSourcesStatusChange,
-  syncDisabled,
-  syncDisabledReason,
-  syncInProgress,
-  syncProgress,
-}: CollectionsContentProps) => {
+export const CollectionsContent = () => {
   const classes = useCollectionsStyles();
 
   return (
     <Box display="flex" justifyContent="space-between" width="100%">
       <Box className={classes.flex} width="100%">
         <EntityListProvider>
-          <CollectionsListPage
-            onSyncClick={onSyncClick}
-            onSourcesStatusChange={onSourcesStatusChange}
-            syncDisabled={syncDisabled}
-            syncDisabledReason={syncDisabledReason}
-            syncInProgress={syncInProgress}
-            syncProgress={syncProgress}
-          />
+          <CollectionsListPage />
         </EntityListProvider>
       </Box>
     </Box>

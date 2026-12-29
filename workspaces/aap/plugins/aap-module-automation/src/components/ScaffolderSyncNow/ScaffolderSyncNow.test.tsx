@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
-import { notificationStore } from '@ansible/portal-plugin-sdk';
+import { toastApiRef } from '@backstage/frontend-plugin-api';
+const postToast = jest.fn();
 import {
   discoveryApiRef,
   errorApiRef,
@@ -8,7 +9,7 @@ import {
   useApi,
 } from '@backstage/core-plugin-api';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { ScaffolderSyncNow } from './ScaffolderSyncNow';
+import { TemplatesSyncTestEntry } from './TemplatesSync.test-utils';
 
 jest.mock('@backstage/core-plugin-api', () => ({
   ...jest.requireActual('@backstage/core-plugin-api'),
@@ -21,7 +22,7 @@ jest.mock('@ansible/portal-plugin-sdk', () => ({
 }));
 
 afterEach(() => {
-  act(() => notificationStore.clearAll());
+  postToast.mockClear();
   jest.useRealTimers();
 });
 
@@ -118,6 +119,7 @@ function mockSyncNowApis(
   const apis = new Map<unknown, unknown>([
     [discoveryApiRef, { getBaseUrl: async () => baseUrl }],
     [errorApiRef, { post }],
+    [toastApiRef, { post: postToast }],
     [fetchApiRef, { fetch: raw ? fetch : withReceiptFixtures(fetch) }],
   ]);
   jest.mocked(useApi).mockImplementation(ref => apis.get(ref) as never);
@@ -129,7 +131,7 @@ function renderSyncNow(
   raw = false,
 ) {
   const post = mockSyncNowApis(fetch, raw);
-  render(<ScaffolderSyncNow />);
+  render(<TemplatesSyncTestEntry />);
   return post;
 }
 
@@ -155,8 +157,11 @@ function syncStatus(
 
 function confirmJobSync() {
   const dialog = within(screen.getByRole('dialog'));
+  fireEvent.click(
+    dialog.getByRole('button', { name: 'Expand Software Templates' }),
+  );
   fireEvent.click(dialog.getByRole('checkbox', { name: /job templates/i }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Ok' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Start sync' }));
 }
 
 it.each([
@@ -195,21 +200,27 @@ it.each([
     });
     renderSyncNow(fetch);
     await act(async () => {});
-    const button = screen.getByRole('button', { name: 'Sync Now' });
+    const button = screen.getByRole('button', {
+      name: /^Sync resources(?: Loading)?$/,
+    });
     fireEvent.click(button);
     confirmJobSync();
 
     await act(async () => jest.advanceTimersByTimeAsync(3000));
     expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.queryByText('Sync completed')).not.toBeInTheDocument();
+    expect(postToast).not.toHaveBeenCalled();
 
     lastSync = completedSync;
     await act(async () => jest.advanceTimersByTimeAsync(4500));
     expect(button).not.toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getAllByText('Sync completed')).toHaveLength(1);
-    expect(
-      screen.getByText('Job Templates synced successfully.'),
-    ).toBeVisible();
+    expect(postToast).toHaveBeenCalledTimes(1);
+    expect(postToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Sync completed',
+        description: 'Job Templates synced successfully.',
+        status: 'success',
+      }),
+    );
     expect(fetch.mock.calls.filter(([url]) => url === jobsUrl)).toHaveLength(1);
   },
 );
@@ -244,11 +255,16 @@ it.each([
     });
     const post = renderSyncNow(fetch);
     await act(async () => {});
-    fireEvent.click(screen.getByRole('button', { name: 'Sync Now' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Sync resources(?: Loading)?$/ }),
+    );
     const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(
+      dialog.getByRole('button', { name: 'Expand Software Templates' }),
+    );
     fireEvent.click(dialog.getByRole('checkbox', { name: /organizations/i }));
     fireEvent.click(dialog.getByRole('checkbox', { name: /job templates/i }));
-    fireEvent.click(dialog.getByRole('button', { name: 'Ok' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Start sync' }));
     await act(async () => {
       await jest.advanceTimersByTimeAsync(duration);
     });
@@ -274,7 +290,9 @@ it('reenables Sync Now after an existing sync ends, even if a refresh fails', as
   renderSyncNow(fetch);
   await act(async () => {});
 
-  const button = screen.getByRole('button', { name: 'Sync Now' });
+  const button = screen.getByRole('button', {
+    name: /^Sync resources(?: Loading)?$/,
+  });
   expect(button).toHaveAttribute('aria-disabled', 'true');
   await act(async () => jest.advanceTimersByTimeAsync(1500));
   expect(button).toHaveAttribute('aria-disabled', 'true');
@@ -320,7 +338,9 @@ it.each(['unreadable', 'stalled'])(
     });
     const post = renderSyncNow(fetch);
     await act(async () => {});
-    const button = screen.getByRole('button', { name: 'Sync Now' });
+    const button = screen.getByRole('button', {
+      name: /^Sync resources(?: Loading)?$/,
+    });
     fireEvent.click(button);
     confirmJobSync();
     await act(async () => jest.advanceTimersByTimeAsync(13_000));
@@ -365,12 +385,17 @@ it.each(['request', 'body'])(
     });
     const post = renderSyncNow(fetch);
     await act(async () => {});
-    const button = screen.getByRole('button', { name: 'Sync Now' });
+    const button = screen.getByRole('button', {
+      name: /^Sync resources(?: Loading)?$/,
+    });
     fireEvent.click(button);
     const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(
+      dialog.getByRole('button', { name: 'Expand Software Templates' }),
+    );
     fireEvent.click(dialog.getByRole('checkbox', { name: /job templates/i }));
     fireEvent.click(dialog.getByRole('checkbox', { name: /organizations/i }));
-    fireEvent.click(dialog.getByRole('button', { name: 'Ok' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Start sync' }));
 
     const starts = () =>
       fetch.mock.calls.filter(([, init]) => init?.method === 'POST');
@@ -438,7 +463,9 @@ it.each([
   });
   const post = renderSyncNow(fetch);
   await act(async () => {});
-  const button = screen.getByRole('button', { name: 'Sync Now' });
+  const button = screen.getByRole('button', {
+    name: /^Sync resources(?: Loading)?$/,
+  });
   fireEvent.click(button);
   confirmJobSync();
   await act(async () => jest.advanceTimersByTimeAsync(1500));
@@ -472,7 +499,9 @@ it('releases the button when continued recovery cannot confirm an accepted sync'
   });
   const post = renderSyncNow(fetch);
   await act(async () => {});
-  const button = screen.getByRole('button', { name: 'Sync Now' });
+  const button = screen.getByRole('button', {
+    name: /^Sync resources(?: Loading)?$/,
+  });
   fireEvent.click(button);
   confirmJobSync();
   await act(async () => jest.advanceTimersByTimeAsync(1500));
@@ -508,17 +537,18 @@ it('times out recovery when status checks keep failing after a running sync was 
     throw new Error('Status unavailable');
   });
   const post = mockSyncNowApis(fetch);
-  const view = render(<ScaffolderSyncNow />);
+  const view = render(<TemplatesSyncTestEntry />);
   await act(async () => {});
-  fireEvent.click(screen.getByRole('button', { name: 'Sync Now' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Sync resources(?: Loading)?$/ }),
+  );
   confirmJobSync();
 
   await act(async () => jest.advanceTimersByTimeAsync(3000));
   expect(post).toHaveBeenCalledWith(new Error('Status unavailable'));
-  expect(screen.getByRole('button', { name: 'Sync Now' })).toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
+  expect(
+    screen.getByRole('button', { name: /^Sync resources(?: Loading)?$/ }),
+  ).toHaveAttribute('aria-disabled', 'true');
 
   await act(async () => jest.advanceTimersByTimeAsync(119 * 1500));
   expect(post).toHaveBeenCalledTimes(1);
@@ -530,12 +560,11 @@ it('times out recovery when status checks keep failing after a running sync was 
 
   view.unmount();
   statusAvailable = true;
-  render(<ScaffolderSyncNow />);
+  render(<TemplatesSyncTestEntry />);
   await act(async () => {});
-  expect(screen.getByRole('button', { name: 'Sync Now' })).not.toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
+  expect(
+    screen.getByRole('button', { name: /^Sync resources(?: Loading)?$/ }),
+  ).not.toHaveAttribute('aria-disabled', 'true');
   expect(fetch.mock.calls.filter(([url]) => url === jobsUrl)).toHaveLength(1);
 });
 
@@ -578,7 +607,9 @@ it.each([
     });
     const post = renderSyncNow(fetch);
     await act(async () => {});
-    const button = screen.getByRole('button', { name: 'Sync Now' });
+    const button = screen.getByRole('button', {
+      name: /^Sync resources(?: Loading)?$/,
+    });
     fireEvent.click(button);
     confirmJobSync();
 
@@ -616,12 +647,17 @@ it('keeps tracking a queued provider after a scheduled run finishes during the p
   });
   const post = renderSyncNow(fetch);
   await act(async () => {});
-  const button = screen.getByRole('button', { name: 'Sync Now' });
+  const button = screen.getByRole('button', {
+    name: /^Sync resources(?: Loading)?$/,
+  });
   fireEvent.click(button);
   const dialog = within(screen.getByRole('dialog'));
+  fireEvent.click(
+    dialog.getByRole('button', { name: 'Expand Software Templates' }),
+  );
   fireEvent.click(dialog.getByRole('checkbox', { name: /organizations/i }));
   fireEvent.click(dialog.getByRole('checkbox', { name: /job templates/i }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Ok' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Start sync' }));
 
   await act(async () => jest.advanceTimersByTimeAsync(1500));
   expect(button).toHaveAttribute('aria-disabled', 'true');
@@ -657,9 +693,11 @@ it.each(['before', 'after'])(
       return syncStatus(false, jobsFailure);
     });
     const post = mockSyncNowApis(fetch);
-    const view = render(<ScaffolderSyncNow />);
+    const view = render(<TemplatesSyncTestEntry />);
     await act(async () => {});
-    fireEvent.click(screen.getByRole('button', { name: 'Sync Now' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Sync resources(?: Loading)?$/ }),
+    );
     confirmJobSync();
     await act(async () => {});
     expect(fetch.mock.calls.filter(([url]) => url === jobsUrl)).toHaveLength(1);
@@ -669,9 +707,11 @@ it.each(['before', 'after'])(
       failNextRead = true;
       await act(async () => jest.advanceTimersByTimeAsync(1500));
     }
-    render(<ScaffolderSyncNow />);
+    render(<TemplatesSyncTestEntry />);
     await act(async () => {});
-    const button = screen.getByRole('button', { name: 'Sync Now' });
+    const button = screen.getByRole('button', {
+      name: /^Sync resources(?: Loading)?$/,
+    });
     if (remount === 'before') {
       failNextRead = true;
       await act(async () => jest.advanceTimersByTimeAsync(1500));
@@ -718,7 +758,9 @@ it('keeps monitoring an accepted sync when its first status poll fails', async (
   });
   const post = renderSyncNow(fetch);
   await act(async () => {});
-  const button = screen.getByRole('button', { name: 'Sync Now' });
+  const button = screen.getByRole('button', {
+    name: /^Sync resources(?: Loading)?$/,
+  });
   fireEvent.click(button);
   confirmJobSync();
 
@@ -777,7 +819,9 @@ it.each([
       .mockResolvedValueOnce(syncStatus(false, recoveryFailure));
     const post = renderSyncNow(fetch);
     await act(async () => {});
-    const button = screen.getByRole('button', { name: 'Sync Now' });
+    const button = screen.getByRole('button', {
+      name: /^Sync resources(?: Loading)?$/,
+    });
     fireEvent.click(button);
     confirmJobSync();
 
@@ -841,12 +885,14 @@ it.each(['pending', 'missing'] as const)(
     });
     const post = renderSyncNow(fetch, true);
     await act(async () => {});
-    const button = screen.getByRole('button', { name: 'Sync Now' });
+    const button = screen.getByRole('button', {
+      name: /^Sync resources(?: Loading)?$/,
+    });
     fireEvent.click(button);
     confirmJobSync();
     await act(async () => jest.advanceTimersByTimeAsync(3000));
     expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.queryByText('Sync completed')).not.toBeInTheDocument();
+    expect(postToast).not.toHaveBeenCalled();
     completed = true;
     await act(async () => jest.advanceTimersByTimeAsync(1500));
     expect(button).not.toHaveAttribute('aria-disabled', 'true');
@@ -869,8 +915,13 @@ it('offers only configured providers on a jobs-only host', async () => {
     true,
   );
   await act(async () => {});
-  fireEvent.click(screen.getByRole('button', { name: 'Sync Now' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Sync resources(?: Loading)?$/ }),
+  );
   const dialog = within(screen.getByRole('dialog'));
+  fireEvent.click(
+    dialog.getByRole('button', { name: 'Expand Software Templates' }),
+  );
   expect(
     dialog.getByRole('checkbox', { name: /job templates/i }),
   ).toBeInTheDocument();
@@ -885,7 +936,9 @@ it('does not start untrackable work on an older backend', async () => {
   );
   const post = renderSyncNow(fetch, true);
   await act(async () => {});
-  fireEvent.click(screen.getByRole('button', { name: 'Sync Now' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Sync resources(?: Loading)?$/ }),
+  );
   confirmJobSync();
   await act(async () => {});
   expect(post.mock.calls[0][0].message).toContain(
@@ -939,12 +992,16 @@ it('ignores a dialog read that resolves after a newer sync completes', async () 
   });
   renderSyncNow(fetch, true);
   await act(async () => {});
-  const button = screen.getByRole('button', { name: 'Sync Now' });
+  const button = screen.getByRole('button', {
+    name: /^Sync resources(?: Loading)?$/,
+  });
   fireEvent.click(button);
   confirmJobSync();
   await act(async () => jest.advanceTimersByTimeAsync(1500));
   expect(button).not.toHaveAttribute('aria-disabled', 'true');
-  expect(screen.getByText('Sync completed')).toBeVisible();
+  expect(postToast).toHaveBeenCalledWith(
+    expect.objectContaining({ title: 'Sync completed' }),
+  );
   await act(async () => {
     resolveDialog(payload('2026-12-01T12:00:00Z'));
   });

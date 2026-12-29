@@ -4,12 +4,14 @@ import {
   PageBlueprint,
   SubPageBlueprint,
 } from '@backstage/frontend-plugin-api';
+import type { PortalSyncContributorProps } from '@ansible/portal-extension-api/unified-sync';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import { screen } from '@testing-library/react';
 import syncModule from './alpha';
 
 jest.mock('./components/ScaffolderSyncNow/ScaffolderSyncNow', () => ({
-  ScaffolderSyncNow: () => <button type="button">Sync Now</button>,
+  TemplatesSyncSection: ({ children }: PortalSyncContributorProps) =>
+    children(),
   subscribeToJobTemplateSuccess: () => () => {},
 }));
 
@@ -36,38 +38,41 @@ const scaffolder = createFrontendPlugin({
   ],
 });
 
-describe('Scaffolder Sync Now header action', () => {
+describe('Scaffolder with masthead Sync', () => {
   it.each([
     ['workflows', '/self-service/workflows?filter=example'],
     ['/workflows', '/self-service/workflows'],
     ['criação', '/self-service/cria%C3%A7%C3%A3o'],
     ['', '/self-service'],
-  ])('shows on the configured templates path %j', async (path, url) => {
-    await renderTestApp({
-      features: [scaffolder, syncModule],
-      initialRouteEntries: [url],
-      config: {
-        backend: { baseUrl: 'http://localhost:7007' },
-        app: {
-          extensions: [
-            { 'page:scaffolder': { config: { path: '/self-service' } } },
-            {
-              'sub-page:scaffolder/templates': {
-                config: { path },
+  ])(
+    'keeps the configured templates path without a Sync header action %j',
+    async (path, url) => {
+      await renderTestApp({
+        features: [scaffolder, syncModule],
+        initialRouteEntries: [url],
+        config: {
+          backend: { baseUrl: 'http://localhost:7007' },
+          app: {
+            extensions: [
+              { 'page:scaffolder': { config: { path: '/self-service' } } },
+              {
+                'sub-page:scaffolder/templates': {
+                  config: { path },
+                },
               },
-            },
-          ],
+            ],
+          },
         },
-      },
-    });
+      });
 
-    expect(
-      await screen.findByRole('heading', { name: 'Template list' }),
-    ).toBeVisible();
-    expect(
-      await screen.findByRole('button', { name: 'Sync Now' }),
-    ).toBeVisible();
-  });
+      expect(
+        await screen.findByRole('heading', { name: 'Template list' }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Sync Now' }),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it.each([
     ['/create/tasks', 'Task list'],

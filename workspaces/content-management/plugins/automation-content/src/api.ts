@@ -194,6 +194,7 @@ export interface AutomationContentApi {
 export interface RegistrySyncResult {
   status: 'completed' | 'failed';
   discovered: number;
+  retainedPrevious?: boolean;
 }
 
 export const registrySyncEvents = new EventTarget();

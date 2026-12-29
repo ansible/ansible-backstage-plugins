@@ -181,10 +181,6 @@ const mockFetchApi = {
 };
 
 const renderListPage = (
-  props?: {
-    onSyncClick?: () => void;
-    onSourcesStatusChange?: (v: boolean | null) => void;
-  },
   starredApi?: InstanceType<typeof MockStarredEntitiesApi>,
 ) => {
   return render(
@@ -201,7 +197,7 @@ const renderListPage = (
       >
         <MemoryRouter>
           <EntityListProvider>
-            <CollectionsListPage {...props} />
+            <CollectionsListPage />
           </EntityListProvider>
         </MemoryRouter>
       </TestApiProvider>
@@ -466,20 +462,6 @@ describe('CollectionsListPage', () => {
     });
   });
 
-  it('calls onSourcesStatusChange when sync status is fetched', async () => {
-    const onSourcesStatusChange = jest.fn();
-
-    renderListPage({ onSourcesStatusChange });
-
-    await waitFor(() => {
-      expect(mockFetchApi.fetch).toHaveBeenCalled();
-    });
-
-    await waitFor(() => {
-      expect(onSourcesStatusChange).toHaveBeenCalled();
-    });
-  });
-
   it('shows error message when queryEntities rejects', async () => {
     mockCatalogApi.queryEntities.mockRejectedValue(new Error('Catalog error'));
 
@@ -500,36 +482,6 @@ describe('CollectionsListPage', () => {
 
     await waitFor(() => {
       expect(screen.getByText('ns.collection')).toBeInTheDocument();
-    });
-  });
-
-  it('calls onSourcesStatusChange with false when sync status fetch is not ok', async () => {
-    mockFetchApi.fetch.mockResolvedValue({ ok: false });
-    const onSourcesStatusChange = jest.fn();
-
-    renderListPage({ onSourcesStatusChange });
-
-    await waitFor(() => {
-      expect(mockFetchApi.fetch).toHaveBeenCalled();
-    });
-    await waitFor(() => {
-      expect(onSourcesStatusChange).toHaveBeenCalledWith(false);
-    });
-  });
-
-  it('calls onSourcesStatusChange with false when sync status fetch rejects', async () => {
-    mockFetchApi.fetch
-      .mockRejectedValueOnce(new Error('Network error'))
-      .mockResolvedValue({
-        ok: true,
-        json: async () => ({ content: { providers: [] } }),
-      });
-    const onSourcesStatusChange = jest.fn();
-
-    renderListPage({ onSourcesStatusChange });
-
-    await waitFor(() => {
-      expect(onSourcesStatusChange).toHaveBeenCalledWith(false);
     });
   });
 
@@ -778,7 +730,7 @@ describe('CollectionsListPage', () => {
       totalItems: entities.length,
     });
 
-    renderListPage(undefined, starredApi);
+    renderListPage(starredApi);
 
     await waitFor(() => {
       expect(screen.getByText('ns.collection')).toBeInTheDocument();

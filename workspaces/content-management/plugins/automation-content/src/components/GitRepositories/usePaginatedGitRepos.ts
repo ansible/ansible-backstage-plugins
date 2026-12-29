@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { Entity } from '@backstage/catalog-model';
 import { CatalogApi } from '@backstage/plugin-catalog-react';
 import { useCacheSubscription, usePagination } from '../common/cache';
@@ -8,7 +8,6 @@ import { getRepoHost } from './scmUtils';
 
 export interface UsePaginatedGitReposOptions {
   catalogApi: CatalogApi;
-  onSourcesStatusChange?: (hasSources: boolean | null) => void;
   entityFilter?: (entity: Entity) => boolean;
 }
 
@@ -35,7 +34,6 @@ export interface UsePaginatedGitReposResult {
 
 export function usePaginatedGitRepos({
   catalogApi,
-  onSourcesStatusChange,
   entityFilter,
 }: UsePaginatedGitReposOptions): UsePaginatedGitReposResult {
   const [allSources, setAllSources] = useState<
@@ -43,16 +41,12 @@ export function usePaginatedGitRepos({
   >([{ value: 'All', label: 'All' }]);
   const [sourceFilter, setSourceFilter] = useState('All');
 
-  const onSourcesStatusChangeRef = useRef(onSourcesStatusChange);
-  onSourcesStatusChangeRef.current = onSourcesStatusChange;
-
   const onCacheUpdate = useCallback((state: GitReposCacheState) => {
     setAllSources(state.allSources);
   }, []);
 
   const onInitialData = useCallback((state: GitReposCacheState) => {
     setAllSources(state.allSources);
-    onSourcesStatusChangeRef.current?.(state.entities.length > 0 ? true : null);
   }, []);
 
   const { allEntities, initialLoading, loadingMore, error } =

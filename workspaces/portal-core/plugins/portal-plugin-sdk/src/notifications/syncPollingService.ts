@@ -85,11 +85,21 @@ function providerFinishedRunSinceLastPoll(
 /** Poll catalog sync status with instance-local tracking and a configurable notification sink. */
 export class SyncPollingService {
   constructor(
-    private readonly notifications: Pick<
+    private notifications: Pick<
       typeof notificationStore,
       'showNotification'
     > = notificationStore,
   ) {}
+
+  setNotificationSink(
+    sink: Pick<typeof notificationStore, 'showNotification'>,
+  ): () => void {
+    const previous = this.notifications;
+    this.notifications = sink;
+    return () => {
+      if (this.notifications === sink) this.notifications = previous;
+    };
+  }
 
   private discoveryApi: DiscoveryApi | null = null;
   private fetchApi: FetchApi | null = null;
