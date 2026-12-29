@@ -69,8 +69,8 @@ function selectableTargets(nodes: readonly SyncNode[]): SyncNowDialogOption[] {
     'children' in node
       ? selectableTargets(node.children)
       : node.unavailable || node.inProgress
-      ? []
-      : [node],
+        ? []
+        : [node],
   );
 }
 

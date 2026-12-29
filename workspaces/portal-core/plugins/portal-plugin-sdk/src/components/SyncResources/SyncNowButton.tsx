@@ -56,8 +56,8 @@ function BatchProgress({ progress }: { progress: SyncBatchProgress }) {
     finished < total
       ? 'Syncing'
       : attention
-      ? 'Sync finished with issues'
-      : 'Sync completed';
+        ? 'Sync finished with issues'
+        : 'Sync completed';
   return (
     <Flex direction="column" gap="1" pb="3">
       <Flex justify="between">
@@ -135,8 +135,8 @@ export function SyncNowButton({
                   const Icon = entry.inProgress
                     ? RiRefreshLine
                     : entry.time
-                    ? RiCheckboxCircleFill
-                    : RiTimeLine;
+                      ? RiCheckboxCircleFill
+                      : RiTimeLine;
                   return (
                     <Flex
                       key={entry.label}

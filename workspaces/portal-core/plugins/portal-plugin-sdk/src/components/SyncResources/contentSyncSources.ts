@@ -62,8 +62,8 @@ function groupScm(targets: ProviderTarget[], group: string): SyncGroup[] {
       scm.toLowerCase() === 'github'
         ? 'github'
         : scm.toLowerCase() === 'gitlab'
-        ? 'gitlab'
-        : 'host',
+          ? 'gitlab'
+          : 'host',
     ),
   );
 }

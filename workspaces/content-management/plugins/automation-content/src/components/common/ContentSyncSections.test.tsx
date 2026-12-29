@@ -74,18 +74,19 @@ async function renderRegistry(
           : AuthorizeResult.ALLOW,
     }),
   );
-  const fetch = jest.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
-    init?.method === 'POST'
-      ? post()
-      : jsonResponse({
-          manualSyncEnabled: enabled,
-          items: [
-            {
-              name: 'example',
-              lastSuccessfulReconcileAt: '2026-12-28T10:00:00Z',
-            },
-          ],
-        }),
+  const fetch = jest.fn(
+    async (_input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? post()
+        : jsonResponse({
+            manualSyncEnabled: enabled,
+            items: [
+              {
+                name: 'example',
+                lastSuccessfulReconcileAt: '2026-12-28T10:00:00Z',
+              },
+            ],
+          }),
   );
   const discoveryApi = {
     getBaseUrl: async () => registryUrl.replace('/registries', ''),

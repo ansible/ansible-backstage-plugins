@@ -138,8 +138,8 @@ function ContentSection({
             const description = committed
               ? `${target.option.label}: Registry data was refreshed, but the audit outcome could not be confirmed.`
               : retryable
-              ? `${target.option.label}: This registry can be retried.`
-              : `${target.option.label}: ${String(error)}`;
+                ? `${target.option.label}: This registry can be retried.`
+                : `${target.option.label}: ${String(error)}`;
             report(
               id,
               retryable ? 'retryable-failure' : 'attention',
