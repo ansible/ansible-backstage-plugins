@@ -9,7 +9,6 @@
     "@backstage/core-plugin-api": "1.12.9",
     "@backstage/frontend-plugin-api": "0.18.0",
     "@backstage/frontend-test-utils": "0.6.3",
-    "@backstage/plugin-app-react": "0.2.6",
     "@backstage/plugin-catalog": "2.0.8",
     "@backstage/plugin-catalog-react": "3.2.2",
     "@backstage/plugin-permission-common": "0.9.10",

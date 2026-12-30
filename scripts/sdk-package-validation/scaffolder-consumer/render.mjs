@@ -1,21 +1,12 @@
 import assert from 'node:assert/strict';
-import { createElement, Fragment } from 'react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import {
   discoveryApiRef,
   fetchApiRef,
   identityApiRef,
 } from '@backstage/core-plugin-api';
-import {
-  createExtensionInput,
-  createFrontendModule,
-  toastApiRef,
-} from '@backstage/frontend-plugin-api';
-import { AppRootWrapperBlueprint } from '@backstage/plugin-app-react';
-import {
-  globalHeaderComponentDataRef,
-  globalHeaderMenuItemDataRef,
-} from '@red-hat-developer-hub/backstage-plugin-global-header';
+import { toastApiRef } from '@backstage/frontend-plugin-api';
+import globalHeader from '@red-hat-developer-hub/backstage-plugin-global-header/global-header-module';
 import catalog from '@backstage/plugin-catalog/alpha';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
@@ -38,40 +29,6 @@ const template = {
   spec: { type: 'service', owner: 'group:default/platform' },
 };
 
-// Mount the real packed header contributions without unrelated RHDH widgets.
-const headerHost = createFrontendModule({
-  pluginId: 'app',
-  extensions: [
-    AppRootWrapperBlueprint.makeWithOverrides({
-      name: 'global-header',
-      inputs: {
-        components: createExtensionInput([globalHeaderComponentDataRef]),
-        menuItems: createExtensionInput([globalHeaderMenuItemDataRef]),
-      },
-      factory(originalFactory, { inputs }) {
-        const components = inputs.components.map(input =>
-          input.get(globalHeaderComponentDataRef),
-        );
-        return originalFactory({
-          component: ({ children }) =>
-            createElement(
-              Fragment,
-              null,
-              createElement(
-                'div',
-                { role: 'toolbar', 'aria-label': 'Global header' },
-                components.map(({ component }, index) =>
-                  createElement(component, { key: index }),
-                ),
-              ),
-              children,
-            ),
-        });
-      },
-    }),
-  ],
-});
-
 export async function verifyScaffolderMasthead() {
   const requestedUrls = [];
   const toasts = [];
@@ -93,7 +50,7 @@ export async function verifyScaffolderMasthead() {
       scaffolder,
       portalScaffolder,
       syncNow,
-      headerHost,
+      globalHeader,
       portalRhdh,
     ],
     config: {
@@ -179,12 +136,13 @@ export async function verifyScaffolderMasthead() {
 
   try {
     await screen.findByText(template.metadata.title);
-    const header = await screen.findByRole('toolbar', {
-      name: 'Global header',
-    });
-    const button = await within(header).findByRole('button', {
+    const button = await screen.findByRole('button', {
       name: 'Sync resources',
     });
+    assert(
+      button.closest('#global-header'),
+      'Sync must be in the RHDH masthead',
+    );
     assert.equal(screen.queryByRole('button', { name: 'Sync Now' }), null);
     fireEvent.click(button);
     const dialog = await screen.findByRole('dialog', {
