@@ -52,20 +52,18 @@ function groupScm(targets: ProviderTarget[], group: string): SyncGroup[] {
     hosts.set(host, leaves);
     providers.set(scm, hosts);
   }
-  return Array.from(providers, ([scm, hosts]) =>
-    branch(
+  return Array.from(providers, ([scm, hosts]) => {
+    const type = scm.toLowerCase();
+    const icon = type === 'github' || type === 'gitlab' ? type : 'host';
+    return branch(
       `${group}:${scm}`,
       providerLabel(scm),
       Array.from(hosts, ([host, leaves]) =>
         branch(`${group}:${scm}:${host}`, host, leaves, 'host'),
       ),
-      scm.toLowerCase() === 'github'
-        ? 'github'
-        : scm.toLowerCase() === 'gitlab'
-          ? 'gitlab'
-          : 'host',
-    ),
-  );
+      icon,
+    );
+  });
 }
 
 async function startCatalogSource(

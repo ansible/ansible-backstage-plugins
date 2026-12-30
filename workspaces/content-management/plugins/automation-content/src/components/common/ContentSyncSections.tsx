@@ -135,11 +135,14 @@ function ContentSection({
               !catalog &&
               error instanceof ContentApiError &&
               error.code === 'committed-audit-unconfirmed';
-            const description = committed
-              ? `${target.option.label}: Registry data was refreshed, but the audit outcome could not be confirmed.`
-              : retryable
-                ? `${target.option.label}: This registry can be retried.`
-                : `${target.option.label}: ${String(error)}`;
+            let message = String(error);
+            if (committed) {
+              message =
+                'Registry data was refreshed, but the audit outcome could not be confirmed.';
+            } else if (retryable) {
+              message = 'This registry can be retried.';
+            }
+            const description = `${target.option.label}: ${message}`;
             report(
               id,
               retryable ? 'retryable-failure' : 'attention',
@@ -163,8 +166,7 @@ function ContentSection({
       polling.startTracking(tracking);
       await new Promise<void>(resolve => {
         const outstanding = new Set(tracking.map(run => run.sourceId));
-        let unsubscribe: (() => void) | undefined;
-        unsubscribe = polling.subscribeProgress(entries => {
+        const unsubscribe = polling.subscribeProgress(entries => {
           for (const entry of entries) {
             if (
               entry.outcome !== 'pending' &&
@@ -177,11 +179,13 @@ function ContentSection({
             }
           }
           if (!outstanding.size) {
-            unsubscribe?.();
-            resolve();
+            // The subscription reports its current state before returning.
+            queueMicrotask(() => {
+              unsubscribe();
+              resolve();
+            });
           }
         });
-        if (!outstanding.size) unsubscribe();
       });
       polling.clear();
     }

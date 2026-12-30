@@ -1,10 +1,21 @@
 import assert from 'node:assert/strict';
+import { createElement, Fragment } from 'react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import {
   discoveryApiRef,
   fetchApiRef,
   identityApiRef,
 } from '@backstage/core-plugin-api';
+import {
+  createExtensionInput,
+  createFrontendModule,
+  toastApiRef,
+} from '@backstage/frontend-plugin-api';
+import { AppRootWrapperBlueprint } from '@backstage/plugin-app-react';
+import {
+  globalHeaderComponentDataRef,
+  globalHeaderMenuItemDataRef,
+} from '@red-hat-developer-hub/backstage-plugin-global-header';
 import catalog from '@backstage/plugin-catalog/alpha';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
@@ -13,7 +24,7 @@ import scaffolder from '@backstage/plugin-scaffolder/alpha';
 import portalScaffolder from '@ansible/portal-scaffolder-module';
 import * as syncNowPackage from '@ansible/plugin-aap-module-automation';
 import syncNow from '@ansible/plugin-aap-module-automation/alpha';
-import { notificationStore } from '@ansible/portal-plugin-sdk';
+import portalRhdh from '@ansible/portal-rhdh/alpha';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 const userEntityRef = 'user:default/packed-admin';
@@ -27,8 +38,43 @@ const template = {
   spec: { type: 'service', owner: 'group:default/platform' },
 };
 
-export async function verifyScaffolderHeader() {
+// Mount the real packed header contributions without unrelated RHDH widgets.
+const headerHost = createFrontendModule({
+  pluginId: 'app',
+  extensions: [
+    AppRootWrapperBlueprint.makeWithOverrides({
+      name: 'global-header',
+      inputs: {
+        components: createExtensionInput([globalHeaderComponentDataRef]),
+        menuItems: createExtensionInput([globalHeaderMenuItemDataRef]),
+      },
+      factory(originalFactory, { inputs }) {
+        const components = inputs.components.map(input =>
+          input.get(globalHeaderComponentDataRef),
+        );
+        return originalFactory({
+          component: ({ children }) =>
+            createElement(
+              Fragment,
+              null,
+              createElement(
+                'div',
+                { role: 'toolbar', 'aria-label': 'Global header' },
+                components.map(({ component }, index) =>
+                  createElement(component, { key: index }),
+                ),
+              ),
+              children,
+            ),
+        });
+      },
+    }),
+  ],
+});
+
+export async function verifyScaffolderMasthead() {
   const requestedUrls = [];
+  const toasts = [];
   let syncStarted = false;
   let requestId;
   assert.equal(
@@ -42,9 +88,22 @@ export async function verifyScaffolderHeader() {
     'Legacy hosts must be able to register the picker from the AAP module',
   );
   const app = await renderTestApp({
-    features: [catalog, scaffolder, portalScaffolder, syncNow],
+    features: [
+      catalog,
+      scaffolder,
+      portalScaffolder,
+      syncNow,
+      headerHost,
+      portalRhdh,
+    ],
+    config: {
+      app: {
+        extensions: [{ 'gh-component:portal-rhdh/sync-resources': true }],
+      },
+    },
     initialRouteEntries: ['/create/templates'],
     apis: [
+      [toastApiRef, { post: message => toasts.push(message) }],
       [
         identityApiRef,
         {
@@ -120,29 +179,42 @@ export async function verifyScaffolderHeader() {
 
   try {
     await screen.findByText(template.metadata.title);
-    const button = await screen.findByRole('button', { name: 'Sync Now' });
-    assert(
-      button.closest('.bui-PluginHeaderToolbarControls'),
-      'Sync Now must be in Backstage’s plugin header',
-    );
-    await waitFor(() => assert.equal(button.disabled, false));
+    const header = await screen.findByRole('toolbar', {
+      name: 'Global header',
+    });
+    const button = await within(header).findByRole('button', {
+      name: 'Sync resources',
+    });
+    assert.equal(screen.queryByRole('button', { name: 'Sync Now' }), null);
     fireEvent.click(button);
     const dialog = await screen.findByRole('dialog', {
-      name: 'AAP synchronization options',
+      name: 'Sync Resources',
     });
     fireEvent.click(
-      within(dialog).getByRole('checkbox', { name: /Job Templates/ }),
+      await within(dialog).findByRole('button', {
+        name: 'Expand Software Templates',
+      }),
     );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Ok' }));
-    await screen.findByText('Sync completed', {}, { timeout: 5000 });
-    assert(screen.getByText('Job Templates synced successfully.'));
+    fireEvent.click(
+      await within(dialog).findByRole('checkbox', { name: /Job Templates/ }),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Start sync' }));
+    await waitFor(
+      () =>
+        assert(
+          toasts.some(
+            toast => toast.description === 'Job Templates synced successfully.',
+          ),
+          'The job template sync must report completion after polling',
+        ),
+      { timeout: 5000 },
+    );
     assert.deepEqual(
       [...new Set(requestedUrls)],
       [statusUrl, startUrl],
-      'Sync Now must use the AAP status and Job Templates start endpoints',
+      'Masthead Sync must use the AAP status and Job Templates start endpoints',
     );
   } finally {
     app.unmount();
-    notificationStore.clearAll();
   }
 }

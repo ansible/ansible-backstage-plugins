@@ -64,11 +64,8 @@ export interface SyncNowDialogProps {
 }
 
 function selectableLeaves(node: SyncNode): SyncNowDialogOption[] {
-  return 'children' in node
-    ? node.children.flatMap(selectableLeaves)
-    : node.inProgress || node.unavailable
-      ? []
-      : [node];
+  if ('children' in node) return node.children.flatMap(selectableLeaves);
+  return node.inProgress || node.unavailable ? [] : [node];
 }
 
 interface Selection {

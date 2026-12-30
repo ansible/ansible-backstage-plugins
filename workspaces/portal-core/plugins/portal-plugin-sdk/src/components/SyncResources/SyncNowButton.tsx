@@ -52,12 +52,8 @@ function formatSourceTime(time: string | null): string {
 function BatchProgress({ progress }: { progress: SyncBatchProgress }) {
   const { finished, total, attention } = progress;
   const percent = Math.floor((finished / total) * 100);
-  const label =
-    finished < total
-      ? 'Syncing'
-      : attention
-        ? 'Sync finished with issues'
-        : 'Sync completed';
+  let label = attention ? 'Sync finished with issues' : 'Sync completed';
+  if (finished < total) label = 'Syncing';
   return (
     <Flex direction="column" gap="1" pb="3">
       <Flex justify="between">
@@ -132,11 +128,10 @@ export function SyncNowButton({
               <Box as="dl" m="0">
                 {group.rows.map(entry => {
                   const time = formatSourceTime(entry.time);
-                  const Icon = entry.inProgress
-                    ? RiRefreshLine
-                    : entry.time
-                      ? RiCheckboxCircleFill
-                      : RiTimeLine;
+                  const historyIcon = entry.time
+                    ? RiCheckboxCircleFill
+                    : RiTimeLine;
+                  const Icon = entry.inProgress ? RiRefreshLine : historyIcon;
                   return (
                     <Flex
                       key={entry.label}

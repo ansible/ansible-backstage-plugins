@@ -65,13 +65,10 @@ function sourceRows(
 }
 
 function selectableTargets(nodes: readonly SyncNode[]): SyncNowDialogOption[] {
-  return nodes.flatMap(node =>
-    'children' in node
-      ? selectableTargets(node.children)
-      : node.unavailable || node.inProgress
-        ? []
-        : [node],
-  );
+  return nodes.flatMap(node => {
+    if ('children' in node) return selectableTargets(node.children);
+    return node.unavailable || node.inProgress ? [] : [node];
+  });
 }
 
 function SyncResources({
@@ -107,11 +104,11 @@ function SyncResources({
     void Promise.allSettled(sections.map(section => section.refresh()));
   };
 
-  async function start(selected: string[]) {
+  async function start(selectedIds: string[]) {
     if (submitting.current) return;
     const bySection = new Map<PortalSyncSection, string[]>();
     const targets = new Map<string, Outcome>();
-    for (const id of selected) {
+    for (const id of selectedIds) {
       const owner = owners.get(id);
       if (!owner || targets.has(id)) continue;
       const list = bySection.get(owner) ?? [];
@@ -200,7 +197,7 @@ function SyncResources({
         pending={running || waitingInDialog}
         messages={messages}
         onCancel={() => setOpen(false)}
-        onConfirm={selected => void start(selected)}
+        onConfirm={ids => void start(ids)}
       />
     </Fragment>
   );

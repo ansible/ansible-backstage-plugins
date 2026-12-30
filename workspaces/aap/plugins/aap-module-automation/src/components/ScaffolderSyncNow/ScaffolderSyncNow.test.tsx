@@ -1,7 +1,6 @@
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import { toastApiRef } from '@backstage/frontend-plugin-api';
-const postToast = jest.fn();
 import {
   discoveryApiRef,
   errorApiRef,
@@ -10,6 +9,8 @@ import {
 } from '@backstage/core-plugin-api';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { TemplatesSyncTestEntry } from './TemplatesSync.test-utils';
+
+const postToast = jest.fn();
 
 jest.mock('@backstage/core-plugin-api', () => ({
   ...jest.requireActual('@backstage/core-plugin-api'),

@@ -359,7 +359,7 @@ async function main() {
           'isolated install',
           'consumer TypeScript',
           'frontend bundles',
-          'packed Sync Now action in the stock Scaffolder header',
+          'packed masthead Sync action on stock Scaffolder',
           'backend health smoke',
         ],
         limitations: [
