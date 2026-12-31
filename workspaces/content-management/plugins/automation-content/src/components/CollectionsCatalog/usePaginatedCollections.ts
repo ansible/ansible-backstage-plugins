@@ -47,6 +47,8 @@ export interface UsePaginatedCollectionsResult {
   syncStatusMap: SyncStatusMap;
   hasConfiguredSources: boolean | null;
   allSources: string[];
+  /** Maps Source Type dropdown values to PAH vs SCM annotation keys. */
+  sourceTypeByName: Record<string, 'pah' | 'scm'>;
   allTags: string[];
   sourceFilter: string;
   setSourceFilter: (filter: string) => void;
@@ -168,6 +170,9 @@ export function usePaginatedCollections({
   const [error, setError] = useState<string | null>(null);
 
   const sourceTypeMapRef = useRef<Map<string, 'pah' | 'scm'>>(new Map());
+  const [sourceTypeByName, setSourceTypeByName] = useState<
+    Record<string, 'pah' | 'scm'>
+  >({});
   const isMountedRef = useRef(true);
   const fetchGenRef = useRef(0);
   const hasLoadedOnceRef = useRef(false);
@@ -241,6 +246,7 @@ export function usePaginatedCollections({
       for (const s of pahSources) newSourceTypeMap.set(s, 'pah');
       for (const s of scmSources) newSourceTypeMap.set(s, 'scm');
       sourceTypeMapRef.current = newSourceTypeMap;
+      setSourceTypeByName(Object.fromEntries(newSourceTypeMap));
 
       const combinedSources = [...pahSources, ...scmSources].sort((a, b) =>
         a.localeCompare(b),
@@ -450,6 +456,7 @@ export function usePaginatedCollections({
     syncStatusMap,
     hasConfiguredSources,
     allSources,
+    sourceTypeByName,
     allTags,
     sourceFilter,
     setSourceFilter,
