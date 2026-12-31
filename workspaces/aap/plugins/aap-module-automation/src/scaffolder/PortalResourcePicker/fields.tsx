@@ -122,7 +122,11 @@ function ConfigurableExecutionEnvironment(
   );
   return (
     <>
-      <SingleAapResource props={props} definition={definition} />
+      <SingleAapResource
+        key={organizationId ?? 'no-organization'}
+        props={props}
+        definition={definition}
+      />
       {organizationId === undefined && (
         <FormHelperText>
           Organization is required to load execution environments.

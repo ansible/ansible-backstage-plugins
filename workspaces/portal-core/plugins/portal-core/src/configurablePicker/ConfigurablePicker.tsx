@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type Ref } from 'react';
-import { Button, Grid, Chip, IconButton, Typography } from '@material-ui/core';
-import CloseIcon from '@material-ui/icons/Close';
+import { useEffect, useRef, useState } from 'react';
+import { Grid, Typography } from '@material-ui/core';
 import { SharedPicker, type PickerOption } from './SharedPicker';
 import { usePickerRequests } from './usePickerRequests';
 
@@ -17,11 +16,8 @@ export type FieldDefinition = {
 };
 export type PickerDefinition<T> = {
   fields: FieldDefinition[];
-  mode: 'single' | 'records' | 'multiple';
+  mode: 'single' | 'multiple';
   title: string;
-  addLabel?: string;
-  key(record: T): string;
-  label(record: T): string;
   restore(record: T): Selection;
   build(selection: Selection): T | undefined;
 };
@@ -31,11 +27,9 @@ export function ChoiceField({
   selection,
   onChange,
   disabled,
-  inputRef,
   multiple,
 }: {
   multiple?: { saved: Choice[]; onChange(choices: Choice[]): void };
-  inputRef?: Ref<HTMLInputElement>;
   field: FieldDefinition;
   selection: Selection;
   onChange(choice: Choice | null): void;
@@ -96,7 +90,6 @@ export function ChoiceField({
   return (
     <SharedPicker
       label={field.label}
-      inputRef={inputRef}
       options={visible}
       value={resolved?.id ?? null}
       multiple={
@@ -165,7 +158,6 @@ export function ConfigurablePicker<T>({
       ? definition.restore(value[0])
       : {},
   );
-  const firstInput = useRef<HTMLInputElement>(null);
   const single = definition.mode === 'single';
   const saved = single && value[0] ? JSON.stringify(value[0]) : '';
   const restore = useRef(definition.restore);
@@ -182,10 +174,6 @@ export function ConfigurablePicker<T>({
       onChange(record === undefined ? [] : [record]);
     }
   };
-  const candidate = definition.build(selection);
-  const valid = definition.fields.every(
-    field => !field.required || Boolean(selection[field.id]?.id.trim()),
-  );
   return (
     <Grid container direction="column" spacing={2}>
       <Grid item>
@@ -193,11 +181,10 @@ export function ConfigurablePicker<T>({
           {definition.title}
         </Typography>
       </Grid>
-      {definition.fields.map((field, index) => (
+      {definition.fields.map(field => (
         <Grid item key={field.id}>
           <ChoiceField
             field={field}
-            inputRef={index === 0 ? firstInput : undefined}
             multiple={
               definition.mode === 'multiple'
                 ? {
@@ -220,70 +207,6 @@ export function ConfigurablePicker<T>({
           />
         </Grid>
       ))}
-      {definition.mode === 'records' && (
-        <>
-          <Grid item>
-            <Button
-              variant="contained"
-              color="primary"
-              fullWidth
-              disabled={disabled || !valid || candidate === undefined}
-              onClick={() => {
-                if (disabled || !valid || candidate === undefined) return;
-                const existing = value.findIndex(
-                  row => definition.key(row) === definition.key(candidate),
-                );
-                const index = existing;
-                const next = [...value];
-                if (index >= 0) next[index] = candidate;
-                else next.push(candidate);
-                onChange(next);
-                setSelection({});
-                firstInput.current?.focus();
-              }}
-            >
-              {definition.addLabel ?? 'Add'}
-            </Button>
-          </Grid>
-          {value.length > 0 && (
-            <Grid item>
-              <Grid
-                container
-                spacing={1}
-                aria-label={`Selected ${definition.title}`}
-              >
-                {value.map(row => (
-                  <Grid item key={definition.key(row)}>
-                    <Chip
-                      label={definition.label(row)}
-                      disabled={disabled}
-                      onClick={() => {
-                        if (!disabled) setSelection(definition.restore(row));
-                      }}
-                    />
-                    <IconButton
-                      aria-label={`Remove ${definition.label(row)}`}
-                      disabled={disabled}
-                      size="small"
-                      onClick={() => {
-                        onChange(
-                          value.filter(
-                            item =>
-                              definition.key(item) !== definition.key(row),
-                          ),
-                        );
-                        firstInput.current?.focus();
-                      }}
-                    >
-                      <CloseIcon fontSize="small" />
-                    </IconButton>
-                  </Grid>
-                ))}
-              </Grid>
-            </Grid>
-          )}
-        </>
-      )}
       {errors.length > 0 && (
         <Grid item>
           <Typography color="error">{errors.join(', ')}</Typography>

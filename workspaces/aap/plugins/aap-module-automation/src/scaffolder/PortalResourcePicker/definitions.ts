@@ -17,18 +17,16 @@ const choice = (id: string, data?: unknown): Choice => ({
 const name = (item: any): string =>
   typeof item === 'string' ? item : item?.name || item?.label || item?.id || '';
 
-export function collectionsDefinition(
-  lookup: Lookup,
-): PickerDefinition<CollectionItem> {
+export type CollectionDefinition = Omit<
+  PickerDefinition<CollectionItem>,
+  'mode'
+>;
+export function collectionsDefinition(lookup: Lookup): CollectionDefinition {
   return {
-    mode: 'records',
     title: 'Collections',
-    addLabel: 'Add collection',
-    key: row => row.name,
-    label: row => row.name,
     restore: row => ({
       collection: choice(row.name),
-      source: choice(row.source),
+      source: row.source ? choice(row.source) : null,
       version: row.version ? choice(row.version) : null,
     }),
     build: selected =>
@@ -122,8 +120,6 @@ function singleAapRecordDefinition(
   return {
     mode: 'single',
     title: options.title,
-    key: row => String(row.id),
-    label: row => row.name,
     restore: row => ({ [options.id]: toChoice(row) }),
     build: selected => selected[options.id]?.data as Inventory | undefined,
     fields: [
@@ -213,8 +209,6 @@ function multiAapRecordDefinition<T extends Inventory>(
   return {
     mode: 'multiple',
     title,
-    key: row => String(row.id),
-    label: row => row.name,
     restore: row => ({ [resource]: toChoice(row) }),
     build: selected => selected[resource]?.data as T | undefined,
     fields: [

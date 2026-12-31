@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   ConfigurablePicker,
@@ -7,11 +7,36 @@ import {
 } from '@ansible/portal-core/configurable-picker';
 import {
   collectionsDefinition,
+  type CollectionDefinition,
   inventoryDefinition,
   credentialsDefinition,
   instanceGroupsDefinition,
 } from './definitions';
 import '@testing-library/jest-dom';
+import { CollectionCards } from './CollectionCards';
+import type { CollectionItem } from './types';
+
+function Cards({
+  definition,
+  initial = [],
+}: {
+  definition: CollectionDefinition;
+  initial?: CollectionItem[];
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <>
+      <CollectionCards
+        definition={definition}
+        value={value}
+        onChange={setValue}
+      />
+      <output aria-label="Saved value">{JSON.stringify(value)}</output>
+    </>
+  );
+}
+const card = (name = 'Add collection') =>
+  within(screen.getByRole('region', { name }));
 
 function Harness<T>({
   definition,
@@ -35,9 +60,13 @@ function Harness<T>({
     </>
   );
 }
-async function choose(label: string, option: RegExp) {
+async function choose(
+  label: string,
+  option: RegExp,
+  scope: Pick<typeof screen, 'getByRole'> = screen,
+) {
   const user = userEvent.setup();
-  const input = screen.getByRole('textbox', { name: new RegExp(`^${label}`) });
+  const input = scope.getByRole('textbox', { name: new RegExp(`^${label}`) });
   await user.click(input);
   await user.keyboard('{ArrowDown}');
   await user.click(await screen.findByRole('option', { name: option }));
@@ -67,7 +96,7 @@ test('same configured engine supports inventory metadata and preserves complete 
 });
 test('collections dependencies, cached versions and aggregation serialize the existing contract', async () => {
   const lookup = jest.fn().mockResolvedValue(collectionRows);
-  render(<Harness definition={collectionsDefinition(lookup)} />);
+  render(<Cards definition={collectionsDefinition(lookup)} />);
   expect(screen.getByRole('textbox', { name: /^Source/ })).toBeDisabled();
   await choose('Collection', /community.general/);
   await choose('Source', /^Hub$/);
@@ -78,8 +107,10 @@ test('collections dependencies, cached versions and aggregation serialize the ex
       { name: 'community.general', source: 'Hub', version: '2.0.0' },
     ]),
   );
-  expect(lookup).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole('textbox', { name: /^Source/ })).toBeDisabled();
+  expect(
+    lookup.mock.calls.filter(([resource]) => resource === 'collections'),
+  ).toHaveLength(1);
+  expect(card().getByRole('textbox', { name: /^Source/ })).toBeDisabled();
 });
 test('restores a saved version by its raw value without rewriting it on edit', async () => {
   const user = userEvent.setup();
@@ -95,31 +126,23 @@ test('restores a saved version by its raw value without rewriting it on edit', a
     ];
   });
   render(
-    <Harness definition={collectionsDefinition(lookup)} initial={[saved]} />,
+    <Cards definition={collectionsDefinition(lookup)} initial={[saved]} />,
   );
-  const edit = () =>
-    user.click(screen.getByRole('button', { name: saved.name }));
-  await edit();
+  const savedCard = card('Collection 1');
   await waitFor(() =>
-    expect(screen.getByRole('textbox', { name: /^Version/ })).toHaveValue(
+    expect(savedCard.getByRole('textbox', { name: /^Version/ })).toHaveValue(
       'Stable release',
     ),
   );
-  await user.click(screen.getByRole('textbox', { name: /^Version/ }));
-  await user.click(screen.getByRole('button', { name: 'Add collection' }));
   expect(screen.getByLabelText('Saved value')).toHaveTextContent(
     JSON.stringify([saved]),
   );
 
-  await edit();
-  await choose('Version', /^Next release$/);
-  await user.click(screen.getByRole('button', { name: 'Add collection' }));
+  await choose('Version', /^Next release$/, savedCard);
   expect(screen.getByLabelText('Saved value')).toHaveTextContent(
     JSON.stringify([{ ...saved, version: 'Next release' }]),
   );
-  await user.click(
-    screen.getByRole('button', { name: 'Remove community.general' }),
-  );
+  await user.click(screen.getByRole('button', { name: 'Remove Collection 1' }));
   expect(screen.getByLabelText('Saved value')).toHaveTextContent('[]');
 });
 test('changing collection clears its dependent selections', async () => {
@@ -129,7 +152,7 @@ test('changing collection clears its dependent selections', async () => {
       ...collectionRows,
       { name: 'ansible.posix', sources: ['Other'] },
     ]);
-  render(<Harness definition={collectionsDefinition(lookup)} />);
+  render(<Cards definition={collectionsDefinition(lookup)} />);
   await choose('Collection', /community.general/);
   await choose('Source', /^Hub$/);
   await choose('Version', /^1.0.0$/);
@@ -227,18 +250,18 @@ test('typed source and version are preserved and duplicate collection replaces i
     resource === 'collections' ? collectionRows : [],
   );
   render(
-    <Harness
+    <Cards
       definition={collectionsDefinition(lookup)}
       initial={[{ name: 'community.general', source: 'Old' }]}
     />,
   );
-  await choose('Collection', /community.general/);
+  await choose('Collection', /community.general/, card());
   await user.type(
-    screen.getByRole('textbox', { name: /^Source/ }),
+    card().getByRole('textbox', { name: /^Source/ }),
     'Custom source',
   );
   await user.tab();
-  await user.type(screen.getByRole('textbox', { name: /^Version/ }), 'devel');
+  await user.type(card().getByRole('textbox', { name: /^Version/ }), 'devel');
   await user.tab();
   await user.click(screen.getByRole('button', { name: 'Add collection' }));
   expect(screen.getByLabelText('Saved value')).toHaveTextContent(
@@ -247,44 +270,11 @@ test('typed source and version are preserved and duplicate collection replaces i
     ]),
   );
 });
-test('selected collection can be removed through the shared aggregation UI', async () => {
-  render(
-    <Harness
-      definition={collectionsDefinition(async () => collectionRows)}
-      initial={[{ name: 'community.general', source: 'Hub' }]}
-    />,
-  );
-  await userEvent.click(
-    screen.getByRole('button', { name: /Remove community.general/ }),
-  );
-  expect(screen.getByLabelText('Saved value')).toHaveTextContent('[]');
-});
-test('a selected collection can be reopened for editing', async () => {
-  render(
-    <Harness
-      definition={collectionsDefinition(async resource =>
-        resource === 'collections' ? collectionRows : [],
-      )}
-      initial={[{ name: 'community.general', source: 'Hub', version: '1.0.0' }]}
-    />,
-  );
-  await userEvent.click(
-    screen.getByRole('button', { name: 'community.general' }),
-  );
-  expect(screen.getByRole('textbox', { name: /^Collection/ })).toHaveValue(
-    'community.general',
-  );
-  expect(screen.getByRole('textbox', { name: /^Source/ })).toHaveValue('Hub');
-  expect(screen.getByRole('textbox', { name: /^Version/ })).toHaveValue(
-    '1.0.0',
-  );
-});
-
 // The draft fields are required to add a record, not to submit already saved records.
 test('empty draft fields do not prevent submitting a saved collection', async () => {
   render(
     <form aria-label="Wizard">
-      <Harness
+      <Cards
         definition={collectionsDefinition(async () => collectionRows)}
         initial={[{ name: 'community.general', source: 'Hub' }]}
       />

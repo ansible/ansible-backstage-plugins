@@ -13,16 +13,19 @@ import CloseIcon from '@mui/icons-material/Close';
 import {
   ChoiceField,
   updateSelection,
-  type PickerDefinition,
   type Selection,
 } from '@ansible/portal-core/configurable-picker';
+import type { CollectionDefinition } from './definitions';
 import type { CollectionItem } from './types';
 
 const incompleteMessage =
   'Choose a collection and source, or remove this card.';
 
 function isComplete(item: CollectionItem) {
-  return !!item?.name?.trim() && !!item?.source?.trim();
+  // Generated defaults can omit source. Clearing a saved source writes ''.
+  return (
+    !!item?.name?.trim() && (item.source === undefined || !!item.source?.trim())
+  );
 }
 
 export function validatePortalResourcePicker(
@@ -52,7 +55,7 @@ export function CollectionCards({
   disabled,
   errors = [],
 }: {
-  definition: PickerDefinition<CollectionItem>;
+  definition: CollectionDefinition;
   value: CollectionItem[];
   onChange(value: CollectionItem[]): void;
   disabled?: boolean;
@@ -92,9 +95,7 @@ export function CollectionCards({
 
   function addCollection() {
     if (!candidate) return;
-    const index = value.findIndex(
-      row => definition.key(row) === definition.key(candidate),
-    );
+    const index = value.findIndex(row => row.name === candidate.name);
     const next = [...value];
     if (index < 0) next.push(candidate);
     else next[index] = candidate;
@@ -112,7 +113,7 @@ export function CollectionCards({
       {value.map((record, index) => {
         const title = `Collection ${index + 1}`;
         return (
-          <Grid item key={definition.key(record)}>
+          <Grid item key={record.name}>
             <Card component="section" variant="outlined" aria-label={title}>
               <CardHeader
                 title={title}

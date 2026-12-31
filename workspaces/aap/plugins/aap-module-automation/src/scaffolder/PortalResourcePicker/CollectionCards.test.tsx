@@ -110,11 +110,68 @@ test('only incomplete saved collections block Review', () => {
       { uiSchema: { 'ui:options': { variant } } },
     );
   validate('collections', []);
-  validate('collections', [alpha]);
+  validate('collections', [alpha, { name: 'community.general' }]);
   validate('aap-credentials', [{ name: 'credential', source: '' }]);
   expect(addError).not.toHaveBeenCalled();
   validate('collections', [alpha, { ...beta, source: '' }]);
   expect(addError).toHaveBeenCalledWith(
     expect.stringContaining('Collection 2'),
   );
+});
+
+test('keeps a saved name-only default unchanged but rejects explicitly clearing a source', async () => {
+  const change = jest.fn();
+  const saved = { name: 'community.general' };
+  const view = render(
+    <CollectionCards
+      definition={definition}
+      value={[saved]}
+      onChange={change}
+    />,
+  );
+  await waitFor(() =>
+    expect(screen.queryAllByRole('progressbar')).toHaveLength(0),
+  );
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(change).not.toHaveBeenCalled();
+  view.rerender(
+    <CollectionCards
+      definition={definition}
+      value={[alpha]}
+      onChange={change}
+    />,
+  );
+  const source = within(
+    screen.getByRole('region', { name: 'Collection 1' }),
+  ).getByRole('textbox', { name: /^Source/ });
+  await userEvent.clear(source);
+  await userEvent.tab();
+  expect(change).toHaveBeenCalledWith([{ name: alpha.name, source: '' }]);
+});
+
+test('retries a failed source lookup on a saved card without changing the saved selection', async () => {
+  const change = jest.fn();
+  const sources = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('lookup failed'))
+    .mockResolvedValueOnce([{ name: alpha.source }]);
+  const config = collectionsDefinition(async resource =>
+    resource === 'collection_sources' ? sources() : [],
+  );
+  render(
+    <CollectionCards definition={config} value={[alpha]} onChange={change} />,
+  );
+  const saved = within(screen.getByRole('region', { name: 'Collection 1' }));
+  await userEvent.click(
+    await saved.findByRole('button', { name: 'Retry Source' }),
+  );
+  await waitFor(() => expect(sources).toHaveBeenCalledTimes(2));
+  expect(saved.queryByRole('button', { name: 'Retry Source' })).toBeNull();
+  expect(saved.getByRole('textbox', { name: /^Source/ })).toHaveValue(
+    alpha.source,
+  );
+  expect(saved.getByRole('textbox', { name: /^Version/ })).toHaveValue(
+    alpha.version,
+  );
+  expect(change).not.toHaveBeenCalled();
 });

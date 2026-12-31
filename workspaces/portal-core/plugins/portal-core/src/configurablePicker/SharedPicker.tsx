@@ -1,4 +1,4 @@
-import { useEffect, useState, type Ref } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Button,
   Grid,
@@ -15,7 +15,6 @@ export type SharedPickerProps = {
   value: string | null;
   onCommit(value: string | null): void;
   multiple?: { ids: string[]; onCommit(ids: string[]): void };
-  inputRef?: Ref<HTMLInputElement>;
   disabled?: boolean;
   loading?: boolean;
   required?: boolean;
@@ -30,7 +29,6 @@ export function SharedPicker({
   options,
   value,
   onCommit,
-  inputRef,
   multiple,
   disabled,
   loading,
@@ -121,7 +119,6 @@ export function SharedPicker({
           renderInput={params => (
             <TextField
               {...params}
-              inputRef={inputRef}
               label={label}
               InputLabelProps={{ required }}
               inputProps={{ ...params.inputProps, 'aria-required': required }}

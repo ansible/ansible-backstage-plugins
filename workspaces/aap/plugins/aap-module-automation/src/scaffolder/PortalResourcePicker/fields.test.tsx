@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { useApi, identityApiRef } from '@backstage/core-plugin-api';
 import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
 import { ConfigurableCollections, PortalResourcePicker } from './fields';
@@ -223,4 +229,49 @@ test('missing EE organization leaves the default visible without an unscoped loo
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument(),
   );
   expect(autocomplete).not.toHaveBeenCalled();
+});
+
+test('reloads EE options when the organization changes and ignores a late response', async () => {
+  const { autocomplete } = setup();
+  let resolveOld!: (data: unknown) => void;
+  autocomplete
+    .mockReturnValueOnce(
+      new Promise(resolve => {
+        resolveOld = resolve;
+      }),
+    )
+    .mockResolvedValueOnce({ results: [{ id: 2, name: 'New EE' }] });
+  const field = (organizationId?: number) => (
+    <PortalResourcePicker
+      {...({
+        schema: {},
+        uiSchema: {
+          'ui:options': {
+            variant: 'aap-execution-environment',
+            organizationId,
+          },
+        },
+        onChange: jest.fn(),
+      } as any)}
+    />
+  );
+  const view = render(field());
+  view.rerender(field(1));
+  await waitFor(() =>
+    expect(autocomplete).toHaveBeenCalledWith(
+      expect.objectContaining({ resource: 'execution_environments:1' }),
+    ),
+  );
+  view.rerender(field(2));
+  await waitFor(() =>
+    expect(autocomplete).toHaveBeenCalledWith(
+      expect.objectContaining({ resource: 'execution_environments:2' }),
+    ),
+  );
+  await act(async () => {
+    resolveOld({ results: [{ id: 1, name: 'Old EE' }] });
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  expect(await screen.findByText('New EE')).toBeVisible();
+  expect(screen.queryByText('Old EE')).toBeNull();
 });
