@@ -46,7 +46,8 @@ function sleepMs(ms: number, signal?: AbortSignal): Promise<void> {
 async function pollJobCompletion(
   service: IAAPService,
   initialResult: Record<string, any>,
-  token: string,
+  pollingToken: string,
+  cancellationToken: string,
   signal: AbortSignal | undefined,
   logger: LoggerService,
 ): Promise<Record<string, any>> {
@@ -60,7 +61,9 @@ async function pollJobCompletion(
 
       if (pollCount >= MAX_POLLS) {
         const error = new Error(
-          `Job ${result.id} polling timeout after ${MAX_POLLS * (POLL_INTERVAL_MS / 1000)} seconds. Last status: ${currentStatus}`,
+          `Job ${result.id} polling timeout after ${
+            MAX_POLLS * (POLL_INTERVAL_MS / 1000)
+          } seconds. Last status: ${currentStatus}`,
         );
         logger.error(error.message);
         throw error;
@@ -69,7 +72,7 @@ async function pollJobCompletion(
       await sleepMs(POLL_INTERVAL_MS, signal);
       pollCount++;
 
-      const statusUpdate = await service.getJobStatus(result.id, token);
+      const statusUpdate = await service.getJobStatus(result.id, pollingToken);
       currentStatus = statusUpdate.status?.toLowerCase();
       logger.debug(`Job ${result.id} status: ${currentStatus}`);
       result = { ...result, ...statusUpdate };
@@ -80,7 +83,7 @@ async function pollJobCompletion(
         `Task cancelled - sending cancel request to AAP for job ${result.id}`,
       );
       try {
-        await service.cancelJob(result.id, token);
+        await service.cancelJob(result.id, cancellationToken);
       } catch (cancelError) {
         logger.warn(`Failed to cancel AAP job ${result.id}: ${cancelError}`);
       }
@@ -90,11 +93,13 @@ async function pollJobCompletion(
 
   logger.info(`Job ${result.id} completed with status: ${currentStatus}`);
   logger.debug(
-    `Polling completed after ${pollCount} polls (${pollCount * (POLL_INTERVAL_MS / 1000)}s)`,
+    `Polling completed after ${pollCount} polls (${
+      pollCount * (POLL_INTERVAL_MS / 1000)
+    }s)`,
   );
 
   try {
-    await service.logJobStdoutMessages(result.id, token);
+    await service.logJobStdoutMessages(result.id, pollingToken);
   } catch (stdoutError) {
     logger.warn(
       `Failed to fetch job stdout for job ${result.id}: ${stdoutError}`,
@@ -175,13 +180,16 @@ export const launchJobTemplate = (
             );
           }
           logger.debug(
-            `Polling job ${jobResult.id} with ${serviceToken ? 'service' : 'user'} token`,
+            `Polling job ${jobResult.id} with ${
+              serviceToken ? 'service' : 'user'
+            } token`,
           );
 
           jobResult = await pollJobCompletion(
             ansibleServiceRef,
             jobResult,
             pollingToken,
+            token,
             signal,
             logger,
           );
