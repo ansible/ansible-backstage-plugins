@@ -210,6 +210,10 @@ export class ComplianceService {
       scan_id: scanId || '',
       ingest_token: ingestToken || '',
       _gather_facts: request.gatherFacts || false,
+      scanner: request.scanner || 'openscap',
+      ...(request.scanner && request.scanner !== 'openscap'
+        ? { scanner_api_endpoint: request.scannerApiEndpoint || '' }
+        : {}),
       pah_registry: pahRegistry,
       pah_username: process.env.AAP_REGISTRY_USER || '',
       pah_password: process.env.AAP_REGISTRY_PASSWORD || '',

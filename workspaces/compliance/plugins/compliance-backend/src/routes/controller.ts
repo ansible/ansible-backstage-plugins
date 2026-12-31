@@ -119,16 +119,21 @@ export function registerControllerRoutes(
   });
 
   router.get('/controller/job-templates', async (req, res) => {
-    const userToken = getUserAapToken(req);
+    if (!deps.listCatalogJobTemplates) {
+      res
+        .status(500)
+        .json({ error: 'Catalog job template source is not configured' });
+      return;
+    }
     try {
-      const templates = await service.getJobTemplates(undefined, userToken);
+      const templates = await deps.listCatalogJobTemplates(req);
       res.json(templates);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
-      logger.error(`Failed to list job templates: ${msg}`);
+      logger.error(`Failed to list job templates from the catalog: ${msg}`);
       res
         .status(500)
-        .json({ error: 'Failed to retrieve job templates from Controller' });
+        .json({ error: 'Failed to retrieve job templates from the catalog' });
     }
   });
 

@@ -777,6 +777,45 @@ describe('compliance backend router', () => {
       );
     });
 
+    it('stores a scanner endpoint and clears it for OpenSCAP', async () => {
+      const { app, database } = await createApp();
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/compliance-profiles',
+        body: {
+          displayName: 'Supply chain',
+          framework: 'SUPPLY_CHAIN',
+          scanner: 'syft-grype',
+          scannerApiEndpoint: 'https://scanner.example.com/api',
+        },
+      });
+
+      expect(res.status).toBe(201);
+      expect(database.saveProfile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scanner: 'syft-grype',
+          scannerApiEndpoint: 'https://scanner.example.com/api',
+        }),
+      );
+
+      await testRequest(app, {
+        method: 'POST',
+        path: '/compliance-profiles',
+        body: {
+          displayName: 'RHEL 9 STIG',
+          framework: 'DISA_STIG',
+          scanner: 'openscap',
+          scannerApiEndpoint: 'https://ignored.example.com',
+        },
+      });
+      expect(database.saveProfile).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          scanner: 'openscap',
+          scannerApiEndpoint: '',
+        }),
+      );
+    });
+
     it('returns 400 when platformSpec is a string', async () => {
       const { app } = await createApp();
       const res = await testRequest(app, {
@@ -2203,6 +2242,154 @@ describe('compliance backend router', () => {
         'scan-1',
         'Controller unreachable',
       );
+    });
+  });
+
+  describe('organization-scoped ingest', () => {
+    const pendingScan = {
+      id: 'scan-1',
+      status: 'pending',
+    };
+
+    it('rejects findings when the requested organization does not own the scan', async () => {
+      const { app, database: db } = await createApp(undefined, {
+        claimIngestScan: jest
+          .fn()
+          .mockResolvedValue({ organizationId: 'org-a' }),
+        getScanById: jest.fn().mockResolvedValue(pendingScan),
+        isIngestTokenValid: jest.fn().mockResolvedValue(true),
+      });
+
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/findings/ingest',
+        body: {
+          scanId: 'scan-1',
+          ingestToken: 'valid-token',
+          organizationId: 'org-b',
+          findings: [{ rule_id: 'rule-1', status: 'fail', host: 'host-1' }],
+        },
+      });
+
+      expect(res.status).toBe(403);
+      expect((res.body as { error: string }).error).toMatch(
+        /does not match the scan/,
+      );
+      expect(db.saveFindingsForScan).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when the ingest claim cannot find the scan', async () => {
+      const { app, database: db } = await createApp(undefined, {
+        claimIngestScan: jest.fn().mockResolvedValue('missing'),
+      });
+
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/findings/ingest',
+        body: {
+          scanId: 'scan-1',
+          ingestToken: 'valid-token',
+          findings: [{ rule_id: 'rule-1', status: 'pass', host: 'host-1' }],
+        },
+      });
+
+      expect(res.status).toBe(404);
+      expect(db.isIngestTokenValid).not.toHaveBeenCalled();
+    });
+
+    it('rejects an artifact when the scan is already finished', async () => {
+      const { app, database: db } = await createApp(undefined, {
+        claimIngestScan: jest
+          .fn()
+          .mockResolvedValue({ organizationId: 'org-a' }),
+        getScanById: jest.fn().mockResolvedValue({
+          id: 'scan-1',
+          status: 'completed',
+        }),
+        storeArtifact: jest.fn().mockResolvedValue(undefined),
+      });
+
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/scans/scan-1/artifacts',
+        body: {
+          artifactKey: 'arf',
+          ociReference: 'oci://registry/compliance:latest',
+          artifactName: 'results.xml',
+          ingestToken: 'valid-token',
+        },
+      });
+
+      expect(res.status).toBe(409);
+      expect(db.storeArtifact).not.toHaveBeenCalled();
+    });
+
+    it('registers an artifact after the ingest claim succeeds', async () => {
+      const { app, database: db } = await createApp(undefined, {
+        claimIngestScan: jest
+          .fn()
+          .mockResolvedValue({ organizationId: 'org-a' }),
+        getScanById: jest.fn().mockResolvedValue(pendingScan),
+        isIngestTokenValid: jest.fn().mockResolvedValue(true),
+        storeArtifact: jest.fn().mockResolvedValue(undefined),
+      });
+
+      const res = await testRequest(app, {
+        method: 'POST',
+        path: '/scans/scan-1/artifacts',
+        body: {
+          artifactKey: 'arf',
+          ociReference: 'oci://registry/compliance:latest',
+          artifactName: 'results.xml',
+          ingestToken: 'valid-token',
+          organizationId: 'org-a',
+        },
+      });
+
+      expect(res.status).toBe(201);
+      expect(db.storeArtifact).toHaveBeenCalledWith(
+        'scan-1',
+        'arf',
+        'oci://registry/compliance:latest',
+        'results.xml',
+        'application/json',
+      );
+    });
+  });
+
+  describe('GET /controller/job-templates', () => {
+    it('reports that the catalog source is not configured', async () => {
+      const { app } = await createApp();
+      const res = await testRequest(app, {
+        path: '/controller/job-templates',
+      });
+      expect(res.status).toBe(500);
+      expect((res.body as { error: string }).error).toMatch(/not configured/);
+    });
+
+    it('returns catalog templates and a catalog error when listing fails', async () => {
+      const listCatalogJobTemplates = jest
+        .fn()
+        .mockResolvedValueOnce([{ id: 4, name: 'remediate', description: '' }])
+        .mockRejectedValueOnce(new Error('catalog down'));
+      const router = await createRouter({
+        logger: mockLogger,
+        service: createMockService(),
+        database: createMockDatabase(),
+        listCatalogJobTemplates,
+      });
+      const app = express();
+      app.use(router);
+
+      const ok = await testRequest(app, { path: '/controller/job-templates' });
+      expect(ok.status).toBe(200);
+      expect(ok.body).toEqual([{ id: 4, name: 'remediate', description: '' }]);
+
+      const failed = await testRequest(app, {
+        path: '/controller/job-templates',
+      });
+      expect(failed.status).toBe(500);
+      expect((failed.body as { error: string }).error).toMatch(/catalog/);
     });
   });
 });
