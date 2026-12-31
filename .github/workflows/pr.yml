@@ -69,6 +69,10 @@ jobs:
         with:
           cache-prefix: ${{ github.ref_name }}-${{ runner.os }}-${{ matrix.node-version }}
 
+      - name: Check Markdown links
+        if: ${{ matrix.node-version == 22 }}
+        run: yarn lint:md-links
+
       - name: Check quality workflow guards
         run: node --test scripts/ci/*.test.mjs
 

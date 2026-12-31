@@ -70,5 +70,5 @@ becomes a fact about the source rather than a deployment choice.
   dependency, which is visible in review.
 - Two repositories means two release trains and a shared contract package to version
   deliberately.
-- Local development needs both repositories checked out — see
-  [`docs/guides/development-environment.md`](../../docs/guides/development-environment.md).
+- The original decision used a two-repository development setup; see the
+  [contributor setup guide](../../../../CONTRIBUTING.md) for the current monorepo setup.
