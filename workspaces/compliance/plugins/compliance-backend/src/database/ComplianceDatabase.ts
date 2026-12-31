@@ -431,8 +431,8 @@ export class ComplianceDatabase {
   //
   // Per-scan ingest tokens scope the findings-ingest and scan-artifact
   // registration endpoints to the specific scan they were issued for.
-  // They are a defense-in-depth layer underneath Backstage AuthN
-  // (externalAccess static token) — see workspaces/compliance/README.md.
+  // They are a defense-in-depth layer underneath the ingest service
+  // bearer token — see workspaces/compliance/README.md.
 
   async storeIngestToken(scanId: string, token: string): Promise<void> {
     await this.db('compliance_scans').where('id', scanId).update({

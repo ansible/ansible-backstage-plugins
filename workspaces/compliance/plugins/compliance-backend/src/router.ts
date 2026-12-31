@@ -36,6 +36,7 @@ export interface RouterOptions {
   database: ComplianceDatabase;
   configRetentionDays?: number;
   configIngestTokenTtlMinutes?: number;
+  ingestServiceToken?: string;
   httpAuth?: HttpAuthService;
   permissions?: PermissionsService;
   /**
@@ -86,6 +87,7 @@ export async function createRouter(
     organizations,
     configRetentionDays,
     configIngestTokenTtlMinutes,
+    ingestServiceToken,
   } = options;
   const router = Router();
   router.use((req, res, next) => {
@@ -115,6 +117,7 @@ export async function createRouter(
     state,
     userInfo,
     organizations,
+    ingestServiceToken,
   };
 
   // compliance.scan.read is read-only. GETs require it, except health and
