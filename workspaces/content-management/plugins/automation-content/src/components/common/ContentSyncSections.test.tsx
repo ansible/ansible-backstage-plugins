@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import {
   createFrontendPlugin,
   discoveryApiRef,
@@ -13,11 +13,18 @@ import {
 } from '@backstage/plugin-permission-common';
 import { permissionApiRef } from '@backstage/plugin-permission-react';
 import {
+  collectionsViewPermission,
+  gitRepositoriesViewPermission,
   contentSyncPermission,
   executionEnvironmentsViewPermission,
 } from '@ansible/automation-content-common/permissions';
 import { AutomationContentClient, automationContentApiRef } from '../../api';
-import { RegistrySyncSection } from './ContentSyncSections';
+import { CatalogSyncSection, RegistrySyncSection } from './ContentSyncSections';
+
+jest.mock('@ansible/portal-plugin-sdk', () => ({
+  ...jest.requireActual('@ansible/portal-plugin-sdk'),
+  useIsSuperuser: () => ({ isSuperuser: true, loading: false }),
+}));
 
 const report = jest.fn();
 const toast = jest.fn();
@@ -40,6 +47,9 @@ const testPlugin = createFrontendPlugin({
                   {section.groups.map(group => (
                     <div key={group.value}>{group.unavailableReason}</div>
                   ))}
+                  <button type="button" onClick={() => void section.refresh()}>
+                    Refresh
+                  </button>
                   <button
                     type="button"
                     onClick={() =>
@@ -66,7 +76,7 @@ async function renderRegistry(
   denied?: BasicPermission,
   enabled = true,
   post: () => Response = () => jsonResponse({ status: 'completed' }),
-  get?: () => Response,
+  get?: () => Response | Promise<Response>,
 ) {
   report.mockClear();
   toast.mockClear();
@@ -195,5 +205,106 @@ it.each([
     expect(
       fetch.mock.calls.filter(([, init]) => init?.method === 'POST'),
     ).toHaveLength(1);
+  },
+);
+
+it('ignores a stale refresh that resolves after a newer empty list', async () => {
+  let resolveOld!: (response: Response) => void;
+  const old = new Promise<Response>(resolve => {
+    resolveOld = resolve;
+  });
+  const list = () =>
+    jsonResponse({ manualSyncEnabled: true, items: [{ name: 'example' }] });
+  const get = jest
+    .fn()
+    .mockReturnValueOnce(list())
+    .mockReturnValueOnce(old)
+    .mockReturnValueOnce(jsonResponse({ manualSyncEnabled: true, items: [] }));
+  await renderRegistry(undefined, true, undefined, get);
+  const refresh = await screen.findByText('Refresh');
+  fireEvent.click(refresh);
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+  fireEvent.click(refresh);
+  const empty = 'No registries available to sync.';
+  await screen.findByText(empty);
+  await act(async () => {
+    resolveOld(list());
+    await old;
+  });
+  expect(screen.getByText(empty)).toBeTruthy();
+});
+
+const catalogPlugin = createFrontendPlugin({
+  pluginId: 'test-catalog',
+  extensions: [
+    PageBlueprint.make({
+      params: {
+        path: '/sync',
+        loader: async () => (
+          <CatalogSyncSection>
+            {section => (
+              <div>{section?.groups.map(group => group.label).join(', ')}</div>
+            )}
+          </CatalogSyncSection>
+        ),
+      },
+    }),
+  ],
+});
+it.each([
+  [false, false, ''],
+  [true, false, 'Collections'],
+  [false, true, 'Git Repositories'],
+  [true, true, 'Collections, Git Repositories'],
+] as const)(
+  'filters catalog groups for collections=%s and git=%s',
+  async (collections, git, expected) => {
+    const allowed = new Set([
+      collections && collectionsViewPermission.name,
+      git && gitRepositoriesViewPermission.name,
+    ]);
+    const authorize = jest.fn(
+      async ({ permission }: { permission: BasicPermission }) => ({
+        result: allowed.has(permission.name)
+          ? AuthorizeResult.ALLOW
+          : AuthorizeResult.DENY,
+      }),
+    );
+    const discoveryApi = { getBaseUrl: async () => '/catalog' };
+    const fetch = jest.fn(async () =>
+      jsonResponse({
+        content: {
+          syncInProgress: false,
+          providers: [
+            {
+              sourceId: 'one',
+              syncInProgress: false,
+              scmProvider: 'github',
+              hostName: 'github.test',
+              organization: 'one',
+              lastSyncTime: null,
+            },
+          ],
+        },
+      }),
+    );
+    const fetchApi = { fetch };
+    await renderTestApp({
+      features: [catalogPlugin],
+      apis: [
+        [permissionApiRef, { authorize }],
+        [discoveryApiRef, discoveryApi],
+        [fetchApiRef, fetchApi],
+        [
+          automationContentApiRef,
+          new AutomationContentClient({ discoveryApi, fetchApi }),
+        ],
+        [toastApiRef, { post: toast }],
+      ],
+      initialRouteEntries: ['/sync'],
+    });
+    await waitFor(() => expect(authorize).toHaveBeenCalledTimes(2));
+    if (expected) await screen.findByText(expected);
+    expect(fetch.mock.calls.length > 0).toBe(Boolean(expected));
   },
 );

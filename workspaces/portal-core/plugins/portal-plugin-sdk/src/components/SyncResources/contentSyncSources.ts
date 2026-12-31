@@ -6,15 +6,6 @@ import {
 import type { StartedSyncInfo } from '../../types';
 import type { SyncGroup, SyncNowDialogOption } from './SyncNowDialog';
 
-type Registry = {
-  name: string;
-  lastSuccessfulReconcileAt?: string;
-};
-type RegistryStatus = {
-  items?: Registry[];
-  manualSyncEnabled?: boolean;
-};
-
 type Target = {
   option: SyncNowDialogOption;
   start: () => Promise<StartedSyncInfo[]>;
@@ -160,73 +151,19 @@ async function loadCatalogTargets(
     }));
 }
 
-async function loadRegistryTargets(
-  discoveryApi: DiscoveryApi,
-  fetchApi: FetchApi,
-): Promise<Target[] | undefined> {
-  const base = await discoveryApi.getBaseUrl('automation-content');
-  const response = await fetchApi.fetch(`${base}/registries`);
-  if (!response.ok) return undefined;
-  const status = (await response.json()) as RegistryStatus;
-  if (status.manualSyncEnabled !== true || !Array.isArray(status.items)) {
-    return undefined;
-  }
-  return status.items.map(registry => ({
-    option: {
-      value: `registry:${registry.name}`,
-      label: registry.name,
-      lastSyncTime: registry.lastSuccessfulReconcileAt ?? null,
-    },
-    async start() {
-      const result = await fetchApi.fetch(
-        `${base}/registries/${encodeURIComponent(
-          registry.name,
-        )}/sync?wait=true`,
-        { method: 'POST' },
-      );
-      const body = (await result.json()) as { status?: string; code?: string };
-      if (!result.ok || body.status !== 'completed') {
-        throw new Error(
-          body.code === 'committed-audit-unconfirmed'
-            ? 'Registry data was refreshed, but the audit outcome could not be confirmed.'
-            : `Registry sync did not confirm completion (HTTP ${result.status}).`,
-        );
-      }
-      return [];
-    },
-  }));
-}
-
-export interface ContentSyncSources {
+export interface SyncSourceSet {
   groups: SyncGroup[];
-  registrySyncEnabled: boolean;
   targets: Map<string, Target>;
 }
 
-export async function loadContentSyncSources(
+// Shared by the exported SDK SyncDialog and the Portal catalog contribution.
+export async function loadCatalogSyncSources(
   discoveryApi: DiscoveryApi,
   fetchApi: FetchApi,
-  {
-    includeRegistries = true,
-    includeCatalog = true,
-  }: {
-    includeRegistries?: boolean;
-    includeCatalog?: boolean;
-  } = {},
-): Promise<ContentSyncSources> {
-  const [catalogResult, registryResult] = await Promise.allSettled([
-    includeCatalog
-      ? loadCatalogTargets(discoveryApi, fetchApi)
-      : Promise.resolve([]),
-    includeRegistries
-      ? loadRegistryTargets(discoveryApi, fetchApi)
-      : Promise.resolve(undefined),
-  ]);
-  const catalog =
-    catalogResult.status === 'fulfilled' ? catalogResult.value : [];
-  const registryTargets =
-    registryResult.status === 'fulfilled' ? registryResult.value : undefined;
-  const registries = registryTargets ?? [];
+): Promise<SyncSourceSet> {
+  const catalog = await loadCatalogTargets(discoveryApi, fetchApi).catch(
+    () => [],
+  );
   const pah = catalog.filter(target => target.provider.repository);
   const scm = catalog.filter(target => !target.provider.repository);
   const collections = groupScm(scm, 'collections');
@@ -253,21 +190,11 @@ export async function loadContentSyncSources(
     );
   }
   return {
-    registrySyncEnabled: registryTargets !== undefined,
     groups: [
       {
         ...branch('collections', 'Collections', collections),
         description:
           'Sync collection repositories from Automation Hub and connected Git sources. Git-backed sources also fetch matching Git repositories.',
-      },
-      {
-        ...branch(
-          'execution-environments',
-          'Execution Environments',
-          registries.map(target => target.option),
-        ),
-        description:
-          'Refresh execution environment images from configured registries.',
       },
       {
         ...branch(
@@ -278,20 +205,12 @@ export async function loadContentSyncSources(
         description:
           'Discover repositories from connected Git sources. Git sources also refresh matching Collections.',
       },
-    ]
-      .filter(group =>
-        group.value === 'execution-environments'
-          ? includeRegistries
-          : includeCatalog,
-      )
-      .map(group => ({
-        ...group,
-        unavailableReason: group.children.length
-          ? undefined
-          : 'No available sync sources.',
-      })),
-    targets: new Map(
-      [...catalog, ...registries].map(target => [target.option.value, target]),
-    ),
+    ].map(group => ({
+      ...group,
+      unavailableReason: group.children.length
+        ? undefined
+        : 'No available sync sources.',
+    })),
+    targets: new Map(catalog.map(target => [target.option.value, target])),
   };
 }

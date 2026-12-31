@@ -11,6 +11,7 @@ import {
   SyncNowButton,
   SyncNowDialog,
   type SyncNode,
+  type SyncGroup,
   type SyncNowLastSyncTime,
   type SyncNowDialogOption,
 } from '@ansible/portal-plugin-sdk/sync-resources';
@@ -22,11 +23,44 @@ export function RhdhSyncAction() {
   return <SyncContributors contributors={contributors} sections={[]} />;
 }
 
+// Scope IDs by registration slot, including slots that currently return no
+// section. A shared Git target still has one operation within its plugin.
+function scopedSection(
+  section: PortalSyncSection,
+  slot: number,
+): PortalSyncSection {
+  const prefix = `${slot}:`;
+  const scopeGroup = (group: SyncGroup): SyncGroup => ({
+    ...group,
+    value: prefix + group.value,
+    children: group.children.map(node =>
+      'children' in node
+        ? scopeGroup(node)
+        : {
+            ...node,
+            value: prefix + node.value,
+            selectionKey: prefix + (node.selectionKey ?? node.value),
+          },
+    ),
+  });
+  return {
+    ...section,
+    groups: section.groups.map(scopeGroup),
+    start: (ids, report) =>
+      section.start(
+        ids.map(id => id.slice(prefix.length)),
+        (id, outcome, detail) => report(prefix + id, outcome, detail),
+      ),
+  };
+}
+
 /** Contributors use their own hooks and pass through the remaining sections. */
 function SyncContributors({
   contributors,
   sections,
+  slot = 0,
 }: Readonly<{
+  slot?: number;
   contributors: readonly ComponentType<PortalSyncContributorProps>[];
   sections: PortalSyncSection[];
 }>) {
@@ -38,7 +72,10 @@ function SyncContributors({
       {section => (
         <SyncContributors
           contributors={remaining}
-          sections={section ? [...sections, section] : sections}
+          slot={slot + 1}
+          sections={
+            section ? [...sections, scopedSection(section, slot)] : sections
+          }
         />
       )}
     </Contributor>
@@ -56,6 +93,7 @@ function sourceRows(
       ? sourceRows(node.children, batch, label)
       : [
           {
+            id: node.selectionKey ?? node.value,
             label: label.join(' · '),
             time: node.lastSyncTime,
             inProgress: node.inProgress || batch.get(node.value) === 'pending',
@@ -174,6 +212,7 @@ function SyncResources({
         onStatusOpen={refresh}
         loading={running || sections.some(section => section.busy)}
         statusGroups={groups.map(group => ({
+          id: group.value,
           label: group.label,
           rows: sourceRows(group.children, batch),
           unavailableReason: group.unavailableReason,

@@ -49,8 +49,6 @@ export interface SyncProgressEntry {
 }
 
 export interface SyncDialogProps {
-  includeRegistries?: boolean;
-  onRegistrySettled?: () => void;
   open: boolean;
   onClose: () => void;
   onSyncsStarted?: (syncs: StartedSyncInfo[]) => void;

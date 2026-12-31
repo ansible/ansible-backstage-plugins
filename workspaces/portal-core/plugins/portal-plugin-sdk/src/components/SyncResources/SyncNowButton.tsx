@@ -12,6 +12,7 @@ import styles from './SyncNow.module.css';
 import { formatTimeAgo } from '../../utils/timeUtils';
 
 export interface SyncNowLastSyncTime {
+  id?: string;
   label: string;
   time: string | null;
   inProgress?: boolean;
@@ -31,6 +32,7 @@ export interface SyncNowButtonProps {
   disabledReason?: string;
   lastSyncTimes?: readonly SyncNowLastSyncTime[];
   statusGroups?: readonly {
+    id?: string;
     label: string;
     rows: SyncNowLastSyncTime[];
     unavailableReason?: string;
@@ -125,7 +127,7 @@ export function SyncNowButton({
             {null}
           </Box>
           {statusGroups.map(group => (
-            <section key={group.label}>
+            <section key={group.id ?? group.label}>
               <Text variant="body-medium" weight="bold">
                 {group.label}
               </Text>
@@ -143,7 +145,7 @@ export function SyncNowButton({
                   const Icon = entry.inProgress ? RiRefreshLine : historyIcon;
                   return (
                     <Flex
-                      key={entry.label}
+                      key={entry.id ?? entry.label}
                       align="center"
                       justify="between"
                       gap="3"
@@ -207,7 +209,7 @@ export function SyncNowButton({
         <strong>Last synced</strong>
         <dl className={styles.syncTimes}>
           {synced.map(entry => (
-            <div key={entry.label} className={styles.syncTime}>
+            <div key={entry.id ?? entry.label} className={styles.syncTime}>
               <dt>
                 <CheckCircleIcon className={styles.syncedIcon} />
                 {entry.label}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   discoveryApiRef,
   fetchApiRef,
@@ -10,16 +10,22 @@ import type {
   PortalSyncSection,
 } from '@ansible/portal-extension-api/unified-sync';
 import {
+  collectionsViewPermission,
+  gitRepositoriesViewPermission,
   contentSyncPermission,
   executionEnvironmentsViewPermission,
 } from '@ansible/automation-content-common/permissions';
 import { SyncPollingService, useIsSuperuser } from '@ansible/portal-plugin-sdk';
 import {
   createSyncToastNotifier,
-  loadContentSyncSources,
-  type ContentSyncSources,
+  loadCatalogSyncSources,
+  type SyncSourceSet,
 } from '@ansible/portal-plugin-sdk/sync-resources';
-import { automationContentApiRef, ContentApiError } from '../../api';
+import {
+  automationContentApiRef,
+  ContentApiError,
+  type AutomationContentApi,
+} from '../../api';
 import { useContentPermission } from '../../useContentPermission';
 import {
   refreshUnifiedCatalog,
@@ -30,8 +36,13 @@ export function CatalogSyncSection({
   children,
 }: Readonly<PortalSyncContributorProps>) {
   const { isSuperuser, loading } = useIsSuperuser();
-  return isSuperuser && !loading ? (
-    <ContentSection kind="catalog">{children}</ContentSection>
+  const collections =
+    useContentPermission(collectionsViewPermission) === 'allowed';
+  const git = useContentPermission(gitRepositoriesViewPermission) === 'allowed';
+  return isSuperuser && !loading && (collections || git) ? (
+    <ContentSection kind="catalog" collections={collections} git={git}>
+      {children}
+    </ContentSection>
   ) : (
     <>{children()}</>
   );
@@ -63,10 +74,61 @@ function canRetryRegistry(error: unknown): boolean {
   );
 }
 
+async function loadRegistries(
+  api: AutomationContentApi,
+): Promise<SyncSourceSet> {
+  const status = await api.getRegistryStatus();
+  if (status.manualSyncEnabled !== true || !Array.isArray(status.items))
+    return { groups: [], targets: new Map() };
+  const children = status.items.map(registry => ({
+    value: `registry:${registry.name}`,
+    label: registry.name,
+    lastSyncTime: registry.lastSuccessfulReconcileAt ?? null,
+  }));
+  return {
+    groups: [
+      {
+        value: 'execution-environments',
+        label: 'Execution Environments',
+        description:
+          'Refresh execution environment images from configured registries.',
+        children,
+        unavailableReason: children.length
+          ? undefined
+          : 'No registries available to sync.',
+      },
+    ],
+    targets: new Map(
+      children.map(option => [
+        option.value,
+        {
+          option,
+          async start() {
+            const result = await api.syncRegistry(option.label);
+            if (result.status === 'failed' && result.retainedPrevious === true)
+              throw new ContentApiError(202, true);
+            if (result.status !== 'completed')
+              throw new Error('Registry sync did not confirm completion.');
+            return [];
+          },
+        },
+      ]),
+    ),
+  };
+}
+
 function ContentSection({
   children,
   kind,
-}: Readonly<PortalSyncContributorProps & { kind: 'catalog' | 'registry' }>) {
+  collections,
+  git,
+}: Readonly<
+  PortalSyncContributorProps & {
+    kind: 'catalog' | 'registry';
+    collections?: boolean;
+    git?: boolean;
+  }
+>) {
   const discovery = useApi(discoveryApiRef);
   const contentApi = useApi(automationContentApiRef);
   const fetchApi = useApi(fetchApiRef);
@@ -76,31 +138,27 @@ function ContentSection({
     () => new SyncPollingService({ showNotification: notify }),
     [notify],
   );
-  const [sources, setSources] = useState<ContentSyncSources>();
+  const [sources, setSources] = useState<SyncSourceSet>();
   const catalog = kind === 'catalog';
-  const load = useCallback(
-    () =>
-      loadContentSyncSources(discovery, fetchApi, {
-        includeCatalog: catalog,
-        includeRegistries: !catalog,
-      }),
-    [catalog, discovery, fetchApi],
-  );
+  // Hover, dialog open and post-sync refresh can complete out of order.
+  const generation = useRef({ currentRequest: 0 }).current;
+  const refresh = useCallback(async () => {
+    const request = ++generation.currentRequest;
+    const result = await (
+      catalog
+        ? loadCatalogSyncSources(discovery, fetchApi)
+        : loadRegistries(contentApi)
+    ).catch(() => undefined);
+    if (request === generation.currentRequest) setSources(result);
+  }, [catalog, discovery, fetchApi, contentApi, generation]);
 
   useEffect(() => {
-    let active = true;
-    void load().then(result => {
-      if (active) setSources(result);
-    });
+    void refresh();
     return () => {
-      active = false;
+      generation.currentRequest++;
       polling.clear();
     };
-  }, [load, polling]);
-
-  async function refresh() {
-    setSources(await load());
-  }
+  }, [refresh, polling, generation]);
 
   const start: PortalSyncSection['start'] = async (targets, report) => {
     const tracking = (
@@ -109,17 +167,7 @@ function ContentSection({
           const target = sources?.targets.get(id);
           if (!target) return [];
           try {
-            const runs = catalog ? await target.start() : [];
-            if (!catalog) {
-              const result = await contentApi.syncRegistry(target.option.label);
-              if (
-                result.status === 'failed' &&
-                result.retainedPrevious === true
-              )
-                throw new ContentApiError(202, result.retainedPrevious);
-              if (result.status !== 'completed')
-                throw new Error('Registry sync did not confirm completion.');
-            }
+            const runs = await target.start();
             if (!runs.length) {
               report(id, 'success');
               notify({
@@ -195,14 +243,12 @@ function ContentSection({
   };
 
   const groups =
-    sources?.groups.flatMap(group => {
-      if (group.children.length > 0) return [group];
-      if (!catalog && sources.registrySyncEnabled) {
-        return [
-          { ...group, unavailableReason: 'No registries available to sync.' },
-        ];
-      }
-      return [];
+    sources?.groups.filter(group => {
+      if (!catalog) return true;
+      if (!group.children.length) return false;
+      return group.value === 'collections'
+        ? collections
+        : group.value === 'git-repositories' && git;
     }) ?? [];
   return (
     <>
