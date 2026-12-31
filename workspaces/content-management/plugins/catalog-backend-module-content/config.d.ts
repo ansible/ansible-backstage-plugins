@@ -184,9 +184,13 @@ export interface Config {
    * runtime when an enabled PAH repository is configured.
    */
   ansible?: {
+    /** @visibility backend */
     rhaap?: {
+      /** @visibility backend */
       baseUrl?: string;
+      /** @visibility secret */
       token?: string;
+      /** @visibility backend */
       checkSSL?: boolean;
     };
   };
