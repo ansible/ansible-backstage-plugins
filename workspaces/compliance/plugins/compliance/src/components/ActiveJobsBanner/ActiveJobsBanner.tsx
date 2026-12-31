@@ -176,7 +176,7 @@ export const ActiveJobsBanner = () => {
       }
     };
 
-    poll();
+    void poll();
     const interval = setInterval(poll, 10_000);
 
     return () => {

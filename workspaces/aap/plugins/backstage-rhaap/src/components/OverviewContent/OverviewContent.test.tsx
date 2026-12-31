@@ -38,7 +38,7 @@ jest.mock('react-router', () => ({
 const renderOverview = (starredRefs: string[] = []) => {
   const mockApi = new MockStarredEntitiesApi();
   for (const ref of starredRefs) {
-    mockApi.toggleStarred(ref);
+    void mockApi.toggleStarred(ref);
   }
   return renderInTestApp(
     <TestApiProvider

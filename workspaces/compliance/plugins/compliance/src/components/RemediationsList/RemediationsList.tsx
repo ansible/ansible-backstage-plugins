@@ -510,7 +510,7 @@ export const RemediationsList = () => {
   }, [api, alertApi, statusFilter, filterByProfile]);
 
   useEffect(() => {
-    loadProfiles();
+    void loadProfiles();
   }, [loadProfiles]);
 
   // Check for authoritative scan when launch dialog inventory changes
@@ -833,7 +833,7 @@ export const RemediationsList = () => {
                                 }}
                                 onClick={e => {
                                   e.stopPropagation();
-                                  handleBookmarkClick(r.id);
+                                  void handleBookmarkClick(r.id);
                                 }}
                               />
                             </Box>

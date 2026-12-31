@@ -980,7 +980,7 @@ describe('ciActivityCache', () => {
     };
 
     const entity = createGitHubEntity('test-repo');
-    ciActivityCache.startLoading([entity], discoveryApi, fetchApi);
+    void ciActivityCache.startLoading([entity], discoveryApi, fetchApi);
 
     await new Promise(process.nextTick);
     await new Promise(process.nextTick);
@@ -1243,7 +1243,7 @@ describe('RepositoriesCIActivityTab column render functions', () => {
   });
 
   it('table title includes fetchingMore spinner', async () => {
-    ciActivityCache.startLoading(
+    void ciActivityCache.startLoading(
       [createGitHubEntity('github-repo')],
       mockDiscoveryApi,
       mockFetchApi,

@@ -73,7 +73,7 @@ describe('ciActivityCache', () => {
     it('returns null when cache has expired', async () => {
       jest.useFakeTimers();
 
-      ciActivityCache.startLoading(
+      void ciActivityCache.startLoading(
         [makeEntity('repo1')],
         mockDiscoveryApi as any,
         mockFetchApi as any,

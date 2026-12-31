@@ -645,7 +645,7 @@ export const CollectionView = ({
       firstEffectRun.current = false;
       return;
     }
-    runSearch({
+    void runSearch({
       q: debouncedQ || undefined,
       type: debouncedType || undefined,
     });

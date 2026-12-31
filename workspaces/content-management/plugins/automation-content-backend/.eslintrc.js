@@ -1,5 +1,7 @@
-const arch = require('../../../../.config/eslint-architecture');
+// Shared package ESLint config plus the automation-content credential
+// boundary (AAP-96687).
+const config = require('@repo/eslint-config');
 
-module.exports = require('@backstage/cli/config/eslint-factory')(__dirname, {
-  ...arch.contentCredentialBoundary,
+module.exports = config(__dirname, {
+  ...config.contentCredentialBoundary,
 });

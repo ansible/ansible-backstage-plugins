@@ -120,7 +120,7 @@ export const ScanLauncher = () => {
   >([]);
 
   useEffect(() => {
-    Promise.all([
+    void Promise.all([
       api.getRegisteredProfiles().catch(err => {
         console.error('Failed to load registered profiles:', err);
         return [] as ComplianceProfile[];
@@ -517,7 +517,7 @@ export const ScanLauncher = () => {
             onClick={() => {
               setPlatformWarning(null);
               setLaunching(true);
-              doLaunch();
+              void doLaunch();
             }}
           >
             Launch Anyway

@@ -126,7 +126,7 @@ export const PinBaselineDialog: React.FC<PinBaselineDialogProps> = ({
           .catch(() => setInventories([]))
       : Promise.resolve();
 
-    Promise.all([fetchProfiles, fetchInventories]).finally(() =>
+    void Promise.all([fetchProfiles, fetchInventories]).finally(() =>
       setLoading(false),
     );
 

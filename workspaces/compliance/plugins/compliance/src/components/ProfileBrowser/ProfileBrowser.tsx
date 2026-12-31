@@ -187,7 +187,7 @@ export const ProfileBrowser = () => {
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([
+    void Promise.all([
       api.getRegisteredProfiles().catch(err => {
         console.error('Failed to load profiles:', err);
         return [] as ComplianceProfile[];

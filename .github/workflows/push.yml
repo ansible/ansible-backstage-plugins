@@ -82,8 +82,8 @@ jobs:
       - name: Run Lint
         run: yarn lint:all
 
-      - name: Check credential-boundary lint guards
-        run: yarn test:credential-guards
+      - name: Check behavioural lint guards
+        run: yarn test:lint-guards
 
       - name: Run tests
         id: tests

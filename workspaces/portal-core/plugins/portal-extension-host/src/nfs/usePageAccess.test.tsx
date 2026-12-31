@@ -80,7 +80,7 @@ it('refreshes permissions when the window regains focus', async () => {
     expect(result.current.allowed.has('page:example')).toBe(true),
   );
   check.mockResolvedValue(false);
-  act(() => window.dispatchEvent(new Event('focus')));
+  void act(() => window.dispatchEvent(new Event('focus')));
   await waitFor(() => expect(result.current.loading).toBe(false));
   expect(result.current.allowed.size).toBe(0);
 });

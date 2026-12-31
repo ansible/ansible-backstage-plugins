@@ -205,11 +205,15 @@ export const ScanProgress = ({
               );
               if (hasLocalhostEvents && remoteHosts.size > 0) {
                 setHostProgress(
-                  `Processing results from ${remoteHosts.size} host${remoteHosts.size !== 1 ? 's' : ''}...`,
+                  `Processing results from ${remoteHosts.size} host${
+                    remoteHosts.size !== 1 ? 's' : ''
+                  }...`,
                 );
               } else if (remoteHosts.size > 0) {
                 setHostProgress(
-                  `Scanning: ${remoteHosts.size} host${remoteHosts.size !== 1 ? 's' : ''} completed`,
+                  `Scanning: ${remoteHosts.size} host${
+                    remoteHosts.size !== 1 ? 's' : ''
+                  } completed`,
                 );
               } else {
                 setHostProgress('Initializing scan...');
@@ -234,7 +238,7 @@ export const ScanProgress = ({
       }
     };
 
-    pollStatus();
+    void pollStatus();
     const interval = setInterval(pollStatus, 5_000);
 
     return () => {
