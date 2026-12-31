@@ -95,7 +95,52 @@ describe('ansible-aap:jobTemplate:launch', () => {
       1,
       'mock-service-token',
     );
+    expect(mockAnsibleService.launchJobTemplateNoWait).toHaveBeenCalledWith(
+      expect.objectContaining({ template: 'Test job template' }),
+      MOCK_TOKEN,
+    );
   }, 10000);
+
+  it('uses the user token for launch and polling without a service token', async () => {
+    jest.spyOn(global, 'setTimeout').mockImplementation((cb: any) => {
+      cb();
+      return {} as any;
+    });
+
+    const actionWithoutServiceToken = launchJobTemplate(mockAnsibleService, {
+      getOptionalString: jest.fn().mockReturnValue(undefined),
+    });
+    const launchResponse = {
+      id: 2,
+      status: 'pending',
+      url: 'https://test.com/execution/jobs/playbook/2/output',
+      launchedAt: '2024-01-01T00:00:00.000Z',
+    };
+    const finalResponse = { ...launchResponse, status: 'successful' };
+
+    mockAnsibleService.launchJobTemplateNoWait.mockResolvedValue(
+      launchResponse,
+    );
+    mockAnsibleService.getJobStatus.mockResolvedValue(finalResponse);
+
+    const ctx = createMockActionContext({
+      input: {
+        token: MOCK_TOKEN,
+        values: projectData,
+        waitForCompletion: true,
+      },
+    });
+
+    await actionWithoutServiceToken.handler(ctx);
+
+    expect(mockAnsibleService.launchJobTemplateNoWait).toHaveBeenCalledWith(
+      expect.objectContaining({ template: 'Test job template' }),
+      MOCK_TOKEN,
+    );
+    expect(mockAnsibleService.getJobStatus).toHaveBeenCalledWith(2, MOCK_TOKEN);
+
+    jest.restoreAllMocks();
+  });
 
   it('should launch job template (non-blocking when opt-in)', async () => {
     const expectedResponse = {
@@ -188,10 +233,7 @@ describe('ansible-aap:jobTemplate:launch', () => {
     await expect(action.handler(ctx as any)).rejects.toThrow(
       'The operation was aborted',
     );
-    expect(mockAnsibleService.cancelJob).toHaveBeenCalledWith(
-      42,
-      'mock-service-token',
-    );
+    expect(mockAnsibleService.cancelJob).toHaveBeenCalledWith(42, MOCK_TOKEN);
   }, 10000);
 
   it('logs warning if cancelJob fails after abort', async () => {
@@ -230,10 +272,8 @@ describe('ansible-aap:jobTemplate:launch', () => {
     await expect(action.handler(ctx as any)).rejects.toThrow(
       'The operation was aborted',
     );
-    expect(mockAnsibleService.cancelJob).toHaveBeenCalledWith(
-      42,
-      'mock-service-token',
-    );
+    expect(mockAnsibleService.cancelJob).toHaveBeenCalledWith(42, MOCK_TOKEN);
+    expect(mockAnsibleService.cancelJob).toHaveBeenCalledTimes(1);
   }, 10000);
 
   it('rejects immediately from sleepMs when signal is aborted between loop check and sleep', async () => {
@@ -277,10 +317,7 @@ describe('ansible-aap:jobTemplate:launch', () => {
     await expect(action.handler(ctx as any)).rejects.toThrow(
       'The operation was aborted',
     );
-    expect(mockAnsibleService.cancelJob).toHaveBeenCalledWith(
-      60,
-      'mock-service-token',
-    );
+    expect(mockAnsibleService.cancelJob).toHaveBeenCalledWith(60, MOCK_TOKEN);
     expect(mockAnsibleService.getJobStatus).not.toHaveBeenCalled();
 
     jest.restoreAllMocks();
@@ -391,10 +428,7 @@ describe('ansible-aap:jobTemplate:launch', () => {
     await expect(action.handler(ctx as any)).rejects.toThrow(
       'The operation was aborted',
     );
-    expect(mockAnsibleService.cancelJob).toHaveBeenCalledWith(
-      50,
-      'mock-service-token',
-    );
+    expect(mockAnsibleService.cancelJob).toHaveBeenCalledWith(50, MOCK_TOKEN);
     expect(mockAnsibleService.getJobStatus).not.toHaveBeenCalled();
 
     jest.restoreAllMocks();
