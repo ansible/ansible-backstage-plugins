@@ -17,7 +17,7 @@ export function registerDashboardRoutes(
       logger.error(`Failed to get dashboard stats: ${msg}`);
       res
         .status(500)
-        .json({ error: 'Failed to retrieve dashboard statistics' });
+        .json({ error: `Failed to retrieve dashboard statistics: ${msg}` });
     }
   });
 
@@ -30,7 +30,9 @@ export function registerDashboardRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get contributing scans: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve contributing scans' });
+      res
+        .status(500)
+        .json({ error: `Failed to retrieve contributing scans: ${msg}` });
     }
   });
 
@@ -54,7 +56,9 @@ export function registerDashboardRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get posture history: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve posture history' });
+      res
+        .status(500)
+        .json({ error: `Failed to retrieve posture history: ${msg}` });
     }
   });
 
@@ -76,7 +80,9 @@ export function registerDashboardRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get remediation events: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve remediation events' });
+      res
+        .status(500)
+        .json({ error: `Failed to retrieve remediation events: ${msg}` });
     }
   });
 }

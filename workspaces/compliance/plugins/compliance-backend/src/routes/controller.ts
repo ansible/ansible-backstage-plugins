@@ -29,7 +29,7 @@ export function registerControllerRoutes(
       const msg = error instanceof Error ? error.message : String(error);
       logger.warn(`Failed to fetch JT detail for ${id}: ${msg}`);
       res.status(502).json({
-        error: 'Failed to fetch job template details from Controller',
+        error: `Failed to fetch job template details from Controller: ${msg}`,
       });
     }
   });
@@ -47,7 +47,9 @@ export function registerControllerRoutes(
         status = await service.getWorkflowJobStatus(jobId, userToken);
       } catch (err) {
         logger.debug(
-          `WJT status failed for ${jobId}, falling back to JT: ${err instanceof Error ? err.message : String(err)}`,
+          `WJT status failed for ${jobId}, falling back to JT: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
         );
         status = await service.getJobStatus(jobId, userToken);
       }
@@ -55,7 +57,7 @@ export function registerControllerRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get workflow status for ${jobId}: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve job status' });
+      res.status(500).json({ error: `Failed to retrieve job status: ${msg}` });
     }
   });
 
@@ -72,7 +74,7 @@ export function registerControllerRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get job status for ${jobId}: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve job status' });
+      res.status(500).json({ error: `Failed to retrieve job status: ${msg}` });
     }
   });
 
@@ -89,7 +91,9 @@ export function registerControllerRoutes(
         nodes = await service.getWorkflowNodes(jobId, userToken);
       } catch (err) {
         logger.debug(
-          `Workflow nodes failed for ${jobId} (likely a JT, not WJT): ${err instanceof Error ? err.message : String(err)}`,
+          `Workflow nodes failed for ${jobId} (likely a JT, not WJT): ${
+            err instanceof Error ? err.message : String(err)
+          }`,
         );
         nodes = [];
       }
@@ -97,7 +101,9 @@ export function registerControllerRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get workflow nodes for ${jobId}: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve workflow nodes' });
+      res
+        .status(500)
+        .json({ error: `Failed to retrieve workflow nodes: ${msg}` });
     }
   });
 
@@ -114,7 +120,7 @@ export function registerControllerRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get job events for ${jobId}: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve job events' });
+      res.status(500).json({ error: `Failed to retrieve job events: ${msg}` });
     }
   });
 
@@ -126,9 +132,9 @@ export function registerControllerRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to list job templates: ${msg}`);
-      res
-        .status(500)
-        .json({ error: 'Failed to retrieve job templates from Controller' });
+      res.status(500).json({
+        error: `Failed to retrieve job templates from Controller: ${msg}`,
+      });
     }
   });
 
@@ -144,7 +150,7 @@ export function registerControllerRoutes(
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to list workflow job templates: ${msg}`);
       res.status(500).json({
-        error: 'Failed to retrieve workflow templates from Controller',
+        error: `Failed to retrieve workflow templates from Controller: ${msg}`,
       });
     }
   });
@@ -158,7 +164,7 @@ export function registerControllerRoutes(
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to list execution environments: ${msg}`);
       res.status(500).json({
-        error: 'Failed to retrieve execution environments from Controller',
+        error: `Failed to retrieve execution environments from Controller: ${msg}`,
       });
     }
   });

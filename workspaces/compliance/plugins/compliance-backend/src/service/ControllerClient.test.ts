@@ -1,5 +1,9 @@
 import { LoggerService } from '@backstage/backend-plugin-api';
-import { ControllerClient, ControllerClientOptions } from './ControllerClient';
+import {
+  ControllerClient,
+  ControllerClientOptions,
+  ControllerHttpError,
+} from './ControllerClient';
 
 // ─── Mock undici ─────────────────────────────────────────────────────
 
@@ -115,27 +119,38 @@ describe('ControllerClient', () => {
       );
     });
 
-    it('throws specific message on 403', async () => {
+    it('throws resource hint and status on 403', async () => {
       const { client } = createClient();
-      mockFetch.mockResolvedValue(errorResponse(403, 'Forbidden'));
-      await expect(client.getJobStatus(1)).rejects.toThrow(
-        'Insufficient privileges. Please contact your administrator.',
+      mockFetch.mockResolvedValue(
+        errorResponse(403, 'Forbidden', { detail: 'Not allowed' }),
+      );
+      const error = await client.getJobStatus(1).catch(err => err);
+      expect(error).toBeInstanceOf(ControllerHttpError);
+      expect(error.status).toBe(403);
+      expect(error.message).toBe(
+        'GET job status failed: HTTP 403 Forbidden. Not allowed',
       );
     });
 
-    it('throws with status and statusText on other errors', async () => {
+    it('throws with status and resource hint on other errors', async () => {
       const { client } = createClient();
       mockFetch.mockResolvedValue(errorResponse(500, 'Internal Server Error'));
-      await expect(client.getJobStatus(1)).rejects.toThrow(
-        '500 Internal Server Error',
+      const error = await client.getJobStatus(1).catch(err => err);
+      expect(error).toBeInstanceOf(ControllerHttpError);
+      expect(error.status).toBe(500);
+      expect(error.message).toBe(
+        'GET job status failed: HTTP 500 Internal Server Error',
       );
     });
 
     it('throws wrapped message on network error', async () => {
       const { client } = createClient();
       mockFetch.mockRejectedValue(new Error('ECONNREFUSED'));
-      await expect(client.getJobStatus(1)).rejects.toThrow('Failed to fetch');
-      await expect(client.getJobStatus(1)).rejects.toThrow('ECONNREFUSED');
+      const error = await client.getJobStatus(1).catch(err => err);
+      expect(error).toBeInstanceOf(ControllerHttpError);
+      expect(error.status).toBe(502);
+      expect(error.message).toContain('Failed GET');
+      expect(error.message).toContain('ECONNREFUSED');
     });
 
     it('normalizes leading slashes in endpoint', async () => {
@@ -162,11 +177,14 @@ describe('ControllerClient', () => {
       expect(body.extra_vars).toBeDefined();
     });
 
-    it('throws specific message on 403', async () => {
+    it('throws resource hint on 403', async () => {
       const { client } = createClient();
       mockFetch.mockResolvedValue(errorResponse(403, 'Forbidden'));
-      await expect(client.launchWorkflow(10)).rejects.toThrow(
-        'Insufficient privileges. Please contact your administrator.',
+      const error = await client.launchWorkflow(10).catch(err => err);
+      expect(error).toBeInstanceOf(ControllerHttpError);
+      expect(error.status).toBe(403);
+      expect(error.message).toBe(
+        'POST workflow job template launch failed: HTTP 403 Forbidden',
       );
     });
 
@@ -175,9 +193,7 @@ describe('ControllerClient', () => {
       mockFetch.mockResolvedValue(
         errorResponse(400, 'Bad Request', { detail: 'Invalid vars' }),
       );
-      await expect(client.launchWorkflow(10)).rejects.toThrow(
-        '400 Bad Request',
-      );
+      await expect(client.launchWorkflow(10)).rejects.toThrow('Invalid vars');
       expect(logger.error).toHaveBeenCalledWith(
         expect.stringContaining('Invalid vars'),
       );
@@ -186,7 +202,11 @@ describe('ControllerClient', () => {
     it('throws wrapped message on network error', async () => {
       const { client } = createClient();
       mockFetch.mockRejectedValue(new Error('ECONNRESET'));
-      await expect(client.launchWorkflow(10)).rejects.toThrow('Failed to POST');
+      const error = await client.launchWorkflow(10).catch(err => err);
+      expect(error).toBeInstanceOf(ControllerHttpError);
+      expect(error.status).toBe(502);
+      expect(error.message).toContain('Failed POST');
+      expect(error.message).toContain('ECONNRESET');
     });
   });
 

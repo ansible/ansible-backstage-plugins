@@ -437,7 +437,9 @@ export function registerRemediationRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to get remediation profile: ${msg}`);
-      res.status(500).json({ error: 'Failed to retrieve remediation profile' });
+      res
+        .status(500)
+        .json({ error: `Failed to retrieve remediation profile: ${msg}` });
     }
   });
 
@@ -491,7 +493,9 @@ export function registerRemediationRoutes(
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error(`Failed to save remediation: ${msg}`);
-      res.status(500).json({ error: 'Failed to save remediation profile' });
+      res
+        .status(500)
+        .json({ error: `Failed to save remediation profile: ${msg}` });
     }
   });
 
@@ -522,7 +526,9 @@ export function registerRemediationRoutes(
         return;
       }
       logger.error(`Failed to delete remediation profile: ${msg}`);
-      res.status(500).json({ error: 'Failed to delete remediation profile' });
+      res
+        .status(500)
+        .json({ error: `Failed to delete remediation profile: ${msg}` });
     }
   });
 }
