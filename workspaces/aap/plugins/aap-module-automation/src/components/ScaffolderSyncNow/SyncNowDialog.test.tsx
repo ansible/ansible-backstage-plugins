@@ -1,48 +1,45 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { SyncNowDialog } from './SyncNowDialog';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { SyncNowDialog } from '@ansible/portal-plugin-sdk/sync-resources';
 
 describe('SyncNowDialog', () => {
-  it.each([
-    { title: undefined, expected: 'Synchronization options' },
-    {
-      title: 'Collection synchronization options',
-      expected: 'Collection synchronization options',
-    },
-  ])('uses "$expected" as the dialog name', ({ title, expected }) => {
-    render(
-      <SyncNowDialog
-        open
-        title={title}
-        options={[]}
-        onCancel={jest.fn()}
-        onConfirm={jest.fn()}
-      />,
-    );
-
-    expect(screen.getByRole('dialog', { name: expected })).toBeInTheDocument();
-  });
-
-  it('excludes an option that was unchecked before confirmation', () => {
+  it('selects only available sources and supports a mixed group selection', () => {
     const onConfirm = jest.fn();
     render(
       <SyncNowDialog
         open
-        options={[
-          { value: 'jobs', label: 'Job Templates', lastSyncTime: null },
-          { value: 'users', label: 'Users', lastSyncTime: null },
+        groups={[
+          {
+            value: 'templates',
+            label: 'Software Templates',
+            children: [
+              { value: 'jobs', label: 'Job Templates', lastSyncTime: null },
+              { value: 'users', label: 'Users', lastSyncTime: null },
+            ],
+          },
+          { value: 'collections', label: 'Collections', children: [] },
         ]}
         onCancel={jest.fn()}
         onConfirm={onConfirm}
       />,
     );
-
-    const jobs = screen.getByRole('checkbox', { name: /job templates/i });
-    fireEvent.click(jobs);
-    fireEvent.click(screen.getByRole('checkbox', { name: /users/i }));
-    fireEvent.click(jobs);
-    fireEvent.click(screen.getByRole('button', { name: 'Ok' }));
-
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Sync Resources' }),
+    );
+    const start = dialog.getByRole('button', { name: 'Start sync' });
+    expect(start).toBeDisabled();
+    expect(
+      dialog.getByRole('checkbox', { name: 'Collections' }),
+    ).toBeDisabled();
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Select all' }));
+    fireEvent.click(
+      dialog.getByRole('button', { name: 'Expand Software Templates' }),
+    );
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Job Templates' }));
+    expect(
+      dialog.getByRole('checkbox', { name: 'Software Templates' }),
+    ).toBePartiallyChecked();
+    fireEvent.click(start);
     expect(onConfirm).toHaveBeenCalledWith(['users']);
   });
 });

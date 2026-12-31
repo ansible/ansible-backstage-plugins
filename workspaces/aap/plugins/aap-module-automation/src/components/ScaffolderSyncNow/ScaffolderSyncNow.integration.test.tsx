@@ -1,6 +1,18 @@
 import '@testing-library/jest-dom';
-import { notificationStore } from '@ansible/portal-plugin-sdk';
-import { discoveryApiRef, fetchApiRef } from '@backstage/frontend-plugin-api';
+import {
+  portalSyncContributorsApiRef,
+  syncContributorDataRef,
+} from '@ansible/portal-extension-api/unified-sync';
+import {
+  ApiBlueprint,
+  AppRootElementBlueprint,
+  createExtensionInput,
+  createFrontendPlugin,
+  discoveryApiRef,
+  fetchApiRef,
+  toastApiRef,
+  useApi,
+} from '@backstage/frontend-plugin-api';
 import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
 import {
   catalogApiRef,
@@ -17,6 +29,7 @@ import {
   within,
 } from '@testing-library/react';
 import aapModuleAutomation from '../../alpha';
+import { TemplatesSyncTestEntry } from './TemplatesSync.test-utils';
 import { useRefreshControllerTemplateAccess } from '../../scaffolder/ControllerTemplateAccess';
 
 jest.mock('@ansible/portal-plugin-sdk', () => ({
@@ -28,6 +41,39 @@ jest.mock('../../scaffolder/ControllerTemplateAccess', () => ({
   useRefreshControllerTemplateAccess: jest.fn(),
 }));
 
+function SyncTestEntry() {
+  const { contributors } = useApi(portalSyncContributorsApiRef);
+  const [Contributor] = contributors;
+  return Contributor ? (
+    <TemplatesSyncTestEntry contributor={Contributor} />
+  ) : null;
+}
+
+const syncHost = createFrontendPlugin({
+  pluginId: 'portal-rhdh',
+  extensions: [
+    ApiBlueprint.makeWithOverrides({
+      name: 'sync-resources',
+      inputs: { sections: createExtensionInput([syncContributorDataRef]) },
+      factory(originalFactory, { inputs }) {
+        return originalFactory(define =>
+          define({
+            api: portalSyncContributorsApiRef,
+            deps: {},
+            factory: () => ({
+              contributors: inputs.sections.map(input =>
+                input.get(syncContributorDataRef),
+              ),
+            }),
+          }),
+        );
+      },
+    }),
+    AppRootElementBlueprint.make({ params: { element: <SyncTestEntry /> } }),
+  ],
+});
+
+const postToast = jest.fn();
 const templatesPath = '/self-service/workflows';
 const catalogUrl = 'http://localhost:7007/api/catalog';
 const startupWait = { timeout: 15_000 };
@@ -107,7 +153,7 @@ async function renderTemplates({ failFirstPoll = false } = {}) {
   // The stock Catalog provider writes changed filter values to browser history.
   window.history.replaceState(null, '', templatesPath);
   await renderTestApp({
-    features: [scaffolderPlugin, aapModuleAutomation],
+    features: [scaffolderPlugin, aapModuleAutomation, syncHost],
     initialRouteEntries: [templatesPath],
     mountedRoutes: { '/catalog/:namespace/:kind/:name': entityRouteRef },
     config: {
@@ -138,6 +184,7 @@ async function renderTemplates({ failFirstPoll = false } = {}) {
       [discoveryApiRef, { getBaseUrl: async () => catalogUrl }],
       errorApi,
       [fetchApiRef, { fetch }],
+      [toastApiRef, { post: postToast }],
     ],
   });
 
@@ -157,7 +204,7 @@ async function renderTemplates({ failFirstPoll = false } = {}) {
 async function startSync(source: string) {
   const button = await screen.findByRole(
     'button',
-    { name: 'Sync Now' },
+    { name: /^Sync resources(?: Loading)?$/ },
     startupWait,
   );
   await waitFor(() =>
@@ -166,10 +213,13 @@ async function startSync(source: string) {
   act(() => button.focus());
   fireEvent.click(button);
   const dialog = within(await screen.findByRole('dialog'));
+  fireEvent.click(
+    dialog.getByRole('button', { name: 'Expand Software Templates' }),
+  );
   fireEvent.click(dialog.getByRole('checkbox', { name: new RegExp(source) }));
   // Switch clocks after the app and dialog have rendered.
   jest.useFakeTimers();
-  fireEvent.click(dialog.getByRole('button', { name: 'Ok' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Start sync' }));
   return button;
 }
 
@@ -179,7 +229,7 @@ beforeAll(() => {
 });
 afterAll(() => scrollTo.mockRestore());
 afterEach(() => {
-  act(() => notificationStore.clearAll());
+  postToast.mockClear();
   jest.mocked(useRefreshControllerTemplateAccess).mockReset();
   window.history.replaceState(null, '', '/');
   jest.useRealTimers();
@@ -236,7 +286,11 @@ it('refreshes the native list after refreshing the user’s Controller access', 
   await act(async () => jest.advanceTimersByTimeAsync(2000));
   await act(async () => jest.advanceTimersByTimeAsync(500));
 
-  expect(screen.getByText('Job Templates synced successfully.')).toBeVisible();
+  expect(postToast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      description: 'Job Templates synced successfully.',
+    }),
+  );
   expect(screen.queryByText('AAP new template')).not.toBeInTheDocument();
 
   await act(async () => finishAccessRefresh());

@@ -1,6 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen } from '@testing-library/react';
 import { useIsSuperuser } from '@ansible/portal-plugin-sdk';
 import {
   CollectionsEmptyState,
@@ -13,9 +12,8 @@ jest.mock('@ansible/portal-plugin-sdk', () => ({
 }));
 
 describe('CollectionsEmptyState', () => {
-  const sync = jest.fn();
   const mount = (props: CollectionsEmptyStateProps = {}) =>
-    render(<CollectionsEmptyState onSyncClick={sync} {...props} />);
+    render(<CollectionsEmptyState {...props} />);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -24,17 +22,17 @@ describe('CollectionsEmptyState', () => {
       .mockReturnValue({ isSuperuser: true, loading: false, error: null });
   });
 
-  it('keeps collection messaging and invokes sync only on activation', () => {
+  it('points administrators to the masthead', () => {
     mount();
     expect(
       screen.getByRole('heading', { name: 'No Collections Found' }),
     ).toBeVisible();
     expect(
-      screen.getByText(/Sync the catalog to fetch the latest contents/),
+      screen.getByText(/Use the Sync resources icon in the masthead/),
     ).toBeVisible();
-    expect(sync).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Sync Now' }));
-    expect(sync).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('button', { name: 'Sync Now' }),
+    ).not.toBeInTheDocument();
   });
 
   it('provides configuration guidance and a contributor-owned documentation link', () => {
@@ -76,12 +74,7 @@ describe('CollectionsEmptyState', () => {
         screen.getByText(/Contact your organization administrator to sync/),
       ).toBeVisible();
       expect(screen.queryByRole('button')).not.toBeInTheDocument();
-      rerender(
-        <CollectionsEmptyState
-          hasConfiguredSources={false}
-          onSyncClick={sync}
-        />,
-      );
+      rerender(<CollectionsEmptyState hasConfiguredSources={false} />);
       expect(
         screen.getByText(/Contact your organization administrator to add/),
       ).toBeVisible();
@@ -98,71 +91,6 @@ describe('CollectionsEmptyState', () => {
       }),
     ).toBeVisible();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-  });
-
-  it.each([
-    { outcome: 'pending' as const, running: true, text: 'Syncing' },
-    {
-      outcome: 'failure' as const,
-      running: false,
-      text: 'Last sync completed with errors',
-    },
-    { outcome: 'ambiguous' as const, running: false, text: 'Finished' },
-  ])(
-    'retains source progress for $outcome without enabling another sync',
-    async ({ outcome, running, text }) => {
-      mount({
-        syncDisabled: true,
-        syncInProgress: running,
-        syncProgress: [{ sourceId: 'hub', displayName: 'Hub', outcome }],
-      });
-      const button = screen.getByRole('button', { name: 'Sync Now' });
-      expect(button).toHaveAttribute('aria-disabled', 'true');
-      fireEvent.mouseOver(button);
-      const tooltip = await screen.findByRole('tooltip');
-      expect(tooltip).toHaveTextContent(text);
-      expect(tooltip).toHaveTextContent('Hub');
-      fireEvent.click(button);
-      expect(sync).not.toHaveBeenCalled();
-    },
-  );
-
-  it('prioritizes a blocking explanation and makes it reachable using the keyboard', async () => {
-    const user = userEvent.setup();
-    mount({
-      syncDisabled: true,
-      syncDisabledReason: 'Source is unavailable',
-      syncInProgress: true,
-      syncProgress: [
-        { sourceId: 'hub', displayName: 'Hub', outcome: 'pending' },
-      ],
-    });
-    await user.tab();
-    const wrapper = screen.getByRole('button', {
-      name: 'Sync Now',
-    });
-    expect(wrapper).toHaveFocus();
-    expect(wrapper).toHaveAttribute('aria-disabled', 'true');
-    const tooltip = await screen.findByRole('tooltip');
-    expect(tooltip).toHaveTextContent('Source is unavailable');
-    expect(tooltip).not.toHaveTextContent('Hub');
-    await user.keyboard('{Enter} ');
-    expect(sync).not.toHaveBeenCalled();
-  });
-
-  it('adds no keyboard target around an enabled sync action', async () => {
-    const user = userEvent.setup();
-    mount();
-    await user.tab();
-    expect(screen.getByRole('button', { name: 'Sync Now' })).toHaveFocus();
-    expect(
-      screen.queryByRole('button', { name: 'Synchronization unavailable' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('does not invent a sync action when no handler is supplied', () => {
-    mount({ onSyncClick: undefined });
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

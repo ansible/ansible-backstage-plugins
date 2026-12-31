@@ -313,16 +313,15 @@ describe('EE discovery developer preview', () => {
     expect(queryEERepositories).not.toHaveBeenCalled();
   });
 
-  it('opens Images with manual sync and retains Definitions when preview is on', async () => {
+  it('opens Images without a page Sync action and retains Definitions in preview', async () => {
     renderExecutionEnvironments('/content/ee/images', 'true');
 
     expect(
-      await screen.findByRole(
-        'button',
-        { name: 'Sync registries' },
-        { timeout: 10000 },
-      ),
+      await screen.findByRole('link', { name: 'Create' }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Sync registries' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('tab', { name: 'Definitions' }),
     ).toBeInTheDocument();

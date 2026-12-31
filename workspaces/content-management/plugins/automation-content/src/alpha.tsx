@@ -1,3 +1,8 @@
+import { SyncSectionBlueprint } from '@ansible/portal-extension-api/unified-sync';
+import {
+  CatalogSyncSection,
+  RegistrySyncSection,
+} from './components/common/ContentSyncSections';
 import ExtensionIcon from '@mui/icons-material/Extension';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import {
@@ -104,6 +109,14 @@ const automationContentPlugin: FrontendPlugin = createFrontendPlugin({
     templates: templatesRouteRef,
   },
   extensions: [
+    SyncSectionBlueprint.make({
+      name: 'catalog',
+      params: { component: CatalogSyncSection },
+    }),
+    SyncSectionBlueprint.make({
+      name: 'ee-registries',
+      params: { component: RegistrySyncSection },
+    }),
     legacyEeBookmarks,
     ...(
       [

@@ -1,27 +1,18 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from '@material-ui/core';
 import SearchIcon from '@material-ui/icons/Search';
 import SettingsIcon from '@material-ui/icons/Settings';
 import OpenInNewIcon from '@material-ui/icons/OpenInNew';
 import {
   EmptyStateView,
-  SyncProgressPopover,
   useIsSuperuser,
   useSharedStyles,
 } from '@ansible/portal-plugin-sdk';
-import type { SyncProgressEntry } from '@ansible/portal-plugin-sdk';
 import { CONFIGURATION_DOCS_URL } from './constants';
-import { CatalogSyncButton } from './CatalogSyncButton';
 
 export interface CollectionsEmptyStateProps {
-  onSyncClick?: () => void;
   hasConfiguredSources?: boolean | null;
   repositoryFilter?: boolean;
-  syncDisabled?: boolean;
-  /** Blocking explanation, or a busy fallback when detailed progress is unavailable. */
-  syncDisabledReason?: string;
-  syncInProgress?: boolean;
-  syncProgress?: SyncProgressEntry[];
   configDocsUrl?: string;
 }
 
@@ -47,43 +38,12 @@ function collectionGuidance(
   return {
     title: 'No Collections Found',
     description: administrator
-      ? 'No collections were retrieved from the configured sources. Sync the catalog to fetch the latest contents.'
+      ? 'No collections were retrieved from the configured sources. Use the Sync resources icon in the masthead to refresh the catalog.'
       : 'No collections are available in the catalog. Contact your organization administrator to sync the content sources.',
   };
 }
 
-function CollectionSyncAction(
-  props: CollectionsEmptyStateProps & { onSyncClick: () => void },
-) {
-  const classes = useSharedStyles();
-  const progress = props.syncProgress ?? [];
-  let tooltip: string | ReactElement = '';
-  let detailed = false;
-  if (props.syncDisabled && props.syncDisabledReason) {
-    tooltip = props.syncDisabledReason;
-  } else if (
-    progress.length > 0 &&
-    (props.syncInProgress ||
-      progress.some(
-        entry => entry.outcome === 'failure' || entry.outcome === 'ambiguous',
-      ))
-  ) {
-    tooltip = <SyncProgressPopover entries={progress} />;
-    detailed = true;
-  }
-  return (
-    <CatalogSyncButton
-      className={classes.syncButton}
-      disabled={Boolean(props.syncDisabled)}
-      running={Boolean(props.syncInProgress)}
-      onSync={props.onSyncClick}
-      tooltip={tooltip}
-      detailed={detailed}
-    />
-  );
-}
-
-/** Collection-specific guidance and sync controls for scaffolder catalog consumers. */
+/** Collection-specific guidance for scaffolder catalog consumers. */
 export const CollectionsEmptyState = (props: CollectionsEmptyStateProps) => {
   const { isSuperuser } = useIsSuperuser();
   const classes = useSharedStyles();
@@ -104,10 +64,6 @@ export const CollectionsEmptyState = (props: CollectionsEmptyStateProps) => {
           View Documentation
           <OpenInNewIcon className={classes.emptyStateDocsIcon} />
         </Link>
-      );
-    } else if (props.onSyncClick) {
-      actions = (
-        <CollectionSyncAction {...props} onSyncClick={props.onSyncClick} />
       );
     }
   }

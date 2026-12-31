@@ -395,14 +395,6 @@ export function usePaginatedCollections({
     void fetchPage(1);
   }, [fetchPage]);
 
-  // Register invalidation callback
-  useEffect(() => {
-    return addCollectionsInvalidateCallback(() => {
-      void fetchPage(1);
-      void fetchFacets();
-    });
-  }, [fetchPage, fetchFacets]);
-
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const hasNextPage = currentPage < totalPages;
   const hasPrevPage = currentPage > 1;
@@ -432,6 +424,8 @@ export function usePaginatedCollections({
     void fetchFacets();
     void fetchSyncStatus();
   }, [fetchPage, fetchFacets, fetchSyncStatus]);
+
+  useEffect(() => addCollectionsInvalidateCallback(refresh), [refresh]);
 
   return {
     entities,

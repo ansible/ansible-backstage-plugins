@@ -1,4 +1,4 @@
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { ThemeProvider, createTheme } from '@material-ui/core/styles';
 import { discoveryApiRef, fetchApiRef } from '@backstage/core-plugin-api';
@@ -7,6 +7,7 @@ import {
   contributionRegistry,
   EXTENSION_POINTS,
 } from '@ansible/portal-extension-api';
+import { catalogSyncEvents } from '../common/UnifiedCatalogSync';
 import { GitRepositoriesPage } from './GitRepositoriesPage';
 
 jest.mock('@backstage/plugin-permission-react', () => ({
@@ -39,64 +40,9 @@ jest.mock('../../routes', () => ({
   gitRepositoriesRouteRef: { id: 'automation-content.git-repositories' },
 }));
 
-jest.mock('../notifications', () => ({
-  ...jest.requireActual('../notifications'),
-  useNotifications: () => ({
-    notifications: [],
-    showNotification: jest.fn(),
-    removeNotification: jest.fn(),
-    clearAll: jest.fn(),
-  }),
-}));
-
-jest.mock('../common', () => ({
-  ...jest.requireActual('../common'),
-  SyncDialog: ({ open, onClose, onSyncsStarted }: any) =>
-    open ? (
-      <div data-testid="sync-dialog">
-        <button type="button" onClick={onClose}>
-          Close sync
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            onSyncsStarted?.([
-              {
-                sourceId: 'src-1',
-                displayName: 'github.com:org1',
-                lastSyncTime: null,
-                lastSyncStatus: null,
-                lastFailedSyncTime: null,
-              },
-            ])
-          }
-        >
-          Simulate sync done
-        </button>
-      </div>
-    ) : null,
-}));
-
 jest.mock('./RepositoriesTable', () => ({
-  RepositoriesTable: ({
-    onSourcesStatusChange,
-    syncStatusMap: _syncStatusMap,
-  }: {
-    onSourcesStatusChange?: (v: boolean | null) => void;
-    syncStatusMap?: Record<string, unknown>;
-  }) => (
-    <div data-testid="repositories-table">
-      <span>RepositoriesTable</span>
-      <button type="button" onClick={() => onSourcesStatusChange?.(true)}>
-        Set sources
-      </button>
-      <button type="button" onClick={() => onSourcesStatusChange?.(false)}>
-        Set no sources
-      </button>
-      <button type="button" onClick={() => onSourcesStatusChange?.(null)}>
-        Set null status
-      </button>
-    </div>
+  RepositoriesTable: () => (
+    <div data-testid="repositories-table">RepositoriesTable</div>
   ),
 }));
 
@@ -189,7 +135,7 @@ describe('GitRepositoriesPage', () => {
     expect(screen.getByTestId('repositories-table')).toBeInTheDocument();
   });
 
-  it('renders Sync Now button', async () => {
+  it('refreshes repository sync times when masthead sync settles', async () => {
     await renderInTestApp(
       <TestApiProvider apis={baseApis}>
         <ThemeProvider theme={theme}>
@@ -197,159 +143,16 @@ describe('GitRepositoriesPage', () => {
         </ThemeProvider>
       </TestApiProvider>,
     );
-
     expect(
-      screen.getByRole('button', { name: /Sync Now/i }),
-    ).toBeInTheDocument();
-  });
-
-  it('opens sync dialog when Sync Now is clicked', async () => {
-    await renderInTestApp(
-      <TestApiProvider apis={baseApis}>
-        <ThemeProvider theme={theme}>
-          <GitRepositoriesPage />
-        </ThemeProvider>
-      </TestApiProvider>,
-    );
-
-    const syncButton = screen.getByRole('button', { name: /Sync Now/i });
-    fireEvent.click(syncButton);
-
-    expect(screen.getByTestId('sync-dialog')).toBeInTheDocument();
-  });
-
-  it('closes sync dialog when close button is clicked', async () => {
-    await renderInTestApp(
-      <TestApiProvider apis={baseApis}>
-        <ThemeProvider theme={theme}>
-          <GitRepositoriesPage />
-        </ThemeProvider>
-      </TestApiProvider>,
-    );
-
-    const syncButton = screen.getByRole('button', { name: /Sync Now/i });
-    fireEvent.click(syncButton);
-
-    expect(screen.getByTestId('sync-dialog')).toBeInTheDocument();
-
-    const closeButton = screen.getByText('Close sync');
-    fireEvent.click(closeButton);
-
-    expect(screen.queryByTestId('sync-dialog')).not.toBeInTheDocument();
-  });
-
-  it('calls onSourcesStatusChange when RepositoriesTable reports source status', async () => {
-    await renderInTestApp(
-      <TestApiProvider apis={baseApis}>
-        <ThemeProvider theme={theme}>
-          <GitRepositoriesPage />
-        </ThemeProvider>
-      </TestApiProvider>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /Set sources/i }));
-    const syncButton = screen.getByRole('button', { name: /Sync Now/i });
-    expect(syncButton).not.toHaveAttribute('aria-disabled', 'true');
-
-    fireEvent.click(screen.getByRole('button', { name: /Set no sources/i }));
-    expect(syncButton).toHaveAttribute('aria-disabled', 'true');
-    expect(
-      screen.getByTitle('No content sources configured'),
-    ).toBeInTheDocument();
-  });
-
-  it('calls startTracking when sync dialog reports syncs started', async () => {
-    await renderInTestApp(
-      <TestApiProvider apis={baseApis}>
-        <ThemeProvider theme={theme}>
-          <GitRepositoriesPage />
-        </ThemeProvider>
-      </TestApiProvider>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /Sync Now/i }));
-    fireEvent.click(
-      screen.getByRole('button', { name: /Simulate sync done/i }),
-    );
-
-    expect(mockStartTracking).toHaveBeenCalledWith([
-      {
-        sourceId: 'src-1',
-        displayName: 'github.com:org1',
-        lastSyncTime: null,
-        lastSyncStatus: null,
-        lastFailedSyncTime: null,
-      },
-    ]);
-  });
-
-  it.each([
-    {
-      configured: true,
-      expected: 'Syncing',
-      excluded: 'No content sources configured',
-    },
-    {
-      configured: false,
-      expected: 'No content sources configured',
-      excluded: 'Hub',
-    },
-  ])(
-    'shows detailed progress unless sources are unavailable (configured: $configured)',
-    async ({ configured, expected, excluded }) => {
-      mockUseSyncStatusPolling.mockReturnValue({
-        isSyncInProgress: true,
-        syncProgress: [
-          { sourceId: 'hub', displayName: 'Hub', outcome: 'pending' },
-        ],
-        startTracking: mockStartTracking,
-      });
-      try {
-        await renderInTestApp(
-          <TestApiProvider apis={baseApis}>
-            <ThemeProvider theme={theme}>
-              <GitRepositoriesPage />
-            </ThemeProvider>
-          </TestApiProvider>,
-        );
-        fireEvent.click(
-          screen.getByRole('button', {
-            name: configured ? 'Set sources' : 'Set no sources',
-          }),
-        );
-        const sync = screen.getByRole('button', { name: 'Sync Now' });
-        expect(sync).toHaveAttribute('aria-disabled', 'true');
-        fireEvent.mouseOver(sync);
-        const tooltip = await screen.findByRole('tooltip');
-        expect(tooltip).toHaveTextContent(expected);
-        expect(tooltip).not.toHaveTextContent(excluded);
-        expect(tooltip.textContent?.includes('Hub')).toBe(configured);
-      } finally {
-        mockUseSyncStatusPolling.mockReturnValue({
-          isSyncInProgress: false,
-          startTracking: mockStartTracking,
-        });
-      }
-    },
-  );
-
-  it('shows Sync in progress as sync disabled reason when polling reports in progress', async () => {
-    mockUseSyncStatusPolling.mockReturnValue({
-      isSyncInProgress: true,
-      startTracking: mockStartTracking,
+      screen.queryByRole('button', { name: 'Sync Now' }),
+    ).not.toBeInTheDocument();
+    mockFetchApi.fetch.mockClear();
+    await act(async () => {
+      catalogSyncEvents.dispatchEvent(new Event('settled'));
     });
-
-    await renderInTestApp(
-      <TestApiProvider apis={baseApis}>
-        <ThemeProvider theme={theme}>
-          <GitRepositoriesPage />
-        </ThemeProvider>
-      </TestApiProvider>,
+    expect(mockFetchApi.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/ansible/sync/status'),
     );
-
-    const syncButton = screen.getByRole('button', { name: /Sync Now/i });
-    expect(syncButton).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByTitle('Sync in progress')).toBeInTheDocument();
   });
 
   it('renders tab navigation with Catalog and CI Activity tabs', async () => {
@@ -379,8 +182,7 @@ describe('GitRepositoriesPage', () => {
       </TestApiProvider>,
     );
 
-    const syncButton = screen.getByRole('button', { name: /Sync Now/i });
-    expect(syncButton).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('repositories-table')).toBeInTheDocument();
   });
 
   it('handles sync status fetch throwing error', async () => {
@@ -394,10 +196,7 @@ describe('GitRepositoriesPage', () => {
       </TestApiProvider>,
     );
 
-    await waitFor(() => {
-      const syncButton = screen.getByRole('button', { name: /Sync Now/i });
-      expect(syncButton).toHaveAttribute('aria-disabled', 'true');
-    });
+    expect(screen.getByTestId('repositories-table')).toBeInTheDocument();
   });
 
   it('refetches sync status when sync completes', async () => {
@@ -414,8 +213,7 @@ describe('GitRepositoriesPage', () => {
       </TestApiProvider>,
     );
 
-    const syncButton = screen.getByRole('button', { name: /Sync Now/i });
-    expect(syncButton).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('repositories-table')).toBeInTheDocument();
 
     expect(mockFetchApi.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/ansible/sync/status'),
@@ -478,32 +276,7 @@ describe('GitRepositoriesPage', () => {
       </TestApiProvider>,
     );
 
-    await waitFor(() => {
-      const syncButton = screen.getByRole('button', { name: /Sync Now/i });
-      expect(syncButton).toHaveAttribute('aria-disabled', 'true');
-    });
-  });
-
-  it('preserves previous hasConfiguredSources when onSourcesStatusChange receives null', async () => {
-    await renderInTestApp(
-      <TestApiProvider apis={baseApis}>
-        <ThemeProvider theme={theme}>
-          <GitRepositoriesPage />
-        </ThemeProvider>
-      </TestApiProvider>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /Set sources/i }));
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: /Sync Now/i }),
-      ).not.toBeDisabled();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /Set null status/i }));
-    expect(
-      screen.getByRole('button', { name: /Sync Now/i }),
-    ).not.toBeDisabled();
+    expect(screen.getByTestId('repositories-table')).toBeInTheDocument();
   });
 
   it('navigates to CI Activity tab when selected', async () => {

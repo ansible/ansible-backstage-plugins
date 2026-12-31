@@ -91,13 +91,9 @@ const ColumnHeaderWithTooltip = ({
 
 interface RepositoriesTableProps {
   syncStatusMap: SyncStatusMap;
-  onSourcesStatusChange?: (hasSources: boolean | null) => void;
 }
 
-const RepositoriesTableInner = ({
-  syncStatusMap,
-  onSourcesStatusChange,
-}: RepositoriesTableProps) => {
+const RepositoriesTableInner = ({ syncStatusMap }: RepositoriesTableProps) => {
   const classes = useCollectionsStyles();
   const tableWrapperClasses = useTableWrapperStyles();
   const catalogApi = useApi(catalogApiRef);
@@ -132,7 +128,6 @@ const RepositoriesTableInner = ({
     refresh,
   } = usePaginatedGitRepos({
     catalogApi,
-    onSourcesStatusChange,
     entityFilter: starredFilter,
   });
 

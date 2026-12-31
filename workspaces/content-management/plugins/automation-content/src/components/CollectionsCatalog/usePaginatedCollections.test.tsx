@@ -4,6 +4,7 @@ import { TestApiProvider } from '@backstage/test-utils';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { discoveryApiRef, fetchApiRef } from '@backstage/core-plugin-api';
 import { Entity } from '@backstage/catalog-model';
+import { invalidateCollections } from './collectionsInvalidation';
 import { usePaginatedCollections } from './usePaginatedCollections';
 
 const mockEntity: Entity = {
@@ -866,6 +867,58 @@ describe('usePaginatedCollections', () => {
           initialCallCount,
         );
       });
+    });
+  });
+
+  it('reloads rows and last-sync times when catalog sync settles', async () => {
+    const { result } = renderHook(
+      () =>
+        usePaginatedCollections({
+          catalogApi: mockCatalogApi as any,
+          discoveryApi: mockDiscoveryApi as any,
+          fetchApi: mockFetchApi as any,
+        }),
+      { wrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.entities).toEqual([mockEntity]);
+      expect(result.current.syncStatusMap['src-1']?.lastSyncTime).toBe(
+        '2024-01-01T00:00:00Z',
+      );
+    });
+
+    const newEntity = {
+      ...mockEntity,
+      metadata: { ...mockEntity.metadata, name: 'new-collection' },
+    };
+    const completedAt = '2024-01-02T00:00:00Z';
+    mockCatalogApi.queryEntities.mockResolvedValue({
+      items: [mockEntity, newEntity],
+      totalItems: 2,
+      pageInfo: {},
+    });
+    mockFetchApi.fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        content: {
+          providers: [
+            {
+              sourceId: 'src-1',
+              syncInProgress: false,
+              lastSyncTime: completedAt,
+            },
+          ],
+        },
+      }),
+    });
+
+    act(() => invalidateCollections());
+
+    await waitFor(() => {
+      expect(result.current.entities).toEqual([mockEntity, newEntity]);
+      expect(result.current.syncStatusMap['src-1']?.lastSyncTime).toBe(
+        completedAt,
+      );
     });
   });
 

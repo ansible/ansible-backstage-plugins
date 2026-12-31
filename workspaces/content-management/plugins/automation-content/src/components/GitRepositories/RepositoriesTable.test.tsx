@@ -189,10 +189,7 @@ describe('RepositoriesTable', () => {
     jest.useRealTimers();
   });
 
-  const renderTable = (
-    syncStatusMap = defaultSyncStatusMap,
-    onSourcesStatusChange?: (status: boolean | null) => void,
-  ) => {
+  const renderTable = (syncStatusMap = defaultSyncStatusMap) => {
     return render(
       <TestApiProvider
         apis={[
@@ -206,10 +203,7 @@ describe('RepositoriesTable', () => {
         <MemoryRouter>
           <ThemeProvider theme={theme}>
             <EntityListProvider>
-              <RepositoriesTable
-                syncStatusMap={syncStatusMap}
-                onSourcesStatusChange={onSourcesStatusChange}
-              />
+              <RepositoriesTable syncStatusMap={syncStatusMap} />
             </EntityListProvider>
           </ThemeProvider>
         </MemoryRouter>
@@ -253,27 +247,6 @@ describe('RepositoriesTable', () => {
     ).toBeInTheDocument();
   });
 
-  it('calls onSourcesStatusChange with true when repos exist', async () => {
-    const onSourcesStatusChange = jest.fn();
-
-    renderTable(defaultSyncStatusMap, onSourcesStatusChange);
-
-    await waitFor(() => {
-      expect(onSourcesStatusChange).toHaveBeenCalledWith(true);
-    });
-  });
-
-  it('calls onSourcesStatusChange with null when no repos exist', async () => {
-    mockCatalogApi.getEntities.mockResolvedValue({ items: [] });
-    const onSourcesStatusChange = jest.fn();
-
-    renderTable(defaultSyncStatusMap, onSourcesStatusChange);
-
-    await waitFor(() => {
-      expect(onSourcesStatusChange).toHaveBeenCalledWith(null);
-    });
-  });
-
   it('renders table with repository data', async () => {
     renderTable();
 
@@ -287,12 +260,10 @@ describe('RepositoriesTable', () => {
 
   it('handles catalog API errors gracefully', async () => {
     mockCatalogApi.getEntities.mockRejectedValue(new Error('API Error'));
-    const onSourcesStatusChange = jest.fn();
-
-    renderTable(defaultSyncStatusMap, onSourcesStatusChange);
+    renderTable();
 
     await waitFor(() => {
-      expect(onSourcesStatusChange).toHaveBeenCalledWith(null);
+      expect(screen.getByText(/API Error/)).toBeInTheDocument();
     });
   });
 

@@ -104,8 +104,14 @@ it('registers generic native header attachments without AAP dependencies', () =>
     }
   ).extensions;
   expect(extensions.map(e => e.id)).toEqual([
+    'api:portal-rhdh/sync-resources',
+    'gh-component:portal-rhdh/sync-resources',
     'gh-menu-item:portal-rhdh/profile',
   ]);
+  expect(
+    extensions.find(e => e.id === 'gh-component:portal-rhdh/sync-resources')
+      ?.disabled,
+  ).toBe(true);
 });
 
 it('renders nothing without eligible profile items and does not require AAP authentication', async () => {

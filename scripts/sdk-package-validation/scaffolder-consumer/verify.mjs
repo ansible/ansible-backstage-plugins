@@ -64,15 +64,17 @@ for (const [name, descriptor] of Object.entries(
   if (!(name in globalThis))
     Object.defineProperty(globalThis, name, descriptor);
 }
+globalThis.Event = window.Event;
+globalThis.CustomEvent = window.CustomEvent;
 globalThis.CSS = { escape: cssEscape };
 globalThis.addEventListener = window.addEventListener.bind(window);
 globalThis.removeEventListener = window.removeEventListener.bind(window);
 window.scrollTo = () => {};
 
 try {
-  await require('./build/render.cjs').verifyScaffolderHeader();
+  await require('./build/render.cjs').verifyScaffolderMasthead();
   console.log(
-    'The standalone Sync Now module rendered in the stock Scaffolder header and opened the AAP dialog.',
+    'The packed RHDH masthead action opened Sync Resources on stock Scaffolder and synced Job Templates.',
   );
 } finally {
   window.close();
