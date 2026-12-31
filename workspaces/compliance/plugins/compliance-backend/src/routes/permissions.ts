@@ -18,8 +18,8 @@ export function getUserAapToken(req: express.Request): string | undefined {
  * Require a signed-in user without a named permission.
  *
  * Remediation reads use this. Launching a scan still requires
- * `compliance.scan.launch`, and launching a remediation still requires
- * `compliance.remediate.launch`.
+ * `ansible.compliance.scan`, and launching a remediation still requires
+ * `ansible.compliance.remediate`.
  *
  * When `httpAuth` is omitted (unit tests only), this allows the request.
  */

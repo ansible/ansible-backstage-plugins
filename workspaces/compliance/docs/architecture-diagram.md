@@ -63,7 +63,7 @@ Generated 2026-06-26 by architect review.
  |    |     +-- artifacts.ts ...... POST/GET scan artifacts (OCI registry)  |
  |    |                                                                     |
  |    +--> AUTH LAYER (routes/permissions.ts)                                |
- |          - requirePermission() -> compliance.scan.* / compliance.remediate.* |
+ |          - requirePermission() -> ansible.compliance.view / .scan / .remediate |
  |          - getUserAapToken()   -> x-aap-token header extraction          |
  |          - extractUserIdentity() -> Portal userEntityRef                 |
  |          - Ingest token auth   -> per-scan UUID (ADR-010)                |

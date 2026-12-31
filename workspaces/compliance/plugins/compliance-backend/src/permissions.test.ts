@@ -134,7 +134,7 @@ describe('compliance permission gates', () => {
     expect(harness.authorize).not.toHaveBeenCalled();
   });
 
-  it('requires compliance.scan.read for GET routes', async () => {
+  it('requires ansible.compliance.view for GET routes', async () => {
     const denied = createHarness([scanLaunchPermission.name]);
     const deniedApp = await denied.app();
     const deniedResponse = await testRequest(deniedApp, { path: '/profiles' });
@@ -166,7 +166,7 @@ describe('compliance permission gates', () => {
     expect(allowed.getProfiles).toHaveBeenCalledTimes(1);
   });
 
-  it('lets a signed-in user view remediations without compliance.scan.read', async () => {
+  it('lets a signed-in user view remediations without ansible.compliance.view', async () => {
     const viewer = createHarness([]);
     const app = await viewer.app();
 
@@ -195,7 +195,7 @@ describe('compliance permission gates', () => {
     expect(viewer.authorize).not.toHaveBeenCalled();
   });
 
-  it('still requires compliance.scan.read for scan, dashboard, and posture reads', async () => {
+  it('still requires ansible.compliance.view for scan, dashboard, and posture reads', async () => {
     const viewer = createHarness([]);
     const app = await viewer.app();
 
@@ -223,7 +223,7 @@ describe('compliance permission gates', () => {
     expect(viewer.getRemediationProfiles).not.toHaveBeenCalled();
   });
 
-  it('does not let compliance.scan.read launch or change settings', async () => {
+  it('does not let ansible.compliance.view launch or change settings', async () => {
     const reader = createHarness([scanReadPermission.name]);
     const app = await reader.app();
 
@@ -275,7 +275,7 @@ describe('compliance permission gates', () => {
     );
   });
 
-  it('requires compliance.remediate.launch for remediation writes', async () => {
+  it('requires ansible.compliance.remediate for remediation writes', async () => {
     const scanner = createHarness([
       scanReadPermission.name,
       scanLaunchPermission.name,

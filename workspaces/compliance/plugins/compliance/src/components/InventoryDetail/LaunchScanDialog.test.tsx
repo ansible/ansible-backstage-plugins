@@ -25,7 +25,7 @@ describe('LaunchScanDialog', () => {
       </TestApiProvider>,
     );
 
-  it('requires compliance.scan.launch before enabling Launch Scan', async () => {
+  it('requires ansible.compliance.scan before enabling Launch Scan', async () => {
     jest.mocked(usePermission).mockReturnValue({
       allowed: false,
       loading: false,

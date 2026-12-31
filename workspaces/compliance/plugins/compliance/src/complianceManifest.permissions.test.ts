@@ -14,16 +14,18 @@ describe('compliance manifest permissions', () => {
     }
 
     expect(Object.fromEntries(permissions)).toEqual({
-      'compliance.scan-and-assess.overview-tab': 'compliance.scan.read',
-      'compliance.scan-and-assess.scan-tab': 'compliance.scan.launch',
-      'compliance.scan-and-assess.results-tab': 'compliance.scan.read',
-      'compliance.scan-and-assess.launch-scan-action': 'compliance.scan.launch',
-      'compliance.scan-and-assess.profile-tab': 'compliance.scan.read',
+      'compliance.scan-and-assess.overview-tab': 'ansible.compliance.view',
+      'compliance.scan-and-assess.scan-tab': 'ansible.compliance.scan',
+      'compliance.scan-and-assess.results-tab': 'ansible.compliance.view',
+      'compliance.scan-and-assess.launch-scan-action':
+        'ansible.compliance.scan',
+      'compliance.scan-and-assess.profile-tab': 'ansible.compliance.view',
       'compliance.remediation.remediations-tab': '',
       'compliance.remediation.launch-remediation-action':
-        'compliance.remediate.launch',
-      'compliance.inventory-management.inventories-tab': 'compliance.scan.read',
-      'compliance.settings.settings-tab': 'compliance.scan.read',
+        'ansible.compliance.remediate',
+      'compliance.inventory-management.inventories-tab':
+        'ansible.compliance.view',
+      'compliance.settings.settings-tab': 'ansible.compliance.view',
     });
   });
 });

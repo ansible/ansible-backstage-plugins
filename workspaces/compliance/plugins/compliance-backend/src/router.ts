@@ -117,11 +117,11 @@ export async function createRouter(
     organizations,
   };
 
-  // compliance.scan.read is read-only. GETs require it, except health and
+  // ansible.compliance.view is read-only. GETs require it, except health and
   // the remediations view. Any signed-in user can read remediations and
   // the profile, inventory, and baseline names that view displays.
-  // Launching a scan still requires compliance.scan.launch. Launching a
-  // remediation still requires compliance.remediate.launch.
+  // Launching a scan still requires ansible.compliance.scan. Launching a
+  // remediation still requires ansible.compliance.remediate.
   router.use(async (req, res, next) => {
     if (req.method !== 'GET' || req.path === '/health') {
       next();
