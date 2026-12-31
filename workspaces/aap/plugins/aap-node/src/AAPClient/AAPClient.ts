@@ -1008,17 +1008,11 @@ export class AAPClient implements IAAPService {
 
     this.logger.info(`[${this.pluginLogName}]: Revoking token from RH AAP.`);
 
-    const response = await this.executePostRequest(
-      endPoint,
-      undefined,
-      data,
-      true,
-    );
-
-    if (!response.ok) {
-      this.logger.warn(
-        `[${this.pluginLogName}]: Failed to revoke AAP token: ${response.status}`,
-      );
+    try {
+      await this.executePostRequest(endPoint, undefined, data, true);
+    } catch (error) {
+      this.logger.warn(`[${this.pluginLogName}]: Failed to revoke AAP token.`);
+      throw error;
     }
   }
 
@@ -1453,10 +1447,16 @@ export class AAPClient implements IAAPService {
 
       return jobTemplatesData;
     } catch (err) {
+      let logError: Error;
+      if (err instanceof SyntaxError) {
+        logError = new Error('Malformed JSON response from AAP.');
+      } else {
+        logError = err instanceof Error ? err : new Error(String(err));
+      }
+
       this.logger.error(
-        `Error retrieving job templates from ${endPoint}. ${JSON.stringify(
-          err,
-        )}`,
+        `Error retrieving job templates from ${endPoint}.`,
+        logError,
       );
       throw new Error(`Error retrieving job templates from ${endPoint}.`);
     }
