@@ -37,6 +37,9 @@ const testPlugin = createFrontendPlugin({
                   <div>
                     {section.groups.map(group => group.label).join(', ')}
                   </div>
+                  {section.groups.map(group => (
+                    <div key={group.value}>{group.unavailableReason}</div>
+                  ))}
                   <button
                     type="button"
                     onClick={() =>
@@ -63,6 +66,7 @@ async function renderRegistry(
   denied?: BasicPermission,
   enabled = true,
   post: () => Response = () => jsonResponse({ status: 'completed' }),
+  get?: () => Response,
 ) {
   report.mockClear();
   toast.mockClear();
@@ -78,7 +82,8 @@ async function renderRegistry(
     async (_input: RequestInfo | URL, init?: RequestInit) =>
       init?.method === 'POST'
         ? post()
-        : jsonResponse({
+        : (get?.() ??
+          jsonResponse({
             manualSyncEnabled: enabled,
             items: [
               {
@@ -86,7 +91,7 @@ async function renderRegistry(
                 lastSuccessfulReconcileAt: '2026-12-28T10:00:00Z',
               },
             ],
-          }),
+          })),
   );
   const discoveryApi = {
     getBaseUrl: async () => registryUrl.replace('/registries', ''),
@@ -123,6 +128,17 @@ it('omits its contribution when manual registry sync is disabled', async () => {
   const { fetch } = await renderRegistry(undefined, false);
   await waitFor(() => expect(fetch).toHaveBeenCalledWith(registryUrl));
   expect(screen.queryByText('Execution Environments')).toBeNull();
+});
+
+it('contributes an empty state for enabled registry sync with no registries', async () => {
+  const { fetch } = await renderRegistry(undefined, true, undefined, () =>
+    jsonResponse({ manualSyncEnabled: true, items: [] }),
+  );
+  expect(
+    await screen.findByText('No registries available to sync.'),
+  ).toBeTruthy();
+  expect(screen.getByText('Execution Environments')).toBeTruthy();
+  expect(fetch.mock.calls).toEqual([[registryUrl]]);
 });
 
 it('contributes and starts only a permitted registry target', async () => {

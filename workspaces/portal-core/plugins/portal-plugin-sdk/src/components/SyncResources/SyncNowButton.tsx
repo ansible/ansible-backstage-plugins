@@ -30,7 +30,11 @@ export interface SyncNowButtonProps {
   checkingPermission?: boolean;
   disabledReason?: string;
   lastSyncTimes?: readonly SyncNowLastSyncTime[];
-  statusGroups?: readonly { label: string; rows: SyncNowLastSyncTime[] }[];
+  statusGroups?: readonly {
+    label: string;
+    rows: SyncNowLastSyncTime[];
+    unavailableReason?: string;
+  }[];
   progress?: SyncBatchProgress;
   onStatusOpen?: () => void;
 }
@@ -125,6 +129,11 @@ export function SyncNowButton({
               <Text variant="body-medium" weight="bold">
                 {group.label}
               </Text>
+              {group.unavailableReason && (
+                <Text variant="body-small" color="secondary">
+                  {group.unavailableReason}
+                </Text>
+              )}
               <Box as="dl" m="0">
                 {group.rows.map(entry => {
                   const time = formatSourceTime(entry.time);

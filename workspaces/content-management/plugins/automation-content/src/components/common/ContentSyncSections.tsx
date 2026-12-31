@@ -195,7 +195,15 @@ function ContentSection({
   };
 
   const groups =
-    sources?.groups.filter(group => group.children.length > 0) ?? [];
+    sources?.groups.flatMap(group => {
+      if (group.children.length > 0) return [group];
+      if (!catalog && sources.registrySyncEnabled) {
+        return [
+          { ...group, unavailableReason: 'No registries available to sync.' },
+        ];
+      }
+      return [];
+    }) ?? [];
   return (
     <>
       {children(

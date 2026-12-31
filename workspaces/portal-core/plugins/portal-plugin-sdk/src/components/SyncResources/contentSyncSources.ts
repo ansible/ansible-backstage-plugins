@@ -163,13 +163,15 @@ async function loadCatalogTargets(
 async function loadRegistryTargets(
   discoveryApi: DiscoveryApi,
   fetchApi: FetchApi,
-): Promise<Target[]> {
+): Promise<Target[] | undefined> {
   const base = await discoveryApi.getBaseUrl('automation-content');
   const response = await fetchApi.fetch(`${base}/registries`);
-  if (!response.ok) return [];
+  if (!response.ok) return undefined;
   const status = (await response.json()) as RegistryStatus;
-  if (!status.manualSyncEnabled) return [];
-  return (status.items ?? []).map(registry => ({
+  if (status.manualSyncEnabled !== true || !Array.isArray(status.items)) {
+    return undefined;
+  }
+  return status.items.map(registry => ({
     option: {
       value: `registry:${registry.name}`,
       label: registry.name,
@@ -197,6 +199,7 @@ async function loadRegistryTargets(
 
 export interface ContentSyncSources {
   groups: SyncGroup[];
+  registrySyncEnabled: boolean;
   targets: Map<string, Target>;
 }
 
@@ -217,12 +220,13 @@ export async function loadContentSyncSources(
       : Promise.resolve([]),
     includeRegistries
       ? loadRegistryTargets(discoveryApi, fetchApi)
-      : Promise.resolve([]),
+      : Promise.resolve(undefined),
   ]);
   const catalog =
     catalogResult.status === 'fulfilled' ? catalogResult.value : [];
-  const registries =
-    registryResult.status === 'fulfilled' ? registryResult.value : [];
+  const registryTargets =
+    registryResult.status === 'fulfilled' ? registryResult.value : undefined;
+  const registries = registryTargets ?? [];
   const pah = catalog.filter(target => target.provider.repository);
   const scm = catalog.filter(target => !target.provider.repository);
   const collections = groupScm(scm, 'collections');
@@ -249,6 +253,7 @@ export async function loadContentSyncSources(
     );
   }
   return {
+    registrySyncEnabled: registryTargets !== undefined,
     groups: [
       {
         ...branch('collections', 'Collections', collections),

@@ -176,6 +176,7 @@ function SyncResources({
         statusGroups={groups.map(group => ({
           label: group.label,
           rows: sourceRows(group.children, batch),
+          unavailableReason: group.unavailableReason,
         }))}
         progress={
           visibleBatch.length
