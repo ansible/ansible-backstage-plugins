@@ -18,6 +18,7 @@ import {
   assertNoConflictingAapIdentityMode,
   envPublishesAapIdentity,
   getResolvedAapProvidersConfig,
+  getAapIdentityOrganizations,
   isAapMultiOrgEnabled,
   legacyRootPublishesAapIdentity,
 } from './aapIdentityConfig';
@@ -31,6 +32,33 @@ function configWithProviders(
 }
 
 describe('AAP identity configuration shared by sign-in and membership', () => {
+  it('shares the union of identity-publishing environments and excludes job-only scope', () => {
+    const config = configWithProviders({
+      aap: {
+        first: { orgs: ['Default'], ...identitySync },
+        second: { orgs: ['Engineering'], ...identitySync },
+        jobs: { orgs: ['Platform'], sync: { jobTemplates: {} } },
+      },
+    });
+    expect(getAapIdentityOrganizations(config)).toEqual([
+      'default',
+      'engineering',
+    ]);
+  });
+
+  it('retains legacy identity-only scope when no schedules publish identities', () => {
+    expect(
+      getAapIdentityOrganizations(
+        configWithProviders({
+          rhaap: {
+            development: { orgs: ['Default'] },
+          },
+        }),
+      ),
+    ).toEqual(['default']);
+    expect(getAapIdentityOrganizations(new ConfigReader({}))).toEqual([]);
+  });
+
   it('has no identity root or multi-org scope without provider configuration', () => {
     const config = new ConfigReader({});
     expect(getResolvedAapProvidersConfig(config)).toBeUndefined();

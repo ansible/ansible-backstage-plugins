@@ -66,6 +66,7 @@ export function teamParser(options: {
   teamMembers: string[];
   orgName?: string;
   orgGroupName?: string;
+  entityName?: string;
   identity?: CatalogEntityIdentityOptions;
 }): Entity {
   const { baseUrl, team, nameSpace, teamMembers, orgName, orgGroupName } =
@@ -77,7 +78,9 @@ export function teamParser(options: {
     kind: 'Group',
     metadata: {
       namespace: nameSpace,
-      name: toTeamEntityName(team.name, team.id, options.identity),
+      name:
+        options.entityName ??
+        toTeamEntityName(team.name, team.id, options.identity),
       title: title,
       description: team.description,
       annotations: {
