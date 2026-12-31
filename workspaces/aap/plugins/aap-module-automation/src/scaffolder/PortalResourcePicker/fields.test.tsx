@@ -138,6 +138,9 @@ test.each([
         } as any)}
       />,
     );
+    expect(
+      screen.queryAllByRole('region', { name: 'Add collection' }),
+    ).toHaveLength(variant === 'collections' ? 1 : 0);
     await waitFor(() =>
       expect(autocomplete).toHaveBeenCalledWith(
         expect.objectContaining({ provider, resource }),
@@ -180,6 +183,9 @@ test.each([1, 123])(
         } as any)}
       />,
     );
+    expect(
+      screen.queryByRole('region', { name: 'Add collection' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('textbox', { name: 'Execution environment' }),
     ).toHaveValue('Saved EE');

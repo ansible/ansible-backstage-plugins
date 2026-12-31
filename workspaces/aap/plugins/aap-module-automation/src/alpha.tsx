@@ -46,12 +46,16 @@ const aapModuleAutomation = createFrontendModule({
       name: 'portal-resource-picker',
       params: {
         field: async () => {
+          const { validatePortalResourcePicker } = await import(
+            './scaffolder/PortalResourcePicker/CollectionCards'
+          );
           const { PortalResourcePicker } = await import(
             './scaffolder/PortalResourcePicker/fields'
           );
           return createFormField({
             name: 'PortalResourcePicker',
             component: PortalResourcePicker,
+            validation: validatePortalResourcePicker,
           });
         },
       },

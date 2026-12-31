@@ -26,7 +26,7 @@ export type PickerDefinition<T> = {
   build(selection: Selection): T | undefined;
 };
 
-function ChoiceField({
+export function ChoiceField({
   field,
   selection,
   onChange,
@@ -128,6 +128,24 @@ function ChoiceField({
   );
 }
 
+export function updateSelection(
+  fields: FieldDefinition[],
+  selection: Selection,
+  field: FieldDefinition,
+  choice: Choice | null,
+): Selection {
+  const next = { ...selection, [field.id]: choice };
+  const changed = new Set([field.id]);
+  // Definitions are ordered: dependencies must precede their children.
+  for (const item of fields) {
+    if (item.dependsOn?.some(key => changed.has(key))) {
+      next[item.id] = null;
+      changed.add(item.id);
+    }
+  }
+  return next;
+}
+
 /** A configured field sequence with optional record aggregation, not a new page. */
 export function ConfigurablePicker<T>({
   definition,
@@ -157,15 +175,7 @@ export function ConfigurablePicker<T>({
   }, [single, saved]);
   const commit = (field: FieldDefinition, choice: Choice | null) => {
     if (disabled) return;
-    const next = { ...selection, [field.id]: choice };
-    const changed = new Set([field.id]);
-    // Definitions are ordered: dependencies must precede their children.
-    for (const item of definition.fields) {
-      if (item.dependsOn?.some(key => changed.has(key))) {
-        next[item.id] = null;
-        changed.add(item.id);
-      }
-    }
+    const next = updateSelection(definition.fields, selection, field, choice);
     setSelection(next);
     if (single) {
       const record = definition.build(next);

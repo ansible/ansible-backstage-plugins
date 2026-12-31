@@ -1,4 +1,8 @@
-export { ConfigurablePicker } from './ConfigurablePicker';
+export {
+  ConfigurablePicker,
+  ChoiceField,
+  updateSelection,
+} from './ConfigurablePicker';
 export type {
   Choice,
   FieldDefinition,

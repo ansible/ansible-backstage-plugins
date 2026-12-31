@@ -24,6 +24,7 @@ import {
   type Inventory,
   type Lookup,
 } from './definitions';
+import { CollectionCards } from './CollectionCards';
 import type { CollectionItem } from './types';
 
 function useLookup(provider: 'portal-catalog' | 'aap-api'): Lookup {
@@ -66,7 +67,7 @@ export function ConfigurableCollections(props: PickerProps<CollectionItem[]>) {
   const lookup = useLookup('portal-catalog');
   const definition = useMemo(() => collectionsDefinition(lookup), [lookup]);
   return (
-    <ConfigurablePicker
+    <CollectionCards
       definition={definition}
       value={props.formData ?? []}
       onChange={props.onChange}
