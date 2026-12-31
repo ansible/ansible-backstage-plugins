@@ -48,6 +48,11 @@ app:
     - sub-page:scaffolder/editor: false
     - sub-page:scaffolder/templating-extensions: false
 portal:
+  health:
+    readiness:
+      requiredChecks: [aap]
+      timeoutMs: 5000
+      cacheTtlMs: 5000
   navigation:
     topOffset: 64
     items:
@@ -84,6 +89,9 @@ portal:
 organization:
   name: Automation Portal
 backend:
+  health:
+    headers:
+      Cache-Control: no-store
   auth:
     sessions:
       # Persistent signing key prevents JWT token invalidation on backend restarts

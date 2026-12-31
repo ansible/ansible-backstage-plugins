@@ -21,8 +21,8 @@ import {
  * ```
  *
  * The frontend `PortalHealthStatus` component polls this endpoint and renders
- * per-plugin status chips. The endpoint inherits the host HTTP router authentication
- * policy and requires authentication on hosts using the default Backstage policy.
+ * per-plugin status chips. The router inherits the host HTTP authentication policy.
+ * Hosts using Backstage's default policy require a user or service principal.
  */
 export function createRouter(health?: PortalHealth): express.Router {
   const router = Router();

@@ -457,3 +457,14 @@ importing another feature workspace's implementation.
 `createPermissionCheckMiddleware`, `checkRequireSuperuser` and
 `createRequireSuperuserMiddleware` preserve the existing authorization behavior.
 The owner supplies `superuserAnnotation`; the SDK does not choose AAP policy.
+
+## Dependency readiness SDK
+
+Use `portalReadinessServiceRef` for bounded, cancellation-aware dependency checks,
+separately from the push-based `portalHealthServiceRef` reports. Hosts choose
+required contributor IDs; features register and clean up their own checks.
+The service handles startup/shutdown, missing contributors, concurrent probes,
+and expiring success/failure caches. It contains no AAP-specific policy.
+
+See the [readiness SDK contract and contributor example](https://github.com/ansible/ansible-backstage-plugins/blob/main/docs/plugins/portal-readiness.md)
+and [infrastructure probes and host migration](https://github.com/ansible/ansible-backstage-plugins/blob/main/docs/plugins/portal-health-backend.md).

@@ -20,6 +20,12 @@ import type {
   Users,
 } from '@ansible/aap-common';
 
+/** Optional per-request controls; omitted controls preserve existing GET behavior. */
+export interface AAPGetRequestOptions {
+  signal?: AbortSignal;
+  redirect?: 'follow' | 'error' | 'manual';
+}
+
 /**
  * Standalone AAP service contract for backend DI.
  *
@@ -41,6 +47,7 @@ export interface IAAPService {
     endPoint: string,
     token: string | null,
     fullUrl?: string,
+    options?: AAPGetRequestOptions,
   ): Promise<any>;
 
   executeDeleteRequest(endPoint: string, token: string): Promise<any>;

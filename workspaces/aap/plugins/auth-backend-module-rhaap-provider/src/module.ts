@@ -63,10 +63,8 @@ export const authModuleRhaapProvider = createBackendModule({
           });
 
           httpRouter.use(userJobTemplatesRouter as any);
-          httpRouter.addAuthPolicy({
-            path: '/rhaap/user-job-templates',
-            allow: 'unauthenticated',
-          });
+          // Backstage's auth plugin owns its protocol exceptions. This custom
+          // API enforces its own user principal in createUserJobTemplatesRouter.
         });
       },
     });

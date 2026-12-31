@@ -42,7 +42,7 @@ import {
 import { buildLaunchPayload } from './utils/jobTemplateHelpers';
 import { normalizeJobTemplateExtraVariables } from './utils/jobTemplateExtraVariables';
 import { parseAndLogStdoutMessages } from './utils/jobStdoutHelpers';
-import type { IAAPService } from '../IAAPService';
+import type { IAAPService, AAPGetRequestOptions } from '../IAAPService';
 import { isAapJobTemplateId } from '../templateAccess';
 
 export type { IAAPService } from '../IAAPService';
@@ -168,6 +168,7 @@ export class AAPClient implements IAAPService {
     endPoint: string,
     token: string | null,
     fullUrl?: string,
+    options?: AAPGetRequestOptions,
   ): Promise<any> {
     const baseUrl = this.getBaseUrl();
     let url: string;
@@ -182,6 +183,8 @@ export class AAPClient implements IAAPService {
     this.logger.info(`[${this.pluginLogName}]: Executing GET request to AAP.`);
     const requestOptions = {
       method: 'GET',
+      ...(options?.signal ? { signal: options.signal } : {}),
+      ...(options?.redirect ? { redirect: options.redirect } : {}),
       dispatcher: this.proxyAgent,
       headers: {
         'Content-Type': 'application/json',

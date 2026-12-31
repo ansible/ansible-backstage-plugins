@@ -121,6 +121,22 @@ export function checkRouteDrift(routerSources, spec) {
     }
   }
 
+  // These routes are registered by Backstage's default root HTTP router,
+  // not by application source. Native-host integration tests verify the contract.
+  for (const route of [
+    'GET /.backstage/health/v1/liveness',
+    'GET /.backstage/health/v1/readiness',
+  ]) {
+    if (specRoutes.has(route) && !codeRoutes.has(route)) {
+      const [method, path] = route.split(' ');
+      codeRoutes.set(route, {
+        method,
+        path,
+        file: '@backstage/backend-defaults/rootHttpRouter',
+      });
+    }
+  }
+
   const inCodeNotInSpec = [];
   const inSpecNotInCode = [];
 

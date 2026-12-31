@@ -1,3 +1,4 @@
+import { aapReadinessPlugin } from './readiness';
 import {
   coreServices,
   createBackendFeatureLoader,
@@ -17,6 +18,7 @@ export default createBackendFeatureLoader({
   deps: { config: coreServices.rootConfig },
   loader: function* loadAapServices({ config }) {
     yield ansibleServiceFactory;
+    yield aapReadinessPlugin;
     if (config.getOptionalBoolean('ansible.rhaap.enforceTemplateAccess')) {
       yield templateAccessServiceFactory;
       yield templateAccessPlugin;

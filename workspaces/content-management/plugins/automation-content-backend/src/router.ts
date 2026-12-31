@@ -183,11 +183,12 @@ function isRepositoryQuery(value: unknown): value is EERepositoryQuery {
  * What GET /registries reports about a failed reconciliation.
  *
  * A reconcile error's detail can quote internal hostnames — a TLS rejection
- * names the certificate's subject alternative names, for instance. Every
- * route except GET /health requires sign-in (#977), and /health answers a
- * bare status only; the registry listing stays conservative with this fixed
- * summary, while the raw cause goes to the backend log and the sync
- * responses, where the caller explicitly asked for a refresh.
+ * names the certificate's subject alternative names, for instance. Automation
+ * Content APIs, including GET /api/automation-content/health, require a
+ * user/service principal. This health route returns only a bare status. The
+ * registry listing stays conservative with this fixed summary, while the raw
+ * cause goes to the backend log and the sync responses, where the caller
+ * explicitly asked for a refresh.
  */
 export const RECONCILE_FAILURE_SUMMARY =
   'reconciliation failed — see backend logs, or an authenticated sync, for the cause';
