@@ -3506,12 +3506,60 @@ describe('AAPClient', () => {
         // Clear any previous mocks
         jest.clearAllMocks();
 
+        const apiError = new Error('API Error');
+
         jest
           .spyOn(client as any, 'executeCatalogRequest')
-          .mockRejectedValueOnce(new Error('API Error'));
+          .mockRejectedValueOnce(apiError);
 
         await expect(client.syncJobTemplates(false, [])).rejects.toThrow(
           'Error retrieving job templates from /api/controller/v2/job_templates/.',
+        );
+        expect(mockLogger.error).toHaveBeenCalledWith(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+          apiError,
+        );
+      });
+
+      it('should normalize non-Error failures while fetching job templates', async () => {
+        jest.clearAllMocks();
+
+        jest
+          .spyOn(client as any, 'executeCatalogRequest')
+          .mockRejectedValueOnce('API Error');
+
+        await expect(client.syncJobTemplates(false, [])).rejects.toThrow(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+        );
+        expect(mockLogger.error).toHaveBeenCalledWith(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+          expect.objectContaining({ message: 'API Error' }),
+        );
+      });
+
+      it('should sanitize JSON parse failures while fetching job templates', async () => {
+        jest.clearAllMocks();
+
+        jest
+          .spyOn(client as any, 'executeCatalogRequest')
+          .mockRejectedValueOnce(
+            new SyntaxError('Unexpected token near sensitive-response-data'),
+          );
+
+        await expect(client.syncJobTemplates(false, [])).rejects.toThrow(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+        );
+        expect(mockLogger.error).toHaveBeenCalledWith(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+          expect.objectContaining({
+            message: 'Malformed JSON response from AAP.',
+          }),
+        );
+        expect(mockLogger.error).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            message: expect.stringContaining('sensitive-response-data'),
+          }),
         );
       });
 
@@ -3961,16 +4009,20 @@ describe('AAPClient', () => {
     });
 
     describe('rhAAPRevokeToken', () => {
+      const options = {
+        clientId: 'test-client-id',
+        clientSecret: 'test-client-secret',
+        token: 'test-refresh-token',
+      };
+      const warning = `[${AAPClient.pluginLogName}]: Failed to revoke AAP token.`;
+
       it('should revoke token successfully', async () => {
         const mockResponse = { ok: true };
         mockFetch.mockResolvedValue(mockResponse);
 
-        await client.rhAAPRevokeToken({
-          clientId: 'test-client-id',
-          clientSecret: 'test-client-secret',
-          token: 'test-refresh-token',
-        });
+        await client.rhAAPRevokeToken(options);
 
+        expect(mockLogger.warn).not.toHaveBeenCalled();
         expect(mockFetch).toHaveBeenCalledWith(
           expect.stringContaining('o/revoke_token/'),
           expect.objectContaining({
@@ -3979,22 +4031,37 @@ describe('AAPClient', () => {
         );
       });
 
-      it('should propagate error on revocation failure', async () => {
-        const mockResponse = {
-          ok: false,
-          status: 400,
-          statusText: 'Bad Request',
-          json: jest.fn().mockResolvedValue({ error: 'invalid_token' }),
-        };
-        mockFetch.mockResolvedValue(mockResponse);
+      it.each([400, 403, 500])(
+        'warns once and rejects when revocation returns HTTP %i',
+        async status => {
+          mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status,
+            json: jest.fn().mockResolvedValue({ error: 'invalid_token' }),
+          });
 
-        await expect(
-          client.rhAAPRevokeToken({
-            clientId: 'test-client-id',
-            clientSecret: 'test-client-secret',
-            token: 'test-token',
-          }),
-        ).rejects.toThrow();
+          await expect(client.rhAAPRevokeToken(options)).rejects.toThrow();
+          expect(mockLogger.warn).toHaveBeenCalledTimes(1);
+          expect(mockLogger.warn).toHaveBeenCalledWith(warning);
+        },
+      );
+
+      it('warns once when the revocation request fails on the network', async () => {
+        mockFetch.mockRejectedValueOnce(new Error('connection refused'));
+
+        await expect(client.rhAAPRevokeToken(options)).rejects.toThrow(
+          'Failed to send POST request',
+        );
+        expect(mockLogger.warn).toHaveBeenCalledTimes(1);
+        expect(mockLogger.warn).toHaveBeenCalledWith(warning);
+      });
+
+      it('rethrows the original POST error without including it in the warning', async () => {
+        const error = new Error('sensitive response data');
+        jest.spyOn(client, 'executePostRequest').mockRejectedValueOnce(error);
+
+        await expect(client.rhAAPRevokeToken(options)).rejects.toBe(error);
+        expect(mockLogger.warn).toHaveBeenCalledWith(warning);
       });
 
       it('should send correct form data', async () => {
