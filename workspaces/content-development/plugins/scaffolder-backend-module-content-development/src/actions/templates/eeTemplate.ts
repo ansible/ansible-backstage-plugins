@@ -91,7 +91,9 @@ spec:
           type: array
           description: Add collections to be included in your execution environment definition file (optional).
           default: ${collectionsJson}
-          ui:field: CollectionsPicker
+          ui:field: PortalResourcePicker
+          ui:options:
+            variant: collections
         advancedConfiguration:
           title: Advanced Configuration
           type: object

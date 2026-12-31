@@ -1,0 +1,4 @@
+{
+  "name": "ansible.plugin-aap-module-automation",
+  "exposedModules": { "PluginRoot": "./src/legacyPicker.ts" }
+}

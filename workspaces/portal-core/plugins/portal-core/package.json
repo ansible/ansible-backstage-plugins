@@ -14,6 +14,7 @@
     ".": "./src/index.ts",
     "./alpha": "./src/alpha.tsx",
     "./app-nav": "./src/appNav.tsx",
+    "./configurable-picker": "./src/configurablePicker/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -47,7 +48,9 @@
     "@backstage/core-plugin-api": "1.12.9",
     "@backstage/frontend-plugin-api": "0.18.0",
     "@backstage/plugin-app-react": "0.2.6",
-    "@backstage/plugin-catalog-react": "3.2.2"
+    "@backstage/plugin-catalog-react": "3.2.2",
+    "@material-ui/icons": "^4.11.3",
+    "@material-ui/lab": "^4.0.0-alpha.61"
   },
   "peerDependencies": {
     "@backstage/catalog-model": "^1.10.2",

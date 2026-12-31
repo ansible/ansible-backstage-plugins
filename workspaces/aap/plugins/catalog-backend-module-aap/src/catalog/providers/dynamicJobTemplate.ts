@@ -1,4 +1,4 @@
-import { getVerbosityObject } from '@ansible/aap-common/constants';
+import { getVerbosityLevels } from '@ansible/aap-common/constants';
 import {
   IJobTemplate,
   ILabel,
@@ -241,8 +241,8 @@ export const getInventoryProps = (inventory: JsonObject) => {
     required: ['id'],
     additionalProperties: true,
     properties: { id: { type: 'integer', minimum: 1 } },
-    resource: 'inventories',
-    'ui:field': 'AAPResourcePicker',
+    'ui:field': 'PortalResourcePicker',
+    'ui:options': { variant: 'aap-inventory' },
     default: inventory,
   };
 };
@@ -253,8 +253,13 @@ export const getEEProps = (
 ) => {
   return {
     title: 'Execution environment',
-    'ui:field': 'AAPResourcePicker',
-    resource: `execution_environments:${orgId}`,
+    type: 'object',
+    additionalProperties: true,
+    'ui:field': 'PortalResourcePicker',
+    'ui:options': {
+      variant: 'aap-execution-environment',
+      organizationId: orgId,
+    },
     ...(selectedEE && { default: selectedEE }),
   };
 };
@@ -299,8 +304,8 @@ export const getCredentialsProps = (selectedCredentials: JsonArray) => {
     description:
       'Select credentials for accessing the nodes this job will be run against. You can only select one credential of each type.',
     type: 'array',
-    'ui:field': 'AAPResourcePicker',
-    resource: 'credentials',
+    'ui:field': 'PortalResourcePicker',
+    'ui:options': { variant: 'aap-credentials' },
     default: normalizedCredentials,
   };
 };
@@ -312,8 +317,8 @@ export const getLabelsProps = (labels: JsonObject[]) => {
       labels,
     )}`,
     type: 'array',
-    'ui:field': 'AAPResourcePicker',
-    resource: 'labels',
+    'ui:field': 'PortalResourcePicker',
+    'ui:options': { variant: 'aap-labels' },
   };
 };
 
@@ -339,13 +344,16 @@ export const getLimitProps = (limit: string) => {
   };
 };
 
-export const getVerbosityProps = (verbosity: JsonObject) => {
+export const getVerbosityProps = (verbosity: IJobTemplate['verbosity']) => {
   return {
     title: 'Verbosity',
     description:
       'Control the level of output Ansible will produce as the playbook executes.',
-    'ui:field': 'AAPResourcePicker',
-    resource: 'verbosity',
+    type: 'integer',
+    oneOf: getVerbosityLevels().map(({ id, name }) => ({
+      const: id,
+      title: name,
+    })),
     default: verbosity,
   };
 };
@@ -387,8 +395,8 @@ export const getInstanceGroupsProps = (instanceGroups: InstanceGroup[]) => {
       instanceGroups,
     )}`,
     type: 'array',
-    'ui:field': 'AAPResourcePicker',
-    resource: 'instance_groups',
+    'ui:field': 'PortalResourcePicker',
+    'ui:options': { variant: 'aap-instance-groups' },
   };
 };
 
@@ -492,7 +500,7 @@ export const getPromptFormDetails = (
   }
 
   if (job.ask_verbosity_on_launch) {
-    properties.verbosity = getVerbosityProps(getVerbosityObject(job.verbosity));
+    properties.verbosity = getVerbosityProps(job.verbosity);
   }
 
   if (job.ask_job_slice_count_on_launch) {
