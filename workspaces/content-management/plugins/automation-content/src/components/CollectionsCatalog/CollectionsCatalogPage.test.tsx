@@ -88,7 +88,7 @@ jest.mock('../common', () => ({
     ) : null,
 }));
 
-jest.mock('./CollectionsListPage', () => ({
+jest.mock('./CollectionsContent', () => ({
   CollectionsContent: ({
     onSyncClick,
     onSourcesStatusChange,

@@ -127,7 +127,8 @@ jest.mock('../../routes', () => ({
 
 import { Entity } from '@backstage/catalog-model';
 import { MemoryRouter } from 'react-router-dom';
-import { CollectionsListPage, CollectionsContent } from './CollectionsListPage';
+import { CollectionsListPage } from './CollectionsListPage';
+import { CollectionsContent } from './CollectionsContent';
 
 const theme = createTheme();
 
@@ -156,6 +157,11 @@ const mockEntity: Entity = {
 const mockCatalogApi = {
   getEntities: jest.fn(),
   queryEntities: jest.fn(),
+  getEntitiesByRefs: jest.fn(
+    async ({ entityRefs }: { entityRefs: string[] }) => ({
+      items: entityRefs.map(() => mockEntity),
+    }),
+  ),
   getEntityFacets: jest.fn().mockResolvedValue({ facets: {} }),
 };
 
@@ -180,6 +186,20 @@ const mockFetchApi = {
   fetch: jest.fn(),
 };
 
+jest.mock('@backstage/ui', () => ({
+  ...jest.requireActual('@backstage/ui'),
+  useBreakpoint: () => ({ up: () => true }),
+}));
+
+async function chooseFilter(label: string, option: string) {
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: new RegExp(`Show suggestions ${label}`, 'i'),
+    }),
+  );
+  fireEvent.click(await screen.findByRole('option', { name: option }));
+}
+
 const renderListPage = (
   props?: {
     onSyncClick?: () => void;
@@ -201,7 +221,7 @@ const renderListPage = (
       >
         <MemoryRouter>
           <EntityListProvider>
-            <CollectionsListPage {...props} />
+            <CollectionsContent {...props} />
           </EntityListProvider>
         </MemoryRouter>
       </TestApiProvider>
@@ -273,7 +293,7 @@ describe('CollectionsListPage', () => {
       screen.queryByText('No content sources configured'),
     ).not.toBeInTheDocument();
     // Collection count should not show number while loading
-    expect(screen.getByText('Ansible Collections')).toBeInTheDocument();
+    expect(screen.getByRole('grid')).toBeInTheDocument();
   });
 
   it('renders EmptyState when no entities and sources not configured', async () => {
@@ -377,7 +397,9 @@ describe('CollectionsListPage', () => {
       screen.getByText(/Ansible Collections \(0 of 1\)/),
     ).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Search')).not.toBeDisabled();
-    expect(screen.getByTestId('catalog-filters')).toBeInTheDocument();
+    expect(
+      screen.getByRole('complementary', { name: 'Collection filters' }),
+    ).toBeInTheDocument();
   });
 
   it('filters by search query matching entity tag', async () => {
@@ -444,22 +466,9 @@ describe('CollectionsListPage', () => {
       expect(screen.getByText('ns.collection')).toBeInTheDocument();
     });
 
-    const sourceInput = screen.getByPlaceholderText('Search sources...');
-    fireEvent.focus(sourceInput);
-    fireEvent.keyDown(sourceInput, { key: 'ArrowDown' });
-    await waitFor(() => {
-      expect(screen.getByText('repo1')).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByText('repo1'));
+    await chooseFilter('Source Type', 'repo1');
 
-    let clearButton: Element | null | undefined;
-    await waitFor(() => {
-      clearButton = sourceInput
-        .closest('.MuiAutocomplete-root')
-        ?.querySelector('.MuiAutocomplete-clearIndicator');
-      expect(clearButton).toBeTruthy();
-    });
-    fireEvent.click(clearButton!);
+    await chooseFilter('Source Type', 'All');
 
     await waitFor(() => {
       expect(screen.getByText('ns.collection')).toBeInTheDocument();
@@ -486,7 +495,7 @@ describe('CollectionsListPage', () => {
     renderListPage();
 
     await waitFor(() => {
-      expect(screen.getByText(/Error: Catalog error/)).toBeInTheDocument();
+      expect(screen.getByText(/Catalog error/)).toBeInTheDocument();
     });
   });
 
@@ -557,18 +566,30 @@ describe('CollectionsListPage', () => {
     renderListPage();
 
     await waitFor(() => {
-      expect(screen.getByText(/Page 1 of 2/)).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /next table page/i }),
+      ).toBeEnabled();
     });
-    expect(screen.getByLabelText('Next page')).not.toBeDisabled();
-    expect(screen.getByLabelText('Previous page')).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /next table page/i }),
+    ).not.toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /previous table page/i }),
+    ).toBeDisabled();
 
-    fireEvent.click(screen.getByLabelText('Next page'));
+    fireEvent.click(screen.getByRole('button', { name: /next table page/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Page 2 of 2/)).toBeInTheDocument();
+      expect(mockCatalogApi.queryEntities).toHaveBeenCalledWith(
+        expect.objectContaining({ offset: 12 }),
+      );
     });
-    expect(screen.getByLabelText('Previous page')).not.toBeDisabled();
-    expect(screen.getByLabelText('Next page')).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /previous table page/i }),
+    ).not.toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /next table page/i }),
+    ).toBeDisabled();
   });
 
   it('clear search button clears search query', async () => {
@@ -581,7 +602,7 @@ describe('CollectionsListPage', () => {
     fireEvent.change(searchInput, { target: { value: 'test' } });
     expect(searchInput).toHaveValue('test');
 
-    const clearButton = screen.getByLabelText('Clear search');
+    const clearButton = screen.getByRole('button', { name: /clear/i });
     fireEvent.click(clearButton);
 
     expect(searchInput).toHaveValue('');
@@ -646,13 +667,7 @@ describe('CollectionsListPage', () => {
       expect(screen.getByText('ns.plain')).toBeInTheDocument();
     });
 
-    const tagInput = screen.getByPlaceholderText('Search tags...');
-    fireEvent.focus(tagInput);
-    fireEvent.keyDown(tagInput, { key: 'ArrowDown' });
-    await waitFor(() => {
-      expect(screen.getByText('network')).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByText('network'));
+    await chooseFilter('Tags', 'network');
 
     await waitFor(() => {
       expect(screen.getByText('ns.tagged')).toBeInTheDocument();
@@ -704,23 +719,13 @@ describe('CollectionsListPage', () => {
       expect(screen.getByText('ns.tagged')).toBeInTheDocument();
     });
 
-    const tagInput = screen.getByPlaceholderText('Search tags...');
-    fireEvent.focus(tagInput);
-    fireEvent.keyDown(tagInput, { key: 'ArrowDown' });
-    await waitFor(() => {
-      expect(screen.getByText('network')).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByText('network'));
+    await chooseFilter('Tags', 'network');
 
     await waitFor(() => {
       expect(screen.queryByText('ns.collection')).not.toBeInTheDocument();
     });
 
-    const clearButton = tagInput
-      .closest('.MuiAutocomplete-root')
-      ?.querySelector('.MuiAutocomplete-clearIndicator');
-    expect(clearButton).toBeTruthy();
-    fireEvent.click(clearButton!);
+    await chooseFilter('Tags', 'All');
 
     await waitFor(() => {
       expect(screen.getByText('ns.collection')).toBeInTheDocument();
@@ -746,14 +751,10 @@ describe('CollectionsListPage', () => {
     await waitFor(() => {
       expect(screen.getByText('ns.collection')).toBeInTheDocument();
     });
-    const sourceInput = screen.getByPlaceholderText('Search sources...');
-    fireEvent.focus(sourceInput);
-    fireEvent.keyDown(sourceInput, { key: 'ArrowDown' });
-    await waitFor(() => {
-      expect(screen.getByText('repo1')).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByText('repo1'));
-    expect(sourceInput.closest('input')).toHaveValue('repo1');
+    await chooseFilter('Source Type', 'repo1');
+    expect(screen.getByRole('combobox', { name: 'Source Type' })).toHaveValue(
+      'repo1',
+    );
   });
 
   it('when starred filter is active only starred entities are shown', async () => {
@@ -784,7 +785,7 @@ describe('CollectionsListPage', () => {
       expect(screen.getByText('ns.collection')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByTestId('starred-filter'));
+    fireEvent.click(screen.getByRole('button', { name: /Starred \(1\)/ }));
 
     await waitFor(() => {
       expect(screen.queryByText('other.other')).not.toBeInTheDocument();
@@ -851,7 +852,9 @@ describe('CatalogFilterLayout', () => {
       expect(screen.getByText('ns.collection')).toBeInTheDocument();
     });
 
-    expect(screen.getByTestId('catalog-filter-layout')).toBeInTheDocument();
+    expect(
+      screen.getByRole('complementary', { name: 'Collection filters' }),
+    ).toBeInTheDocument();
   });
 });
 

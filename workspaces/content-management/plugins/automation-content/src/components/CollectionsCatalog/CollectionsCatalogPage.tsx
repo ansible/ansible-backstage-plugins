@@ -7,7 +7,7 @@ import { collectionsViewPermission } from '@ansible/automation-content-common/pe
 import { PageHeaderSection } from './PageHeaderSection';
 import { CollectionDetailsPage } from './CollectionDetailsPage';
 import { SyncDialog, StartedSyncInfo } from '../common';
-import { CollectionsContent } from './CollectionsListPage';
+import { CollectionsContent } from './CollectionsContent';
 import { useSyncStatusPolling } from '../../hooks';
 import {
   NotificationProvider,
