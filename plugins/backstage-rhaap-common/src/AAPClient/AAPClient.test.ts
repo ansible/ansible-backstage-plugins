@@ -3404,12 +3404,60 @@ describe('AAPClient', () => {
         // Clear any previous mocks
         jest.clearAllMocks();
 
+        const apiError = new Error('API Error');
+
         jest
           .spyOn(client as any, 'executeCatalogRequest')
-          .mockRejectedValueOnce(new Error('API Error'));
+          .mockRejectedValueOnce(apiError);
 
         await expect(client.syncJobTemplates(false, [])).rejects.toThrow(
           'Error retrieving job templates from /api/controller/v2/job_templates/.',
+        );
+        expect(mockLogger.error).toHaveBeenCalledWith(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+          apiError,
+        );
+      });
+
+      it('should normalize non-Error failures while fetching job templates', async () => {
+        jest.clearAllMocks();
+
+        jest
+          .spyOn(client as any, 'executeCatalogRequest')
+          .mockRejectedValueOnce('API Error');
+
+        await expect(client.syncJobTemplates(false, [])).rejects.toThrow(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+        );
+        expect(mockLogger.error).toHaveBeenCalledWith(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+          expect.objectContaining({ message: 'API Error' }),
+        );
+      });
+
+      it('should sanitize JSON parse failures while fetching job templates', async () => {
+        jest.clearAllMocks();
+
+        jest
+          .spyOn(client as any, 'executeCatalogRequest')
+          .mockRejectedValueOnce(
+            new SyntaxError('Unexpected token near sensitive-response-data'),
+          );
+
+        await expect(client.syncJobTemplates(false, [])).rejects.toThrow(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+        );
+        expect(mockLogger.error).toHaveBeenCalledWith(
+          'Error retrieving job templates from /api/controller/v2/job_templates/.',
+          expect.objectContaining({
+            message: 'Malformed JSON response from AAP.',
+          }),
+        );
+        expect(mockLogger.error).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            message: expect.stringContaining('sensitive-response-data'),
+          }),
         );
       });
 
