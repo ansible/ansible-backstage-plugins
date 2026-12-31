@@ -71,6 +71,7 @@
     "axios": "^1.16.0",
     "basic-ftp": "^6.2.1",
     "bfj": "7.0.2",
+    "diff": "10.0.1",
     "@backstage/plugin-scaffolder-backend": "3.3.1",
     "proxy-addr": "^2.0.8",
     "source-map-js": "^1.2.2",
