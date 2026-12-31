@@ -93,6 +93,14 @@ export const buildSourceString = (entity: Entity): string => {
       : 'Private Automation Hub';
   }
 
+  if (collectionSource === 'oci-registry') {
+    return `OCI Registry (${annotations['ansible.com/registry']})`;
+  }
+
+  if (collectionSource === 'galaxy') {
+    return `Galaxy Community`;
+  }
+
   // SCM collection
   const scmProvider = annotations['ansible.io/scm-provider'] || 'unknown';
   const host = annotations['ansible.io/scm-host'] || '';

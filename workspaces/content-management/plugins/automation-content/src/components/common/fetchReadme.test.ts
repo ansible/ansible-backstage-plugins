@@ -2,6 +2,7 @@ import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-comm
 import {
   fetchReadmeFromBackend,
   fetchGitFileContentFromBackend,
+  fetchOciReadmeFromBackend,
 } from './fetchReadme';
 
 describe('fetchReadmeFromBackend', () => {
@@ -231,5 +232,63 @@ describe('fetchReadmeFromBackend', () => {
         'https://custom.api/catalog/ansible/git/file-content',
       ),
     );
+  });
+});
+
+describe('fetchOciReadmeFromBackend', () => {
+  const mockDiscoveryApi = {
+    getBaseUrl: jest.fn().mockResolvedValue('https://backstage.io/api/catalog'),
+  };
+
+  const mockFetchApi = {
+    fetch: jest.fn(),
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('constructs the OCI source URL with registry, repository and digest', async () => {
+    mockFetchApi.fetch.mockResolvedValue({
+      ok: true,
+      text: () => Promise.resolve('# OCI README'),
+    });
+
+    const result = await fetchOciReadmeFromBackend(
+      mockDiscoveryApi as any,
+      mockFetchApi as any,
+      {
+        registry: 'zot',
+        repository: 'community/general',
+        digest: `sha256:${'a'.repeat(64)}`,
+      },
+    );
+
+    expect(mockFetchApi.fetch).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /file-content\?source=oci&registry=zot&repository=community%2Fgeneral&digest=sha256%3Aa+$/,
+      ),
+    );
+    expect(result).toEqual({ ok: true, data: '# OCI README' });
+  });
+
+  it('maps a not-found response to the other failure reason', async () => {
+    mockFetchApi.fetch.mockResolvedValue({
+      ok: false,
+      status: 404,
+      text: () => Promise.resolve('{"error":"README not found"}'),
+    });
+
+    const result = await fetchOciReadmeFromBackend(
+      mockDiscoveryApi as any,
+      mockFetchApi as any,
+      {
+        registry: 'zot',
+        repository: 'community/general',
+        digest: `sha256:${'b'.repeat(64)}`,
+      },
+    );
+
+    expect(result).toEqual({ ok: false, reason: 'other' });
   });
 });

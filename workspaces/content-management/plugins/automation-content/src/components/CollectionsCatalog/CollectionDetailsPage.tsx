@@ -30,6 +30,7 @@ import { collectionsRouteRef } from '../../routes';
 import {
   CollectionsEmptyState,
   fetchGitFileContentFromBackend,
+  fetchOciReadmeFromBackend,
   ScmIntegrationAuthError,
 } from '../common';
 import {
@@ -59,6 +60,7 @@ const CollectionDetailsPageInner = () => {
   const [readmeContent, setReadmeContent] = useState<string>('');
   const [readmeLoading, setReadmeLoading] = useState(false);
   const [isHtmlReadme, setIsHtmlReadme] = useState(false);
+  const [isOciReadme, setIsOciReadme] = useState(false);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [lastFailedSync, setLastFailedSync] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -196,6 +198,47 @@ const CollectionDetailsPageInner = () => {
     }
 
     setIsHtmlReadme(false);
+    setIsOciReadme(false);
+
+    // OCI collections: the README is a layer of the artifact the entity
+    // points at, fetched through the same catalog proxy route. Anything
+    // missing or failed leaves the empty-README state — never a broken link.
+    if (collectionSource === 'oci-registry') {
+      const ociRegistry = annotations['ansible.com/registry'];
+      const ociRepository = annotations['ansible.com/repository'];
+      const ociDigest = annotations['ansible.com/digest'];
+
+      // Gate on the provider-stamped oci:// pointer (collection entity guide):
+      // no pointer means the provider found no README layer.
+      const ociReadmeUrl =
+        typeof spec.collection_readme_url === 'string' &&
+        spec.collection_readme_url.startsWith('oci://')
+          ? spec.collection_readme_url
+          : undefined;
+      if (ociRegistry && ociRepository && ociDigest && ociReadmeUrl) {
+        setReadmeLoading(true);
+        setIsOciReadme(true);
+        fetchOciReadmeFromBackend(discoveryApi, fetchApi, {
+          registry: ociRegistry,
+          repository: ociRepository,
+          digest: ociDigest,
+        }).then(outcome => {
+          if (outcome.ok) {
+            setReadmeContent(outcome.data);
+          } else {
+            setReadmeContent('');
+            setIsOciReadme(false);
+          }
+          setScmIntegrationAuthError(false);
+          setReadmeLoading(false);
+        });
+      } else {
+        setReadmeContent('');
+        setScmIntegrationAuthError(false);
+      }
+      return;
+    }
+
     const readmeUrl =
       typeof spec.collection_readme_url === 'string'
         ? spec.collection_readme_url
@@ -421,6 +464,7 @@ const CollectionDetailsPageInner = () => {
               readmeContent={readmeContent}
               isLoading={readmeLoading}
               isHtml={isHtmlReadme}
+              isOci={isOciReadme}
             />
             {extensionCards
               .filter(c => c.slot === 'overview-left')

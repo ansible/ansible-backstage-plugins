@@ -51,4 +51,10 @@ describe('CollectionReadmeCard', () => {
 
     expect(screen.getByText('HTML content')).toBeInTheDocument();
   });
+
+  it('renders oci content through hardened markdown renderer when isOci true', () => {
+    renderWithTheme(<CollectionReadmeCard readmeContent="# Untrusted" isOci />);
+
+    expect(screen.getByTestId('markdown-content')).toBeInTheDocument();
+  });
 });

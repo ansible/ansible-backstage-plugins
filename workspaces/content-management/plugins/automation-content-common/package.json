@@ -45,6 +45,7 @@
     ".": "./src/index.ts",
     "./permissions": "./src/permissions.ts",
     "./eeRepository": "./src/eeRepository.ts",
+    "./discovery": "./src/oci/discovery.ts",
     "./package.json": "./package.json",
     "./testing-tls": "./src/testing/tlsCertificates.ts",
     "./constants": "./src/constants.ts"
@@ -56,6 +57,9 @@
       ],
       "eeRepository": [
         "src/eeRepository.ts"
+      ],
+      "discovery": [
+        "src/oci/discovery.ts"
       ],
       "testing-tls": [
         "src/testing/tlsCertificates.ts"

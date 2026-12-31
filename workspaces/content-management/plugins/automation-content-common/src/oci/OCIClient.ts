@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import type { Agent, RequestInit as UndiciRequestInit } from 'undici';
 import { createAdditiveTrustConnector } from './AdditiveTrustConnector';
 import { DigestCache, digestKey } from './DigestCache';
 import {
   isOciDigest,
+  isVerifiedOciDigest,
   readInventoryNames,
   readReferrerIndex,
   referrerSigningOutcome,
@@ -56,6 +58,8 @@ const MAX_REDIRECT_HOPS = 5;
  */
 const TOKEN_CACHE_MAX_ENTRIES = 1_000;
 const DEFAULT_TOKEN_CACHE_TTL_MS = 300_000;
+const MAX_TOKEN_RESPONSE_BYTES = 64 * 1024;
+const MAX_BEARER_TOKEN_LENGTH = 16 * 1024;
 
 /**
  * undici is loaded lazily, and only by the default transport. This package also
@@ -142,6 +146,68 @@ interface AuthChallenge {
  */
 const MAX_BLOB_BYTES = 512 * 1024 * 1024;
 
+function cancelBody(body: { cancel(): Promise<void> } | null): void {
+  // Start cancellation without waiting for transport cleanup to settle.
+  void body?.cancel?.().catch(() => {});
+}
+
+function checkDeadline(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('Request aborted', 'AbortError');
+  }
+}
+
+/** Read the actual decoded stream; headers and descriptor sizes are only hints. */
+async function readBoundedBody(
+  response: Response,
+  maxBytes: number,
+  signal?: AbortSignal,
+): Promise<Buffer | undefined> {
+  const body = response.body;
+  if (!body) return undefined;
+  const reader = body.getReader();
+  // Cancel the pending read even if an injected transport does not cancel its
+  // stream on abort. Do not treat the resulting EOF as a complete body.
+  const onAbort = () => cancelBody(reader);
+  signal?.addEventListener('abort', onAbort, { once: true });
+  let size = 0;
+  let finished = false;
+  try {
+    checkDeadline(signal);
+    const contentEncoding = response.headers.get('content-encoding');
+    if (
+      (!contentEncoding || contentEncoding.toLowerCase() === 'identity') &&
+      Number(response.headers.get('content-length')) > maxBytes
+    )
+      return undefined;
+    const bytes = Buffer.allocUnsafe(maxBytes);
+    for (;;) {
+      const { done, value } = await reader.read();
+      checkDeadline(signal);
+      if (done) {
+        finished = true;
+        return bytes.subarray(0, size);
+      }
+      if (value.byteLength > maxBytes - size) return undefined;
+      bytes.set(value, size);
+      size += value.byteLength;
+    }
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
+    if (!finished) cancelBody(reader);
+    reader.releaseLock();
+  }
+}
+
+function matchesDigest(bytes: Buffer, digest: string): boolean {
+  const algorithm = digest.split(':', 1)[0];
+  return (
+    (algorithm === 'sha256' || algorithm === 'sha512') &&
+    `${algorithm}:${createHash(algorithm).update(bytes).digest('hex')}` ===
+      digest
+  );
+}
+
 /**
  * Parse the `k="v"` parameters of a challenge header.
  *
@@ -173,8 +239,7 @@ function parseChallengeParams(input: string): Record<string, string> {
  *
  * Scope is deliberately narrow: metadata only. There is no blob streaming to consumers
  * because the Portal is never in the artifact data path — Controller, EDA and podman pull
- * from the registry directly. The only blob this client fetches is the image config,
- * which is metadata that happens to be stored as a blob.
+ * from the registry directly. The client fetches metadata blobs for backend consumers.
  *
  * Nothing here knows what an execution environment or a collection is.
  *
@@ -388,6 +453,7 @@ export class OCIClient {
     let current = url;
     let headers = init?.headers;
     for (let hop = 0; ; hop++) {
+      checkDeadline(init?.signal);
       const res = await send(current, {
         ...init,
         headers,
@@ -473,6 +539,7 @@ export class OCIClient {
   /** Exchange credentials for a scoped bearer token, caching the result. */
   private async fetchBearerToken(
     challenge: AuthChallenge,
+    deadline?: AbortSignal,
   ): Promise<string | undefined> {
     const cacheKey = challenge.scope ?? '<registry>';
     const cached = this.tokenCache.get(cacheKey);
@@ -546,28 +613,46 @@ export class OCIClient {
     const basic = this.basicHeader();
     if (basic) headers.Authorization = basic;
 
-    // Under the shared timeout like every other request: a stalled token
-    // endpoint would otherwise hang the shared priming promise and every
-    // request waiting on it.
-    const res = await this.withTimeout(signal =>
-      this.fetchImpl(url.toString(), { headers, signal }),
-    );
-    // Status only: the token endpoint is untrusted, and its body can echo
-    // submitted credentials. The status is enough to act on.
-    if (!res.ok) {
-      this.logger?.warn(
-        `[${this.connection.name}] token exchange failed: ${res.status}`,
+    const exchange = async (signal: AbortSignal | undefined) => {
+      checkDeadline(signal);
+      const res = await this.fetchImpl(url.toString(), { headers, signal });
+      // Status only: the body may echo submitted credentials.
+      if (!res.ok) {
+        cancelBody(res.body);
+        this.logger?.warn(
+          `[${this.connection.name}] token exchange failed: ${res.status}`,
+        );
+        return undefined;
+      }
+      const bytes = await readBoundedBody(
+        res,
+        MAX_TOKEN_RESPONSE_BYTES,
+        signal,
       );
-      return undefined;
-    }
-
-    const body = (await res.json()) as {
-      token?: string;
-      access_token?: string;
-      expires_in?: number;
+      if (!bytes) return undefined;
+      try {
+        return JSON.parse(
+          new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+        ) as {
+          token?: unknown;
+          access_token?: unknown;
+          expires_in?: unknown;
+        } | null;
+      } catch {
+        // Do not expose parse errors containing text from the token response.
+        return undefined;
+      }
     };
-    const token = body.token ?? body.access_token;
-    if (!token) return undefined;
+    const body = await (deadline
+      ? exchange(deadline)
+      : this.withTimeout(exchange));
+    const token = body?.token ?? body?.access_token;
+    if (
+      typeof token !== 'string' ||
+      token.length > MAX_BEARER_TOKEN_LENGTH ||
+      !/^[A-Za-z0-9._~+/-]+=*$/.test(token)
+    )
+      return undefined;
 
     const previous = this.tokenCache.get(cacheKey);
     if (previous) {
@@ -589,7 +674,7 @@ export class OCIClient {
     // Keep the cache conservative when the registry gives us no usable expiry.
     // The redactor uses a longer bound because the token may remain valid
     // beyond the cache lifetime and must stay protected while it is retained.
-    const advertisedTtl = body.expires_in;
+    const advertisedTtl = body?.expires_in;
     const hasUsableExpiry =
       typeof advertisedTtl === 'number' &&
       Number.isFinite(advertisedTtl) &&
@@ -653,6 +738,7 @@ export class OCIClient {
               signal,
             }),
           );
+          cancelBody(res.body);
           if (res.status !== 401) return; // anonymous access, or an unexpected answer
           const header = res.headers.get('www-authenticate');
           const challenge = header
@@ -820,6 +906,28 @@ export class OCIClient {
     return this.requestUrl(this.resolveUrl(path, from), rest);
   }
 
+  private async requestBounded(
+    path: string,
+    headers: Record<string, string>,
+    maxBytes: number,
+  ): Promise<{ res: Response; bytes?: Buffer }> {
+    // Shared priming has its own deadline. Keep this read's deadline active
+    // across the request, any scoped token exchange and retry, and the body.
+    await this.primeAuth();
+    return this.withTimeout(async signal => {
+      const res = await this.requestUrl(
+        this.resolveUrl(path),
+        { headers },
+        signal,
+      );
+      if (!res.ok) {
+        cancelBody(res.body);
+        return { res };
+      }
+      return { res, bytes: await readBoundedBody(res, maxBytes, signal) };
+    });
+  }
+
   /**
    * Issue a request against an already-resolved URL. The pagination loops
    * resolve each page's URL themselves — so the next Link can be resolved
@@ -829,8 +937,16 @@ export class OCIClient {
   private async requestUrl(
     url: string,
     init: { method?: string; headers?: Record<string, string> },
+    deadline?: AbortSignal,
   ): Promise<Response> {
     const headers: Record<string, string> = { ...init.headers };
+    const send = (authHeaders: Record<string, string>) => {
+      const run = (signal?: AbortSignal) => {
+        checkDeadline(signal);
+        return this.fetchImpl(url, { ...init, headers: authHeaders, signal });
+      };
+      return deadline ? run(deadline) : this.withTimeout(run);
+    };
 
     await this.primeAuth();
 
@@ -840,9 +956,7 @@ export class OCIClient {
     const staticAuth = primed ? `Bearer ${primed}` : this.staticAuthHeader();
     if (staticAuth) headers.Authorization = staticAuth;
 
-    let res = await this.withTimeout(signal =>
-      this.fetchImpl(url, { ...init, headers, signal }),
-    );
+    const res = await send(headers);
 
     if (res.status === 401) {
       const challengeHeader = res.headers.get('www-authenticate');
@@ -850,15 +964,15 @@ export class OCIClient {
         ? OCIClient.parseChallenge(challengeHeader)
         : undefined;
       if (challenge) {
-        const token = await this.fetchBearerToken(challenge);
+        // Bounded callers discard failed response bodies, so release them before
+        // the dependent exchange. Ordinary callers may still need to read this
+        // response if token exchange does not produce a usable token.
+        if (deadline) cancelBody(res.body);
+        const token = await this.fetchBearerToken(challenge, deadline);
         if (token) {
-          res = await this.withTimeout(signal =>
-            this.fetchImpl(url, {
-              ...init,
-              headers: { ...headers, Authorization: `Bearer ${token}` },
-              signal,
-            }),
-          );
+          // Keep the original response readable until a retry can replace it.
+          if (!deadline) cancelBody(res.body);
+          return send({ ...headers, Authorization: `Bearer ${token}` });
         }
       }
     }
@@ -1126,24 +1240,44 @@ export class OCIClient {
    *
    * Cached only when the reference is a digest. Resolving a *tag* must always hit the
    * registry: that lookup is exactly how tag movement is detected.
+   * A byte limit requires a SHA-256 or SHA-512 reference and verifies the body
+   * against it, bypassing the unverified discovery cache.
    */
   async getManifest(
     repository: string,
     reference: string,
+    options?: { maxBytes: number },
   ): Promise<ResolvedArtifact> {
+    if (
+      options &&
+      (!isVerifiedOciDigest(reference) ||
+        !Number.isSafeInteger(options.maxBytes) ||
+        options.maxBytes < 0)
+    ) {
+      throw new RegistryError(
+        'bounded manifest reads require a verified digest and safe byte limit',
+        undefined,
+        this.connection.name,
+      );
+    }
     const byDigest = reference.startsWith('sha256:') || isOciDigest(reference);
-    const key = byDigest
-      ? digestKey(this.connection.name, repository, 'manifest', reference)
-      : undefined;
+    // Bounded reads verify the original bytes against the requested digest.
+    // The ordinary discovery cache contains parsed data, not verified bytes.
+    const key =
+      byDigest && !options
+        ? digestKey(this.connection.name, repository, 'manifest', reference)
+        : undefined;
 
     if (key) {
       const cached = this.cache?.get<ResolvedArtifact>(key);
       if (cached) return cached;
     }
 
-    const res = await this.request(`/v2/${repository}/manifests/${reference}`, {
-      headers: { Accept: MANIFEST_ACCEPT },
-    });
+    const path = `/v2/${repository}/manifests/${reference}`;
+    const headers = { Accept: MANIFEST_ACCEPT };
+    const { res, bytes } = options
+      ? await this.requestBounded(path, headers, options.maxBytes)
+      : { res: await this.request(path, { headers }), bytes: undefined };
     if (!res.ok) {
       throw new RegistryError(
         this.redactor.redact(
@@ -1156,7 +1290,15 @@ export class OCIClient {
       );
     }
 
-    const raw = await res.text();
+    let raw: string;
+    if (options) {
+      if (!bytes || !matchesDigest(bytes, reference)) {
+        throw new RegistryError('bounded manifest read failed');
+      }
+      raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } else {
+      raw = await res.text();
+    }
     const manifest = JSON.parse(raw) as Manifest;
     // Prefer the registry's digest header; fall back to the reference when it is
     // already a digest. Computing it locally would need a hash of the exact bytes.
@@ -1397,11 +1539,21 @@ export class OCIClient {
    *
    * Used for layer payloads such as the content manifest. Immutable by digest, so an
    * unchanged image never re-downloads its 374 KB inventory on a later sync.
+   * A byte limit bypasses the cache and verifies both size and digest.
    */
   async getBlob(
     repository: string,
     descriptor: Descriptor,
+    options?: { maxBytes: number },
   ): Promise<Buffer | undefined> {
+    if (
+      options &&
+      (!Number.isSafeInteger(descriptor.size) ||
+        descriptor.size < 0 ||
+        descriptor.size > options.maxBytes ||
+        !isOciDigest(descriptor.digest))
+    )
+      return undefined;
     // The descriptor is registry controlled. Refuse to download anything
     // beyond a sane bound before it can exhaust memory.
     if (descriptor.size !== undefined && descriptor.size > MAX_BLOB_BYTES) {
@@ -1417,16 +1569,21 @@ export class OCIClient {
       'blob',
       descriptor.digest,
     );
-    const cached = this.cache?.get<Buffer>(key);
+    const cached = options ? undefined : this.cache?.get<Buffer>(key);
     if (cached) return cached;
 
-    const res = await this.request(
-      `/v2/${repository}/blobs/${descriptor.digest}`,
-      {
-        headers: { Accept: descriptor.mediaType },
-      },
-    );
+    const path = `/v2/${repository}/blobs/${descriptor.digest}`;
+    const headers = { Accept: descriptor.mediaType };
+    const { res, bytes } = options
+      ? await this.requestBounded(path, headers, descriptor.size)
+      : { res: await this.request(path, { headers }), bytes: undefined };
     if (!res.ok) return undefined;
+    if (options) {
+      return bytes?.length === descriptor.size &&
+        matchesDigest(bytes, descriptor.digest)
+        ? bytes
+        : undefined;
+    }
 
     const buffer = Buffer.from(await res.arrayBuffer());
     this.cache?.set(key, buffer, buffer.length);

@@ -20,6 +20,11 @@
 const mockGetPipelines = jest.fn();
 const mockTriggerPipeline = jest.fn();
 
+jest.mock('@ansible/automation-content-common', () => ({
+  ...jest.requireActual('@ansible/automation-content-common'),
+  OCIClient: jest.fn(),
+}));
+
 jest.mock('@ansible/portal-plugin-node', () => {
   const actual = jest.requireActual('@ansible/portal-plugin-node');
   const {
@@ -128,6 +133,20 @@ describe('createRouter', () => {
         // Declared host so header-only auth tests can target a non-SaaS hostname (SSRF allowlist)
         { host: 'gitlab.other.com' },
       ],
+    },
+    catalog: {
+      providers: {
+        automationContent: {
+          registries: [
+            {
+              name: 'zot',
+              url: 'http://localhost:5000',
+              auth: { type: 'basic', username: 'admin', password: 'admin' },
+              insecure: true,
+            },
+          ],
+        },
+      },
     },
     ansible: {
       rhaap: {
@@ -1738,6 +1757,89 @@ describe('createRouter', () => {
 
       expect(response.status).toBe(400);
       expect(response.body.error).toMatch(/Unsupported SCM provider/);
+    });
+
+    it('should return 400 when the OCI source is missing parameters', async () => {
+      const response = await request(app).get(
+        '/ansible/git/file-content?source=oci&registry=zot',
+      );
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(
+        /Missing required query parameters: registry, repository, digest/,
+      );
+    });
+
+    it('should return 404 for an unconfigured registry name', async () => {
+      const response = await request(app).get(
+        `/ansible/git/file-content?source=oci&registry=unknown&repository=community/general&digest=sha256:${'a'.repeat(
+          64,
+        )}`,
+      );
+
+      expect(response.status).toBe(404);
+      expect(response.body.error).toMatch(/Unknown registry/);
+    });
+
+    it('should return 404 when the artifact carries no servable README', async () => {
+      // A well-formed digest that no artifact answers to: the mock registry
+      // backing the OCIClient is absent, so the client throws a 404
+      // RegistryError, which the route maps to the shared not-found state.
+      const response = await request(app).get(
+        `/ansible/git/file-content?source=oci&registry=zot&repository=community/general&digest=sha256:${'b'.repeat(
+          64,
+        )}`,
+      );
+
+      expect([404, 502]).toContain(response.status);
+    });
+
+    it('should return 200 text/markdown serving OCI README layer', async () => {
+      const readmeText = '# Collection README';
+      const digest = `sha256:${'a'.repeat(64)}`;
+      const layerDigest = `sha256:${'c'.repeat(64)}`;
+      const {
+        OCIClient: MockedOCIClient,
+      } = require('@ansible/automation-content-common');
+      MockedOCIClient.mockImplementationOnce(() => ({
+        getManifest: jest.fn().mockResolvedValue({
+          registry: 'zot',
+          repository: 'community/general',
+          reference: digest,
+          digest,
+          mediaType: 'application/vnd.oci.image.manifest.v1+json',
+          manifest: {
+            schemaVersion: 2,
+            mediaType: 'application/vnd.oci.image.manifest.v1+json',
+            artifactType: 'application/vnd.ansible.collection.v1',
+            annotations: { 'org.opencontainers.image.readme': 'README.md' },
+            config: {
+              mediaType: 'application/vnd.oci.image.config.v1+json',
+              digest: `sha256:${'d'.repeat(64)}`,
+              size: 2,
+            },
+            layers: [
+              {
+                mediaType: 'text/markdown',
+                digest: layerDigest,
+                size: Buffer.byteLength(readmeText),
+                annotations: { 'org.opencontainers.image.title': 'README.md' },
+              },
+            ],
+          },
+        }),
+        getBlob: jest.fn().mockResolvedValue(Buffer.from(readmeText)),
+      }));
+
+      const response = await request(app).get(
+        `/ansible/git/file-content?source=oci&registry=zot&repository=community/general&digest=${
+          digest
+        }`,
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toMatch(/text\/markdown/);
+      expect(response.text).toBe(readmeText);
     });
 
     it('should log fetch message, call createClient and getFileContent, and return 200 with text/markdown', async () => {

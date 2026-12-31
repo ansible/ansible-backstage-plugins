@@ -15,6 +15,13 @@ export type FetchGitFileOutcome =
   | { ok: false; reason: 'integration_auth' }
   | { ok: false; reason: 'other' };
 
+/** A pointer to an OCI collection artifact, as stamped by the provider. */
+export interface FetchOciReadmeParams {
+  registry: string;
+  repository: string;
+  digest: string;
+}
+
 async function parseGitFileContentResponse(
   response: Response,
 ): Promise<FetchGitFileOutcome> {
@@ -53,6 +60,30 @@ export async function fetchGitFileContentFromBackend(
     ref: params.gitRef,
   });
 
+  const response = await fetchApi.fetch(
+    `${baseUrl}/ansible/git/file-content?${urlParams}`,
+  );
+  return parseGitFileContentResponse(response);
+}
+
+/**
+ * Fetches an OCI collection README via the same catalog proxy. The registry
+ * name, repository, and artifact digest come from the entity annotations the
+ * provider stamped at scan time; the backend re-verifies all of them against
+ * the live manifest, so the pointer is only ever a hint.
+ */
+export async function fetchOciReadmeFromBackend(
+  discoveryApi: DiscoveryApi,
+  fetchApi: FetchApi,
+  params: FetchOciReadmeParams,
+): Promise<FetchGitFileOutcome> {
+  const baseUrl = await discoveryApi.getBaseUrl('catalog');
+  const urlParams = new URLSearchParams({
+    source: 'oci',
+    registry: params.registry,
+    repository: params.repository,
+    digest: params.digest,
+  });
   const response = await fetchApi.fetch(
     `${baseUrl}/ansible/git/file-content?${urlParams}`,
   );

@@ -1,4 +1,7 @@
-export { automationContentPlugin as default } from './plugin';
+export {
+  automationContentPlugin as default,
+  catalogModuleCollectionEntityProvider,
+} from './plugin';
 export { ContentStore } from './ContentStore';
 export type {
   ArtifactListOptions,

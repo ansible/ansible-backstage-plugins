@@ -58,8 +58,13 @@ export * from './cache';
 export {
   fetchReadmeFromBackend,
   fetchGitFileContentFromBackend,
+  fetchOciReadmeFromBackend,
 } from './fetchReadme';
-export type { FetchReadmeParams, FetchGitFileOutcome } from './fetchReadme';
+export type {
+  FetchReadmeParams,
+  FetchOciReadmeParams,
+  FetchGitFileOutcome,
+} from './fetchReadme';
 export { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
 export { CONFIGURATION_DOCS_URL } from './constants';
 export type { SourcesTree } from './types';

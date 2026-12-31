@@ -142,6 +142,22 @@ describe('CollectionsCatalog utils', () => {
       };
       expect(buildSourceString(entity)).toBe('github@github.com/org/repo.git');
     });
+
+    it('returns "OCI Registry (name)" for oci repositories', () => {
+      const entity: Entity = {
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: 'Component',
+        metadata: {
+          name: 'zot-namespace-name-version',
+          annotations: {
+            'ansible.io/collection-source': 'oci-registry',
+            'ansible.com/registry': 'zot',
+          },
+        },
+        spec: {},
+      };
+      expect(buildSourceString(entity)).toBe('OCI Registry (zot)');
+    });
   });
 
   describe('getSourceUrl', () => {
