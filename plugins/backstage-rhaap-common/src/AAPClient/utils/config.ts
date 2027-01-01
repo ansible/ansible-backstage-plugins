@@ -2,6 +2,7 @@ import { Config } from '@backstage/config';
 import { ScmIntegrations } from '@backstage/integration';
 
 import { AnsibleConfig, CatalogConfig } from '../../types';
+
 export const DEFAULT_AAP_REQUEST_TIMEOUT_MS = 300_000;
 export const MAX_AAP_REQUEST_TIMEOUT_MS = 2_147_483_647;
 

@@ -39,6 +39,15 @@ jest.mock('@backstage/integration', () => ({
   },
 }));
 
+// Jest 29 replaces Node's AbortSignal with a DOM implementation that does not
+// include the Node-supported static timeout method.
+if (typeof AbortSignal.timeout !== 'function') {
+  Object.defineProperty(AbortSignal, 'timeout', {
+    configurable: true,
+    value: jest.fn(() => new AbortController().signal),
+  });
+}
+
 describe('AAPClient', () => {
   let client: AAPClient;
   let mockConfig: Config;
@@ -5061,6 +5070,7 @@ describe('AAPClient', () => {
                   return paths[path];
                 }),
               getOptionalBoolean: jest.fn().mockReturnValue(true),
+              getOptionalNumber: jest.fn(),
               has: jest.fn().mockReturnValue(false),
               getConfig: jest.fn().mockImplementation((nestedKey: string) => {
                 if (nestedKey === 'rhaap') {
