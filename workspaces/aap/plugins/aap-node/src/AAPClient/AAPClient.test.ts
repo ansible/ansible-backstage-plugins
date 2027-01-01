@@ -404,6 +404,21 @@ describe('AAPClient', () => {
       },
     );
 
+    it('uses the default deadline when parsed configuration omits it', async () => {
+      delete (client as any).ansibleConfig.rhaap.requestTimeoutMs;
+      const timeoutSpy = jest
+        .spyOn(AbortSignal, 'timeout')
+        .mockReturnValue(new AbortController().signal);
+      mockFetch.mockResolvedValue({ ok: true });
+
+      try {
+        await client.executeGetRequest('test/endpoint', 'test-token');
+        expect(timeoutSpy).toHaveBeenCalledWith(300_000);
+      } finally {
+        timeoutSpy.mockRestore();
+      }
+    });
+
     describe('executePostRequest', () => {
       it('should successfully execute a POST request', async () => {
         const mockResponse = {
