@@ -8601,25 +8601,25 @@ __metadata:
   linkType: hard
 
 "@backstage/plugin-proxy-backend@npm:^0.6.11":
-  version: 0.6.13
-  resolution: "@backstage/plugin-proxy-backend@npm:0.6.13"
+  version: 0.6.20
+  resolution: "@backstage/plugin-proxy-backend@npm:0.6.20"
   dependencies:
-    "@backstage/backend-plugin-api": "npm:^1.9.1"
-    "@backstage/plugin-proxy-node": "npm:^0.1.15"
+    "@backstage/backend-plugin-api": "npm:^1.12.0"
+    "@backstage/plugin-proxy-node": "npm:^0.1.21"
     "@backstage/types": "npm:^1.2.2"
     express-promise-router: "npm:^4.1.0"
     http-proxy-middleware: "npm:^2.0.0"
-  checksum: 10c0/bcc708f669fd708f54469d2b3c018d3d250758c889015ead601cd1fa14b38c70ae60cb76506be323b21202f2281cfb9889a7accaed80bf1f3c35199deb494f04
+  checksum: 10c0/05355824390a5b09717bf057c3321ed0b21569bc9f798ffc61389ba0cda7d5ecc8d624813cb3b047dde71d6e41bc5922a9ec71fd53cef1c81b2bd3769f92bdef
   languageName: node
   linkType: hard
 
-"@backstage/plugin-proxy-node@npm:^0.1.15":
-  version: 0.1.15
-  resolution: "@backstage/plugin-proxy-node@npm:0.1.15"
+"@backstage/plugin-proxy-node@npm:^0.1.21":
+  version: 0.1.21
+  resolution: "@backstage/plugin-proxy-node@npm:0.1.21"
   dependencies:
-    "@backstage/backend-plugin-api": "npm:^1.9.1"
+    "@backstage/backend-plugin-api": "npm:^1.12.0"
     http-proxy-middleware: "npm:^2.0.0"
-  checksum: 10c0/f1b05a82efc7291fb1348112ca90523d51777cb07c50d62df85d11fc7c6fd3efed3a05a064b6edcf1db458d76d207ee9184504b6fd24d9d83f0783cbaed29b46
+  checksum: 10c0/347fa7863c9ef35501ceb2eb1067e5eb716a8fce4c5f05186da2e14e0790b91110cde423ede1d6ad7735b2f87942dba7ebcdbaf672a49b10fb4d1e84bc6982d0
   languageName: node
   linkType: hard
 
