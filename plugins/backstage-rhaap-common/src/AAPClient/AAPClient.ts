@@ -39,6 +39,7 @@ import {
   getAnsibleConfig,
   trimTrailingSlashes,
   getCatalogConfig,
+  DEFAULT_AAP_REQUEST_TIMEOUT_MS,
 } from './utils/config';
 import { buildLaunchPayload } from './utils/jobTemplateHelpers';
 import {
@@ -130,6 +131,13 @@ export class AAPClient implements IAAPService {
     return trimTrailingSlashes(this.ansibleConfig.rhaap?.baseUrl ?? '');
   }
 
+  private getRequestSignal(): AbortSignal {
+    return AbortSignal.timeout(
+      this.ansibleConfig.rhaap?.requestTimeoutMs ??
+        DEFAULT_AAP_REQUEST_TIMEOUT_MS,
+    );
+  }
+
   public async executePostRequest(
     endPoint: string,
     token?: string,
@@ -164,7 +172,11 @@ export class AAPClient implements IAAPService {
     this.logger.info(`[${this.pluginLogName}]: Executing POST request to AAP.`);
     let response;
     try {
-      response = await fetch(url, { ...requestOptions, method: 'POST' });
+      response = await fetch(url, {
+        ...requestOptions,
+        method: 'POST',
+        signal: this.getRequestSignal(),
+      });
     } catch (error) {
       this.logger.error(
         `[${this.pluginLogName}]: Failed to send POST request: ${error}`,
@@ -233,6 +245,7 @@ export class AAPClient implements IAAPService {
     const requestOptions = {
       method: 'GET',
       dispatcher: this.proxyAgent,
+      signal: this.getRequestSignal(),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
@@ -273,6 +286,7 @@ export class AAPClient implements IAAPService {
     const requestOptions = {
       method: 'DELETE',
       dispatcher: this.proxyAgent,
+      signal: this.getRequestSignal(),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
@@ -1058,6 +1072,7 @@ export class AAPClient implements IAAPService {
       response = await fetch(url, {
         method: 'GET',
         dispatcher: this.proxyAgent,
+        signal: this.getRequestSignal(),
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,

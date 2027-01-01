@@ -137,6 +137,7 @@ export type RHAAPConfig = {
   baseUrl?: string;
   token?: string;
   checkSSL?: boolean;
+  requestTimeoutMs?: number;
   showCaseLocation?: ShowCaseLocation;
 };
 
