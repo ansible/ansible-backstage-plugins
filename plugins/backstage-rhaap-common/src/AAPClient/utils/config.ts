@@ -3,6 +3,7 @@ import { ScmIntegrations } from '@backstage/integration';
 
 import { AnsibleConfig, CatalogConfig } from '../../types';
 export const DEFAULT_AAP_REQUEST_TIMEOUT_MS = 300_000;
+export const MAX_AAP_REQUEST_TIMEOUT_MS = 2_147_483_647;
 
 export function trimTrailingSlashes(value: string): string {
   let end = value.length;
@@ -20,9 +21,13 @@ export function getAnsibleConfig(config: Config): AnsibleConfig {
   const requestTimeoutMs =
     ansibleConfig.getOptionalNumber('rhaap.requestTimeoutMs') ??
     DEFAULT_AAP_REQUEST_TIMEOUT_MS;
-  if (!Number.isSafeInteger(requestTimeoutMs) || requestTimeoutMs <= 0) {
+  if (
+    !Number.isSafeInteger(requestTimeoutMs) ||
+    requestTimeoutMs <= 0 ||
+    requestTimeoutMs > MAX_AAP_REQUEST_TIMEOUT_MS
+  ) {
     throw new Error(
-      'ansible.rhaap.requestTimeoutMs must be a positive integer',
+      `ansible.rhaap.requestTimeoutMs must be an integer between 1 and ${MAX_AAP_REQUEST_TIMEOUT_MS}`,
     );
   }
   const ansibleConfigVales: AnsibleConfig = {

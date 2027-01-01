@@ -60,7 +60,8 @@ export interface Config {
       checkSSL?: boolean;
       /**
        * Maximum time in milliseconds for an AAP HTTP request, including the
-       * response body. Defaults to 300000 (5 minutes).
+       * response body. Defaults to 300000 (5 minutes). Must be between 1 and
+       * 2147483647, the maximum delay supported by Node.js timers.
        * @visibility backend
        */
       requestTimeoutMs?: number;
