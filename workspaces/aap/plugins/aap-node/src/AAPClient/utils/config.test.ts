@@ -1,6 +1,7 @@
 import { ConfigReader } from '@backstage/config';
 
 import {
+  DEFAULT_AAP_REQUEST_TIMEOUT_MS,
   findMissingConfiguredOrganizations,
   getAnsibleConfig,
   getCatalogConfig,
@@ -160,5 +161,31 @@ describe('getAnsibleConfig', () => {
 
   it('starts when the ansible block is omitted', () => {
     expect(getAnsibleConfig(new ConfigReader({})).rhaap?.checkSSL).toBe(true);
+  });
+
+  it('uses a five-minute AAP request timeout by default', () => {
+    const config = new ConfigReader({ ansible: { rhaap: {} } });
+
+    expect(getAnsibleConfig(config).rhaap?.requestTimeoutMs).toBe(
+      DEFAULT_AAP_REQUEST_TIMEOUT_MS,
+    );
+  });
+
+  it('reads a configured AAP request timeout', () => {
+    const config = new ConfigReader({
+      ansible: { rhaap: { requestTimeoutMs: 120_000 } },
+    });
+
+    expect(getAnsibleConfig(config).rhaap?.requestTimeoutMs).toBe(120_000);
+  });
+
+  it.each([0, -1, 1.5])('rejects invalid AAP request timeout %s', value => {
+    const config = new ConfigReader({
+      ansible: { rhaap: { requestTimeoutMs: value } },
+    });
+
+    expect(() => getAnsibleConfig(config)).toThrow(
+      'ansible.rhaap.requestTimeoutMs must be a positive integer',
+    );
   });
 });

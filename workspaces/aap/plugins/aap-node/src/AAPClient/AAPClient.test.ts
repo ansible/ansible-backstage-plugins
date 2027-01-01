@@ -164,6 +164,7 @@ describe('AAPClient', () => {
               };
               return paths[path];
             }),
+            getOptionalNumber: jest.fn(),
             has: jest.fn().mockImplementation((path: string) => {
               return path === 'creatorService';
             }),
@@ -348,6 +349,61 @@ describe('AAPClient', () => {
   });
 
   describe('HTTP Methods', () => {
+    it.each([
+      [
+        'POST',
+        (service: AAPClient) =>
+          service.executePostRequest('test/endpoint', 'test-token', {}),
+      ],
+      [
+        'GET',
+        (service: AAPClient) =>
+          service.executeGetRequest('test/endpoint', 'test-token'),
+      ],
+      [
+        'DELETE',
+        (service: AAPClient) =>
+          service.executeDeleteRequest('test/endpoint', 'test-token'),
+      ],
+      ['profile', (service: AAPClient) => service.fetchProfile('test-token')],
+    ] as const)(
+      'cancels a stalled %s request when its deadline expires',
+      async (_requestType, sendRequest) => {
+        const controller = new AbortController();
+        const timeoutSpy = jest
+          .spyOn(AbortSignal, 'timeout')
+          .mockReturnValue(controller.signal);
+        (client as any).ansibleConfig.rhaap.requestTimeoutMs = 123_456;
+        let receivedSignal: AbortSignal | null | undefined;
+        mockFetch.mockImplementation((_url, options) => {
+          receivedSignal = options?.signal;
+          return new Promise((_resolve, reject) => {
+            receivedSignal?.addEventListener(
+              'abort',
+              () => reject(receivedSignal?.reason),
+              { once: true },
+            );
+          });
+        });
+
+        try {
+          const request = sendRequest(client);
+          expect(timeoutSpy).toHaveBeenCalledWith(123_456);
+          expect(receivedSignal).toBe(controller.signal);
+
+          controller.abort(
+            new DOMException('request timed out', 'TimeoutError'),
+          );
+          await expect(request).rejects.toThrow();
+        } finally {
+          if (!controller.signal.aborted) {
+            controller.abort();
+          }
+          timeoutSpy.mockRestore();
+        }
+      },
+    );
+
     describe('executePostRequest', () => {
       it('should successfully execute a POST request', async () => {
         const mockResponse = {
