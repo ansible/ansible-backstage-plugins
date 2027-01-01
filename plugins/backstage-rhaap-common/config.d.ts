@@ -59,6 +59,12 @@ export interface Config {
        */
       checkSSL?: boolean;
       /**
+       * Maximum time in milliseconds for an AAP HTTP request, including the
+       * response body. Defaults to 300000 (5 minutes).
+       * @visibility backend
+       */
+      requestTimeoutMs?: number;
+      /**
        * Configuration for showcase location
        * @visibility backend
        */
