@@ -38,6 +38,7 @@ import {
   trimTrailingSlashes,
   getCatalogConfig,
   findMissingConfiguredOrganizations,
+  DEFAULT_AAP_REQUEST_TIMEOUT_MS,
 } from './utils/config';
 import { buildLaunchPayload } from './utils/jobTemplateHelpers';
 import { normalizeJobTemplateExtraVariables } from './utils/jobTemplateExtraVariables';
@@ -64,6 +65,9 @@ export class AAPClient implements IAAPService {
     this.catalogConfig = getCatalogConfig(this.config);
     this.logger = options.logger;
     this.proxyAgent = new Agent({
+      // The per-request AbortSignal is the single total request deadline.
+      headersTimeout: 0,
+      bodyTimeout: 0,
       connect: {
         rejectUnauthorized: this.ansibleConfig.rhaap?.checkSSL ?? true,
       },
@@ -85,6 +89,13 @@ export class AAPClient implements IAAPService {
 
   private getBaseUrl() {
     return trimTrailingSlashes(this.ansibleConfig.rhaap?.baseUrl ?? '');
+  }
+
+  private getRequestSignal(): AbortSignal {
+    return AbortSignal.timeout(
+      this.ansibleConfig.rhaap?.requestTimeoutMs ??
+        DEFAULT_AAP_REQUEST_TIMEOUT_MS,
+    );
   }
 
   public async executePostRequest(
@@ -121,7 +132,11 @@ export class AAPClient implements IAAPService {
     this.logger.info(`[${this.pluginLogName}]: Executing POST request to AAP.`);
     let response;
     try {
-      response = await fetch(url, { ...requestOptions, method: 'POST' });
+      response = await fetch(url, {
+        ...requestOptions,
+        method: 'POST',
+        signal: this.getRequestSignal(),
+      });
     } catch {
       this.logger.error(
         `[${this.pluginLogName}]: Failed to send POST request.`,
@@ -183,6 +198,7 @@ export class AAPClient implements IAAPService {
     const requestOptions = {
       method: 'GET',
       dispatcher: this.proxyAgent,
+      signal: this.getRequestSignal(),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
@@ -223,6 +239,7 @@ export class AAPClient implements IAAPService {
     const requestOptions = {
       method: 'DELETE',
       dispatcher: this.proxyAgent,
+      signal: this.getRequestSignal(),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
@@ -908,6 +925,8 @@ export class AAPClient implements IAAPService {
     }
     // Reuse a separate connection pool when OAuth and API TLS policies differ.
     this.alternateTlsAgent ??= new Agent({
+      headersTimeout: 0,
+      bodyTimeout: 0,
       connect: { rejectUnauthorized: checkSSL },
     });
     return this.alternateTlsAgent;
@@ -1036,6 +1055,7 @@ export class AAPClient implements IAAPService {
       response = await fetch(url, {
         method: 'GET',
         dispatcher: this.proxyAgent,
+        signal: this.getRequestSignal(),
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
