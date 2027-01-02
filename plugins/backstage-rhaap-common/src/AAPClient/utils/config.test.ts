@@ -1,4 +1,11 @@
-import { trimTrailingSlashes } from './config';
+import { ConfigReader } from '@backstage/config';
+
+import {
+  DEFAULT_AAP_REQUEST_TIMEOUT_MS,
+  MAX_AAP_REQUEST_TIMEOUT_MS,
+  getAnsibleConfig,
+  trimTrailingSlashes,
+} from './config';
 
 describe('trimTrailingSlashes', () => {
   it('removes only trailing slashes and preserves the host and path prefix', () => {
@@ -12,4 +19,47 @@ describe('trimTrailingSlashes', () => {
     const base = `https://aap.example.com/${'/'.repeat(10000)}api`;
     expect(trimTrailingSlashes(`${base}/`)).toBe(base);
   });
+});
+
+describe('getAnsibleConfig', () => {
+  it('uses a five-minute AAP request timeout by default', () => {
+    const config = new ConfigReader({ ansible: { rhaap: {} } });
+
+    expect(getAnsibleConfig(config).rhaap?.requestTimeoutMs).toBe(
+      DEFAULT_AAP_REQUEST_TIMEOUT_MS,
+    );
+  });
+
+  it('reads a configured AAP request timeout', () => {
+    const config = new ConfigReader({
+      ansible: { rhaap: { requestTimeoutMs: 120_000 } },
+    });
+
+    expect(getAnsibleConfig(config).rhaap?.requestTimeoutMs).toBe(120_000);
+  });
+
+  it('accepts the maximum Node.js timer delay', () => {
+    const config = new ConfigReader({
+      ansible: {
+        rhaap: { requestTimeoutMs: MAX_AAP_REQUEST_TIMEOUT_MS },
+      },
+    });
+
+    expect(getAnsibleConfig(config).rhaap?.requestTimeoutMs).toBe(
+      MAX_AAP_REQUEST_TIMEOUT_MS,
+    );
+  });
+
+  it.each([0, -1, 1.5, MAX_AAP_REQUEST_TIMEOUT_MS + 1])(
+    'rejects invalid AAP request timeout %s',
+    value => {
+      const config = new ConfigReader({
+        ansible: { rhaap: { requestTimeoutMs: value } },
+      });
+
+      expect(() => getAnsibleConfig(config)).toThrow(
+        `ansible.rhaap.requestTimeoutMs must be an integer between 1 and ${MAX_AAP_REQUEST_TIMEOUT_MS}`,
+      );
+    },
+  );
 });

@@ -39,6 +39,15 @@ jest.mock('@backstage/integration', () => ({
   },
 }));
 
+// Jest 29 replaces Node's AbortSignal with a DOM implementation that does not
+// include the Node-supported static timeout method.
+if (typeof AbortSignal.timeout !== 'function') {
+  Object.defineProperty(AbortSignal, 'timeout', {
+    configurable: true,
+    value: jest.fn(() => new AbortController().signal),
+  });
+}
+
 describe('AAPClient', () => {
   let client: AAPClient;
   let mockConfig: Config;
@@ -161,6 +170,7 @@ describe('AAPClient', () => {
               };
               return paths[path];
             }),
+            getOptionalNumber: jest.fn(),
             has: jest.fn().mockImplementation((path: string) => {
               return path === 'creatorService';
             }),
@@ -345,6 +355,76 @@ describe('AAPClient', () => {
   });
 
   describe('HTTP Methods', () => {
+    it.each([
+      [
+        'POST',
+        (service: AAPClient) =>
+          service.executePostRequest('test/endpoint', 'test-token', {}),
+      ],
+      [
+        'GET',
+        (service: AAPClient) =>
+          service.executeGetRequest('test/endpoint', 'test-token'),
+      ],
+      [
+        'DELETE',
+        (service: AAPClient) =>
+          service.executeDeleteRequest('test/endpoint', 'test-token'),
+      ],
+      ['profile', (service: AAPClient) => service.fetchProfile('test-token')],
+    ] as const)(
+      'cancels a stalled %s request when its deadline expires',
+      async (_requestType, sendRequest) => {
+        const controller = new AbortController();
+        const timeoutSpy = jest
+          .spyOn(AbortSignal, 'timeout')
+          .mockReturnValue(controller.signal);
+        (client as any).ansibleConfig.rhaap.requestTimeoutMs = 123_456;
+        let receivedSignal: AbortSignal | null | undefined;
+        mockFetch.mockImplementation((_url, options) => {
+          receivedSignal = options?.signal;
+          return new Promise((_resolve, reject) => {
+            receivedSignal?.addEventListener(
+              'abort',
+              () => reject(receivedSignal?.reason),
+              { once: true },
+            );
+          });
+        });
+
+        try {
+          const request = sendRequest(client);
+          expect(timeoutSpy).toHaveBeenCalledWith(123_456);
+          expect(receivedSignal).toBe(controller.signal);
+
+          controller.abort(
+            new DOMException('request timed out', 'TimeoutError'),
+          );
+          await expect(request).rejects.toThrow();
+        } finally {
+          if (!controller.signal.aborted) {
+            controller.abort();
+          }
+          timeoutSpy.mockRestore();
+        }
+      },
+    );
+
+    it('uses the default deadline when parsed configuration omits it', async () => {
+      delete (client as any).ansibleConfig.rhaap.requestTimeoutMs;
+      const timeoutSpy = jest
+        .spyOn(AbortSignal, 'timeout')
+        .mockReturnValue(new AbortController().signal);
+      mockFetch.mockResolvedValue({ ok: true });
+
+      try {
+        await client.executeGetRequest('test/endpoint', 'test-token');
+        expect(timeoutSpy).toHaveBeenCalledWith(300_000);
+      } finally {
+        timeoutSpy.mockRestore();
+      }
+    });
+
     describe('executePostRequest', () => {
       it('should successfully execute a POST request', async () => {
         const mockResponse = {
@@ -3513,6 +3593,7 @@ describe('AAPClient', () => {
               rhaap: {
                 baseUrl: 'https://api.example.com',
                 checkSSL: !checkSSL,
+                requestTimeoutMs: 600_000,
               },
             },
           });
@@ -3542,6 +3623,8 @@ describe('AAPClient', () => {
           ] as const) {
             const index = agents.instances.indexOf(request[1].dispatcher);
             expect(agents.calls[index]?.[0]).toMatchObject({
+              headersTimeout: 0,
+              bodyTimeout: 0,
               connect: { rejectUnauthorized: verify },
             });
           }
@@ -4990,6 +5073,7 @@ describe('AAPClient', () => {
                   return paths[path];
                 }),
               getOptionalBoolean: jest.fn().mockReturnValue(true),
+              getOptionalNumber: jest.fn(),
               has: jest.fn().mockReturnValue(false),
               getConfig: jest.fn().mockImplementation((nestedKey: string) => {
                 if (nestedKey === 'rhaap') {

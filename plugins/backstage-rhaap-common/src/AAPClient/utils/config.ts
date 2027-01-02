@@ -3,6 +3,9 @@ import { ScmIntegrations } from '@backstage/integration';
 
 import { AnsibleConfig, CatalogConfig } from '../../types';
 
+export const DEFAULT_AAP_REQUEST_TIMEOUT_MS = 300_000;
+export const MAX_AAP_REQUEST_TIMEOUT_MS = 2_147_483_647;
+
 export function trimTrailingSlashes(value: string): string {
   let end = value.length;
   while (end > 0 && value[end - 1] === '/') {
@@ -16,6 +19,18 @@ export function getAnsibleConfig(config: Config): AnsibleConfig {
   const integrations = ScmIntegrations.fromConfig(config);
   const githubIntegration = integrations.github.list()[0]?.config;
   const gitlabIntegration = integrations.gitlab.list()[0]?.config;
+  const requestTimeoutMs =
+    ansibleConfig.getOptionalNumber('rhaap.requestTimeoutMs') ??
+    DEFAULT_AAP_REQUEST_TIMEOUT_MS;
+  if (
+    !Number.isSafeInteger(requestTimeoutMs) ||
+    requestTimeoutMs <= 0 ||
+    requestTimeoutMs > MAX_AAP_REQUEST_TIMEOUT_MS
+  ) {
+    throw new Error(
+      `ansible.rhaap.requestTimeoutMs must be an integer between 1 and ${MAX_AAP_REQUEST_TIMEOUT_MS}`,
+    );
+  }
   const ansibleConfigVales: AnsibleConfig = {
     devSpaces: {
       baseUrl: ansibleConfig.getOptionalString('devSpaces.baseUrl'),
@@ -27,6 +42,7 @@ export function getAnsibleConfig(config: Config): AnsibleConfig {
       baseUrl: ansibleConfig.getOptionalString('rhaap.baseUrl'),
       token: ansibleConfig.getOptionalString('rhaap.token'),
       checkSSL: ansibleConfig.getOptionalBoolean('rhaap.checkSSL') ?? true,
+      requestTimeoutMs,
       showCaseLocation: {
         type: validateShowCaseType(
           ansibleConfig.getOptionalString('rhaap.showCaseLocation.type'),
