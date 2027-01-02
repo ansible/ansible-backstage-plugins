@@ -65,6 +65,9 @@ export class AAPClient implements IAAPService {
     this.catalogConfig = getCatalogConfig(this.config);
     this.logger = options.logger;
     this.proxyAgent = new Agent({
+      // The per-request AbortSignal is the single total request deadline.
+      headersTimeout: 0,
+      bodyTimeout: 0,
       connect: {
         rejectUnauthorized: this.ansibleConfig.rhaap?.checkSSL ?? true,
       },
@@ -922,6 +925,8 @@ export class AAPClient implements IAAPService {
     }
     // Reuse a separate connection pool when OAuth and API TLS policies differ.
     this.alternateTlsAgent ??= new Agent({
+      headersTimeout: 0,
+      bodyTimeout: 0,
       connect: { rejectUnauthorized: checkSSL },
     });
     return this.alternateTlsAgent;

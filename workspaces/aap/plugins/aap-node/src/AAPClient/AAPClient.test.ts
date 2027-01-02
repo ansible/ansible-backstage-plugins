@@ -3827,6 +3827,7 @@ describe('AAPClient', () => {
               rhaap: {
                 baseUrl: 'https://api.example.com',
                 checkSSL: !checkSSL,
+                requestTimeoutMs: 600_000,
               },
             },
           });
@@ -3856,6 +3857,8 @@ describe('AAPClient', () => {
           ] as const) {
             const index = agents.instances.indexOf(request[1].dispatcher);
             expect(agents.calls[index]?.[0]).toMatchObject({
+              headersTimeout: 0,
+              bodyTimeout: 0,
               connect: { rejectUnauthorized: verify },
             });
           }
